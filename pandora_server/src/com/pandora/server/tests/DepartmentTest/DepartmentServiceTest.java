@@ -15,6 +15,7 @@ import com.pandora.server.repositories.TeamRepository.TeamRepository;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.DepartmentDetail;
 import com.pandora.server.requests.DepartmentSummary;
+import com.pandora.server.requests.DepartmentListSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.PermissionOperation;
@@ -27,6 +28,7 @@ import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOperations;
 import com.pandora.server.services.RolePermissionModule.OrganizationCommandPermission;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 import com.pandora.server.services.UserModule.UserFacts;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,9 +48,11 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -70,6 +74,9 @@ public class DepartmentServiceTest {
 
     @Mock
     private DepartmentRepository departmentRepository;
+
+    @Mock
+    TaskOrganizationFacts facts;
 
     @Mock
     private TeamRepository teamRepository;
@@ -104,7 +111,11 @@ public class DepartmentServiceTest {
     void setUp() {
         PermissionService permissions =
                 new PermissionService(rolePermissionRepository, currentActorPort, userFactsPort);
-        departmentService = new DepartmentService(departmentRepository, userFacts, permissions, currentOperatorProvider, personnel, new OrganizationCommandPermission(), com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP);
+        lenient().when(facts.snapshot()).thenReturn(new TaskOrganizationFacts.Snapshot(
+                List.of(), List.of(), List.of()));
+        departmentService = new DepartmentService(departmentRepository, userFacts, permissions,
+                currentOperatorProvider, personnel, new OrganizationCommandPermission(),
+                com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.NOOP, facts);
     }
 
     private void givenOperator(Role role) {
@@ -141,9 +152,9 @@ public class DepartmentServiceTest {
                 .thenAnswer(invocation -> new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), invocation.getArgument(2), 100));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments(" 研发 ", 0, size);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments(" 研发 ", 0, size);
 
-        assertThat(result.items()).containsExactly(new DepartmentSummary(3, "研发部", 9L));
+        assertThat(result.items()).containsExactly(new DepartmentListSummary(3, "研发部", 9L, false));
         assertThat(result.page()).isZero();
         assertThat(result.size()).isEqualTo(size);
         assertThat(result.total()).isEqualTo(100);
@@ -162,9 +173,9 @@ public class DepartmentServiceTest {
                 .thenReturn(new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(0, 20), 40));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments(null, null, null);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments(null, null, null);
 
-        assertThat(result.items()).containsExactly(new DepartmentSummary(3, "研发部", 9L));
+        assertThat(result.items()).containsExactly(new DepartmentListSummary(3, "研发部", 9L, false));
         assertThat(result.page()).isEqualTo(0);
         assertThat(result.size()).isEqualTo(20);
         assertThat(result.total()).isEqualTo(40);
@@ -180,7 +191,7 @@ public class DepartmentServiceTest {
                 .thenReturn(new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(2, 1), 3));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments("研发", 2, 1);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments("研发", 2, 1);
 
         assertThat(result.page()).isEqualTo(2);
         assertThat(result.last()).isTrue();
@@ -272,7 +283,7 @@ public class DepartmentServiceTest {
                 .thenReturn(new PageImpl<>(
                         List.of(new DepartmentSummary(3, "研发部", 9L)), PageRequest.of(0, 20), 1));
 
-        PageResult<DepartmentSummary> result = departmentService.readDepartments(" 研发 ", null, null);
+        PageResult<DepartmentListSummary> result = departmentService.readDepartments(" 研发 ", null, null);
 
         assertThat(result.page()).isZero();
         assertThat(result.size()).isEqualTo(20);
@@ -432,4 +443,182 @@ public class DepartmentServiceTest {
 
         assertThat(departmentService.findEnabledDepartment(9).orElseThrow()).isSameAs(department);
     }
+
+    private void givenPage(DepartmentSummary summary) {
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(summary), PageRequest.of(0, 20), 1));
+    }
+
+    private void givenSnapshot(TaskOrganizationFacts.Snapshot snapshot) {
+        when(facts.snapshot()).thenReturn(snapshot);
+    }
+
+    @Test
+    @DisplayName("负责人看下属不灰显")
+    void leaderSeesSubordinateWithoutRestriction() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.jrnl, "hie:view:jrnl");
+        givenSnapshot(new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(OPERATOR_ID, Role.DEPARTMENT_HEAD, true, 1, null),
+                        new TaskOrganizationFacts.Person(200, Role.EMPLOYEE, true, 1, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(1, OPERATOR_ID, true)),
+                List.of()));
+        givenPage(new DepartmentSummary(1, "研发部", OPERATOR_ID));
+
+        var leaderPage = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(leaderPage.items()).containsExactly(
+                new DepartmentListSummary(1, "研发部", OPERATOR_ID, false));
+        assertThat(leaderPage.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId)
+                .containsExactly(tuple(1, "研发部", OPERATOR_ID));
+
+        // 同一组织事实与同一部门页，只把当前操作者换成该部门的普通成员。
+        when(currentOperatorProvider.currentOperator())
+                .thenReturn(OrganizationFixtures.userFact(200L, Role.EMPLOYEE));
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.jrnl, "slf:view:jrnl");
+
+        var memberPage = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(memberPage.items()).containsExactly(
+                new DepartmentListSummary(1, "研发部", OPERATOR_ID, true));
+        assertThat(memberPage.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId)
+                .containsExactly(tuple(1, "研发部", OPERATOR_ID));
+        verify(facts, times(2)).snapshot();
+    }
+
+    @Test
+    @DisplayName("下属看负责人受限，跨部门同样受限")
+    void subordinateAndCrossDepartmentRestricted() {
+        givenOperator(Role.EMPLOYEE);
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.jrnl, "slf:view:jrnl");
+        givenSnapshot(new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(OPERATOR_ID, Role.EMPLOYEE, true, 1, null),
+                        new TaskOrganizationFacts.Person(300, Role.DEPARTMENT_HEAD, true, 1, null),
+                        new TaskOrganizationFacts.Person(400, Role.EMPLOYEE, true, 2, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(1, 300L, true),
+                        new TaskOrganizationFacts.DepartmentFact(2, 400L, true)),
+                List.of()));
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(1, "研发部", 300L),
+                                new DepartmentSummary(2, "市场部", 400L)),
+                        PageRequest.of(0, 20), 2));
+
+        var page = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.items().get(0).restrictedBusiness()).isTrue();
+        assertThat(page.items().get(1).restrictedBusiness()).isTrue();
+        assertThat(page.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId, DepartmentListSummary::restrictedBusiness)
+                .containsExactly(tuple(1, "研发部", 300L, true),
+                        tuple(2, "市场部", 400L, true));
+    }
+
+    @Test
+    @DisplayName("空部门不灰显，混合成员按任一受限")
+    void emptyAndMixedDepartments() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.jrnl, "mng:view:jrnl");
+        givenSnapshot(new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(500, Role.EMPLOYEE, true, 3, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(3, 500L, true)),
+                List.of()));
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(3, "研发部", 500L),
+                                new DepartmentSummary(4, "空部门", null)),
+                        PageRequest.of(0, 20), 2));
+
+        var page = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(page.items().get(0).restrictedBusiness()).isTrue();
+        assertThat(page.items().get(1).restrictedBusiness()).isFalse();
+        assertThat(page.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId, DepartmentListSummary::restrictedBusiness)
+                .containsExactly(tuple(3, "研发部", 500L, true),
+                        tuple(4, "空部门", null, false));
+        org.mockito.Mockito.verify(facts, org.mockito.Mockito.times(1)).snapshot();
+        org.mockito.Mockito.verify(departmentRepository, org.mockito.Mockito.times(1))
+                .findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class));
+        org.mockito.Mockito.verify(rolePermissionRepository, org.mockito.Mockito.times(1))
+                .findActive(Role.ADMIN, PermissionOperation.view.name(), PermissionResource.jrnl.name());
+    }
+
+    @Test
+    @DisplayName("空页不取组织快照")
+    void emptyPageSkipsSnapshot() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        var page = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(page.items()).isEmpty();
+        org.mockito.Mockito.verify(facts, org.mockito.Mockito.never()).snapshot();
+    }
+
+    @Test
+    @DisplayName("归档部门不计入部门集合与提示")
+    void 归档部门不计入部门集合与提示() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.jrnl, "hie:view:jrnl");
+        // 快照仍保留归档部门的记录与成员事实：归档只改状态，不物理删除组织事实。
+        // 归档部门 9 的成员 600 在当前树中不可达，不能混入有效部门的提示计算。
+        TaskOrganizationFacts.Snapshot snapshot = new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(OPERATOR_ID, Role.DEPARTMENT_HEAD, true, 1, null),
+                        new TaskOrganizationFacts.Person(200, Role.EMPLOYEE, true, 1, null),
+                        new TaskOrganizationFacts.Person(600, Role.EMPLOYEE, true, 9, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(1, OPERATOR_ID, true),
+                        new TaskOrganizationFacts.DepartmentFact(9, 600L, false)),
+                List.of());
+        givenSnapshot(snapshot);
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(1, "研发部", OPERATOR_ID)),
+                        PageRequest.of(0, 20), 1));
+        when(departmentRepository.countByStatus(RecordStatus.ENABLED)).thenReturn(1L);
+
+        var page = departmentService.readDepartments(null, 0, 20);
+        CountResult count = departmentService.countDepartments();
+
+        assertThat(page.items()).containsExactly(
+                new DepartmentListSummary(1, "研发部", OPERATOR_ID, false));
+        assertThat(page.items()).extracting(DepartmentListSummary::deptId).doesNotContain(9);
+        assertThat(page.total()).isEqualTo(1);
+        assertThat(count.count()).isEqualTo(1L);
+        // 归档部门及其成员事实仍完整留在本次快照，只是不进入集合、计数与提示计算。
+        assertThat(snapshot.people()).contains(
+                new TaskOrganizationFacts.Person(600, Role.EMPLOYEE, true, 9, null));
+        assertThat(snapshot.departments()).contains(
+                new TaskOrganizationFacts.DepartmentFact(9, 600L, false));
+        verify(departmentRepository).findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class));
+        verify(departmentRepository).countByStatus(RecordStatus.ENABLED);
+        verify(facts, times(1)).snapshot();
+    }
+
+    @Test
+    @DisplayName("快照失败不伪装全可见")
+    void snapshotFailurePropagates() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenPage(new DepartmentSummary(1, "研发部", 1L));
+        when(facts.snapshot()).thenThrow(new IllegalStateException("snapshot down"));
+
+        assertThatThrownBy(() -> departmentService.readDepartments(null, 0, 20))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
 }

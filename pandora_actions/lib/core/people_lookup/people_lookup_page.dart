@@ -401,7 +401,8 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                     Material(
                       color:
                           !widget.selectionMode &&
-                              row.person?.canViewBusiness == false
+                              (row.person?.canViewBusiness == false ||
+                                  (row.person == null && row.restrictedBusiness))
                           ? Theme.of(context).brightness == Brightness.dark
                                 ? const Color(0xFF343434)
                                 : const Color(0xFFF0F0F0)
@@ -460,7 +461,9 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                           row.label,
                           style:
                               !widget.selectionMode &&
-                                  row.person?.canViewBusiness == false
+                                  (row.person?.canViewBusiness == false ||
+                                      (row.person == null &&
+                                          row.restrictedBusiness))
                               ? TextStyle(
                                   color: CheerfulSkin.enabled(context)
                                       ? colors.inkMuted
@@ -477,7 +480,9 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                                 row.subtitle,
                                 style:
                                     !widget.selectionMode &&
-                                        row.person?.canViewBusiness == false
+                                        (row.person?.canViewBusiness == false ||
+                                            (row.person == null &&
+                                                row.restrictedBusiness))
                                     ? TextStyle(
                                         color: CheerfulSkin.enabled(context)
                                             ? colors.inkMuted

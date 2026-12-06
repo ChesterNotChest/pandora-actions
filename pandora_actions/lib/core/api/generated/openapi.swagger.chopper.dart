@@ -1518,7 +1518,8 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponsePageResultDepartmentSummary>> _apiDepartmentsGet({
+  Future<Response<ApiResponsePageResultDepartmentListSummary>>
+  _apiDepartmentsGet({
     String? authorization,
     String? name,
     int? page,
@@ -1552,8 +1553,8 @@ final class _$Openapi extends Openapi {
       tag: swaggerMetaData,
     );
     return client.send<
-      ApiResponsePageResultDepartmentSummary,
-      ApiResponsePageResultDepartmentSummary
+      ApiResponsePageResultDepartmentListSummary,
+      ApiResponsePageResultDepartmentListSummary
     >($request);
   }
 

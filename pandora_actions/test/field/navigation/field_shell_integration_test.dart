@@ -13,6 +13,7 @@ import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/pages/field_ai_page.dart';
 import 'package:pandora_actions/field/pages/field_calendar_page.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
+import 'package:pandora_actions/field/features/home/home_greeting_header.dart';
 import 'package:pandora_actions/field/pages/field_journal_page.dart';
 import 'package:pandora_actions/field/pages/field_personal_top_tasks_page.dart';
 import 'package:pandora_actions/field/pages/field_profile_page.dart';
@@ -481,6 +482,36 @@ void main() {
   });
 
   group('详情压在外壳之上（根 Navigator）', () {
+
+    testWidgets('首页头像与本人 ID 进入我的栏', (tester) async {
+      await pumpFieldApp(tester);
+      expect(shell(tester).activeBranch, FieldBranch.home);
+
+      final Finder entry = find.byKey(
+        HomeGreetingHeader.profileEntryKey,
+        skipOffstage: false,
+      );
+      expect(entry, findsOneWidget);
+      await tester.tap(entry);
+      await pumpFrames(tester);
+      expect(shell(tester).activeBranch, FieldBranch.profile);
+      expect(
+        tester
+            .widget<NavigationBar>(find.byType(NavigationBar))
+            .destinations,
+        hasLength(5),
+      );
+
+      await tester.tap(find.text('首页').hitTestable().first);
+      await pumpFrames(tester);
+      expect(find.textContaining('张三，'), findsOneWidget);
+      await tester.tap(
+        find.byKey(HomeGreetingHeader.idKey, skipOffstage: false),
+      );
+      await pumpFrames(tester);
+      expect(shell(tester).activeBranch, FieldBranch.profile);
+    });
+
     testWidgets('从「我的」进入分区子页后，「我的」栏仍被选中', (tester) async {
       await pumpFieldApp(tester);
 
