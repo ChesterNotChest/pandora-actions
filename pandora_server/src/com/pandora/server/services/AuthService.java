@@ -29,12 +29,10 @@ import java.time.Clock;
  * <p>先问防护、再比对凭据。反过来的话，持有一个正确口令就能穿过防护继续
  * 试探别的账号。被防护挡下的尝试继续计入失败。
  *
- * <h2>管理端准入不按职位拦截</h2>
+ * <h2>管理端准入</h2>
  *
- * <p>凭据、账号有效性与既有登录限制通过后，任何职位都签发管理端通道会话，
- * 并在登录/当前会话响应中给出 {@code adminAdmission=GRANTED}。管理端通道的
- * 后续请求只校验会话与通道，不按当前职位复核，也不因职位变化撤销会话；
- * 资源操作仍由权限矩阵按当前职位判定。员工端通道不受影响。
+ * <p>仅通过凭据与账号有效性校验的管理员可以建立管理端会话。
+ * 后续管理端请求重新检查当前角色，资源操作继续由权限矩阵判定。
  *
  * <p>本类是公开 Service 门面：保留原入口与事务属性；业务实现位于
  * {@link AuthOperations}（{@code services.UserModule} 包），它直接依赖
@@ -78,7 +76,7 @@ public class AuthService {
     /**
      * 管理端登录：与员工端共用凭据校验，通过后签发管理端通道会话。
      *
-     * <p>不按职位准入：员工凭有效凭据同样取得管理端会话与 GRANTED 结论。
+     * <p>持有效凭据的管理员可取得管理端会话与 GRANTED 结论。
      */
     @Transactional
     public AuthDtos.LoginResult loginAdminConsole(String username, String password, String source) {
@@ -113,7 +111,7 @@ public class AuthService {
      * <p>本方法不刷新、不顺延：访问凭据过期后由员工端用长期刷新凭据换取
      * 新访问凭据；管理端没有刷新能力，过期即失效。
      *
-     * @param adminConsole 是否要求管理端通道（不按职位复核）
+     * @param adminConsole 是否要求管理端通道
      */
     @Transactional(readOnly = true)
     public AuthDtos.SessionInfo currentSession(String authorization, boolean adminConsole) {
@@ -123,7 +121,7 @@ public class AuthService {
     /**
      * 供共享 {@code CurrentActorPort} 使用的当前操作者标识。
      *
-     * <p>管理端会话只校验会话本身，不按当前职位复核；职位变化不会使会话失效。
+     * <p>管理端会话必须符合当前管理员准入要求。
      */
     @Transactional(readOnly = true)
     public long currentActorId(String authorization) {

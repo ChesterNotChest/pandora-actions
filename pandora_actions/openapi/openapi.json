@@ -930,6 +930,20 @@
         },
         "type": "object"
       },
+      "ApiResponseSetupStatus": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SetupStatus"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseTagView": {
         "properties": {
           "data": {
@@ -3263,6 +3277,29 @@
         ],
         "type": "object"
       },
+      "Registration": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "setupCode": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ReportContent": {
         "properties": {
           "careerAdvice": {
@@ -3364,6 +3401,14 @@
           },
           "user": {
             "$ref": "#/components/schemas/AuthUser"
+          }
+        },
+        "type": "object"
+      },
+      "SetupStatus": {
+        "properties": {
+          "pending": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -4175,6 +4220,56 @@
           }
         },
         "summary": "校验当前管理端会话",
+        "tags": [
+          "认证"
+        ]
+      }
+    },
+    "/api/admin/auth/setup": {
+      "get": {
+        "operationId": "adminSetupStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseSetupStatus"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "查询管理端首次设置状态",
+        "tags": [
+          "认证"
+        ]
+      },
+      "post": {
+        "operationId": "registerAdministrator",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Registration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "使用部署设置码注册管理员",
         "tags": [
           "认证"
         ]

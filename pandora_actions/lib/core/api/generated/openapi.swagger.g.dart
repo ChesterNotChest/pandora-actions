@@ -1282,6 +1282,26 @@ Map<String, dynamic> _$ApiResponseSessionInfoToJson(
   'success': instance.success,
 };
 
+ApiResponseSetupStatus _$ApiResponseSetupStatusFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseSetupStatus(
+  data: json['data'] == null
+      ? null
+      : SetupStatus.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseSetupStatusToJson(
+  ApiResponseSetupStatus instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseTagView _$ApiResponseTagViewFromJson(Map<String, dynamic> json) =>
     ApiResponseTagView(
       data: json['data'] == null
@@ -3179,6 +3199,25 @@ Map<String, dynamic> _$PersonalTopTasksRequestToJson(
   'entries': instance.entries.map((e) => e.toJson()).toList(),
 };
 
+Registration _$RegistrationFromJson(Map<String, dynamic> json) => Registration(
+  email: json['email'] as String?,
+  password: json['password'] as String?,
+  phone: json['phone'] as String?,
+  realName: json['realName'] as String?,
+  setupCode: json['setupCode'] as String?,
+  username: json['username'] as String?,
+);
+
+Map<String, dynamic> _$RegistrationToJson(Registration instance) =>
+    <String, dynamic>{
+      'email': instance.email,
+      'password': instance.password,
+      'phone': instance.phone,
+      'realName': instance.realName,
+      'setupCode': instance.setupCode,
+      'username': instance.username,
+    };
+
 ReportContent _$ReportContentFromJson(Map<String, dynamic> json) =>
     ReportContent(
       careerAdvice: json['careerAdvice'] as String?,
@@ -3276,6 +3315,12 @@ Map<String, dynamic> _$SessionInfoToJson(SessionInfo instance) =>
       'expiresAt': instance.expiresAt?.toIso8601String(),
       'user': instance.user?.toJson(),
     };
+
+SetupStatus _$SetupStatusFromJson(Map<String, dynamic> json) =>
+    SetupStatus(pending: json['pending'] as bool?);
+
+Map<String, dynamic> _$SetupStatusToJson(SetupStatus instance) =>
+    <String, dynamic>{'pending': instance.pending};
 
 StreamingResponseBody _$StreamingResponseBodyFromJson(
   Map<String, dynamic> json,

@@ -116,6 +116,61 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///查询管理端首次设置状态
+  Future<chopper.Response<ApiResponseSetupStatus>> apiAdminAuthSetupGet() {
+    generatedMapping.putIfAbsent(
+      ApiResponseSetupStatus,
+      () => ApiResponseSetupStatus.fromJsonFactory,
+    );
+
+    return _apiAdminAuthSetupGet();
+  }
+
+  ///查询管理端首次设置状态
+  @GET(path: '/api/admin/auth/setup')
+  Future<chopper.Response<ApiResponseSetupStatus>> _apiAdminAuthSetupGet({
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '查询管理端首次设置状态',
+      operationId: 'adminSetupStatus',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  });
+
+  ///使用部署设置码注册管理员
+  Future<chopper.Response<ApiResponseVoid>> apiAdminAuthSetupPost({
+    required Registration? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseVoid,
+      () => ApiResponseVoid.fromJsonFactory,
+    );
+
+    return _apiAdminAuthSetupPost(body: body);
+  }
+
+  ///使用部署设置码注册管理员
+  @POST(path: '/api/admin/auth/setup', optionalBody: true)
+  Future<chopper.Response<ApiResponseVoid>> _apiAdminAuthSetupPost({
+    @Body() required Registration? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '使用部署设置码注册管理员',
+      operationId: 'registerAdministrator',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["认证"],
+      deprecated: false,
+    ),
+  });
+
   ///
   ///@param Authorization
   ///@param page
@@ -10242,6 +10297,73 @@ extension $ApiResponseSessionInfoExtension on ApiResponseSessionInfo {
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseSetupStatus {
+  const ApiResponseSetupStatus({this.data, this.error, this.success});
+
+  factory ApiResponseSetupStatus.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseSetupStatusFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseSetupStatusToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseSetupStatusToJson(this);
+
+  @JsonKey(name: 'data')
+  final SetupStatus? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseSetupStatusFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseSetupStatus &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseSetupStatusExtension on ApiResponseSetupStatus {
+  ApiResponseSetupStatus copyWith({
+    SetupStatus? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseSetupStatus(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseSetupStatus copyWithWrapped({
+    Wrapped<SetupStatus?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseSetupStatus(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseTagView {
   const ApiResponseTagView({this.data, this.error, this.success});
 
@@ -18770,6 +18892,119 @@ extension $PersonalTopTasksRequestExtension on PersonalTopTasksRequest {
 }
 
 @JsonSerializable(explicitToJson: true)
+class Registration {
+  const Registration({
+    this.email,
+    this.password,
+    this.phone,
+    this.realName,
+    this.setupCode,
+    this.username,
+  });
+
+  factory Registration.fromJson(Map<String, dynamic> json) =>
+      _$RegistrationFromJson(json);
+
+  static const toJsonFactory = _$RegistrationToJson;
+  Map<String, dynamic> toJson() => _$RegistrationToJson(this);
+
+  @JsonKey(name: 'email')
+  final String? email;
+  @JsonKey(name: 'password')
+  final String? password;
+  @JsonKey(name: 'phone')
+  final String? phone;
+  @JsonKey(name: 'realName')
+  final String? realName;
+  @JsonKey(name: 'setupCode')
+  final String? setupCode;
+  @JsonKey(name: 'username')
+  final String? username;
+  static const fromJsonFactory = _$RegistrationFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is Registration &&
+            (identical(other.email, email) ||
+                const DeepCollectionEquality().equals(other.email, email)) &&
+            (identical(other.password, password) ||
+                const DeepCollectionEquality().equals(
+                  other.password,
+                  password,
+                )) &&
+            (identical(other.phone, phone) ||
+                const DeepCollectionEquality().equals(other.phone, phone)) &&
+            (identical(other.realName, realName) ||
+                const DeepCollectionEquality().equals(
+                  other.realName,
+                  realName,
+                )) &&
+            (identical(other.setupCode, setupCode) ||
+                const DeepCollectionEquality().equals(
+                  other.setupCode,
+                  setupCode,
+                )) &&
+            (identical(other.username, username) ||
+                const DeepCollectionEquality().equals(
+                  other.username,
+                  username,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(email) ^
+      const DeepCollectionEquality().hash(password) ^
+      const DeepCollectionEquality().hash(phone) ^
+      const DeepCollectionEquality().hash(realName) ^
+      const DeepCollectionEquality().hash(setupCode) ^
+      const DeepCollectionEquality().hash(username) ^
+      runtimeType.hashCode;
+}
+
+extension $RegistrationExtension on Registration {
+  Registration copyWith({
+    String? email,
+    String? password,
+    String? phone,
+    String? realName,
+    String? setupCode,
+    String? username,
+  }) {
+    return Registration(
+      email: email ?? this.email,
+      password: password ?? this.password,
+      phone: phone ?? this.phone,
+      realName: realName ?? this.realName,
+      setupCode: setupCode ?? this.setupCode,
+      username: username ?? this.username,
+    );
+  }
+
+  Registration copyWithWrapped({
+    Wrapped<String?>? email,
+    Wrapped<String?>? password,
+    Wrapped<String?>? phone,
+    Wrapped<String?>? realName,
+    Wrapped<String?>? setupCode,
+    Wrapped<String?>? username,
+  }) {
+    return Registration(
+      email: (email != null ? email.value : this.email),
+      password: (password != null ? password.value : this.password),
+      phone: (phone != null ? phone.value : this.phone),
+      realName: (realName != null ? realName.value : this.realName),
+      setupCode: (setupCode != null ? setupCode.value : this.setupCode),
+      username: (username != null ? username.value : this.username),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ReportContent {
   const ReportContent({this.careerAdvice, this.portrait, this.recentAdvice});
 
@@ -19221,6 +19456,48 @@ extension $SessionInfoExtension on SessionInfo {
           : this.adminAdmission),
       expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
       user: (user != null ? user.value : this.user),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class SetupStatus {
+  const SetupStatus({this.pending});
+
+  factory SetupStatus.fromJson(Map<String, dynamic> json) =>
+      _$SetupStatusFromJson(json);
+
+  static const toJsonFactory = _$SetupStatusToJson;
+  Map<String, dynamic> toJson() => _$SetupStatusToJson(this);
+
+  @JsonKey(name: 'pending')
+  final bool? pending;
+  static const fromJsonFactory = _$SetupStatusFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is SetupStatus &&
+            (identical(other.pending, pending) ||
+                const DeepCollectionEquality().equals(other.pending, pending)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(pending) ^ runtimeType.hashCode;
+}
+
+extension $SetupStatusExtension on SetupStatus {
+  SetupStatus copyWith({bool? pending}) {
+    return SetupStatus(pending: pending ?? this.pending);
+  }
+
+  SetupStatus copyWithWrapped({Wrapped<bool?>? pending}) {
+    return SetupStatus(
+      pending: (pending != null ? pending.value : this.pending),
     );
   }
 }

@@ -8,6 +8,7 @@ import '../core/auth/auth.dart';
 import '../core/runtime/runtime_scope.dart';
 import '../core/theme/app_theme.dart';
 import 'loading/admin_font_manifest_bootstrap.dart';
+import 'shell/admin_setup_gate.dart';
 import 'loading/admin_preparation_environment.dart';
 import 'loading/admin_web_font_registry.dart';
 import 'loading/admin_workspace_preparation_controller.dart';
@@ -306,11 +307,17 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
       ),
       darkTheme: AppTheme.dark(fontFamilyFallback: manifest.fallbackFamilies),
       routerConfig: router,
-      builder: (context, child) => AdminSessionScope(
-        session: _session,
-        guard: _guard,
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        final routed = AdminSessionScope(
+          session: _session,
+          guard: _guard,
+          child: child ?? const SizedBox.shrink(),
+        );
+        final setup = widget.dependencies?.setup;
+        return setup == null
+            ? routed
+            : AdminSetupGate(port: setup, child: routed);
+      },
     );
     final dependencies = widget.dependencies;
     if (dependencies == null) return app;
