@@ -20,7 +20,12 @@ void _waveEdge(Path path, Offset from, Offset to, Offset inward, double depth) {
   }
 }
 
-Path _framePath(Rect r, CheerfulFrameStyle style, {double cornerSpace = 18}) {
+Path _framePath(
+  Rect r,
+  CheerfulFrameStyle style, {
+  double cornerSpace = 18,
+  double? ticketGapCenterY,
+}) {
   final l = r.left, t = r.top, rr = r.right, b = r.bottom;
   final c = math.min(
     style == CheerfulFrameStyle.safe ? 2.0 : 6.0,
@@ -42,7 +47,9 @@ Path _framePath(Rect r, CheerfulFrameStyle style, {double cornerSpace = 18}) {
     p.lineTo(l, b - c);
     _waveEdge(p, Offset(l, b - c), Offset(l, t + c), const Offset(1, 0), 2.8);
   } else if (style == CheerfulFrameStyle.ticket) {
-    final y = r.center.dy;
+    final y = (ticketGapCenterY ?? r.center.dy)
+        .clamp(r.top + 4, r.bottom - 4)
+        .toDouble();
     p
       ..lineTo(rr - c, t)
       ..lineTo(rr, t + c)
@@ -84,6 +91,15 @@ Path _framePath(Rect r, CheerfulFrameStyle style, {double cornerSpace = 18}) {
   return p..close();
 }
 
+/// Resolves the ticket notch center from the card bounds, not the inset paint rect.
+double _ticketGapY(Rect bounds, Rect painted, double? gapOffset) {
+  if (gapOffset == null) return painted.center.dy;
+  final minY = painted.top + 4;
+  final maxY = painted.bottom - 4;
+  if (maxY <= minY) return painted.center.dy;
+  return (bounds.top + gapOffset).clamp(minY, maxY).toDouble();
+}
+
 /// Shape is drawn only: the old layout, padding, clip and hit regions are untouched.
 void paintCheerfulSketch(
   Canvas canvas,
@@ -94,11 +110,17 @@ void paintCheerfulSketch(
   Color? fillColor,
   Color? accent,
   double cornerSpace = 18,
+  double? gapOffset,
 }) {
   if (bounds.width < 8 || bounds.height < 8) return;
   if (bounds.width < 96 || bounds.height < 56) style = CheerfulFrameStyle.safe;
   final rect = bounds.deflate(.7);
-  final path = _framePath(rect, style, cornerSpace: cornerSpace);
+  final path = _framePath(
+    rect,
+    style,
+    cornerSpace: cornerSpace,
+    ticketGapCenterY: _ticketGapY(bounds, rect, gapOffset),
+  );
   if (fillColor != null) canvas.drawPath(path, Paint()..color = fillColor);
   final line = Paint()
     ..style = PaintingStyle.stroke
@@ -365,9 +387,14 @@ class CheerfulCardShape extends RoundedRectangleBorder {
     this.style = CheerfulFrameStyle.ticket,
     this.fillColor,
     this.accent,
+    this.gapOffset,
   });
   final CheerfulFrameStyle style;
   final Color? fillColor, accent;
+
+  /// Distance from the card top to the ticket notch center; null keeps it centered.
+  final double? gapOffset;
+
   @override
   CheerfulCardShape copyWith({
     BorderSide? side,
@@ -375,12 +402,14 @@ class CheerfulCardShape extends RoundedRectangleBorder {
     CheerfulFrameStyle? style,
     Color? fillColor,
     Color? accent,
+    double? gapOffset,
   }) => CheerfulCardShape(
     side: side ?? this.side,
     borderRadius: borderRadius ?? this.borderRadius,
     style: style ?? this.style,
     fillColor: fillColor ?? this.fillColor,
     accent: accent ?? this.accent,
+    gapOffset: gapOffset ?? this.gapOffset,
   );
   @override
   CheerfulCardShape scale(double t) => CheerfulCardShape(
@@ -389,7 +418,15 @@ class CheerfulCardShape extends RoundedRectangleBorder {
     style: style,
     fillColor: fillColor,
     accent: accent,
+    gapOffset: gapOffset == null ? null : gapOffset! * t,
   );
+
+  static double? _lerpGapOffset(double? a, double? b, double t) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return a + (b - a) * t;
+  }
+
   @override
   ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is RoundedRectangleBorder
       ? CheerfulCardShape(
@@ -402,6 +439,9 @@ class CheerfulCardShape extends RoundedRectangleBorder {
           style: style,
           fillColor: fillColor,
           accent: accent,
+          gapOffset: a is CheerfulCardShape
+              ? _lerpGapOffset(a.gapOffset, gapOffset, t)
+              : gapOffset,
         )
       : super.lerpFrom(a, t);
   @override
@@ -420,6 +460,9 @@ class CheerfulCardShape extends RoundedRectangleBorder {
           accent: b is CheerfulCardShape
               ? Color.lerp(accent, b.accent, t)
               : accent,
+          gapOffset: b is CheerfulCardShape
+              ? _lerpGapOffset(gapOffset, b.gapOffset, t)
+              : gapOffset,
         )
       : super.lerpTo(b, t);
   @override
@@ -433,6 +476,7 @@ class CheerfulCardShape extends RoundedRectangleBorder {
       style: style,
       fillColor: fillColor,
       accent: accent,
+      gapOffset: gapOffset,
     );
   }
 
@@ -443,7 +487,9 @@ class CheerfulCardShape extends RoundedRectangleBorder {
       other.borderRadius == borderRadius &&
       other.style == style &&
       other.fillColor == fillColor &&
-      other.accent == accent;
+      other.accent == accent &&
+      other.gapOffset == gapOffset;
   @override
-  int get hashCode => Object.hash(side, borderRadius, style, fillColor, accent);
+  int get hashCode =>
+      Object.hash(side, borderRadius, style, fillColor, accent, gapOffset);
 }

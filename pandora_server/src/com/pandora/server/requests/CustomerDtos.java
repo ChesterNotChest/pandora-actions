@@ -212,6 +212,27 @@ public final class CustomerDtos {
                                String benefitsContent, Instant updatedAt) {
     }
 
+    /** 对接记录响应六字段；authorName 是读取时投影，不是持久化快照。 */
+    @Schema(name = "CustomerLiaison")
+    public record LiaisonItem(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "记录所属客户")
+            long customerId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "书写人用户标识")
+            long authorUserId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 64,
+                    description = "当前书写人姓名；未设置或空白时回退为用户ID")
+            String authorName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "UTC 毫秒，响应固定带 Z 和 3 位小数")
+            Instant liaisonAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 4000,
+                    description = "完整正文；不截断、不按 HTML 渲染")
+            String content) {
+    }
+
     @Schema(name = "CustomerUserWriteRequest")
     public record CustomerUserWrite(
             @Schema(defaultValue = "false") Boolean canViewContact,

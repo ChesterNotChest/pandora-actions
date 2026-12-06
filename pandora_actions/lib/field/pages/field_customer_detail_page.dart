@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/cheerful_art.dart';
+import '../../core/ui/cheerful_sketch_border.dart';
 import '../../core/ui/field_page_frame.dart';
 import '../../core/ui/page_header.dart';
 import '../../core/ui/paper_button.dart';
@@ -134,6 +137,11 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                               '更新 ${_time(item.updatedAt)}',
                         ),
                     ],
+                    if (!editing)
+                      _LiaisonSection(
+                        key: ObjectKey(view),
+                        customer: controller,
+                      ),
                   ],
                 ),
         );
@@ -143,6 +151,19 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
 }
 
 String _time(DateTime instant) => instant.toIso8601String().split('.').first;
+
+String _liaisonDateText(DateTime instant) {
+  final local = instant.toLocal();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)}';
+}
+
+String _liaisonTime(DateTime instant) {
+  final local = instant.toLocal();
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${_liaisonDateText(local)} '
+      '${two(local.hour)}:${two(local.minute)}';
+}
 
 class _CustomerFacts extends StatelessWidget {
   const _CustomerFacts(this.view);
@@ -186,6 +207,273 @@ class _CustomerFacts extends StatelessWidget {
           fields[index],
         ],
       ],
+    );
+  }
+}
+
+class _LiaisonSection extends StatefulWidget {
+  const _LiaisonSection({super.key, required this.customer});
+
+  final CustomerDetailController customer;
+
+  @override
+  State<_LiaisonSection> createState() => _LiaisonSectionState();
+}
+
+class _LiaisonSectionState extends State<_LiaisonSection> {
+  late final CustomerPagedController<CustomerLiaison> _page = widget.customer
+      .collection(
+        (id, page, size) => widget.customer.repository.listCustomerLiaisons(
+          id,
+          page: page,
+          size: size,
+        ),
+      );
+  final Set<int> _expanded = <int>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_page.loadNext());
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _page,
+    builder: (context, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text('对接记录', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        for (var index = 0; index < _page.items.length; index++)
+          _timelineRow(index),
+        if (_page.items.isEmpty &&
+            _page.error == null &&
+            !_page.busy &&
+            _page.hasLoadedPage)
+          const Text('暂无对接记录'),
+        if (_page.busy)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
+        if (_page.error != null) ...[
+          const Text('对接记录加载失败'),
+          TextButton(
+            onPressed: _page.busy ? null : _page.loadNext,
+            child: const Text('重试'),
+          ),
+        ],
+        if (_page.error == null && !_page.busy && _page.hasMore)
+          TextButton(
+            onPressed: _page.loadNext,
+            child: Text('加载更多（共 ${_page.total} 条）'),
+          ),
+      ],
+    ),
+  );
+
+  Widget _timelineRow(int index) {
+    final items = _page.items;
+    final item = items[index];
+    final date = _liaisonDateText(item.liaisonAt);
+    final isLastOfLocalDay =
+        index == items.length - 1 ||
+        date != _liaisonDateText(items[index + 1].liaisonAt);
+    return _LiaisonTimelineRow(
+      key: ValueKey('liaison-timeline-${item.id}'),
+      item: item,
+      dateLabel: isLastOfLocalDay ? date : null,
+      expanded: _expanded.contains(item.id),
+      onTap: () => setState(() {
+        if (!_expanded.remove(item.id)) _expanded.add(item.id);
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+}
+
+class _LiaisonTimelineRow extends StatelessWidget {
+  const _LiaisonTimelineRow({
+    super.key,
+    required this.item,
+    required this.dateLabel,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final CustomerLiaison item;
+
+  /// 只有设备本地日期组的最下方一条记录才把日期文字作为节点。
+  final String? dateLabel;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  static const double _railWidth = 64;
+  static const double _railGap = 4;
+  static const double _axisX = 32;
+  static const double _axisWidth = 1;
+  static const double _dateTop = 12;
+  static const double _dateBandHeight = 18;
+  static const double _gapTop = 10;
+  static const double _gapBottom = 32;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.outlineVariant;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: _railWidth,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (dateLabel == null)
+                  Positioned(
+                    left: _axisX - _axisWidth / 2,
+                    top: 0,
+                    bottom: 0,
+                    width: _axisWidth,
+                    child: ColoredBox(
+                      key: ValueKey('liaison-axis-full-${item.id}'),
+                      color: color,
+                    ),
+                  )
+                else ...[
+                  Positioned(
+                    left: _axisX - _axisWidth / 2,
+                    top: 0,
+                    width: _axisWidth,
+                    height: _gapTop,
+                    child: ColoredBox(
+                      key: ValueKey('liaison-axis-above-${item.id}'),
+                      color: color,
+                    ),
+                  ),
+                  Positioned(
+                    left: _axisX - _axisWidth / 2,
+                    top: _gapBottom,
+                    bottom: 0,
+                    width: _axisWidth,
+                    child: ColoredBox(
+                      key: ValueKey('liaison-axis-below-${item.id}'),
+                      color: color,
+                    ),
+                  ),
+                ],
+                if (dateLabel case final date?)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: _dateTop,
+                    child: SizedBox(
+                      key: ValueKey('liaison-date-node-$date'),
+                      height: _dateBandHeight,
+                      child: Center(
+                        child: Text(
+                          date,
+                          key: ValueKey('liaison-date-label-$date'),
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: color,
+                            fontSize: 9.5,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: _railGap),
+          Expanded(
+            child: _LiaisonRow(item: item, expanded: expanded, onTap: onTap),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiaisonRow extends StatelessWidget {
+  const _LiaisonRow({
+    required this.item,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final CustomerLiaison item;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  static const double _gapOffset = 21;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final themeShape = theme.cardTheme.shape;
+    final liaisonShape = themeShape is CheerfulCardShape
+        ? themeShape.copyWith(gapOffset: _gapOffset)
+        : null;
+    return Card(
+      key: ValueKey('liaison-card-${item.id}'),
+      shape: liaisonShape,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        key: ValueKey('liaison-row-${item.id}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.start,
+                children: [
+                  Text(
+                    _liaisonTime(item.liaisonAt),
+                    key: ValueKey('liaison-time-${item.id}'),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    item.authorName,
+                    key: ValueKey('liaison-author-${item.id}'),
+                    softWrap: true,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                item.content,
+                key: ValueKey('liaison-content-${item.id}'),
+                maxLines: expanded ? null : 2,
+                overflow: expanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
