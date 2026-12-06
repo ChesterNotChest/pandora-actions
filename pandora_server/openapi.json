@@ -1712,9 +1712,6 @@
       },
       "CustomerUserGrantView": {
         "properties": {
-          "active": {
-            "type": "boolean"
-          },
           "canViewAddress": {
             "type": "boolean"
           },
@@ -1728,10 +1725,6 @@
             "type": "boolean"
           },
           "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "disabledAt": {
             "format": "date-time",
             "type": "string"
           },
@@ -5914,15 +5907,6 @@
               "format": "int32",
               "type": "integer"
             }
-          },
-          {
-            "in": "query",
-            "name": "includeInactive",
-            "required": false,
-            "schema": {
-              "default": false,
-              "type": "boolean"
-            }
           }
         ],
         "responses": {
@@ -6038,64 +6022,6 @@
       },
       "put": {
         "operationId": "updateUser",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "userId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CustomerUserWriteRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCustomerUserGrantView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "customer-controller"
-        ]
-      }
-    },
-    "/api/customers/{id}/users/{userId}/regrant": {
-      "post": {
-        "operationId": "regrantUser",
         "parameters": [
           {
             "in": "header",

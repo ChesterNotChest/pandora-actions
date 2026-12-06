@@ -1563,14 +1563,12 @@ abstract class Openapi extends ChopperService {
   ///@param id
   ///@param page
   ///@param size
-  ///@param includeInactive
   Future<chopper.Response<ApiResponsePageResultCustomerUserGrantView>>
   apiCustomersIdUsersGet({
     String? authorization,
     required int? id,
     int? page,
     int? size,
-    bool? includeInactive,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponsePageResultCustomerUserGrantView,
@@ -1582,7 +1580,6 @@ abstract class Openapi extends ChopperService {
       id: id,
       page: page,
       size: size,
-      includeInactive: includeInactive,
     );
   }
 
@@ -1591,7 +1588,6 @@ abstract class Openapi extends ChopperService {
   ///@param id
   ///@param page
   ///@param size
-  ///@param includeInactive
   @GET(path: '/api/customers/{id}/users')
   Future<chopper.Response<ApiResponsePageResultCustomerUserGrantView>>
   _apiCustomersIdUsersGet({
@@ -1599,7 +1595,6 @@ abstract class Openapi extends ChopperService {
     @Path('id') required int? id,
     @Query('page') int? page,
     @Query('size') int? size,
-    @Query('includeInactive') bool? includeInactive,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -1739,54 +1734,6 @@ abstract class Openapi extends ChopperService {
       description: '',
       summary: '',
       operationId: 'updateUser',
-      consumes: [],
-      produces: [],
-      security: [],
-      tags: ["customer-controller"],
-      deprecated: false,
-    ),
-  });
-
-  ///
-  ///@param Authorization
-  ///@param id
-  ///@param userId
-  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
-  apiCustomersIdUsersUserIdRegrantPost({
-    String? authorization,
-    required int? id,
-    required int? userId,
-    required CustomerUserWriteRequest? body,
-  }) {
-    generatedMapping.putIfAbsent(
-      ApiResponseCustomerUserGrantView,
-      () => ApiResponseCustomerUserGrantView.fromJsonFactory,
-    );
-
-    return _apiCustomersIdUsersUserIdRegrantPost(
-      authorization: authorization?.toString(),
-      id: id,
-      userId: userId,
-      body: body,
-    );
-  }
-
-  ///
-  ///@param Authorization
-  ///@param id
-  ///@param userId
-  @POST(path: '/api/customers/{id}/users/{userId}/regrant', optionalBody: true)
-  Future<chopper.Response<ApiResponseCustomerUserGrantView>>
-  _apiCustomersIdUsersUserIdRegrantPost({
-    @Header('Authorization') String? authorization,
-    @Path('id') required int? id,
-    @Path('userId') required int? userId,
-    @Body() required CustomerUserWriteRequest? body,
-    @chopper.Tag()
-    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
-      description: '',
-      summary: '',
-      operationId: 'regrantUser',
       consumes: [],
       produces: [],
       security: [],
@@ -13113,13 +13060,11 @@ extension $CustomerUserCreateRequestExtension on CustomerUserCreateRequest {
 @JsonSerializable(explicitToJson: true)
 class CustomerUserGrantView {
   const CustomerUserGrantView({
-    this.active,
     this.canViewAddress,
     this.canViewContact,
     this.canViewMembership,
     this.canViewNotes,
     this.createdAt,
-    this.disabledAt,
     this.grantedBy,
     this.id,
     this.name,
@@ -13134,8 +13079,6 @@ class CustomerUserGrantView {
   static const toJsonFactory = _$CustomerUserGrantViewToJson;
   Map<String, dynamic> toJson() => _$CustomerUserGrantViewToJson(this);
 
-  @JsonKey(name: 'active')
-  final bool? active;
   @JsonKey(name: 'canViewAddress')
   final bool? canViewAddress;
   @JsonKey(name: 'canViewContact')
@@ -13146,8 +13089,6 @@ class CustomerUserGrantView {
   final bool? canViewNotes;
   @JsonKey(name: 'createdAt')
   final DateTime? createdAt;
-  @JsonKey(name: 'disabledAt')
-  final DateTime? disabledAt;
   @JsonKey(name: 'grantedBy')
   final int? grantedBy;
   @JsonKey(name: 'id')
@@ -13166,8 +13107,6 @@ class CustomerUserGrantView {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is CustomerUserGrantView &&
-            (identical(other.active, active) ||
-                const DeepCollectionEquality().equals(other.active, active)) &&
             (identical(other.canViewAddress, canViewAddress) ||
                 const DeepCollectionEquality().equals(
                   other.canViewAddress,
@@ -13192,11 +13131,6 @@ class CustomerUserGrantView {
                 const DeepCollectionEquality().equals(
                   other.createdAt,
                   createdAt,
-                )) &&
-            (identical(other.disabledAt, disabledAt) ||
-                const DeepCollectionEquality().equals(
-                  other.disabledAt,
-                  disabledAt,
                 )) &&
             (identical(other.grantedBy, grantedBy) ||
                 const DeepCollectionEquality().equals(
@@ -13226,13 +13160,11 @@ class CustomerUserGrantView {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(active) ^
       const DeepCollectionEquality().hash(canViewAddress) ^
       const DeepCollectionEquality().hash(canViewContact) ^
       const DeepCollectionEquality().hash(canViewMembership) ^
       const DeepCollectionEquality().hash(canViewNotes) ^
       const DeepCollectionEquality().hash(createdAt) ^
-      const DeepCollectionEquality().hash(disabledAt) ^
       const DeepCollectionEquality().hash(grantedBy) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
@@ -13244,13 +13176,11 @@ class CustomerUserGrantView {
 
 extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
   CustomerUserGrantView copyWith({
-    bool? active,
     bool? canViewAddress,
     bool? canViewContact,
     bool? canViewMembership,
     bool? canViewNotes,
     DateTime? createdAt,
-    DateTime? disabledAt,
     int? grantedBy,
     int? id,
     String? name,
@@ -13259,13 +13189,11 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
     int? userId,
   }) {
     return CustomerUserGrantView(
-      active: active ?? this.active,
       canViewAddress: canViewAddress ?? this.canViewAddress,
       canViewContact: canViewContact ?? this.canViewContact,
       canViewMembership: canViewMembership ?? this.canViewMembership,
       canViewNotes: canViewNotes ?? this.canViewNotes,
       createdAt: createdAt ?? this.createdAt,
-      disabledAt: disabledAt ?? this.disabledAt,
       grantedBy: grantedBy ?? this.grantedBy,
       id: id ?? this.id,
       name: name ?? this.name,
@@ -13276,13 +13204,11 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
   }
 
   CustomerUserGrantView copyWithWrapped({
-    Wrapped<bool?>? active,
     Wrapped<bool?>? canViewAddress,
     Wrapped<bool?>? canViewContact,
     Wrapped<bool?>? canViewMembership,
     Wrapped<bool?>? canViewNotes,
     Wrapped<DateTime?>? createdAt,
-    Wrapped<DateTime?>? disabledAt,
     Wrapped<int?>? grantedBy,
     Wrapped<int?>? id,
     Wrapped<String?>? name,
@@ -13291,7 +13217,6 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
     Wrapped<int?>? userId,
   }) {
     return CustomerUserGrantView(
-      active: (active != null ? active.value : this.active),
       canViewAddress: (canViewAddress != null
           ? canViewAddress.value
           : this.canViewAddress),
@@ -13305,7 +13230,6 @@ extension $CustomerUserGrantViewExtension on CustomerUserGrantView {
           ? canViewNotes.value
           : this.canViewNotes),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
-      disabledAt: (disabledAt != null ? disabledAt.value : this.disabledAt),
       grantedBy: (grantedBy != null ? grantedBy.value : this.grantedBy),
       id: (id != null ? id.value : this.id),
       name: (name != null ? name.value : this.name),
