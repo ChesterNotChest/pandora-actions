@@ -85,13 +85,20 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/notifications/background/background_notification_polling_test.dart::304不重复提醒
   - [X] pandora_actions/test/field/notifications/background/background_notification_polling_test.dart::读态变化不当作新通知
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::sameRepresentationReturns304WithoutBodyAndRevalidates
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::readStateChangeReturns200WithUpdatedRepresentation
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::processedStateChangeReturns200WithUpdatedRepresentation
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationOpenApiContractTest.java::notificationPageDeclaresConditionalRead
 - Assertion scope: 304 或已见 ID 集合未变时不发布系统通知，不改写已见集合或应用内读态；仅 `readAt` 变化但通知集合未变时不产生新系统通知。
+- Coverage note: 后端定位覆盖实际通知分页的 ETag、无正文 304、状态变化后的新表示及 OpenAPI 声明；系统提醒去重由本场景的 Dart 定位覆盖。
 
 #### Scenario: 删除或失权收束
 
 - Test/check:
   - [X] pandora_actions/test/field/notifications/background/background_notification_polling_test.dart::完整核对确认删除失权才取消
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::visibilityChangeReturns200WithNewRepresentation
 - Assertion scope: 只有一次完整分页核对确认已提醒通知被本人删除、目标失权或退出当前有效集合时，才取消对应系统通知；不保留可点击旧入口，不重新发布，不影响其他收件人。
+- Coverage note: 后端定位覆盖失权后条件读取返回新的可见集合；对应系统通知的取消由 Dart 定位覆盖。
 
 #### Scenario: 不读取详情、不补历史
 
@@ -236,5 +243,6 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/background/background_notification_account_test.dart::网络失败结束本轮不忙等待
   - [X] pandora_actions/test/field/notifications/background/background_notification_account_test.dart::网络失败下次resume重试
   - [X] pandora_actions/test/api_field/backend_api_field_api_test.dart::forBackground复用同一BackendApi适配器
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::accountIsolationAndAuthorizationPrecedeConditionalMatch
 - Assertion scope: refresh 明确 401 和业务 403 均取消唯一周期任务与本能力本地通知、清空账号通知状态及缓存；前台会话仍保留，403 不登出。
 - Assertion scope: 后台由显式 `apiBaseUrl` 创建，不依赖 RuntimeHandle 或新配置；只读 `SecureSessionStore.field`、不写/清；使用真实 `BackendApi`/`BackendApiFieldApi`/`BackendAuthRepository`，业务 401 → refresh 成功后用同一 BackendApi/FieldApi **新建** `NotificationApiRepository` 重试成功，不复用旧仓储 `_authorization` 快照；刷新本身 401 才停止；TLS/网络失败不登出、不忙等待或立即循环重试，结束本轮并在下一次前台 resume 重试一次或由标准调度重试；发布前 owner/generation 不匹配则停止且不发布；`forBackground` 复用同一 BackendApi，无第二 HTTP/仓储。

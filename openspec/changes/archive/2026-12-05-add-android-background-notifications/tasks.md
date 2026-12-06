@@ -22,9 +22,26 @@
 
 ## 5. 本地通知与冷热启动
 
-- [X] 5.1 初始化 `flutter_local_notifications`、渠道 `work_updates`、小图标；登录后仅在尚未请求过时请求标准 `POST_NOTIFICATIONS` 权限，拒绝不重复请求；前台 resume 检查权限，恢复授权自动启用、撤销清理。实现发布/取消、稳定通知 ID 与本地通知清理。验证（执行后）：`background_notification_settings_test.dart::通知渠道work_updates小图标初始化`、`...::权限拒绝不阻塞业务且不重复请求`、`...::前台resume检查权限并自动启用`、`...::权限撤销后停止并清理` 及 test-plan `通知权限被拒绝` 的 adb 检查通过；对应 `... / 通知权限被拒绝`、`... / 前台恢复检查权限`、`... / 权限撤销与恢复`。
+- [ ] 5.1 初始化 `flutter_local_notifications`、渠道 `work_updates`、小图标；登录后仅在尚未请求过时请求标准 `POST_NOTIFICATIONS` 权限，拒绝不重复请求；前台 resume 检查权限，恢复授权自动启用、撤销清理。实现发布/取消、稳定通知 ID 与本地通知清理。验证（执行后）：`background_notification_settings_test.dart::通知渠道work_updates小图标初始化`、`...::权限拒绝不阻塞业务且不重复请求`、`...::前台resume检查权限并自动启用`、`...::权限撤销后停止并清理` 及 test-plan `通知权限被拒绝` 的 adb 检查通过；对应 `... / 通知权限被拒绝`、`... / 前台恢复检查权限`、`... / 权限撤销与恢复`。
 - [X] 5.2 实现冷启动 launch payload 保留、等 session 恢复/router ready 后 owner 校验消费一次，热启动共用 pending 链并进入既有 `/notifications/:id`；账号不符丢弃。验证：`background_notification_account_test.dart::冷启动保留payload等待session恢复和router ready后消费`、`...::冷启动session恢复前不丢弃launch payload`、`...::热启动onDidReceiveNotificationResponse进入既有路由` 与现有 `notification_deep_link_test.dart` 通过；对应 `... / 账号不一致丢弃跳转`。
 
 ## 6. 回归验证
 
-- [X] 6.1 运行上述 Dart 测试、Workspace `flutter analyze` 与 Android 可进程内 instrumentation；按 test-plan 用 adb 核对权限拒绝/撤销恢复、Doze、Force-stop、冷热点击；检查 Manifest/插件配置无 FGS、常驻通知、精确闹钟、battery exemption、FCM；确认退出/切号无残留任务和通知。验证（执行后）：`openspec validate add-android-background-notifications --strict` 通过，所选测试与 adb 检查实际通过后才勾选；不把 Kotlin `Assume` 占位或未执行设备检查写成通过。
+- [ ] 6.1 运行上述 Dart 测试、Workspace `flutter analyze` 与 Android 可进程内 instrumentation；按 test-plan 用 adb 核对权限拒绝/撤销恢复、Doze、Force-stop、冷热点击；检查 Manifest/插件配置无 FGS、常驻通知、精确闹钟、battery exemption、FCM；确认退出/切号无残留任务和通知。验证（执行后）：`openspec validate add-android-background-notifications --strict` 通过，所选测试与 adb 检查实际通过后才勾选；不把 Kotlin `Assume` 占位或未执行设备检查写成通过。
+
+## 证据复核（PR126，2026-12-06）
+
+- 旧记录 `.cache/android-background-native-final7.log` 显示 `Pandora_API_36(AVD) - 16`（Android 16 / API 36），`Starting 7 tests`，其中 Doze、`POST_NOTIFICATIONS` 拒绝、force-stop 三项为 `SKIPPED`，`BUILD SUCCESSFUL`。该日志没有源码 commit 标识，也没有 adb 场景执行输出，不能作为 3.2/5.1/6.1 的设备验收证据；旧 fixture/APK 构建日志也只能证明可构建。
+- 本次同步基线为 `726e12f8`（已合并 dev `e4a21c5f`）。工作区其后 `d53c2d00` 是已提交的 P1 服务端/OpenAPI 代码，不进入本次 Android APK。
+- 构建源：`.cache/pr126-android-source/pandora_actions`（tracked `726e12f8`），Flutter 3.47.5 / Dart 3.13.4 / Gradle 9.3.1 / AGP 9.1.0，`dart pub get --offline --enforce-lockfile` 保持锁文件版本与 hash；真实 dev defines（API `https://8.153.105.132:8081`、TLS pin、`+08:00`）。
+- 生产入口 APK：`.cache/pr126-main-field-debug.apk`，target `lib/main_field.dart`，SHA256 `F937BFD4989BA7A7BDB5B471C3B898FCC9683B333BE546AD05C979B882DE464E`。未登录启动停在登录页，`dumpsys jobscheduler` 无 `pandora.notifications.periodic` 活动任务，`dumpsys notification` 无本应用通知。
+- 设备：AVD `Pandora_API_36`，`emulator-5554`，Android 16 / API 36，fingerprint `Android/sdk_phone64_x86_64/emu64x:16/BE2A.250530.026.D1/13818094:userdebug/test-keys`。
+- Dart：后台三组、API 两组、首页/壳三组共 **131 tests passed**，日志 `.cache/pr126-android-targeted-tests.log`。
+- Instrumentation：`WorkManagerNotificationPathTest` **4/4 OK**（`registerPeriodicTask15分钟CONNECTED唯一名`、`inputData包含apiBaseUrl且不依赖RuntimeHandle`、`未启用不注册WorkManager任务`、`Manifest与配置无FGS常驻精确闹钟batteryFCM`），日志 `.cache/pr126-instrumentation.log`。测试 APK SHA256 `2C9A34210AEF4E5B83C28554F99978CD14B01BCC74100AB74F3D0DBEB352C814`，其测试源码在 `4f163915..HEAD` 无差异；新 test APK 构建被 Gradle 配置缓存阻塞，未伪称由本次新构建。
+- 设备夹具：`.cache/pr126-device-fixture-debug.apk`，SHA256 `45FBFF85E3DA8F7BABF9B5ACE9F89C2D827D979AB6A944B6E56CC533193DC31A`。入口使用 fake 会话/通知列表，但 `FieldApp`、后台协调、WorkManager、本地通知与路由均走生产实现；不是真实后端登录替代。
+- 后台注册：夹具登录后 WorkManager 注册 `androidx.work.systemjobscheduler:u0a150`，约束含 `CONNECTED`；force-stop 后该活动 JOB 消失，重新打开后以新 JOB id 恢复注册且未出现重复活动任务。
+- 本地通知：渠道 `work_updates`、通知 id 501、小图标资源；通知标题/正文正确；热启动点击进入既有通知详情；通知存在时 `am kill` 进程后点击，冷启动仍进入既有 `/notifications/:id` 详情。
+- 权限：`pm revoke POST_NOTIFICATIONS` 后 `granted=false`，回前台后任务与通知被清理；`pm grant` 后回前台重新注册任务。
+- 5.1 保持未勾选：上述仅验证撤销/恢复；未实测“从未请求过时首次系统弹框拒绝且业务不阻塞”的 adb 验收点，按 review 缺证据保持待验证。
+- 退出：夹具退出登录后无活动后台任务、无本应用通知。
+- 未验证：`dumpsys deviceidle force-idle` 返回 `Unable to go deep idle; not enabled`，Doze 场景无法在本 AVD 验证；账号切换仅由 Dart 测试覆盖，未做设备级切号。因此 6.1 保持未勾选。
