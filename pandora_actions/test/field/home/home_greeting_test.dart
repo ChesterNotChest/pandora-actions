@@ -9,6 +9,7 @@ import 'package:pandora_actions/core/ui/page_header.dart';
 import 'package:pandora_actions/field/features/home/home_greeting_header.dart';
 import 'package:pandora_actions/field/features/home/home_grid.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
+import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 import 'package:pandora_actions/field/features/notifications/notification_bell.dart';
@@ -132,6 +133,9 @@ void main() {
     expect(find.text('顾言，早上好'), findsOneWidget);
     expect(find.text('顾'), findsOneWidget);
     expect(find.text('ID user-a'), findsOneWidget);
+    final Rect id = tester.getRect(find.byKey(HomeGreetingHeader.idKey));
+    expect(id.left, closeTo(16, .5));
+    expect(id.top, closeTo(64, .5));
     final Rect avatar = tester.getRect(find.byType(UserAvatar));
     expect(avatar.center, const Offset(39, 39));
     expect(avatar.size, const Size(46, 46));
@@ -245,6 +249,10 @@ void main() {
     expect(greeting.top, closeTo(24, .5));
     expect(greeting.height, closeTo(84, .5));
     expect(tester.getRect(find.byType(HomeSummaryStrip)).top, closeTo(108, .5));
+    final Rect entry = tester.getRect(
+      find.byKey(HomeGreetingHeader.profileEntryKey),
+    );
+    expect(entry.bottom, lessThanOrEqualTo(108));
     final int goalsBefore = repository.goalsCalls;
     await tester.dragFrom(const Offset(200, 30), const Offset(0, 180));
     await tester.pumpAndSettle();
@@ -256,20 +264,40 @@ void main() {
 
   testWidgets('点击头像或本人 ID 进入我的，铃铛不触发', (WidgetTester tester) async {
     int opened = 0;
+    int notifications = 0;
+    int taskCreates = 0;
+    final FieldPageActions actions = FieldPageActions(
+      openTaskDetail: (_) {},
+      openJournalDetail: (_) {},
+      setJournalFace: (_) {},
+      goToBranch: (_) {},
+      openTaskCreate: () => taskCreates++,
+      openNotifications: () async {
+        notifications++;
+      },
+    );
     await pumpHome(
       tester,
       user: testUser(name: '顾言'),
       withDownloads: true,
       onOpenProfile: () => opened++,
+      actions: actions,
     );
 
     final Finder entry = find.byKey(HomeGreetingHeader.profileEntryKey);
     expect(entry, findsOneWidget);
-    await tester.tap(entry);
+    final Finder avatar = find.byKey(
+      const ValueKey<String>('home-greeting-avatar-user-a'),
+    );
+    await tester.tap(avatar);
     expect(opened, 1);
+    expect(notifications, 0);
+    expect(taskCreates, 0);
 
     await tester.tap(find.byKey(HomeGreetingHeader.idKey));
     expect(opened, 2);
+    expect(notifications, 0);
+    expect(taskCreates, 0);
 
     // 铃铛是独立的 48×48 trailing，不属于身份命中区。
     expect(tester.getRect(entry).width, closeTo(60, .5));
@@ -283,12 +311,16 @@ void main() {
     await tester.tap(bell);
     await tester.pump();
     expect(opened, 2, reason: '点击铃铛不应触发资料入口');
+    expect(notifications, 1, reason: '点击铃铛应触发通知入口');
+    expect(taskCreates, 0);
   });
 
   testWidgets('无会话只显示你好且不渲染假头像', (WidgetTester tester) async {
     await pumpHome(tester, user: null, withDownloads: true);
     expect(find.text('你好'), findsOneWidget);
     expect(find.byType(UserAvatar), findsNothing);
+    expect(find.byKey(HomeGreetingHeader.idKey), findsNothing);
+    expect(find.byKey(HomeGreetingHeader.profileEntryKey), findsNothing);
     expect(find.textContaining('user-'), findsNothing);
     expect(find.textContaining('顾言'), findsNothing);
   });
@@ -315,6 +347,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('顾言，早上好'), findsOneWidget);
+    expect(find.text('ID user-a'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(UserAvatar),
@@ -327,7 +360,9 @@ void main() {
     host.currentState!.switchToSecond();
     await tester.pump();
     expect(find.text('顾言，早上好'), findsNothing);
+    expect(find.text('ID user-a'), findsNothing);
     expect(find.text('李四，早上好'), findsOneWidget);
+    expect(find.text('ID user-b'), findsOneWidget);
     expect(find.text('李'), findsOneWidget);
     expect(
       find.descendant(
@@ -349,6 +384,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('顾言，早上好'), findsNothing);
+    expect(find.text('ID user-a'), findsNothing);
+    expect(find.text('ID user-b'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

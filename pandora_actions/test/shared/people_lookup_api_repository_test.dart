@@ -232,6 +232,15 @@ void main() {
       api.invoke,
       currentUserId: () => api.currentUserId,
     );
+    final rootRows = await repo.load(
+      const PeopleLookupLocation.root(),
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(rootRows[0].restrictedBusiness, isFalse);
+    expect(rootRows[0].label, '研发部');
+    expect(rootRows[1].restrictedBusiness, isTrue);
+    expect(rootRows[1].label, '市场部');
     const PeopleLookupLocation other = PeopleLookupLocation(
       level: PeopleLookupLevel.other,
       id: 'other',

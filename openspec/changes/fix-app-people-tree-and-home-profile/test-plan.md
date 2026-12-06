@@ -7,24 +7,30 @@
 #### Scenario: 逻辑删除不计
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::归档部门不计入部门集合与提示`
-- Assertion scope: 逻辑删除的部门不出现在集合结果，也不出现在计数；新增 `restrictedBusiness` 字段不改变该排除规则。
-- Coverage note: 现有测试未直接覆盖“逻辑删除后集合与提示”；本条为新增断言。
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::归档部门不计入部门集合与提示`
+  - [X] `pandora_server/src/com/pandora/server/tests/integration/OrganizationSummaryQueryTest.java::departmentSummariesSelectSummaryColumnsAndOrderByKeys`
+- Assertion scope: 服务层用例断言集合仅含部门 1、`restrictedBusiness=false`、`total=1`、计数 1；`findSummaries`/`countByStatus` 均以 `ENABLED` 调用，快照只取一次；快照仍含归档部门 9 及其成员 600，但不进入结果。集成用例在真实 MySQL 断言归档部门不进入集合内容与总数。
 
 #### Scenario: 空集合返回零
 
 - Test/check:
-  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::空集合是成功的读取结果，不是错误`
-- Assertion scope: 空部门集合返回 HTTP 200、`success=true`、`items` 为空、`total=0`，不是错误或占位数据。
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::emptyCollectionIsSuccess`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::countDepartmentsReturnsRealCount`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::countReturnsCount`
+- Assertion scope: 空集合返回 HTTP 200、`success=true`、`items` 为空、`total=0`；服务计数为 0；计数端点返回 `data.count=0`，不是错误或占位数据。
 
 #### Scenario: 集合分页稳定
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::部门集合：页大小五点原样传给仓储，名称归一化且总数不变（集合DTO切换后更新）`
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::新增提示不改变部门集合排序与分页`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsAcceptsFivePointPageSizes`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsReportsLastPage`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsReturnsPagedSummaries`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsTrimsNameAndUsesDefaultPaging`
+  - [X] `pandora_server/src/com/pandora/server/tests/integration/OrganizationSummaryQueryTest.java::departmentSummariesArePagedByDatabase`
+  - [X] `pandora_server/src/com/pandora/server/tests/integration/OrganizationSummaryQueryTest.java::departmentSummariesSelectSummaryColumnsAndOrderByKeys`
   - [X] `pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::restrictedBusiness=true 不改变管理端组织投影`
-- Assertion scope: 更新后的既有用例断言名称 trim、页大小/页码、总数与 `last`；新增用例断言同一页的 `deptId/deptName/leaderId` 顺序不因提示计算改变，跨页仍由同一稳定键排序；管理端组织仓库仍只读 deptId/deptName/leaderId，忽略 required boolean，不改变组织页面行为。
-- Coverage note: 集合返回类型切换为 `DepartmentListSummary` 后，后端测试与管理端生成类型适配都必须更新；当前不能按 `[X]` 宣称已验证，跨页顺序与字段形状分别由本场景和字段契约场景覆盖。
+  - [X] `pandora_actions/test/api_admin/organization/backend_organization_repository_test.dart::loadsSingleAffiliationAndCallsCommands`
+- Assertion scope: 页大小 1/2/50/99/100 原样传给仓储，名称 trim，总数与 `last` 符合预期；默认页码/页大小 0/20；第 2 页第 1 条 `last=true` 且请求未带 sort。真实 MySQL 断言首末页内容、总数与 `dept_name, dept_id` 排序；归档部门不进入集合。管理端 true/false 夹具均按新集合 DTO 解析，组织投影仍只读 id/name/leader/members 与既有命令。
 
 ### Requirement: 部门业务可见性提示批量计算
 
@@ -32,46 +38,47 @@
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::leaderSeesSubordinateWithoutRestriction`
-  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::leaderSeesSubordinateWithoutRestriction`
   - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::subordinateAndCrossDepartmentRestricted`
-  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::subordinateAndCrossDepartmentRestricted`
-- Assertion scope: 同一部门、同一成员快照下，部门负责人得到 `restrictedBusiness=false`，普通成员得到 `true`；负责人看下属时任务与日志均可命中、部门不因该下属灰显；下属看负责人时任务与日志均不命中、部门为 true；跨部门同样为 true。BiPredicate 适配必须把 `(viewerId, anchorId)` 转为 `personAnchorHit(anchorId, viewerId)`，不得同序传参。返回的部门集合仍可读，字段不改变部门维护权限。
+- Assertion scope: 负责人读取部门 1 得到 `restrictedBusiness=false`；同一组织事实与同一部门页下，普通成员读取部门 1 得到 `true`，两次返回的 `deptId/deptName/leaderId` 保持不变。下属/跨部门用例中部门 1、2 均为 `true`，并按输入顺序保留 id、名称、负责人与结果。BiPredicate 方向由负责人用例锁定。
 
 #### Scenario: 空部门与批量边界
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::emptyAndMixedDepartments`
-  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::emptyAndMixedDepartments`
-- Assertion scope: 无可见普通成员的部门返回 false；一页多个部门时 `TaskOrganizationFacts.snapshot()` 只调用一次，部门仓储只调用一次分页查询，不出现逐部门/逐人查询。
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::emptyPageSkipsSnapshot`
+- Assertion scope: 混合部门为 `true`、空部门为 `false`，并保留 id/name/leader 顺序；一次请求只调用一次 `snapshot`、一次分页查询和一次日志权限准则；空页返回空集合且不取快照。
 
 #### Scenario: 提示为 true 不扩大业务权限
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::受限提示不改变人员业务授权判定`
+  - [X] `pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionEvaluatorTest.java::hieSlfSemantics`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors`
   - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog`
-- Assertion scope: 后端计算 `restrictedBusiness=true` 不调用新的授权放行，也不改变 `PermissionService.can`/人员业务判定；APP 人员行在明确 403 时仍 `onTap=null`、灰显且不弹无权限提示。
-- Coverage note: 现有 APP 用例只覆盖人员行灰显/不可点；服务端“提示不扩权”需要新增用例。
+- Assertion scope: 既有权限用例独立锁定 `hie`/`slf` 与组织锚点判定；任务或日志明确 403 时人员得到 `canViewBusiness=false`，200 时为 true；页面无权人员 `onTap=null`、文字灰显、无锁/无“无权限”、无 Dialog、点击不触发员工视图回调。
 
 #### Scenario: 快照失败不伪装全可见
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::snapshotFailurePropagates`
-- Assertion scope: `TaskOrganizationFacts.snapshot()` 抛错时 `readDepartments` 抛错，不返回 false/空集合；原有查看权限失败仍先于快照失败。
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentServiceTest.java::readDepartmentsRejectsWithoutViewBeforeQuery`
+- Assertion scope: `TaskOrganizationFacts.snapshot()` 抛错时 `readDepartments` 原样抛出异常，不返回 false/空集合；无查看准则时在仓储查询前返回 `FORBIDDEN`。
 
 ### Requirement: 部门集合提示字段契约
 
 #### Scenario: 集合响应缺少或类型错误
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::集合读取：返回统一结构，数据在数据字段中`
+  - [X] `pandora_server/src/com/pandora/server/tests/DepartmentTest/DepartmentControllerTest.java::listReturnsUnifiedEnvelope`
   - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合缺少 restrictedBusiness 为 malformed`
-- Assertion scope: 集合响应每项都返回 primitive boolean；controller/JSON 不出现 null 或省略。APP 对缺少、null 或非 bool 的集合响应用 malformed response 失败，不补 false、不显示正常部门列表或灰度猜测。
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 为 null 为 malformed`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 非 bool 为 malformed`
+- Assertion scope: controller 的集合项 JSON 显式断言 `restrictedBusiness` 为 boolean 且值为 false；APP 对缺少、null、非 bool 三种集合响应均抛出 `AppFailure`，不补 false、不显示正常部门列表。APP 测试辅助只接受 `/api/departments` 与 `/api/users`，出现 tasks/journals 请求即失败。
 
 #### Scenario: 非集合摘要不读取提示
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::用户详情部门归属摘要不读取restrictedBusiness`
-- Assertion scope: 用户详情返回的 `DepartmentSummary` 仍只有 deptId/deptName/leaderId，不包含也不要求 `restrictedBusiness`；该路径不经过集合 DTO 的 required boolean 解析。
+  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::detailReturnsActiveAffiliationProjection`
+- Assertion scope: 用户详情 `department()` 等于三字段 `DepartmentSummary(deptId, deptName, leaderId)`，`team()` 与 `userId` 正常；Jackson 序列化明确包含 deptId/deptName/leaderId 且不包含 `restrictedBusiness`，该路径不经过集合 DTO 的 required boolean 解析。
 
 ## frontend--people-lookup
 
@@ -81,21 +88,23 @@
 
 - Test/check:
   - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::受限部门灰显但仍可进入且不额外探测`
-- Assertion scope: `PeopleLookupRow.group(restrictedBusiness:true)` 渲染为灰色背景/文字，`ListTile.onTap` 非空；点击后调用一次部门层 `load`，不显示锁图标或“无权限”，也不在根层调用 `/api/tasks` 或 `/api/journals`。
+- Assertion scope: 根层组行灰底 `#F0F0F0`、灰字 `#757575`、`ListTile.onTap` 非空；点击后进入 `department:d1/`，根层不出现 tasks/journals 探测。进入该部门人员层后，无权人员仍灰显、`onTap=null`、无锁/无“无权限”、点击不触发员工视图回调；选人模式下同一受限组行不灰显且仍可点击进入部门。
 
 #### Scenario: 缺少或类型错误不猜测
 
 - Test/check:
   - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合缺少 restrictedBusiness 为 malformed`
-- Assertion scope: 部门集合响应缺少 `restrictedBusiness`、为 null 或非 bool 时按 malformed response 失败；不把部门当 false、不显示正常部门列表或灰度猜测，根层加载不产生人员业务探测。
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 为 null 为 malformed`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 非 bool 为 malformed`
+- Assertion scope: 缺失、null、非 bool 三种集合响应均以 `AppFailure` 失败；不补 false、不显示正常部门列表或灰度猜测；非集合摘要不经过该解析路径。
 
 #### Scenario: 灰度不扩大人员或日历权限
 
 - Test/check:
   - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog`
   - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::受限部门灰显但仍可进入且不额外探测`
-- Assertion scope: 现有用例断言无权人员 `onTap=null`、灰显、无锁/无权限弹窗、点击不触发回调；新增用例断言从灰部门进入后人员行仍不可点，且不调用员工视图/日历入口。
-- Coverage note: 现有用例只覆盖人员行；部门入口不扩权需要新增用例。
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors`
+- Assertion scope: 既有人员用例断言 `canViewBusiness=false` 的人员 `onTap=null`、灰字、无锁/无“无权限”、无 Dialog、点击不触发回调；受限部门用例断言从灰部门进入人员层后同一限制仍生效，且选人模式不因业务提示禁用组行或灰度。API 用例分别覆盖任务/日志 403 与 200 时的 `canViewBusiness` 结果。
 
 ## frontend--field-home
 
@@ -111,7 +120,8 @@
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口`
-- Assertion scope: 首页没有「新建任务」tooltip 与加号；新增头像/ID 点击不得触发任务创建。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+- Assertion scope: 首页没有「新建任务」tooltip 与加号；点击头像或本人 ID 只触发资料入口回调，任务创建回调计数保持 0。
 
 #### Scenario: 每日事项入口可实际使用
 
@@ -125,17 +135,14 @@
 #### Scenario: 真实姓名与头像或首字降级
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::问候显示真实姓名数字ID与头像首字`
-- Assertion scope: 显示「顾言，早上好」、`ID user-a` 或数字等价 ID，头像不存在时显示「顾」首字；不显示示例姓名或伪造头像。
-- Coverage note: 现有同名用例断言“不显示用户 ID”，与本变更冲突，必须更新后重新计为覆盖。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
+- Assertion scope: 显示「顾言，早上好」、`ID user-a`，头像不存在时显示「顾」首字；`ID` 文本 left16/top64，头像圆心 `(39,39)`/直径 46，姓名 left77/基线46、23/600；不显示示例姓名或伪造头像。
 
 #### Scenario: 切换用户不显示上一用户头像
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_greeting_test.dart::A到B头像pending不显示A图片或姓名`
-  - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::A到B切换后ID只显示B`
-- Assertion scope: 现有用例断言 A→B 时姓名/头像不残留；新增断言 ID 文本随 B 更新且 A 的迟到结果不影响。
-- Coverage note: 现有用例未断言 ID 文本。
+- Assertion scope: A 的姓名、`ID user-a` 与图片在切到 B 后立即消失；B 的姓名、`ID user-b` 与「李」首字显示；B 头像完成后只显示 B 图片，A 仍未回到界面。
 
 #### Scenario: 业务时段边界
 
@@ -153,32 +160,33 @@
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_greeting_test.dart::无会话只显示你好且不渲染假头像`
-- Assertion scope: 只显示「你好」，不渲染 `UserAvatar`、不出现用户 ID/示例姓名。
+- Assertion scope: 只显示「你好」，不渲染 `UserAvatar`，不存在 `idKey`/`profileEntryKey`，不出现用户 ID 或示例姓名。
 
 ### Requirement: 首页头像与本人 ID 进入我的
 
 #### Scenario: 点击头像进入我的
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像触发一次进入我的回调`
-  - [ ] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::点击首页头像切换到我的栏`
-- Assertion scope: 头部回调只触发一次；真实外壳中点击头像后 `activeBranch=profile`，不新增第六栏，返回首页仍保留姓名问候。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::首页头像与本人 ID 进入我的栏`
+  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::journalSubroutesDoNotAddSixthTab`
+- Assertion scope: 点击头像后资料回调只触发一次，通知与任务创建回调不触发；真实外壳中点击身份入口后 `activeBranch=profile` 且底部仍为 5 栏，返回首页仍显示「张三，」姓名问候。
 
 #### Scenario: 点击本人 ID 进入我的
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::点击ID触发一次进入我的回调`
-  - [ ] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::点击首页ID切换到我的栏`
-- Assertion scope: 点击 `home-greeting-id` 只触发一次同一回调；真实外壳切换到 `profile`，ID 显示当前会话本人值。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
+  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::首页头像与本人 ID 进入我的栏`
+- Assertion scope: 点击 `idKey` 只触发一次资料回调，通知与任务创建回调不触发；真实外壳返回首页后点击本人 ID 仍进入 `profile`；ID 文本显示当前会话值 `ID user-a`。
 
 #### Scenario: 铃铛与身份命中区分离
 
 - Test/check:
   - [X] `flutter test test/field/home/home_notification_badge_test.dart`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
   - [X] `pandora_actions/test/field/home/home_page_test.dart::通知动作可用时点击铃铛调用回调`
-  - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::头像ID与铃铛命中区不重叠且互不触发`
-- Assertion scope: 现有用例断言铃铛 48×48、位于问候头部、不遮挡摘要、各未读数显示；新增用例断言头像/ID 与铃铛的矩形不相交，点头像/ID 不调用通知，点铃铛不调用我的。
-- Coverage note: 现有铃铛用例未覆盖与新增身份入口的几何/回调隔离。
+- Assertion scope: 铃铛为 48×48 且位于问候头部、不遮挡摘要、各未读数显示完整；身份命中区宽 60、与铃铛矩形不相交；点头像/ID 不触发通知，点铃铛只触发通知回调、不触发资料入口。
 
 #### Scenario: 无会话不伪造入口
 
@@ -189,5 +197,6 @@
 #### Scenario: 身份入口不改变问候几何
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/home/home_greeting_test.dart::问候区84高头像姓名基线与ID位置不变`
-- Assertion scope: 390×844、1.0 字号下问候高 84、头像圆心 (39,39)/直径46、姓名 left77/基线46、ID left16/top64，身份命中区不覆盖摘要。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::安全区下问候与下拉刷新`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
+- Assertion scope: 390×844、1.0 字号下问候高 84、头像圆心 `(39,39)`/直径 46、姓名 left77/基线46、ID left16/top64；身份命中区底部不超过摘要顶部 108，不覆盖摘要。

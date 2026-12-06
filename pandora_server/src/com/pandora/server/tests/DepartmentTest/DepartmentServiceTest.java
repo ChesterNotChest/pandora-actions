@@ -48,6 +48,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -465,10 +466,30 @@ public class DepartmentServiceTest {
                 List.of()));
         givenPage(new DepartmentSummary(1, "研发部", OPERATOR_ID));
 
-        var page = departmentService.readDepartments(null, 0, 20);
+        var leaderPage = departmentService.readDepartments(null, 0, 20);
 
-        assertThat(page.items()).hasSize(1);
-        assertThat(page.items().get(0).restrictedBusiness()).isFalse();
+        assertThat(leaderPage.items()).containsExactly(
+                new DepartmentListSummary(1, "研发部", OPERATOR_ID, false));
+        assertThat(leaderPage.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId)
+                .containsExactly(tuple(1, "研发部", OPERATOR_ID));
+
+        // 同一组织事实与同一部门页，只把当前操作者换成该部门的普通成员。
+        when(currentOperatorProvider.currentOperator())
+                .thenReturn(OrganizationFixtures.userFact(200L, Role.EMPLOYEE));
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.jrnl, "slf:view:jrnl");
+
+        var memberPage = departmentService.readDepartments(null, 0, 20);
+
+        assertThat(memberPage.items()).containsExactly(
+                new DepartmentListSummary(1, "研发部", OPERATOR_ID, true));
+        assertThat(memberPage.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId)
+                .containsExactly(tuple(1, "研发部", OPERATOR_ID));
+        verify(facts, times(2)).snapshot();
     }
 
     @Test
@@ -495,6 +516,11 @@ public class DepartmentServiceTest {
         assertThat(page.items()).hasSize(2);
         assertThat(page.items().get(0).restrictedBusiness()).isTrue();
         assertThat(page.items().get(1).restrictedBusiness()).isTrue();
+        assertThat(page.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId, DepartmentListSummary::restrictedBusiness)
+                .containsExactly(tuple(1, "研发部", 300L, true),
+                        tuple(2, "市场部", 400L, true));
     }
 
     @Test
@@ -517,6 +543,11 @@ public class DepartmentServiceTest {
 
         assertThat(page.items().get(0).restrictedBusiness()).isTrue();
         assertThat(page.items().get(1).restrictedBusiness()).isFalse();
+        assertThat(page.items())
+                .extracting(DepartmentListSummary::deptId, DepartmentListSummary::deptName,
+                        DepartmentListSummary::leaderId, DepartmentListSummary::restrictedBusiness)
+                .containsExactly(tuple(3, "研发部", 500L, true),
+                        tuple(4, "空部门", null, false));
         org.mockito.Mockito.verify(facts, org.mockito.Mockito.times(1)).snapshot();
         org.mockito.Mockito.verify(departmentRepository, org.mockito.Mockito.times(1))
                 .findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class));
@@ -536,6 +567,46 @@ public class DepartmentServiceTest {
 
         assertThat(page.items()).isEmpty();
         org.mockito.Mockito.verify(facts, org.mockito.Mockito.never()).snapshot();
+    }
+
+    @Test
+    @DisplayName("归档部门不计入部门集合与提示")
+    void 归档部门不计入部门集合与提示() {
+        givenOperator(Role.DEPARTMENT_HEAD);
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+        givenCriterion(Role.DEPARTMENT_HEAD, PermissionOperation.view, PermissionResource.jrnl, "hie:view:jrnl");
+        // 快照仍保留归档部门的记录与成员事实：归档只改状态，不物理删除组织事实。
+        // 归档部门 9 的成员 600 在当前树中不可达，不能混入有效部门的提示计算。
+        TaskOrganizationFacts.Snapshot snapshot = new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(OPERATOR_ID, Role.DEPARTMENT_HEAD, true, 1, null),
+                        new TaskOrganizationFacts.Person(200, Role.EMPLOYEE, true, 1, null),
+                        new TaskOrganizationFacts.Person(600, Role.EMPLOYEE, true, 9, null)),
+                List.of(new TaskOrganizationFacts.DepartmentFact(1, OPERATOR_ID, true),
+                        new TaskOrganizationFacts.DepartmentFact(9, 600L, false)),
+                List.of());
+        givenSnapshot(snapshot);
+        when(departmentRepository.findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(new DepartmentSummary(1, "研发部", OPERATOR_ID)),
+                        PageRequest.of(0, 20), 1));
+        when(departmentRepository.countByStatus(RecordStatus.ENABLED)).thenReturn(1L);
+
+        var page = departmentService.readDepartments(null, 0, 20);
+        CountResult count = departmentService.countDepartments();
+
+        assertThat(page.items()).containsExactly(
+                new DepartmentListSummary(1, "研发部", OPERATOR_ID, false));
+        assertThat(page.items()).extracting(DepartmentListSummary::deptId).doesNotContain(9);
+        assertThat(page.total()).isEqualTo(1);
+        assertThat(count.count()).isEqualTo(1L);
+        // 归档部门及其成员事实仍完整留在本次快照，只是不进入集合、计数与提示计算。
+        assertThat(snapshot.people()).contains(
+                new TaskOrganizationFacts.Person(600, Role.EMPLOYEE, true, 9, null));
+        assertThat(snapshot.departments()).contains(
+                new TaskOrganizationFacts.DepartmentFact(9, 600L, false));
+        verify(departmentRepository).findSummaries(eq(RecordStatus.ENABLED), eq(""), any(Pageable.class));
+        verify(departmentRepository).countByStatus(RecordStatus.ENABLED);
+        verify(facts, times(1)).snapshot();
     }
 
     @Test

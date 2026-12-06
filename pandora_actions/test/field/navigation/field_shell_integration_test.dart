@@ -495,9 +495,16 @@ void main() {
       await tester.tap(entry);
       await pumpFrames(tester);
       expect(shell(tester).activeBranch, FieldBranch.profile);
+      expect(
+        tester
+            .widget<NavigationBar>(find.byType(NavigationBar))
+            .destinations,
+        hasLength(5),
+      );
 
       await tester.tap(find.text('首页').hitTestable().first);
       await pumpFrames(tester);
+      expect(find.textContaining('张三，'), findsOneWidget);
       await tester.tap(
         find.byKey(HomeGreetingHeader.idKey, skipOffstage: false),
       );

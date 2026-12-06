@@ -4,7 +4,7 @@
 
 - [x] 1.1 按 design D1/IEC 新增集合专用 `DepartmentListSummary`（primitive `boolean restrictedBusiness`），改 `DepartmentService.readDepartments` 的映射与 `DepartmentController.list` 返回类型；`DepartmentSummary` 和非集合归属路径保持不变。验证：`DepartmentControllerTest` 断言集合项含必填 boolean；`UserServiceTest` 断言用户详情归属摘要不读取该字段；覆盖 `backend--department / 部门集合读取与部门数计数 / 集合分页稳定`、`backend--department / 部门集合提示字段契约 / 集合响应缺少或类型错误`、`... / 非集合摘要不读取提示`。
 - [x] 1.2 按 design D1 在 `DepartmentService` 内用一次 `TaskOrganizationFacts.snapshot()`、`OrganizationHierarchy.fromSnapshot` 和一次日志权限准则批量计算本页部门；BiPredicate 必须写成 `(viewerId, anchorId) -> personAnchorHit(anchorId, viewerId)`，`ownedBy` 用静态工厂。验证：`DepartmentServiceTest` 覆盖负责人看下属、下属看负责人、跨部门、空部门、单次快照、快照失败不伪装 false、提示不扩权；覆盖 `backend--department / 部门业务可见性提示批量计算 / 部门负责人与普通成员看到不同提示`、`... / 空部门与批量边界`、`... / 提示为 true 不扩大业务权限`、`... / 快照失败不伪装全可见`。
-- [ ] 1.3 补新测试 `DepartmentServiceTest::归档部门不计入部门集合与提示`：逻辑删除部门不出现在集合、计数和提示计算中，且仍保留其成员关系事实。验证：在 `pandora_server` 运行 `.\mvnw.cmd -q -Dtest=DepartmentServiceTest test`；覆盖 `backend--department / 部门集合读取与部门数计数 / 逻辑删除不计`。
+- [x] 1.3 补新测试 `DepartmentServiceTest::归档部门不计入部门集合与提示`：逻辑删除部门不出现在集合、计数和提示计算中，且仍保留其成员关系事实。验证：在 `pandora_server` 运行 `.\mvnw.cmd -q -Dtest=DepartmentServiceTest test`；覆盖 `backend--department / 部门集合读取与部门数计数 / 逻辑删除不计`。
 - [x] 1.4 按 design D1/D4 执行 OpenAPI 契约导出与客户端生成：数据库可用时在 Git Bash/WSL 运行 `pandora_server/scripts/export-openapi.sh`，再运行 `scripts/generate-clients.sh`（同步 `pandora_actions/openapi/openapi.json` 并执行 `dart run build_runner build`）；确认生成的 `DepartmentListSummary.restrictedBusiness` 为 required boolean，非集合 `DepartmentSummary` 不增加该字段。验证：检查生成的客户端与契约 diff 只含预期变更；客户端生成、依赖锁更新和正常 sync 是允许的实施动作。覆盖 `backend--department / 部门集合提示字段契约 / 集合响应缺少或类型错误`。
 - [x] 1.5 按 design D4 适配管理端 `backend_organization_repository.dart` 的生成集合类型；只读 `deptId/deptName/leaderId`，不读取 `restrictedBusiness`，不改变组织页面行为。验证：`test/api_admin/organization/backend_organization_repository_test.dart` 断言新集合 DTO 可解析、原组织数据不变；覆盖 `backend--department / 部门集合读取与部门数计数 / 集合分页稳定`。
 - [x] 1.6 在 `pandora_server` 执行 `.\mvnw.cmd -q -Dtest=DepartmentServiceTest,DepartmentControllerTest,UserServiceTest test`，确认方向性、批量、失败、归档和契约测试通过；不新增表/迁移/接口。
@@ -24,4 +24,4 @@
 
 ## 4. 跨层回归与交付验证
 
-- [ ] 4.1 执行后端与前端目标测试，并分别运行 `openspec validate "fix-app-people-tree-and-home-profile" --type change --strict --no-interactive`：确认集合必填 boolean、方向性权限、非集合摘要独立路径、部门灰度可进入、首页头像/ID 与铃铛均覆盖。范围控制：不新增其他路由、权限或数据写入；不扩大到 liaison/客户授权表。客户端生成、依赖锁更新和正常 sync 是允许的实施动作。若实现需要改已审 test-plan 的 locator/断言，停止并请求新 review。
+- [x] 4.1 执行后端与前端目标测试，并分别运行 `openspec validate "fix-app-people-tree-and-home-profile" --type change --strict --no-interactive`：确认集合必填 boolean、方向性权限、非集合摘要独立路径、部门灰度可进入、首页头像/ID 与铃铛均覆盖。范围控制：不新增其他路由、权限或数据写入；不扩大到 liaison/客户授权表。客户端生成、依赖锁更新和正常 sync 是允许的实施动作。若实现需要改已审 test-plan 的 locator/断言，停止并请求新 review。

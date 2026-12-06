@@ -29,6 +29,7 @@ import com.pandora.server.services.UserModule.UserOperations;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.DisplayName;
@@ -1000,6 +1001,12 @@ public class UserServiceTest {
         assertEquals(new DepartmentSummary(10, "研发部", 7L), detail.department());
         assertEquals(new TeamSummary(100, "平台组", 10, 7L), detail.team());
         assertEquals(staff.getId(), detail.userId());
+        String departmentJson = JsonMapper.builder().build()
+                .writeValueAsString(detail.department());
+        assertTrue(departmentJson.contains("\"deptId\":10"), departmentJson);
+        assertTrue(departmentJson.contains("\"deptName\":\"研发部\""), departmentJson);
+        assertTrue(departmentJson.contains("\"leaderId\":7"), departmentJson);
+        assertFalse(departmentJson.contains("restrictedBusiness"), departmentJson);
     }
 
     @Test

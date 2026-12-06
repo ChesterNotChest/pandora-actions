@@ -52,6 +52,8 @@ public class DepartmentControllerTest {
                 .andExpect(jsonPath("$.error").isEmpty())
                 .andExpect(jsonPath("$.data.items[0].deptId").value(3))
                 .andExpect(jsonPath("$.data.items[0].deptName").value("研发部"))
+                .andExpect(jsonPath("$.data.items[0].restrictedBusiness").isBoolean())
+                .andExpect(jsonPath("$.data.items[0].restrictedBusiness").value(false))
                 .andExpect(jsonPath("$.data.last").value(true));
     }
 

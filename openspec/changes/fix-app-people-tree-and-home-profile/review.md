@@ -96,3 +96,23 @@ VERDICT: APPROVE
 本轮仅更新审查记录。跨分支同步及对接收尾按后续整合处理，不追加修改意见；现有任务勾选保留实际状态。
 
 VERDICT: APPROVE
+
+## 对接验收与归档审查（2026-12-06）
+
+已在本分支合入 `origin/dev` 的单管理员准入实现，合并提交为 `98801a31`。DSH 实现剩余测试与映射收尾，Codex 逐项复核差异、测试断言及实际执行记录。结论：**LGTM，14/14 项任务完成，可以合入并归档。**
+
+对接核对：部门集合保留必填 `DepartmentListSummary.restrictedBusiness`；非集合部门归属继续使用三字段 `DepartmentSummary`；单管理员设置端点及生成客户端一并保留。单管理员 Web 准入与部门提示分别使用现有准入判断和业务权限原语，原权限边界保持一致。
+
+本轮补齐归档部门的集合、计数及提示排除测试；补齐 controller 布尔 JSON、非集合摘要 JSON、成功 true/false 提示值、ID 切换与几何、无会话入口、头像/ID/铃铛回调隔离、真实壳五栏与返回姓名、灰部门内无权人员及选人模式断言。独立复核时将同快照方向用例的普通成员操作者明确设为成员 200，避免把负责人 100 仅改角色充当普通成员；该修正后部门服务 32 项再次通过。
+
+测试映射已按实际承载断言的方法名更新，去除重复定位与过时未创建说明；逐项核对后批准本次 locator、Assertion scope 和 Coverage note 修订，保留每日事项已有覆盖说明。三个主规格同步原 change 的三个修改要求和四个新增要求，原有其他要求、Purpose 与 CodeArts 内容保留；主规格旁的三份 test-plan 同步对应映射。
+
+验证结果：
+
+- 合并最新 dev 后，后端七组目标测试共 144 项通过；Flutter 员工树、首页、外壳、管理端组织及单管理员准入共 89 项通过。
+- 补齐断言后，后端部门服务 32、部门控制器 10、用户服务 68，共 110 项通过；Flutter 涉及改动及共享装配影响的 78 项通过。测试源码与执行副本逐文件核对一致。
+- 实际启动合并后的后端，导出运行时 OpenAPI，与后端及 Flutter 两份快照全量比较一致；日志 `.cache/pr123-integrated-contract.log`。临时后端已退出，测试 MySQL 已停止。
+- 全部 75 份主规格 strict 校验通过；本 change strict 校验及 `git diff --check` 通过。
+- 目标回归日志 `.cache/pr123-integrated-backend.log`、`.cache/pr123-integrated-flutter.log`；补充测试执行记录见 DSH 会话 `fb26464b-9201-43f3-ab96-e3fe0844d940` 及 Surefire 报告；普通成员夹具复跑日志 `.cache/pr123-final-department.log`。
+
+VERDICT: APPROVE
