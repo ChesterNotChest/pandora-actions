@@ -102,7 +102,6 @@ class _PreviewRepository implements CustomerRepository {
     int customerId, {
     required int page,
     required int size,
-    bool includeInactive = false,
   }) async => CustomerPage(items: [], page: page, size: size, total: 0);
 
   @override

@@ -34,24 +34,21 @@ CustomerUser _user({
   required int userId,
   String? name = _defaultName,
   CustomerUserAccess access = const CustomerUserAccess(),
-  bool active = true,
   DateTime? revokeAt,
-  DateTime? disabledAt,
   DateTime? createdAt,
 }) => (
   userId: userId,
   name: name,
   access: access,
-  active: active,
   createdAt: createdAt ?? DateTime(2026, 12, 1, 10, 23),
   revokeAt: revokeAt,
-  disabledAt: disabledAt,
 );
 
 class _Repository implements CustomerRepository {
   List<CustomerUser> users = [];
   final calls = <String>[];
   final pages = <(int, int, int)>[];
+  Object? listFailure;
   Object? writeFailure;
   bool paginate = false;
   bool? lastKeepRevokeAt;
@@ -71,8 +68,9 @@ class _Repository implements CustomerRepository {
     int id, {
     required int page,
     required int size,
-    bool includeInactive = false,
   }) async {
+    final failure = listFailure;
+    if (failure != null) throw failure;
     pages.add((id, page, size));
     if (paginate) {
       return CustomerPage(
@@ -124,39 +122,8 @@ class _Repository implements CustomerRepository {
             userId: user.userId,
             name: user.name,
             access: access,
-            active: user.active,
             createdAt: user.createdAt,
             revokeAt: keepRevokeAt ? user.revokeAt : revokeAt,
-            disabledAt: user.disabledAt,
-          )
-        else
-          user,
-    ];
-  }
-
-  @override
-  Future<void> regrantCustomerUser(
-    int customerId,
-    int userId,
-    CustomerUserAccess access, {
-    required bool keepRevokeAt,
-    DateTime? revokeAt,
-  }) async {
-    calls.add('regrant');
-    lastKeepRevokeAt = keepRevokeAt;
-    lastRevokeAt = revokeAt;
-    _throwIfSet();
-    users = [
-      for (final user in users)
-        if (user.userId == userId)
-          (
-            userId: user.userId,
-            name: user.name,
-            access: access,
-            active: true,
-            createdAt: user.createdAt,
-            revokeAt: keepRevokeAt ? user.revokeAt : revokeAt,
-            disabledAt: null,
           )
         else
           user,
@@ -180,10 +147,11 @@ Future<CustomerDetailController> _open(
   WidgetTester tester,
   _Repository repository, {
   bool scrollable = false,
+  bool denied = false,
 }) async {
   final customer = CustomerDetailController(
     repository,
-    isAccessDenied: (_) => false,
+    isAccessDenied: (_) => denied,
   );
   addTearDown(customer.dispose);
   await customer.open(4, isFounder: true);
@@ -210,6 +178,15 @@ void main() {
     expect(withFraction, DateTime(2026, 12, 1, 10, 24));
   });
 
+  test('picker 分钟下界跨小时与跨日', () {
+    // 23:59:30 的下界进到次日 00:00。
+    final crossDay = earliestRevokeMinute(DateTime(2026, 12, 1, 23, 59, 30));
+    expect(crossDay, DateTime(2026, 12, 2));
+    // 10:23:45 的下界跨到 10:24，不回到同分钟。
+    final crossHour = earliestRevokeMinute(DateTime(2026, 12, 1, 10, 23, 45));
+    expect(crossHour, DateTime(2026, 12, 1, 10, 24));
+  });
+
   testWidgets('人员授权加载第二页并保留首批记录', (tester) async {
     final repository = _Repository()..paginate = true;
     await _open(tester, repository, scrollable: true);
@@ -223,7 +200,7 @@ void main() {
     expect(more, findsNothing);
   });
 
-  testWidgets('新增授权默认四项关闭，单独授权会员权益并可撤销', (tester) async {
+  testWidgets('新增授权默认四项关闭，单独授权会员权益并可收回', (tester) async {
     final repository = _Repository();
     await _open(tester, repository);
     await tester.tap(find.byTooltip('添加授权人员'));
@@ -246,39 +223,62 @@ void main() {
     expect(repository.users.single.userId, 8);
     expect(repository.users.single.access.canViewMembership, isTrue);
     expect(find.textContaining('长期有效'), findsWidgets);
-    await tester.tap(find.text('撤销'));
+    await tester.tap(find.text('收回'));
     await tester.pumpAndSettle();
     expect(repository.calls, ['create', 'remove']);
     expect(find.text('授权测试员工'), findsNothing);
   });
 
-  testWidgets('三态分组显示状态与时间', (tester) async {
+  testWidgets('名单只展示有效关系且按钮统一为收回', (tester) async {
     final repository = _Repository()
-      ..users = [
-        _user(userId: 1, name: '有效员工'),
-        _user(
-          userId: 2,
-          name: '撤销员工',
-          active: false,
-          disabledAt: DateTime(2026, 12, 2, 9, 30),
-        ),
-        _user(
-          userId: 3,
-          name: '到期员工',
-          active: false,
-          revokeAt: DateTime(2026, 12, 2, 8, 0),
-        ),
-      ];
+      ..users = [_user(userId: 1, name: '有效员工')];
     await _open(tester, repository);
-    expect(find.textContaining('已撤销 2026-12-02 09:30'), findsOneWidget);
-    expect(find.textContaining('已到期待清理 · 收回 2026-12-02 08:00'), findsOneWidget);
-    expect(find.text('人工撤销'), findsOneWidget);
-    expect(find.text('已到期待清理'), findsOneWidget);
-    expect(
-      find.textContaining('到期员工'),
-      findsAtLeastNWidgets(1),
-      reason: '撤销与到期行不消失，进入分组维护',
-    );
+    expect(find.text('人工撤销'), findsNothing);
+    expect(find.text('已到期待清理'), findsNothing);
+    expect(find.text('重授授权'), findsNothing);
+    expect(find.text('收回'), findsOneWidget);
+    expect(find.textContaining('长期有效'), findsOneWidget);
+
+    // 人工收回后行消失，不存在历史分组；再次添加走新增。
+    await tester.tap(find.text('收回'));
+    await tester.pumpAndSettle();
+    expect(find.text('有效员工'), findsNothing);
+
+    repository.users = [];
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('授权测试员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('新增授权'), findsOneWidget);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.calls, ['remove', 'create']);
+    expect(find.text('授权测试员工'), findsOneWidget);
+  });
+
+  testWidgets('到期后刷新名单即时消失且不阻挡再次授权', (tester) async {
+    final repository = _Repository()
+      ..users = [_user(userId: 8, name: '到期员工')];
+    await _open(tester, repository);
+    expect(find.text('到期员工'), findsOneWidget);
+
+    // 服务端到期即时失权：刷新返回空名单，无历史分组可维护。
+    repository.users = [];
+    await tester.tap(find.text('收回'));
+    await tester.pumpAndSettle();
+    expect(find.text('到期员工'), findsNothing);
+
+    // 后台尚未清理的到期行不阻挡新建：再次授权走创建。
+    repository.users = [];
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('授权测试员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.calls.where((call) => call == 'create'), ['create']);
   });
 
   testWidgets('编辑有效行走更新：未动收回时间缺键保持', (tester) async {
@@ -312,55 +312,40 @@ void main() {
     expect(find.textContaining('长期有效'), findsWidgets);
   });
 
-  testWidgets('撤销行走独立重授并可清空长期有效', (tester) async {
-    final repository = _Repository()
-      ..users = [
-        _user(
-          userId: 8,
-          active: false,
-          disabledAt: DateTime(2026, 12, 2, 9, 30),
-          revokeAt: DateTime(2027, 1, 1, 8, 0),
-        ),
-      ];
-    await _open(tester, repository);
-    await tester.tap(find.text('授权测试员工'));
-    await tester.pumpAndSettle();
-    expect(find.text('重授授权'), findsOneWidget);
-    expect(find.textContaining('已人工撤销'), findsOneWidget);
-    await tester.tap(find.byTooltip('长期有效'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    expect(repository.calls, ['regrant'], reason: '恢复必须走独立重授');
-    expect(repository.lastKeepRevokeAt, isFalse);
-    expect(repository.lastRevokeAt, isNull);
-  });
-
-  testWidgets('409/404/400 失败分流提示且保留表单', (tester) async {
+  testWidgets('404/409 关闭失效编辑并刷新提示，400 保留草稿', (tester) async {
     final repository = _Repository()
       ..users = [_user(userId: 8)]
-      ..writeFailure = AppFailure.conflict(statusCode: 409);
+      ..writeFailure = AppFailure.notFound(statusCode: 404);
     await _open(tester, repository);
     await tester.tap(find.text('授权测试员工'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-    expect(find.text('已有记录请编辑'), findsOneWidget);
-    expect(find.text('编辑授权'), findsOneWidget, reason: '失败保留当前表单');
+    expect(find.text('授权已收回，请重新添加'), findsOneWidget);
+    expect(find.text('编辑授权'), findsNothing, reason: '404 关闭失效编辑');
+    expect(repository.pages.length, greaterThan(1), reason: '404 后刷新名单');
 
-    repository.writeFailure = AppFailure.notFound(statusCode: 404);
+    repository.writeFailure = AppFailure.conflict(statusCode: 409);
+    repository.users = [_user(userId: 8)];
+    await tester.tap(find.text('授权测试员工'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-    expect(find.text('记录已到期或不存在'), findsOneWidget);
+    expect(find.text('已有授权，请编辑现有记录'), findsOneWidget);
+    expect(find.text('编辑授权'), findsNothing, reason: '409 关闭并刷新');
 
     repository.writeFailure = AppFailure.validation(
       '收回时间不得早于创建时间',
       fieldName: 'revokeAt',
       statusCode: 400,
     );
+    repository.users = [_user(userId: 8)];
+    await tester.tap(find.text('授权测试员工'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(find.text('收回时间无效'), findsOneWidget);
+    expect(find.text('编辑授权'), findsOneWidget, reason: '400 保留草稿');
   });
 
   testWidgets('共用选择器完整初始化日期时分且取消保持原值', (tester) async {
@@ -407,5 +392,18 @@ void main() {
     expect(find.text('未知人员'), findsOneWidget);
     expect(find.textContaining('ID 8'), findsOneWidget);
     expect(find.text('员工 8'), findsNothing);
+  });
+
+  testWidgets('本人失权时沿 handleFailure 清草稿并标记 accessLost', (tester) async {
+    final repository = _Repository()
+      ..listFailure = const AppFailure(
+        FailureKind.forbidden,
+        statusCode: 403,
+      );
+    final customer = await _open(tester, repository, denied: true);
+    expect(customer.accessLost, isTrue);
+    expect(customer.view, isNull);
+    expect(customer.draft, isNull);
+    expect(customer.error, isA<AppFailure>());
   });
 }

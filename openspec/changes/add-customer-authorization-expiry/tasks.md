@@ -2,16 +2,16 @@
 
 ## 1. 后端关系和接口
 
-- [ ] 1.1 迁移去掉customer_user.disabled_at并增加revoke_at及到期索引；实体/DTO/审计快照移除旧撤销和active状态，清理disable/regrant旧方法；迁移版本检查dev，不保留旧库兼容或回退。
-- [ ] 1.2 按design D-C1更新客户目录、详情、任务候选/绑定/创建、会员和授权名单的有效谓词；集合count/page/姓名投影共用一次now，查询无写入。
-- [ ] 1.3 保留POST创建、PUT编辑、DELETE收回、GET有效名单；移除regrant与includeInactive。DELETE组合窄删除并审计回滚；PUT缺失/到期404；POST遇到到期旧行在同一锁定事务清旧建新，有效重复409。
-- [ ] 1.4 清理仍按keyset、有界批次、逐行REQUIRES_NEW及到期条件删除；人工删除与清理/再次创建并发不误删新行。对应后台清理、并发、失败隔离和单次采时场景。
+- [X] 1.1 迁移去掉customer_user.disabled_at并增加revoke_at及到期索引；实体/DTO/审计快照移除旧撤销和active状态，清理disable/regrant旧方法；迁移版本检查dev，不保留旧库兼容或回退。
+- [X] 1.2 按design D-C1更新客户目录、详情、任务候选/绑定/创建、会员和授权名单的有效谓词；集合count/page/姓名投影共用一次now，查询无写入。
+- [X] 1.3 保留POST创建、PUT编辑、DELETE收回、GET有效名单；移除regrant与includeInactive。DELETE组合窄删除并审计回滚；PUT缺失/到期404；POST遇到到期旧行在同一锁定事务清旧建新，有效重复409。
+- [X] 1.4 清理仍按keyset、有界批次、逐行REQUIRES_NEW及到期条件删除；人工删除与清理/再次创建并发不误删新行。对应后台清理、并发、失败隔离和单次采时场景。
 
 ## 2. 生成契约和APP名单
 
-- [ ] 2.1 从真实后端导出OpenAPI并再生成客户端；删除disabledAt/active、重授和includeInactive。CustomerUserWritePatch继续表达省略/NULL/UTC非空三态，不新增HTTP旁路。
-- [ ] 2.2 customer_models/repository/codec及customer_user_access_section去掉三态分组、重授、旧状态字段；名单只展示有效关系，人工按钮“收回”；收回成功刷新消失，再次授权调用创建。
-- [ ] 2.3 404关闭失效编辑并刷新提示重新添加，409刷新提示编辑已有授权，400保留草稿；本人失权沿用handleFailure清草稿。
+- [X] 2.1 从真实后端导出OpenAPI并再生成客户端；删除disabledAt/active、重授和includeInactive。CustomerUserWritePatch继续表达省略/NULL/UTC非空三态，不新增HTTP旁路。
+- [X] 2.2 customer_models/repository/codec及customer_user_access_section去掉三态分组、重授、旧状态字段；名单只展示有效关系，人工按钮“收回”；收回成功刷新消失，再次授权调用创建。
+- [X] 2.3 404关闭失效编辑并刷新提示重新添加，409刷新提示编辑已有授权，400保留草稿；本人失权沿用handleFailure清草稿。
 
 ## 3. APP共用时间选择器
 
@@ -21,6 +21,6 @@
 
 ## 4. 场景验证与文档
 
-- [ ] 4.1 更新后端CustomerUserMysqlTest、RevokeAt/HTTP/Concurrency/Cleanup/QueryCount及Task/Customer/Membership回归：人工删除幂等、到期立即隐藏、后台删除、再次新建、三态、锁并发、事务回滚。
-- [ ] 4.2 更新customer_api_repository_test与customer_user_access_test，补已有未来日期只改小时保持日期、取消不改变、最早分钟跨小时/跨日、清空NULL、仅有效名单、手工收回消失/重新添加、错误分流；共用选择器原有测试回归。
-- [ ] 4.3 逐Scenario核对test-plan映射，取得新计划review；执行OpenSpec strict、后端及前端实际测试后再勾选任务，不用旧三态/重授用例证明新合同。
+- [X] 4.1 更新后端CustomerUserMysqlTest、RevokeAt/HTTP/Concurrency/Cleanup/QueryCount及Task/Customer/Membership回归：人工删除幂等、到期立即隐藏、后台删除、再次新建、三态、锁并发、事务回滚。
+- [X] 4.2 更新customer_api_repository_test与customer_user_access_test，补已有未来日期只改小时保持日期、取消不改变、最早分钟跨小时/跨日、清空NULL、仅有效名单、手工收回消失/重新添加、错误分流；共用选择器原有测试回归。
+- [X] 4.3 逐Scenario核对test-plan映射，取得新计划review；执行OpenSpec strict、后端及前端实际测试后再勾选任务，不用旧三态/重授用例证明新合同。

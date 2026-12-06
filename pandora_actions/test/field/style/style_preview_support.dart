@@ -196,7 +196,6 @@ class PreviewCustomers implements CustomerRepository {
     int customerId, {
     required int page,
     required int size,
-    bool includeInactive = false,
   }) async => _empty(page, size);
 
   @override
@@ -209,15 +208,6 @@ class PreviewCustomers implements CustomerRepository {
 
   @override
   Future<void> setCustomerUser(
-    int customerId,
-    int userId,
-    CustomerUserAccess access, {
-    required bool keepRevokeAt,
-    DateTime? revokeAt,
-  }) async {}
-
-  @override
-  Future<void> regrantCustomerUser(
     int customerId,
     int userId,
     CustomerUserAccess access, {

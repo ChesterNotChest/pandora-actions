@@ -30,15 +30,15 @@ abstract interface class CustomerRepository {
   Future<void> addCustomerMembership(int customerId, int membershipId);
   Future<void> removeCustomerMembership(int customerId, int membershipId);
 
-  /// 授权名单；includeInactive=true 时返回有效、人工撤销与已到期待清理三类。
+  /// 授权名单：只返回当前有效关系。
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int customerId, {
     required int page,
     required int size,
-    bool includeInactive = false,
   });
 
-  /// 新增授权：尚无关系的员工走创建 POST，可携带收回时间（null 为长期有效）。
+  /// 新增授权：走创建 POST，可携带收回时间（null 为长期有效）。
+  /// 同组合已到期旧行由服务端同事务清旧建新，有效重复返回 409。
   Future<void> createCustomerUser(
     int customerId,
     int userId,
@@ -46,8 +46,9 @@ abstract interface class CustomerRepository {
     DateTime? revokeAt,
   });
 
-  /// 编辑已有行：只更新，不重复创建。revokeAt 三态：
+  /// 编辑有效现存行：只更新，不插入。revokeAt 三态：
   /// keepRevokeAt=true 缺键保持原值，否则按 revokeAt 值设置或显式 null 清空。
+  /// 缺失或已到期返回 404，不恢复。
   Future<void> setCustomerUser(
     int customerId,
     int userId,
@@ -56,15 +57,7 @@ abstract interface class CustomerRepository {
     DateTime? revokeAt,
   });
 
-  /// 显式重授仍存在的行：清除人工撤销并按本次内容与收回时间生效。
-  Future<void> regrantCustomerUser(
-    int customerId,
-    int userId,
-    CustomerUserAccess access, {
-    required bool keepRevokeAt,
-    DateTime? revokeAt,
-  });
-
+  /// 人工收回：按客户+人员组合物理删除现存关系（含已到期待清理行）。
   Future<void> removeCustomerUser(int customerId, int userId);
 
   Future<CustomerPage<CustomerView>> listTaskCandidates(

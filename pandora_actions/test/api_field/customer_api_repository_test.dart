@@ -42,10 +42,8 @@ Map<String, Object?> _grant() => {
   'canViewNotes': false,
   'canViewMembership': true,
   'grantedBy': 1,
-  'active': true,
   'createdAt': '2026-01-01T00:00:00.123Z',
   'revokeAt': null,
-  'disabledAt': null,
 };
 
 void main() {
@@ -171,20 +169,6 @@ void main() {
   test('generated transport covers current memberships, four-bool access and tasks', () async {
     final member = {'id': 7, 'name': '年卡', 'benefitsContent': '权益'};
     final benefit = _benefit();
-    final grant = {
-      'id': 1,
-      'userId': 42,
-      'name': '授权员工',
-      'canViewContact': false,
-      'canViewAddress': false,
-      'canViewNotes': false,
-      'canViewMembership': true,
-      'grantedBy': 1,
-      'active': true,
-      'createdAt': '2026-01-01T00:00:00.123Z',
-      'revokeAt': null,
-      'disabledAt': null,
-    };
     final harness = FieldApiTestHarness((request) async {
       switch ('${request.method} ${request.url.path}') {
         case 'GET /api/memberships':
@@ -210,7 +194,7 @@ void main() {
           expect(request.body, isEmpty);
           return jsonResponse(null);
         case 'GET /api/customers/9/users':
-          expect(request.url.queryParameters, containsPair('includeInactive', 'false'));
+          expect(request.url.queryParameters.containsKey('includeInactive'), isFalse);
           return jsonResponse(_page([_grant()]));
         case 'PUT /api/customers/9/users/42':
           expect(jsonDecode(request.body), {
@@ -255,10 +239,8 @@ void main() {
     final users = await repository.listCustomerUsers(9, page: 0, size: 20);
     expect(users.items.single.name, '授权员工');
     expect(users.items.single.access.canViewMembership, isTrue);
-    expect(users.items.single.active, isTrue);
     expect(users.items.single.createdAt.toUtc().millisecond, 123);
     expect(users.items.single.revokeAt, isNull);
-    expect(users.items.single.disabledAt, isNull);
     await repository.setCustomerUser(
       9,
       42,
@@ -362,28 +344,6 @@ void main() {
     );
   });
 
-  test('维护名单带 includeInactive=true 请求三态分页', () async {
-    final harness = FieldApiTestHarness((request) async {
-      expect(request.method, 'GET');
-      expect(request.url.path, '/api/customers/9/users');
-      expect(request.url.queryParameters, containsPair('includeInactive', 'true'));
-      return jsonResponse(_page([_grant()]));
-    });
-    addTearDown(harness.dispose);
-    final repository = FieldDataSources.fromApi(await harness.build())
-        .customerRepository!;
-    final page = await repository.listCustomerUsers(
-      9,
-      page: 0,
-      size: 20,
-      includeInactive: true,
-    );
-    expect(page.items.single.userId, 42);
-    expect(page.items.single.active, isTrue);
-    expect(page.items.single.disabledAt, isNull);
-    expect(harness.requests, hasLength(1));
-  });
-
   test('新增走创建 POST 且请求体带收回时间三态', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.method, 'POST');
@@ -452,31 +412,5 @@ void main() {
     expect(bodies[1], containsPair('revokeAt', null),
         reason: '清空收回时间 = 显式 null');
     expect(bodies[2], containsPair('revokeAt', '2027-01-02T03:04:00.000Z'));
-  });
-
-  test('恢复走独立 regrant POST 且请求体三态', () async {
-    final bodies = <Object>[];
-    final harness = FieldApiTestHarness((request) async {
-      expect(request.method, 'POST');
-      expect(request.url.path, '/api/customers/9/users/42/regrant');
-      bodies.add(jsonDecode(request.body));
-      return jsonResponse(_grant());
-    });
-    addTearDown(harness.dispose);
-    final repository = FieldDataSources.fromApi(await harness.build())
-        .customerRepository!;
-    const access = CustomerUserAccess(canViewContact: true);
-    await repository.regrantCustomerUser(9, 42, access, keepRevokeAt: true);
-    await repository.regrantCustomerUser(9, 42, access, keepRevokeAt: false);
-    await repository.regrantCustomerUser(
-      9,
-      42,
-      access,
-      keepRevokeAt: false,
-      revokeAt: DateTime.utc(2028, 2, 3, 4, 5),
-    );
-    expect((bodies[0] as Map).containsKey('revokeAt'), isFalse);
-    expect(bodies[1], containsPair('revokeAt', null));
-    expect(bodies[2], containsPair('revokeAt', '2028-02-03T04:05:00.000Z'));
   });
 }

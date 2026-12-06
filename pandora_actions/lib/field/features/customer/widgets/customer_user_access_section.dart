@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../core/ui/paper_date_time_field.dart';
+import '../../../../core/errors/app_failure.dart';
 import '../../../../core/people_lookup/people_lookup_page.dart';
 import '../../../../core/people_lookup/people_lookup_repository.dart';
 import '../customer_detail_controller.dart';
@@ -29,11 +30,11 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
       id,
       page: page,
       size: size,
-      includeInactive: true,
     ),
   );
   bool _busy = false;
   bool _failed = false;
+  String? _notice;
 
   @override
   void initState() {
@@ -44,7 +45,10 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
   Future<void> _edit([CustomerUser? existing]) async {
     if (_busy || !widget.customer.canManage) return;
     final customerId = widget.customer.customerId!;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _notice = null;
+    });
     try {
       CustomerUser? user = existing;
       if (user == null) {
@@ -71,10 +75,8 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
             userId: id,
             name: person.name,
             access: const CustomerUserAccess(),
-            active: true,
             createdAt: DateTime.now(),
             revokeAt: null,
-            disabledAt: null,
           );
         }
       }
@@ -85,20 +87,23 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
         return;
       }
       final selected = user;
-      final saved = await showDialog<bool>(
+      // 404（授权已收回）/409（已有授权）由弹窗分流后带回提示，关闭失效编辑。
+      final notice = await showDialog<String>(
         context: context,
         builder: (_) => _AccessDialog(
           customer: widget.customer,
           customerId: customerId,
           user: selected,
-          mode: existing == null
-              ? _AccessMode.create
-              : customerUserStateOf(selected) == CustomerUserState.active
-              ? _AccessMode.update
-              : _AccessMode.regrant,
+          creating: existing == null,
         ),
       );
-      if (mounted && saved == true) await _refresh();
+      if (!mounted) return;
+      if (notice != null) {
+        setState(() => _notice = notice);
+        await _refresh();
+      } else if (widget.customer.customerId == customerId) {
+        await _refresh();
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -115,6 +120,7 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
     setState(() {
       _busy = true;
       _failed = false;
+      _notice = null;
     });
     try {
       await widget.customer.repository.removeCustomerUser(
@@ -138,19 +144,6 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _users,
     builder: (context, _) {
-      final active = <CustomerUser>[];
-      final revoked = <CustomerUser>[];
-      final expired = <CustomerUser>[];
-      for (final user in _users.items) {
-        switch (customerUserStateOf(user)) {
-          case CustomerUserState.active:
-            active.add(user);
-          case CustomerUserState.revoked:
-            revoked.add(user);
-          case CustomerUserState.expired:
-            expired.add(user);
-        }
-      }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -162,12 +155,9 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
               icon: const Icon(Icons.person_add_outlined),
             ),
           ),
-          for (final user in active) _tile(user),
-          if (revoked.isNotEmpty) const _GroupHeader('人工撤销'),
-          for (final user in revoked) _tile(user),
-          if (expired.isNotEmpty) const _GroupHeader('已到期待清理'),
-          for (final user in expired) _tile(user),
-          if (_failed) const Text('撤销授权失败，请重试'),
+          for (final user in _users.items) _tile(user),
+          if (_notice != null) Text(_notice!),
+          if (_failed) const Text('收回授权失败，请重试'),
           if (_users.busy) const LinearProgressIndicator(),
           if (_users.error != null || _users.hasMore)
             TextButton(
@@ -182,17 +172,9 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
   );
 
   Widget _tile(CustomerUser user) {
-    final state = customerUserStateOf(user);
-    final subtitle = switch (state) {
-      CustomerUserState.active =>
-        user.revokeAt == null
-            ? '长期有效 · 创建 ${formatMinute(user.createdAt.toLocal())}'
-            : '收回 ${formatMinute(user.revokeAt!.toLocal())} · 创建 ${formatMinute(user.createdAt.toLocal())}',
-      CustomerUserState.revoked =>
-        '已撤销 ${formatMinute(user.disabledAt!.toLocal())} · 收回 ${user.revokeAt == null ? '长期有效' : formatMinute(user.revokeAt!.toLocal())}',
-      CustomerUserState.expired =>
-        '已到期待清理 · 收回 ${formatMinute(user.revokeAt!.toLocal())}',
-    };
+    final subtitle = user.revokeAt == null
+        ? '长期有效 · 创建 ${formatMinute(user.createdAt.toLocal())}'
+        : '收回 ${formatMinute(user.revokeAt!.toLocal())} · 创建 ${formatMinute(user.createdAt.toLocal())}';
     final unknown = _displayName(user) == '未知人员';
     return ListTile(
       title: Text(_displayName(user)),
@@ -200,7 +182,7 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
       onTap: _busy ? null : () => _edit(user),
       trailing: TextButton(
         onPressed: _busy ? null : () => _revoke(user),
-        child: const Text('撤销'),
+        child: const Text('收回'),
       ),
     );
   }
@@ -212,36 +194,18 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
   }
 }
 
-class _GroupHeader extends StatelessWidget {
-  const _GroupHeader(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    child: Text(
-      label,
-      style: Theme.of(context).textTheme.labelMedium
-          ?.copyWith(color: Theme.of(context).colorScheme.primary),
-    ),
-  );
-}
-
-enum _AccessMode { create, update, regrant }
-
 class _AccessDialog extends StatefulWidget {
   const _AccessDialog({
     required this.customer,
     required this.customerId,
     required this.user,
-    required this.mode,
+    required this.creating,
   });
 
   final CustomerDetailController customer;
   final int customerId;
   final CustomerUser user;
-  final _AccessMode mode;
+  final bool creating;
 
   @override
   State<_AccessDialog> createState() => _AccessDialogState();
@@ -285,8 +249,9 @@ class _AccessDialogState extends State<_AccessDialog> {
         picked.month == _revokeAt!.month &&
         picked.day == _revokeAt!.day &&
         picked.hour == _revokeAt!.hour &&
-        picked.minute == _revokeAt!.minute)
+        picked.minute == _revokeAt!.minute) {
       return;
+    }
     setState(() {
       _revokeAt = picked;
       _revokeTouched = true;
@@ -330,37 +295,35 @@ class _AccessDialogState extends State<_AccessDialog> {
     );
     final repository = widget.customer.repository;
     try {
-      switch (widget.mode) {
-        case _AccessMode.create:
-          await repository.createCustomerUser(
-            widget.customerId,
-            widget.user.userId,
-            access,
-            revokeAt: _revokeAt?.toUtc(),
-          );
-        case _AccessMode.update:
-          await repository.setCustomerUser(
-            widget.customerId,
-            widget.user.userId,
-            access,
-            keepRevokeAt: !_revokeTouched,
-            revokeAt: _revokeAt?.toUtc(),
-          );
-        case _AccessMode.regrant:
-          await repository.regrantCustomerUser(
-            widget.customerId,
-            widget.user.userId,
-            access,
-            keepRevokeAt: !_revokeTouched,
-            revokeAt: _revokeAt?.toUtc(),
-          );
+      if (widget.creating) {
+        await repository.createCustomerUser(
+          widget.customerId,
+          widget.user.userId,
+          access,
+          revokeAt: _revokeAt?.toUtc(),
+        );
+      } else {
+        await repository.setCustomerUser(
+          widget.customerId,
+          widget.user.userId,
+          access,
+          keepRevokeAt: !_revokeTouched,
+          revokeAt: _revokeAt?.toUtc(),
+        );
       }
-      if (mounted && _eligible) Navigator.of(context).pop(true);
+      if (mounted && _eligible) Navigator.of(context).pop();
     } catch (failure) {
       if (!mounted || !_eligible) return;
       if (widget.customer.isAccessDenied(failure)) {
         Navigator.of(context).pop();
         widget.customer.handleFailure(failure);
+        return;
+      }
+      // 404：授权已收回，关闭失效编辑并刷新；409：已有授权，关闭并刷新；
+      // 400：保留草稿展示收回时间错误。
+      final status = failure is AppFailure ? failure.statusCode : null;
+      if (status == 404 || status == 409) {
+        Navigator.of(context).pop(revokeWriteFailureMessage(failure));
         return;
       }
       setState(() {
@@ -374,11 +337,7 @@ class _AccessDialogState extends State<_AccessDialog> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.customer,
     builder: (context, _) => AlertDialog(
-      title: Text(switch (widget.mode) {
-        _AccessMode.create => '新增授权',
-        _AccessMode.update => '编辑授权',
-        _AccessMode.regrant => '重授授权',
-      }),
+      title: Text(widget.creating ? '新增授权' : '编辑授权'),
       scrollable: true,
       content: !_eligible
           ? const Text('客户授权维护权限已失效')
@@ -388,14 +347,6 @@ class _AccessDialogState extends State<_AccessDialog> {
               children: [
                 Text(_displayName(widget.user)),
                 Text('创建 ${formatMinute(_createdAt)}'),
-                if (customerUserStateOf(widget.user) !=
-                    CustomerUserState.active)
-                  Text(
-                    customerUserStateOf(widget.user) ==
-                            CustomerUserState.revoked
-                        ? '已人工撤销，重授后恢复'
-                        : '已到期待清理，重授后恢复',
-                  ),
                 for (var index = 0; index < _labels.length; index++)
                   SwitchListTile(
                     dense: true,

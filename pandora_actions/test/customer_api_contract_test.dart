@@ -237,7 +237,6 @@ void main() {
     expect(grants.items!.first.name, '授权员工');
     expect(grants.items!.first.canViewContact, isTrue);
     expect(grants.items!.first.canViewMembership, isTrue);
-    expect(grants.items!.first.active, isTrue);
 
     final grant = (await client.apiCustomersIdUsersUserIdPut(
       authorization: 'Bearer test-token',
@@ -359,7 +358,6 @@ Map<String, dynamic> _grantJson() => <String, dynamic>{
   'canViewNotes': false,
   'canViewMembership': true,
   'grantedBy': 1,
-  'active': true,
   'createdAt': '2026-01-01T00:00:00Z',
   'updatedAt': '2026-01-01T00:00:00Z',
 };

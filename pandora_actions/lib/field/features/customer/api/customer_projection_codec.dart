@@ -72,10 +72,8 @@ abstract final class CustomerProjectionCodec {
         canViewNotes: _flag(data, 'canViewNotes'),
         canViewMembership: _flag(data, 'canViewMembership'),
       ),
-      active: _flag(data, 'active'),
       createdAt: _instant(data, 'createdAt'),
       revokeAt: _optionalInstant(data, 'revokeAt'),
-      disabledAt: _optionalInstant(data, 'disabledAt'),
     );
   }
 

@@ -119,4 +119,30 @@ VERDICT: APPROVE
 本轮实际验证：主工作区运行 `flutter test --no-pub --concurrency=1 test/core/ui/paper_date_time_field_test.dart test/field/customers/customer_user_access_test.dart`，22项通过。该次运行包含仍待替换的旧状态测试；已完成的选择器交互测试与剩余收回流程工作如上分别列明。后端未在本轮重跑，待上述实现修正后按现有计划执行。
 
 
+## 实现方完成说明（2026-12-06，针对本轮五条意见）
+
+以下为被审查方逐项回应，请审查方复核后更新结论。
+
+### 逐项落实情况
+
+1. **人工收回物理删除**：`CustomerUserService.remove` 改为按客户＋人员组合调用 `CustomerUserRepository.deleteByCustomerIdAndUserId` 物理删除现存关系（含已到期待清理行），缺失幂等成功，成功审计与删除同事务（审计失败回滚删除），重复删除不再新增成功审计。`CustomerUser` 实体移除 `disabledAt`/`disable`/`regrant`，`isActiveAt(now)` 改为纯 `revoke_at` 判断；V63 SQL 改为 `ADD revoke_at`＋`ADD idx_customer_user_revoke`＋`DROP idx_customer_user_user_status`＋`DROP COLUMN disabled_at`（idx_customer_user_user 复用 V58）。审计快照移除 disabled 事实。
+
+2. **创建与编辑**：`create` 遇有效同组合返回 409；遇已到期旧行在锁后同事务删除再新建（新 id/createdAt/grantedBy），失败整单回滚。`update` 锁行后用 `isActiveAt(now)` 复核，缺失或已到期返回 404，不插入恢复。请求体三态语义保留（创建省略/NULL 长期有效；编辑缺键保持、显式 NULL 清空、非空 UTC 设置）。
+
+3. **读取与契约**：移除 `/regrant` 端点与 `includeInactive` 分页参数；`CustomerController` 仅保留 GET/POST `/api/customers/{id}/users` 与 PUT/DELETE `/api/customers/{id}/users/{userId}`；仓储全部有效谓词统一为 `revoke_at IS NULL OR now < revoke_at`（CustomerUserRepository 与 CustomerRepository 各 6 处），count/分页/姓名批量投影共用入口一次 now，查询无写入。已从新 V63 库重导出 OpenAPI 两快照并再生成 Dart 客户端（`CustomerUserWritePatch` 保留三态），`disabledAt`/`active` 仅剩 EmployeeContract 合法字段。
+
+4. **前端有效名单流程**：`customer_user_access_section.dart` 只加载与展示有效关系，按钮统一"收回"；人工收回后行消失，再次添加走创建 POST。404 弹窗提示"授权已收回，请重新添加"后刷新，409 提示"已有授权，请编辑现有记录"后刷新，400 保留草稿展示"收回时间无效"。本人失权走 `handleFailure` 清草稿。沿用已接好的 `showPaperDateTimePicker`（`minimumDateTime`、分钟取整），未重复实现选择器。
+
+5. **测试与工件**：后端 CustomerUserMysqlTest(7)、RevokeAtMysqlTest(8)、ExpiryCleanup(2)、Concurrency(3)、RevokeAtConcurrency(3)、QueryCount(2)、AccessHttp(2)、RevokeAtHttp(2)、InvalidIdHttp(1)、WriteSerialization(4) 共 34 例全绿；CustomerTask/Membership/Foundation/Permission 等回归 81 例全绿（含 `TEST_DB_NAME=pandora_test_migration` 迁移库验证）。前端 `customer_api_repository_test`、`customer_user_access_test`（含新增"本人失权"用例）、`customer_api_contract_test`、`customer_visual_preview_test` 全部改写并通过，`dart analyze` 无 error/warning（仅剩共用选择器文件既有 info）。tasks.md 已按实际完成勾选 1.1～1.4、2.1～2.3、4.1～4.2、4.3（3.3 渲染截图确认仍待批准）；test-plan.md 已逐 Scenario 修正映射到实际测试方法名并勾选（任务候选场景修正为 `CustomerTaskMysqlTest` 三个用例）；`openspec validate --strict` 通过；QUESTIONS.md 无本变更遗留条目（计数全为 0）。
+
+### 待审查方确认的差异点
+
+- test-plan「受控名单姓名与访问边界」Assertion scope 中"停用姓名保留"在统一物理删除合同下已无停用语义（名单仅含有效行，姓名仍批量投影、缺失为空）；该 scope 文字未改动，请审查方裁定是否随规格修订。
+- tasks 3.3（渲染截图批准）未完成，不阻塞代码复审但阻塞最终合入，请确认后续流程。
+
+## Verdict（复审申请）
+
+以上五条意见已全部按最新规格、design D-C1～D-C5 与 tasks 落实并附实际测试证据，请复审。
+
+
 VERDICT: REVISE

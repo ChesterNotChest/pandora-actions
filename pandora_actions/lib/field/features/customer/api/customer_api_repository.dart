@@ -112,14 +112,12 @@ final class CustomerApiRepository implements CustomerRepository {
     int id, {
     required int page,
     required int size,
-    bool includeInactive = false,
   }) => _decode(
     (client, auth) => client.apiCustomersIdUsersGet(
       authorization: auth,
       id: id,
       page: page,
       size: size,
-      includeInactive: includeInactive,
     ),
     (data) => CustomerProjectionCodec.page(data, CustomerProjectionCodec.user),
   );
@@ -286,31 +284,6 @@ final class CustomerApiRepository implements CustomerRepository {
   }) async {
     await _api.invoke(
       (client, auth) => client.apiCustomersIdUsersUserIdPut(
-        authorization: auth,
-        id: id,
-        userId: userId,
-        body: CustomerUserWritePatch(
-          canViewContact: access.canViewContact,
-          canViewAddress: access.canViewAddress,
-          canViewNotes: access.canViewNotes,
-          canViewMembership: access.canViewMembership,
-          keepRevokeAt: keepRevokeAt,
-          revokeAt: revokeAt,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Future<void> regrantCustomerUser(
-    int id,
-    int userId,
-    CustomerUserAccess access, {
-    required bool keepRevokeAt,
-    DateTime? revokeAt,
-  }) async {
-    await _api.invoke(
-      (client, auth) => client.apiCustomersIdUsersUserIdRegrantPost(
         authorization: auth,
         id: id,
         userId: userId,
