@@ -178,3 +178,27 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
   - [X] pandora_actions/test/shared/people_lookup_page_test.dart::迟到搜索响应不能覆盖新查询，失败不冒充空结果并可重试
 - Assertion scope: 逐级进入后通过返回按钮回到团队/部门，限定候选去重；同层旧搜索结果不覆盖新搜索，失败可重试。
 - Coverage note: 未点击部门 breadcrumb，未带已选人员跨层返回，也未断言旧团队请求对部门结果的隔离或恢复搜索/滚动位置。
+
+### Requirement: 部门节点业务提示灰度但保持可进入
+
+#### Scenario: 受限部门灰度但仍可进入
+
+- Test/check:
+  - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::受限部门灰显但仍可进入且不额外探测`
+- Assertion scope: 根层组行灰底 `#F0F0F0`、灰字 `#757575`、`ListTile.onTap` 非空；点击后进入 `department:d1/`，根层不出现 tasks/journals 探测。进入该部门人员层后，无权人员仍灰显、`onTap=null`、无锁/无“无权限”、点击不触发员工视图回调；选人模式下同一受限组行不灰显且仍可点击进入部门。
+
+#### Scenario: 缺少或类型错误不猜测
+
+- Test/check:
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合缺少 restrictedBusiness 为 malformed`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 为 null 为 malformed`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::集合 restrictedBusiness 非 bool 为 malformed`
+- Assertion scope: 缺失、null、非 bool 三种集合响应均以 `AppFailure` 失败；不补 false、不显示正常部门列表或灰度猜测；非集合摘要不经过该解析路径。
+
+#### Scenario: 灰度不扩大人员或日历权限
+
+- Test/check:
+  - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::deniedPeopleAreGrayAndDisabledWithoutDialog`
+  - [X] `pandora_actions/test/shared/people_lookup_page_test.dart::受限部门灰显但仍可进入且不额外探测`
+  - [X] `pandora_actions/test/shared/people_lookup_api_repository_test.dart::Business access empty success, forbidden, revocation and errors`
+- Assertion scope: 既有人员用例断言 `canViewBusiness=false` 的人员 `onTap=null`、灰字、无锁/无“无权限”、无 Dialog、点击不触发回调；受限部门用例断言从灰部门进入人员层后同一限制仍生效，且选人模式不因业务提示禁用组行或灰度。API 用例分别覆盖任务/日志 403 与 200 时的 `canViewBusiness` 结果。
