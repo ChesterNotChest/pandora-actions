@@ -61,6 +61,7 @@ class PeopleLookupRow {
     required this.label,
     this.subtitle = '',
     required this.destination,
+    this.restrictedBusiness = false,
   }) : person = null;
   PeopleLookupRow.person(LookupPerson value)
     : label = value.name,
@@ -69,11 +70,15 @@ class PeopleLookupRow {
         value.username,
       ].where((part) => part.isNotEmpty).join(' · '),
       person = value,
-      destination = null;
+      destination = null,
+      restrictedBusiness = false;
   final String label;
   final String subtitle;
   final LookupPerson? person;
   final PeopleLookupLocation? destination;
+
+  /// 仅根层部门组行由服务端集合提示填充；团队/其他/部门全部人员保持 false。
+  final bool restrictedBusiness;
   String get key => person == null ? destination!.key : 'person:${person!.id}';
 }
 

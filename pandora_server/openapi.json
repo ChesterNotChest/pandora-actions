@@ -4172,6 +4172,69 @@
           "teamName"
         ],
         "type": "object"
+      },
+      "DepartmentListSummary": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptName": {
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "restrictedBusiness": {
+            "type": "boolean",
+            "description": "该部门存在超出当前操作者人员级任务+日志查看的可见成员"
+          }
+        },
+        "required": [
+          "restrictedBusiness"
+        ],
+        "type": "object"
+      },
+      "PageResultDepartmentListSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentListSummary"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultDepartmentListSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultDepartmentListSummary"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
       }
     }
   },
@@ -6357,7 +6420,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResultDepartmentSummary"
+                  "$ref": "#/components/schemas/ApiResponsePageResultDepartmentListSummary"
                 }
               }
             },

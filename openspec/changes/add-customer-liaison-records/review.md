@@ -40,3 +40,11 @@ VERDICT: APPROVE
 - 真实升级路径：独立空库先执行 V48，运行已有组织预检工具，再执行至 dev 的 V62；随后单独执行 V63。Flyway 记录 `62 / single admin account / success=1` 和 `63 / customer liaison / success=1`，V63 本次只应用一条迁移，`liaison` 表成功建立。日志：`.cache/pr125-migrate-v62.log`、`.cache/pr125-migrate-v63.log`。
 - 后端实际测试：`PANDORA_MYSQL_TEST=true`，运行 `mvnw.cmd -q -Dtest=CustomerLiaisonMysqlTest,CustomerLiaisonHttpTest test`；MySQL 测试4项、HTTP测试5项，合计9项通过，0失败、0错误、0跳过。证据为本次 Surefire 报告与 `.cache/pr125-backend-tests.log`。
 - 本轮临时 MySQL 容器已停止。父代理对本次 Request changes 的修复核验通过；PR待原审查者复审，未合入 dev。
+
+## 最新 dev 同步核对（2026-12-06）
+
+- 同步基线：`origin/dev` 的 `fc8dcec8`，包含 PR #123 员工树与首页资料入口；合并保留本分支对接记录实现及 V63 迁移，未改业务规则或界面布局。
+- DSH 在现有实现会话继续核对，生成客户端与两份 OpenAPI 同时保留对接记录端点、作者字段和必填 `DepartmentListSummary.restrictedBusiness`；非集合 `DepartmentSummary` 仍只有三个归属字段。两份契约快照一致。
+- 前端目标测试共 54 项通过：客户 API 9、对接记录 12、客户详情 8、人员查找 API 10、客户导航 2、人员查找页面 10、客户授权入口 3；相关目录定向 analyze 无问题。父代理逐文件核对执行副本与本分支源码一致。
+- 本轮后端测试编译通过；`CustomerLiaisonHttpTest` 受 MySQL 环境开关约束，5 项跳过。本次同步未更改对接记录后端实现或迁移；此前真实 MySQL 与 HTTP 的 9 项执行记录保留在上一节。
+- 本轮仅同步 feature 分支，不合入 dev，不新增对接意见。用户未提交的依赖锁修改由父代理临时保存，结束后恢复。

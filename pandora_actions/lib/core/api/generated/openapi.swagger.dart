@@ -1912,7 +1912,7 @@ abstract class Openapi extends ChopperService {
   ///@param name
   ///@param page 页码从 0 起，默认 0
   ///@param size 每页条数，默认 20，范围 1–100
-  Future<chopper.Response<ApiResponsePageResultDepartmentSummary>>
+  Future<chopper.Response<ApiResponsePageResultDepartmentListSummary>>
   apiDepartmentsGet({
     String? authorization,
     String? name,
@@ -1920,8 +1920,8 @@ abstract class Openapi extends ChopperService {
     int? size,
   }) {
     generatedMapping.putIfAbsent(
-      ApiResponsePageResultDepartmentSummary,
-      () => ApiResponsePageResultDepartmentSummary.fromJsonFactory,
+      ApiResponsePageResultDepartmentListSummary,
+      () => ApiResponsePageResultDepartmentListSummary.fromJsonFactory,
     );
 
     return _apiDepartmentsGet(
@@ -1938,7 +1938,7 @@ abstract class Openapi extends ChopperService {
   ///@param page 页码从 0 起，默认 0
   ///@param size 每页条数，默认 20，范围 1–100
   @GET(path: '/api/departments')
-  Future<chopper.Response<ApiResponsePageResultDepartmentSummary>>
+  Future<chopper.Response<ApiResponsePageResultDepartmentListSummary>>
   _apiDepartmentsGet({
     @Header('Authorization') String? authorization,
     @Query('name') String? name,
@@ -22275,6 +22275,267 @@ extension $UpdateTeamRequestExtension on UpdateTeamRequest {
   UpdateTeamRequest copyWithWrapped({Wrapped<String>? teamName}) {
     return UpdateTeamRequest(
       teamName: (teamName != null ? teamName.value : this.teamName),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class DepartmentListSummary {
+  const DepartmentListSummary({
+    this.deptId,
+    this.deptName,
+    this.leaderId,
+    required this.restrictedBusiness,
+  });
+
+  factory DepartmentListSummary.fromJson(Map<String, dynamic> json) =>
+      _$DepartmentListSummaryFromJson(json);
+
+  static const toJsonFactory = _$DepartmentListSummaryToJson;
+  Map<String, dynamic> toJson() => _$DepartmentListSummaryToJson(this);
+
+  @JsonKey(name: 'deptId')
+  final int? deptId;
+  @JsonKey(name: 'deptName')
+  final String? deptName;
+  @JsonKey(name: 'leaderId')
+  final int? leaderId;
+  @JsonKey(name: 'restrictedBusiness')
+  final bool restrictedBusiness;
+  static const fromJsonFactory = _$DepartmentListSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is DepartmentListSummary &&
+            (identical(other.deptId, deptId) ||
+                const DeepCollectionEquality().equals(other.deptId, deptId)) &&
+            (identical(other.deptName, deptName) ||
+                const DeepCollectionEquality().equals(
+                  other.deptName,
+                  deptName,
+                )) &&
+            (identical(other.leaderId, leaderId) ||
+                const DeepCollectionEquality().equals(
+                  other.leaderId,
+                  leaderId,
+                )) &&
+            (identical(other.restrictedBusiness, restrictedBusiness) ||
+                const DeepCollectionEquality().equals(
+                  other.restrictedBusiness,
+                  restrictedBusiness,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(deptId) ^
+      const DeepCollectionEquality().hash(deptName) ^
+      const DeepCollectionEquality().hash(leaderId) ^
+      const DeepCollectionEquality().hash(restrictedBusiness) ^
+      runtimeType.hashCode;
+}
+
+extension $DepartmentListSummaryExtension on DepartmentListSummary {
+  DepartmentListSummary copyWith({
+    int? deptId,
+    String? deptName,
+    int? leaderId,
+    bool? restrictedBusiness,
+  }) {
+    return DepartmentListSummary(
+      deptId: deptId ?? this.deptId,
+      deptName: deptName ?? this.deptName,
+      leaderId: leaderId ?? this.leaderId,
+      restrictedBusiness: restrictedBusiness ?? this.restrictedBusiness,
+    );
+  }
+
+  DepartmentListSummary copyWithWrapped({
+    Wrapped<int?>? deptId,
+    Wrapped<String?>? deptName,
+    Wrapped<int?>? leaderId,
+    Wrapped<bool>? restrictedBusiness,
+  }) {
+    return DepartmentListSummary(
+      deptId: (deptId != null ? deptId.value : this.deptId),
+      deptName: (deptName != null ? deptName.value : this.deptName),
+      leaderId: (leaderId != null ? leaderId.value : this.leaderId),
+      restrictedBusiness: (restrictedBusiness != null
+          ? restrictedBusiness.value
+          : this.restrictedBusiness),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class PageResultDepartmentListSummary {
+  const PageResultDepartmentListSummary({
+    this.items,
+    this.last,
+    this.page,
+    this.size,
+    this.total,
+  });
+
+  factory PageResultDepartmentListSummary.fromJson(Map<String, dynamic> json) =>
+      _$PageResultDepartmentListSummaryFromJson(json);
+
+  static const toJsonFactory = _$PageResultDepartmentListSummaryToJson;
+  Map<String, dynamic> toJson() =>
+      _$PageResultDepartmentListSummaryToJson(this);
+
+  @JsonKey(name: 'items', defaultValue: <DepartmentListSummary>[])
+  final List<DepartmentListSummary>? items;
+  @JsonKey(name: 'last')
+  final bool? last;
+  @JsonKey(name: 'page')
+  final int? page;
+  @JsonKey(name: 'size')
+  final int? size;
+  @JsonKey(name: 'total')
+  final int? total;
+  static const fromJsonFactory = _$PageResultDepartmentListSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is PageResultDepartmentListSummary &&
+            (identical(other.items, items) ||
+                const DeepCollectionEquality().equals(other.items, items)) &&
+            (identical(other.last, last) ||
+                const DeepCollectionEquality().equals(other.last, last)) &&
+            (identical(other.page, page) ||
+                const DeepCollectionEquality().equals(other.page, page)) &&
+            (identical(other.size, size) ||
+                const DeepCollectionEquality().equals(other.size, size)) &&
+            (identical(other.total, total) ||
+                const DeepCollectionEquality().equals(other.total, total)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(items) ^
+      const DeepCollectionEquality().hash(last) ^
+      const DeepCollectionEquality().hash(page) ^
+      const DeepCollectionEquality().hash(size) ^
+      const DeepCollectionEquality().hash(total) ^
+      runtimeType.hashCode;
+}
+
+extension $PageResultDepartmentListSummaryExtension
+    on PageResultDepartmentListSummary {
+  PageResultDepartmentListSummary copyWith({
+    List<DepartmentListSummary>? items,
+    bool? last,
+    int? page,
+    int? size,
+    int? total,
+  }) {
+    return PageResultDepartmentListSummary(
+      items: items ?? this.items,
+      last: last ?? this.last,
+      page: page ?? this.page,
+      size: size ?? this.size,
+      total: total ?? this.total,
+    );
+  }
+
+  PageResultDepartmentListSummary copyWithWrapped({
+    Wrapped<List<DepartmentListSummary>?>? items,
+    Wrapped<bool?>? last,
+    Wrapped<int?>? page,
+    Wrapped<int?>? size,
+    Wrapped<int?>? total,
+  }) {
+    return PageResultDepartmentListSummary(
+      items: (items != null ? items.value : this.items),
+      last: (last != null ? last.value : this.last),
+      page: (page != null ? page.value : this.page),
+      size: (size != null ? size.value : this.size),
+      total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponsePageResultDepartmentListSummary {
+  const ApiResponsePageResultDepartmentListSummary({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponsePageResultDepartmentListSummary.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponsePageResultDepartmentListSummaryFromJson(json);
+
+  static const toJsonFactory =
+      _$ApiResponsePageResultDepartmentListSummaryToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponsePageResultDepartmentListSummaryToJson(this);
+
+  @JsonKey(name: 'data')
+  final PageResultDepartmentListSummary? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponsePageResultDepartmentListSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponsePageResultDepartmentListSummary &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponsePageResultDepartmentListSummaryExtension
+    on ApiResponsePageResultDepartmentListSummary {
+  ApiResponsePageResultDepartmentListSummary copyWith({
+    PageResultDepartmentListSummary? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponsePageResultDepartmentListSummary(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponsePageResultDepartmentListSummary copyWithWrapped({
+    Wrapped<PageResultDepartmentListSummary?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponsePageResultDepartmentListSummary(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
     );
   }
 }

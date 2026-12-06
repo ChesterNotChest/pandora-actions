@@ -12,6 +12,7 @@ import 'package:pandora_actions/field/features/holiday/holiday_store.dart';
 import 'package:pandora_actions/field/features/home/home_models.dart';
 import 'package:pandora_actions/field/features/home/home_repository.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
+import 'package:pandora_actions/field/navigation/field_page_actions.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/pages/field_home_page.dart';
 import 'package:pandora_actions/core/avatar/avatar_repository.dart';
@@ -162,6 +163,8 @@ Future<void> pumpHome(
   FieldPageDependencies? dependencies,
   FieldHomeClock? clock,
   EdgeInsets padding = EdgeInsets.zero,
+  VoidCallback? onOpenProfile,
+  FieldPageActions? actions,
 }) async {
   await loadHomeTestFont();
   tester.view.physicalSize = viewport;
@@ -183,6 +186,17 @@ Future<void> pumpHome(
         avatarRepositoryOverride: avatarRepository,
         businessTime: testBusinessTime,
       );
+  final Widget page = FieldHomePage(
+    onOpenProfile: onOpenProfile,
+    repository: repository ?? readyHomeRepository(),
+    dailyPlansRepository: daily,
+    clock: clock ?? TestHomeClock(now),
+    businessTime: testBusinessTime,
+    sessionKey: sessionKey,
+    notificationRepository:
+        notificationRepository ?? FixedNotificationRepository(0),
+    holidayCalendarStore: holidayCalendarStore,
+  );
   await tester.pumpWidget(
     RepaintBoundary(
       key: homeRootBoundaryKey,
@@ -207,16 +221,9 @@ Future<void> pumpHome(
           key: homeAuditBoundaryKey,
           child: FieldPageDependenciesScope(
             dependencies: deps,
-            child: FieldHomePage(
-              repository: repository ?? readyHomeRepository(),
-              dailyPlansRepository: daily,
-              clock: clock ?? TestHomeClock(now),
-              businessTime: testBusinessTime,
-              sessionKey: sessionKey,
-              notificationRepository:
-                  notificationRepository ?? FixedNotificationRepository(0),
-              holidayCalendarStore: holidayCalendarStore,
-            ),
+            child: actions == null
+                ? page
+                : FieldPageActionsScope(actions: actions, child: page),
           ),
         ),
       ),

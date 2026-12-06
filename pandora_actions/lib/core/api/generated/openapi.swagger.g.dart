@@ -3886,6 +3886,73 @@ UpdateTeamRequest _$UpdateTeamRequestFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$UpdateTeamRequestToJson(UpdateTeamRequest instance) =>
     <String, dynamic>{'teamName': instance.teamName};
 
+DepartmentListSummary _$DepartmentListSummaryFromJson(
+  Map<String, dynamic> json,
+) => DepartmentListSummary(
+  deptId: (json['deptId'] as num?)?.toInt(),
+  deptName: json['deptName'] as String?,
+  leaderId: (json['leaderId'] as num?)?.toInt(),
+  restrictedBusiness: json['restrictedBusiness'] as bool,
+);
+
+Map<String, dynamic> _$DepartmentListSummaryToJson(
+  DepartmentListSummary instance,
+) => <String, dynamic>{
+  'deptId': instance.deptId,
+  'deptName': instance.deptName,
+  'leaderId': instance.leaderId,
+  'restrictedBusiness': instance.restrictedBusiness,
+};
+
+PageResultDepartmentListSummary _$PageResultDepartmentListSummaryFromJson(
+  Map<String, dynamic> json,
+) => PageResultDepartmentListSummary(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map(
+            (e) => DepartmentListSummary.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultDepartmentListSummaryToJson(
+  PageResultDepartmentListSummary instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+ApiResponsePageResultDepartmentListSummary
+_$ApiResponsePageResultDepartmentListSummaryFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultDepartmentListSummary(
+  data: json['data'] == null
+      ? null
+      : PageResultDepartmentListSummary.fromJson(
+          json['data'] as Map<String, dynamic>,
+        ),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultDepartmentListSummaryToJson(
+  ApiResponsePageResultDepartmentListSummary instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiProfileAvatarPost$RequestBody _$ApiProfileAvatarPost$RequestBodyFromJson(
   Map<String, dynamic> json,
 ) => ApiProfileAvatarPost$RequestBody(file: json['file'] as String);
