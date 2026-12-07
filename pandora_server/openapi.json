@@ -2119,6 +2119,15 @@
             "format": "int32",
             "type": "integer"
           },
+          "kind": {
+            "enum": [
+              "EXPIRING",
+              "EXPIRED",
+              "NO_CONTRACT",
+              "NO_VALID_CONTRACT"
+            ],
+            "type": "string"
+          },
           "userId": {
             "format": "int64",
             "type": "integer"

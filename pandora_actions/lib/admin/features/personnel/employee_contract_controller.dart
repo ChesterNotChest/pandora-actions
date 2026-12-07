@@ -78,6 +78,8 @@ class EmployeeContractController extends ChangeNotifier {
   EmployeeContractDraft _draft = EmployeeContractDraft.empty();
   final Map<String, EmployeeContractDraft> _draftsByUserId =
       <String, EmployeeContractDraft>{};
+  final Map<String, EmployeeContractDraft> _defaultDraftsByUserId =
+      <String, EmployeeContractDraft>{};
   final Map<String, EmployeeContractSelectedFile?> _filesByUserId =
       <String, EmployeeContractSelectedFile?>{};
   final Map<String, EmployeeContractUploadReceipt?> _receiptsByUserId =
@@ -169,7 +171,9 @@ class EmployeeContractController extends ChangeNotifier {
 
   String? get attachmentError => _attachmentError;
 
-  bool get hasUnsavedDraft => !_draft.isBlank || _selectedFile != null;
+  bool get hasUnsavedDraft =>
+      (!_draft.isBlank && _draft != _defaultDraftsByUserId[_userId]) ||
+      _selectedFile != null;
 
   /// 已上传凭据是否已过有效期；过期后提交前必须重传同一文件。
   bool get isReceiptExpired {
@@ -304,6 +308,20 @@ class EmployeeContractController extends ChangeNotifier {
   /// 进入新建模式；草稿保留，历史表仍可见。
   void startCreate() {
     if (_userId == null) return;
+    if (_draft.isBlank) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final anniversary = DateTime(today.year + 1, today.month, today.day);
+      final stamp = now.microsecondsSinceEpoch.toRadixString(36).toUpperCase();
+      _draft = EmployeeContractDraft(
+        contractNo: 'HT-${_userId!}-$stamp',
+        termType: EmployeeContractTermType.fixed,
+        signedOn: today,
+        startsOn: today,
+        endsOn: anniversary.subtract(const Duration(days: 1)),
+      );
+      _defaultDraftsByUserId[_userId!] = _draft;
+    }
     _mode = EmployeeContractPaneMode.create;
     _fieldErrors = const <EmployeeContractField, String>{};
     _formMessage = null;
@@ -337,6 +355,14 @@ class EmployeeContractController extends ChangeNotifier {
 
   /// 更新期限类型；无固定期限清除结束日期。
   void updateTermType(EmployeeContractTermType? value) {
+    final start = _draft.startsOn;
+    final suggestedEnd = start == null
+        ? null
+        : DateTime(
+            start.year + 1,
+            start.month,
+            start.day,
+          ).subtract(const Duration(days: 1));
     _draft = EmployeeContractDraft(
       contractNo: _draft.contractNo,
       termType: value,
@@ -344,7 +370,7 @@ class EmployeeContractController extends ChangeNotifier {
       startsOn: _draft.startsOn,
       endsOn: value == EmployeeContractTermType.indefinite
           ? null
-          : _draft.endsOn,
+          : _draft.endsOn ?? suggestedEnd,
       uploadReceipt: _draft.uploadReceipt,
     );
     _notify();
@@ -499,6 +525,7 @@ class EmployeeContractController extends ChangeNotifier {
       _fileEpoch += 1;
       _uploadEpoch += 1;
       _draftsByUserId.remove(userId);
+      _defaultDraftsByUserId.remove(userId);
       _filesByUserId.remove(userId);
       _receiptsByUserId.remove(userId);
       _attachmentPhasesByUserId.remove(userId);
@@ -912,6 +939,7 @@ class EmployeeContractController extends ChangeNotifier {
     _fileEpoch += 1;
     _uploadEpoch += 1;
     _draftsByUserId.remove(userId);
+    _defaultDraftsByUserId.remove(userId);
     _filesByUserId.remove(userId);
     _receiptsByUserId.remove(userId);
     _attachmentPhasesByUserId.remove(userId);
@@ -948,6 +976,7 @@ class EmployeeContractController extends ChangeNotifier {
     _attachmentPhase = EmployeeContractAttachmentPhase.empty;
     _attachmentError = null;
     _draftsByUserId.clear();
+    _defaultDraftsByUserId.clear();
     _filesByUserId.clear();
     _receiptsByUserId.clear();
     _attachmentPhasesByUserId.clear();
@@ -1023,6 +1052,8 @@ class EmployeeContractController extends ChangeNotifier {
 /// 作废旧天数并为仍显示的员工补齐本日结果，不在客户端重算天数。每次同步有
 /// 独立批次代数：旧批响应（成功或失败）不覆盖新批；查询条件/会话变化 [reset]、
 /// 写成功 [refreshUser]、失权 [handleRevocation] 都作废旧请求。
+enum ContractReminderState { hidden, loading, failed, ready }
+
 class EmployeeContractReminderController extends ChangeNotifier {
   EmployeeContractReminderController({
     required this.repository,
@@ -1072,6 +1103,18 @@ class EmployeeContractReminderController extends ChangeNotifier {
 
   EmployeeContractReminder? reminderFor(String userId) =>
       _reminders[userId.trim()];
+
+  ContractReminderState stateFor(String userId) {
+    final key = userId.trim();
+    if (!canManageContracts || _revoked || !_visibleIds.contains(key)) {
+      return ContractReminderState.hidden;
+    }
+    if (_queriedIds.contains(key)) return ContractReminderState.ready;
+    if (_inflightIds.contains(key) || _failure == null) {
+      return ContractReminderState.loading;
+    }
+    return ContractReminderState.failed;
+  }
 
   static List<String> _normalize(Iterable<String> raw) {
     final seen = <String>{};
@@ -1309,6 +1352,10 @@ class EmployeeContractReminderController extends ChangeNotifier {
       _queriedIds.clear();
     }
     if (serverDay != null) _asOfDate = serverDay;
+    // 本批成功结果是稀疏快照；没有返回的人员须清除先前提示。
+    for (final id in chunk) {
+      _reminders.remove(id.trim());
+    }
     for (final EmployeeContractReminder reminder in result.items) {
       final String key = '${reminder.userId}';
       _reminders[key] = reminder;

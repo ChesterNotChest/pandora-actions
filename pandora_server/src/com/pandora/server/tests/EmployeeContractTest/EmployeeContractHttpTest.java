@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -80,6 +81,8 @@ public class EmployeeContractHttpTest {
     OssStorage storage;
     @Autowired
     OssStorageProperties ossProperties;
+    @Autowired
+    JdbcTemplate jdbc;
 
     private static byte[] pdf(int pages) throws Exception {
         try (PDDocument document = new PDDocument()) {
@@ -154,10 +157,8 @@ public class EmployeeContractHttpTest {
     @DisplayName("上传准入与提交前提")
     void uploadAndCreate() throws Exception {
         var admin = users.create(Role.ADMIN);
-        var otherAdmin = users.create(Role.ADMIN);
         var employee = users.create(Role.EMPLOYEE);
         String token = users.authorization(admin);
-        String otherToken = users.authorization(otherAdmin);
 
         byte[] valid = pdf(1);
         mvc.perform(multipart("/api/users/%d/employee-contract-uploads".formatted(admin.id()))
@@ -195,12 +196,17 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest());
 
         // 换操作者、换员工或任意对象字段都不能绕过签名绑定。
+        EmployeeContractAttachments otherActorSigner = new EmployeeContractAttachments(storage,
+                ossProperties, Clock.systemUTC(), SIGNING_KEY, Duration.ofHours(1));
+        EmployeeContractAttachments.Receipt otherActorReceipt = otherActorSigner.upload(
+                employee.id(), admin.id(),
+                new MockMultipartFile("file", "other-actor.pdf", "application/pdf", pdf(1)));
         mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
-                        .header("Authorization", otherToken)
+                        .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(new EmployeeContractDtos.CreateRequest(
                                 "OTHER-ACTOR", "FIXED", LocalDate.of(2031, 1, 1),
-                                LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31), receipt))))
+                                LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31), otherActorReceipt.token()))))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/users/%d/employee-contracts".formatted(employee.id()))
                         .header("Authorization", token)
@@ -441,13 +447,23 @@ public class EmployeeContractHttpTest {
     @DisplayName("提醒只返回本页合法人员")
     void reminders() throws Exception {
         var admin = users.create(Role.ADMIN);
+        var active = users.create(Role.EMPLOYEE);
+        var departed = users.create(Role.EMPLOYEE);
+        jdbc.update("UPDATE app_user SET status='DISABLED' WHERE user_id=?", departed.id());
         String token = users.authorization(admin);
         MvcResult result = mvc.perform(post("/api/employee-contracts/expiry-reminders/query")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userIds\":[0,-1]}"))
+                        .content(json.writeValueAsString(java.util.Map.of("userIds",
+                                java.util.List.of(active.id(), departed.id(), Long.MAX_VALUE, 0L, -1L)))))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertTrue(result.getResponse().getContentAsString().contains("items"));
+        JsonNode items = json.readTree(result.getResponse().getContentAsString()).path("data").path("items");
+        assertTrue(items.isArray());
+        assertEquals(1, items.size());
+        assertEquals(active.id(), items.get(0).path("userId").asLong());
+        assertEquals("NO_CONTRACT", items.get(0).path("kind").asText());
+        assertTrue(items.get(0).path("contractId").isNull());
+        assertTrue(items.get(0).path("daysRemaining").isNull());
     }
 }

@@ -14626,6 +14626,7 @@ class EmployeeContractReminderItem {
   const EmployeeContractReminderItem({
     this.contractId,
     this.daysRemaining,
+    this.kind,
     this.userId,
   });
 
@@ -14639,6 +14640,12 @@ class EmployeeContractReminderItem {
   final int? contractId;
   @JsonKey(name: 'daysRemaining')
   final int? daysRemaining;
+  @JsonKey(
+    name: 'kind',
+    toJson: employeeContractReminderItemKindNullableToJson,
+    fromJson: employeeContractReminderItemKindNullableFromJson,
+  )
+  final enums.EmployeeContractReminderItemKind? kind;
   @JsonKey(name: 'userId')
   final int? userId;
   static const fromJsonFactory = _$EmployeeContractReminderItemFromJson;
@@ -14657,6 +14664,8 @@ class EmployeeContractReminderItem {
                   other.daysRemaining,
                   daysRemaining,
                 )) &&
+            (identical(other.kind, kind) ||
+                const DeepCollectionEquality().equals(other.kind, kind)) &&
             (identical(other.userId, userId) ||
                 const DeepCollectionEquality().equals(other.userId, userId)));
   }
@@ -14668,6 +14677,7 @@ class EmployeeContractReminderItem {
   int get hashCode =>
       const DeepCollectionEquality().hash(contractId) ^
       const DeepCollectionEquality().hash(daysRemaining) ^
+      const DeepCollectionEquality().hash(kind) ^
       const DeepCollectionEquality().hash(userId) ^
       runtimeType.hashCode;
 }
@@ -14677,11 +14687,13 @@ extension $EmployeeContractReminderItemExtension
   EmployeeContractReminderItem copyWith({
     int? contractId,
     int? daysRemaining,
+    enums.EmployeeContractReminderItemKind? kind,
     int? userId,
   }) {
     return EmployeeContractReminderItem(
       contractId: contractId ?? this.contractId,
       daysRemaining: daysRemaining ?? this.daysRemaining,
+      kind: kind ?? this.kind,
       userId: userId ?? this.userId,
     );
   }
@@ -14689,6 +14701,7 @@ extension $EmployeeContractReminderItemExtension
   EmployeeContractReminderItem copyWithWrapped({
     Wrapped<int?>? contractId,
     Wrapped<int?>? daysRemaining,
+    Wrapped<enums.EmployeeContractReminderItemKind?>? kind,
     Wrapped<int?>? userId,
   }) {
     return EmployeeContractReminderItem(
@@ -14696,6 +14709,7 @@ extension $EmployeeContractReminderItemExtension
       daysRemaining: (daysRemaining != null
           ? daysRemaining.value
           : this.daysRemaining),
+      kind: (kind != null ? kind.value : this.kind),
       userId: (userId != null ? userId.value : this.userId),
     );
   }
@@ -23281,6 +23295,89 @@ customerUpdateRequestCustomerTypeNullableListFromJson(
 
   return customerUpdateRequestCustomerType
       .map((e) => customerUpdateRequestCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? employeeContractReminderItemKindNullableToJson(
+  enums.EmployeeContractReminderItemKind? employeeContractReminderItemKind,
+) {
+  return employeeContractReminderItemKind?.value;
+}
+
+String? employeeContractReminderItemKindToJson(
+  enums.EmployeeContractReminderItemKind employeeContractReminderItemKind,
+) {
+  return employeeContractReminderItemKind.value;
+}
+
+enums.EmployeeContractReminderItemKind employeeContractReminderItemKindFromJson(
+  Object? employeeContractReminderItemKind, [
+  enums.EmployeeContractReminderItemKind? defaultValue,
+]) {
+  return enums.EmployeeContractReminderItemKind.values.firstWhereOrNull(
+        (e) => e.value == employeeContractReminderItemKind,
+      ) ??
+      defaultValue ??
+      enums.EmployeeContractReminderItemKind.swaggerGeneratedUnknown;
+}
+
+enums.EmployeeContractReminderItemKind?
+employeeContractReminderItemKindNullableFromJson(
+  Object? employeeContractReminderItemKind, [
+  enums.EmployeeContractReminderItemKind? defaultValue,
+]) {
+  if (employeeContractReminderItemKind == null) {
+    return null;
+  }
+  return enums.EmployeeContractReminderItemKind.values.firstWhereOrNull(
+        (e) => e.value == employeeContractReminderItemKind,
+      ) ??
+      defaultValue;
+}
+
+String employeeContractReminderItemKindExplodedListToJson(
+  List<enums.EmployeeContractReminderItemKind>?
+  employeeContractReminderItemKind,
+) {
+  return employeeContractReminderItemKind?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> employeeContractReminderItemKindListToJson(
+  List<enums.EmployeeContractReminderItemKind>?
+  employeeContractReminderItemKind,
+) {
+  if (employeeContractReminderItemKind == null) {
+    return [];
+  }
+
+  return employeeContractReminderItemKind.map((e) => e.value!).toList();
+}
+
+List<enums.EmployeeContractReminderItemKind>
+employeeContractReminderItemKindListFromJson(
+  List? employeeContractReminderItemKind, [
+  List<enums.EmployeeContractReminderItemKind>? defaultValue,
+]) {
+  if (employeeContractReminderItemKind == null) {
+    return defaultValue ?? [];
+  }
+
+  return employeeContractReminderItemKind
+      .map((e) => employeeContractReminderItemKindFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.EmployeeContractReminderItemKind>?
+employeeContractReminderItemKindNullableListFromJson(
+  List? employeeContractReminderItemKind, [
+  List<enums.EmployeeContractReminderItemKind>? defaultValue,
+]) {
+  if (employeeContractReminderItemKind == null) {
+    return defaultValue;
+  }
+
+  return employeeContractReminderItemKind
+      .map((e) => employeeContractReminderItemKindFromJson(e.toString()))
       .toList();
 }
 

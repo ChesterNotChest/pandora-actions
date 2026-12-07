@@ -348,7 +348,12 @@ void main() {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'asOfDate': '2026-06-01',
       'items': <Map<String, dynamic>>[
-        <String, dynamic>{'userId': 1, 'contractId': 7, 'daysRemaining': 30},
+        <String, dynamic>{
+          'userId': 1,
+          'contractId': 7,
+          'daysRemaining': 30,
+          'kind': 'EXPIRING',
+        },
       ],
     });
 
@@ -511,7 +516,12 @@ void main() {
         return ok(<String, dynamic>{
           'asOfDate': '2026-06-01',
           'items': <Map<String, dynamic>>[
-            <String, dynamic>{'userId': 1, 'contractId': 9, 'daysRemaining': 5},
+            <String, dynamic>{
+              'userId': 1,
+              'contractId': 9,
+              'daysRemaining': 5,
+              'kind': 'EXPIRING',
+            },
           ],
         });
       }

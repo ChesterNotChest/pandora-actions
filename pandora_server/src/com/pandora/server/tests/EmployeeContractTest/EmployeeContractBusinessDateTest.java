@@ -106,12 +106,13 @@ public class EmployeeContractBusinessDateTest {
         assertEquals(0, contracts.reminders(admin, java.util.List.of(admin.id()))
                 .items().get(0).daysRemaining());
 
-        // 结束当天过后（业务日 11 月 29 日）同一合同到期，不再提醒。
+        // 结束当天过后（业务日 11 月 29 日）同一合同显示已到期。
         CLOCK.set(Instant.parse("2026-11-28T16:00:30Z"));
         assertEquals(LocalDate.of(2026, 11, 29), businessDate.today());
         assertEquals("EXPIRED", contracts.detail(admin, admin.id(), created.contractId()).status());
         assertNull(contracts.detail(admin, admin.id(), created.contractId()).daysRemaining());
-        assertEquals(0, contracts.reminders(admin, java.util.List.of(admin.id())).items().size());
+        assertEquals(com.pandora.server.services.EmployeeContractModule.EmployeeContractReminderKind.EXPIRED,
+                contracts.reminders(admin, java.util.List.of(admin.id())).items().get(0).kind());
     }
 
     /** 可推进时钟；不 sleep，不依赖 JVM 默认时区。 */

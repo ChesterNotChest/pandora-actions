@@ -1,6 +1,9 @@
 package com.pandora.server.tests.EmployeeContractTest;
 
 import com.pandora.server.repositories.EmployeeContractRepository.EmployeeContractRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractReminderKind;
 import com.pandora.server.requests.EmployeeContractDtos;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
@@ -83,6 +86,8 @@ public class EmployeeContractMysqlTest {
 
     @MockitoSpyBean
     EmployeeContractRepository contractRepository;
+    @MockitoSpyBean
+    UserRepository userRepository;
     @MockitoBean
     EmployeeContractAttachments attachments;
     @MockitoBean
@@ -477,13 +482,20 @@ public class EmployeeContractMysqlTest {
         ids.add(pending.id());
         ids.add(disabled.id());
         ids.add(indefinite.id());
+        UserFact noContract = users.create(Role.EMPLOYEE);
+        UserFact departed = users.create(Role.EMPLOYEE);
+        jdbc.update("UPDATE app_user SET status = 'DISABLED' WHERE user_id = ?", departed.id());
+        entityManager.clear();
+        ids.add(noContract.id());
+        ids.add(departed.id());
+        ids.add(Long.MAX_VALUE);
         ids.add(cases.get(0).userId());
         ids.add(0L);
         ids.add(-1L);
-        Mockito.clearInvocations(contractRepository);
+        Mockito.clearInvocations(contractRepository, userRepository);
         EmployeeContractDtos.ReminderResponse response = contracts.reminders(admin, ids);
         assertEquals(today, response.asOfDate());
-        assertEquals(3, response.items().size());
+        assertEquals(6, response.items().size());
         assertEquals(30, response.items().stream()
                 .filter(item -> item.userId() == cases.get(1).userId())
                 .findFirst().orElseThrow().daysRemaining());
@@ -495,10 +507,16 @@ public class EmployeeContractMysqlTest {
                 .findFirst().orElseThrow().daysRemaining());
         assertTrue(response.items().stream().noneMatch(item ->
                 item.userId() == cases.get(0).userId()));
-        assertTrue(response.items().stream().noneMatch(item ->
-                item.userId() == cases.get(4).userId()));
-        verify(contractRepository, times(1))
-                .findByUserIdInAndDisabledAtIsNull(any());
+        assertEquals(EmployeeContractReminderKind.EXPIRED, response.items().stream()
+                .filter(item -> item.userId() == cases.get(4).userId()).findFirst().orElseThrow().kind());
+        assertEquals(EmployeeContractReminderKind.NO_VALID_CONTRACT, response.items().stream()
+                .filter(item -> item.userId() == disabled.id()).findFirst().orElseThrow().kind());
+        assertEquals(EmployeeContractReminderKind.NO_CONTRACT, response.items().stream()
+                .filter(item -> item.userId() == noContract.id()).findFirst().orElseThrow().kind());
+        assertTrue(response.items().stream().noneMatch(item -> item.userId() == departed.id()
+                || item.userId() == Long.MAX_VALUE));
+        verify(userRepository, times(1)).findByIdInAndStatus(any(), org.mockito.ArgumentMatchers.eq(AccountStatus.ENABLED));
+        verify(contractRepository, times(1)).findByUserIdIn(any());
         assertNull(contracts.reminders(admin, List.of(0L, -1L)).items().stream().findAny()
                 .orElse(null));
     }
