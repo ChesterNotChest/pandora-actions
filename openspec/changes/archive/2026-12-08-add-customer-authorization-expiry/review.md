@@ -177,3 +177,16 @@ VERDICT: APPROVE
 - 结论：渲染符合任务描述，等待审查方查看截图后批准 tasks 3.3。
 
 VERDICT: REVISE
+
+## 最终对接审查与归档（2026-12-08）
+
+- 审查者：Codex 主代理；实现基线 `9e87536a`，对照 dev `736b89a8`。本节是当前结论，前述 REVISE 及待确认项保留为历史记录。
+- PR #124 已按仓库 PR 模板重写标题和正文，描述当前前后端完整实现；移除已经撤回的重授、失效名单、保留撤销行及“仅后端”说明。
+- 对接核对：V63 客户对接记录迁移保留，授权迁移为 V64；请求 DTO、两份 OpenAPI 与生成客户端同时保留对接记录和授权创建、编辑、收回入口。PUT 缺键／NULL／非空三态沿生成客户端传递。客户对接读取复用到期授权判断，不等待清理。
+- 沿用用户此前确认的紧凑授权表单和共用日历时分交互，复跑新增、编辑、明暗主题渲染并逐张查看：已有日期与时分完整显示、清空动作在字段标题旁、下界在选择器内禁用；本轮没有追加产品界面设计。任务 3.3 完成。
+- “停用姓名保留”指账号已停用但仍存在有效客户授权时保留真实姓名，不是保留已收回的授权。已在映射中写清此区别，保留批量姓名与访问边界断言。
+- 实际验证：`paper_date_time_field_test`、`customer_api_repository_test`、`customer_api_contract_test`、`customer_user_access_test`、`customer_user_access_preview_test`、`customer_visual_preview_test` 共 43 项通过。截图位于忽略目录 `.cache/pr124-review/pandora_actions/.cache/ui-audit/add-customer-authorization-expiry/`，不提交 PNG。
+- 后端源码编译完成；本轮 Maven 复跑因本机 MySQL 未运行而在应用启动时报连接拒绝，数据库用例未完成。此前独立复审已批准 `53adb574`，记录了旧收回关系清除、V63/V64 对接及提交方 132 项后端回归；最新 `9e87536a` 仅新增渲染测试和审查记录，无产品代码变化。本轮不为重复验证启动额外 SQL 或 Jenkins。
+- 未发现剩余产品对接问题。按用户本轮授权同步三项主规格及对应 test-plan、归档现有 change 后合入 dev。
+
+VERDICT: APPROVE

@@ -28,7 +28,7 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserQueryCountTest.java::activeListUsesBatchJoinAcrossUsersAndRejectsNonFounders
-- Assertion scope: 只含有效行、姓名一次join，停用姓名保留、缺失为空；非创始人403。
+- Assertion scope: 只含有效授权行、姓名一次join，账号停用但授权仍有效时保留人员姓名，缺失引用为空；非创始人403。
 
 #### Scenario: 收回时间边界与即时失权
 
