@@ -144,5 +144,26 @@ VERDICT: APPROVE
 
 以上五条意见已全部按最新规格、design D-C1～D-C5 与 tasks 落实并附实际测试证据，请复审。
 
+## 第二轮合并阻塞处理（2026-12-07）
+
+### [P1] 旧已收回授权升级后复活
+
+- `V64__customer_user_revoke_at.sql`（由 V63 改名）在删除 `disabled_at` 之前先执行 `DELETE FROM customer_user WHERE disabled_at IS NOT NULL`：旧已收回关系被物理删除，升级后仍失权；旧有效关系保留为 `revoke_at` 为 NULL 的长期有效。
+- 新增 `CustomerUserRevokeAtMigrationMysqlTest`：在真实 MySQL 上从 V62 旧结构（含 `disabled_at`、无 `revoke_at`）写入一条有效授权和一条已收回授权，执行到最新迁移后断言——已收回行物理消失、有效行保留且 `revoke_at` 为 NULL、`disabled_at` 列已删除、`idx_customer_user_revoke` 就位、`idx_customer_user_user_status` 已移除。已实际通过。
+- 同时更新 `CustomerLiaisonHttpTest` 的旧 `disabled_at` 断言为物理删除语义。
+
+### [P1] 与 dev（PR #125/#126）的迁移与 DTO 冲突
+
+- 已合并 `origin/dev`（`736b89a8`）：`CustomerDtos.java` 冲突保留双方——dev 的 `LiaisonItem` 对接记录 DTO 与本 PR 的 `CustomerUserWrite` 三态请求体；客户授权迁移改为当前可用下一版本 `V64__customer_user_revoke_at.sql`，dev 的 `V63__customer_liaison.sql` 保留。
+- 合并后生成客户端与两份 `openapi.json` 自动合并成功，`/api/customers/{id}/users`（POST/PUT/DELETE）、`/api/customers/{id}/liaisons` 同时存在；`dart analyze` 无 error/warning。
+- 按 CI 流程（`prepare_database`：baseline→preflight→migrate）在隔离 `pandora_test` 从 dev V63 实测升级到 V64 成功。
+- 对接记录到期联验：`CustomerLiaisonHttpTest::revokedGrantIsRejectedImmediately` 改为真实 `revoke_at` 语义——到期前可读（200），把收回时刻设为创建时刻后立即 403（无需等待清理，关系行仍在），响应不泄漏正文；5 例全绿。
+- 客户/会员/权限回归（CustomerUser 12 类、CustomerLiaison 2 类、CustomerTest、CustomerTask、CustomerMembership、Membership、RolePermission 等）已重跑，结果见本次验证。
+
+### 本轮验证结果
+
+- `CustomerUserRevokeAtMigrationMysqlTest`：1 例通过（V62→V64 真实升级）。
+- `CustomerLiaisonHttpTest`：5 例通过（含到期即时拒绝联验）；`CustomerLiaisonMysqlTest`：4 例通过。
+- CustomerUser 12 类与客户/会员/权限回归结果见 PR 评论。
 
 VERDICT: REVISE

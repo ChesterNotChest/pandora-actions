@@ -155,7 +155,8 @@
 #### Scenario: 客户授权人工收回物理删除
 
 - Test/check:
-  - [ ] 代码走审：CustomerUserRepository 的组合收回和到期条件窄删除；其它实体与旧主规格既有用例保持
+  - [X] 代码走审：CustomerUserRepository 的组合收回和到期条件窄删除；其它实体与旧主规格既有用例保持
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMigrationMysqlTest.java::upgradeDestroysRevokedRowsAndKeepsValidOnes
 - Assertion scope: 该customer_user关系物理不存在，不保留disabled_at；重复操作幂等，客户与其它关系不变；查询不写库，不触发物理清理
 
 #### Scenario: 旧归属表退役是模型退役例外

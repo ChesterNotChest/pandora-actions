@@ -54,7 +54,7 @@
 
 ### D-C5：迁移、生成契约与实施文件
 
-- 本分支已增加 V63，尚未合入 dev；实施前检查版本占用，以单向迁移增加 revoke_at、到期扫描索引并移除 disabled_at；不保留旧撤销数据，不做兼容、备份或回退。
+- dev 已合入 `V63__customer_liaison.sql`，本分支实际采用下一个可用版本 `V64__customer_user_revoke_at.sql`：单向迁移增加 revoke_at、到期扫描索引并移除 disabled_at；删除该列前先物理删除 `disabled_at IS NOT NULL` 的已收回存量行，避免其升级后被 NULL 判定为长期有效；不保留旧撤销数据，不做兼容、备份或回退。
 - `CustomerUser` / `CustomerUserRepository` / `CustomerUserService` / `CustomerController` / `CustomerDtos` / `AuditSnapshots` 移除撤销状态与重授；`CustomerUserExpiryCleanupService` 保留有界清理。
 - `CustomerRepository`、`CustomerOperations`、`CustomerMembershipService`、`CustomerTaskOperations` 和任务创建锁后复核全部改用存在性与收回时间谓词，不残留 disabled 判断。
 - 从实际后端导出 OpenAPI 并重新生成 Dart；移除 disabledAt/active、regrant、includeInactive。`CustomerUserWritePatch` 继续作为生成类型窄子类表达三态，仍调用生成 POST/PUT/DELETE，不增加 raw HTTP。
