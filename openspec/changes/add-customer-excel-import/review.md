@@ -3,24 +3,22 @@
 ## Review Record
 
 - Change: add-customer-excel-import
-- Reviewer: Codex 父代理，独立审查 DSH 编制的计划。
-- Access: read-only；仅写本 review.md。
-- Reviewed plan: proposal.md、specs/frontend--field-customer-list/spec.md、design.md、test-plan.md；对照现有客户路由、SessionBoundRoute 和用户原始需求。
-- Invalidation scope: 规格、设计或测试映射的语义变化需重审。
-- Scope limit: 计划审查。
+- Reviewer: 同一独立只读审查者终审复审（非本计划作者；本会话完成，未调用子代理）
+- Access: 只读规格、设计、测试计划、任务与相关源码；本文件是唯一写入
+- Reviewed plan: proposal.md、specs/**/spec.md（9 个 capability delta）、design.md、test-plan.md；tasks.md 作范围/依赖核对，不作为任务完成审查
+- Re-review: 上一轮 B1-B6/N1-N6 及本轮剩余 B/N 已逐条核对并确认修正：会员审计 locator 与 tasks 2.2/5.1、三格 scope、非空会员保留其它关系 spec/test/tasks、5.5/0.2、HTTP IEC 定位与断言、flush→native UPDATE→clear 多行语义、绑定只级联 `customer_id` 的“不写授权/对接/任务”表述。`openspec validate --strict` 与 `git diff --check` 均通过。
+- Invalidation scope: 任何 requirement、scenario、design 决策、场景映射、test/check locator、Assertion scope 或 Coverage note 的语义变化都会使本结论失效；重算 checkbox（断言未变）或外部运行/日志变化不使本结论失效。
+- Scope limit: planning only；不审实现、任务完成、测试执行或归档就绪性。test-plan 全部为 `[ ]`，本审查不声称任何测试已存在或通过，不按未实现判失败。
 
 ## Findings
 
 ### Blocking
 
-无。
+None.
 
-### 修订核对
+### Non-blocking
 
-- 首次取消返回客户列表；已有预览重选取消保留原预览，规格、设计与测试映射一致。
-- 已明确 SessionBoundRoute 与 SessionGate 组合，选择器/解码期间退出或换账号的迟到结果按页面代次丢弃。
-- 真实 xlsx 选择与解析、原始结构预览、映射 TODO 及未来仅三表写入边界完整；不强制未来另开 change，不产生本轮业务写入。
-- 新增测试保持未勾选，包含取消、错误恢复与会话边界；未实施代码。
+None.
 
 ## Verdict
 
