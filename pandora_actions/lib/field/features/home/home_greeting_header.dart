@@ -13,9 +13,9 @@ import 'package:pandora_actions/core/avatar/user_avatar.dart';
 
 import 'home_models.dart';
 
-/// 首页真实会话问候：头像、姓名与业务时段。
+/// 首页真实会话问候：头像、本人 ID、姓名与业务时段。
 ///
-/// 只负责问候头部；不新增资料入口，也不显示用户 ID。
+/// 头像与 ID 是进入现有「我的」的身份入口；姓名问候与右侧铃铛保持独立。
 class HomeGreetingHeader extends StatefulWidget {
   const HomeGreetingHeader({
     super.key,
@@ -25,6 +25,7 @@ class HomeGreetingHeader extends StatefulWidget {
     this.avatarRepository,
     this.isVisible = true,
     this.trailing,
+    this.onOpenProfile,
   });
 
   final SessionUser? user;
@@ -34,7 +35,12 @@ class HomeGreetingHeader extends StatefulWidget {
   final bool isVisible;
   final Widget? trailing;
 
+  /// 头像与本人 ID 的点击入口；为空时仍展示但不可点。
+  final VoidCallback? onOpenProfile;
+
   static const Key nameKey = ValueKey<String>('home-greeting-name');
+  static const Key idKey = ValueKey<String>('home-greeting-id');
+  static const Key profileEntryKey = ValueKey<String>('home-greeting-profile-entry');
 
   @override
   State<HomeGreetingHeader> createState() => _HomeGreetingHeaderState();
@@ -126,14 +132,57 @@ class _HomeGreetingHeaderState extends State<HomeGreetingHeader>
           if (hasAvatar)
             Positioned(
               left: 0,
-              top: 16 * scale,
-              child: UserAvatar(
-                key: ValueKey<String>('home-greeting-avatar-${user.id}'),
-                userId: user.id,
-                name: rawName,
-                radius: 23 * scale,
-                repository: widget.avatarRepository,
-                fallbackBackgroundColor: palette.accent,
+              top: 0,
+              width: 60 * scale,
+              height: 84 * scale,
+              child: Semantics(
+                button: true,
+                label: '我的，ID ${user.id}',
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    key: HomeGreetingHeader.profileEntryKey,
+                    onTap: widget.onOpenProfile,
+                    borderRadius: BorderRadius.circular(23 * scale),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        Positioned(
+                          left: 0,
+                          top: 16 * scale,
+                          child: UserAvatar(
+                            key: ValueKey<String>(
+                              'home-greeting-avatar-${user.id}',
+                            ),
+                            userId: user.id,
+                            name: rawName,
+                            radius: 23 * scale,
+                            repository: widget.avatarRepository,
+                            fallbackBackgroundColor: palette.accent,
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          top: 64 * scale,
+                          width: 60 * scale,
+                          child: Text(
+                            'ID ${user.id}',
+                            key: HomeGreetingHeader.idKey,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: AppTheme.fontFamily,
+                              fontSize: 12,
+                              height: 1,
+                              fontWeight: FontWeight.w400,
+                              color: palette.inkMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           Positioned(

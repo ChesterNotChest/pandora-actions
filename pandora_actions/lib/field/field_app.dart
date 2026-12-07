@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'style/field_visual_style.dart';
 
 import 'package:pandora_actions/core/theme/visual_brightness.dart';
@@ -7,6 +9,7 @@ import 'features/customer/customer_route_pages.dart';
 
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
+import 'features/notifications/background/background_notification_workmanager.dart';
 import 'features/notifications/notification_journal_page.dart';
 import 'features/journal/domain/journal_repository.dart';
 import 'features/notifications/notification_repository.dart';
@@ -16,6 +19,7 @@ import 'features/task_overview/task_overview_page.dart';
 import 'features/task_overview/task_overview_repository.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/router/app_router.dart';
@@ -120,7 +124,7 @@ class FieldApp extends StatefulWidget {
   State<FieldApp> createState() => _FieldAppState();
 }
 
-class _FieldAppState extends State<FieldApp> {
+class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
   FieldVisualStyleController? _ownedVisualStyle;
   FieldVisualStyleController get _style =>
       widget.visualStyle ??
@@ -136,6 +140,73 @@ class _FieldAppState extends State<FieldApp> {
   /// 入口读取部门事实期间的防重；不把读取中当成无部门。
   bool _openingTaskCreate = false;
 
+  @override
+  void initState() {
+    super.initState();
+    BackgroundNotifications.taps.addListener(_onNotificationTap);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _startBackgroundNotifications();
+  }
+
+  void _startBackgroundNotifications({bool requestPermission = false}) {
+    final coordinator = _backgroundCoordinator;
+    if (coordinator == null) return;
+    unawaited(
+      _backgroundTransition
+          .then((_) async {
+            if (!mounted || !identical(coordinator, _backgroundCoordinator)) {
+              return;
+            }
+            await coordinator.start(requestPermission: requestPermission);
+          })
+          .catchError((Object error) {
+            debugPrint('启动后台通知失败: $error');
+          }),
+    );
+  }
+
+  void _onNotificationTap() => _consumeNotificationTap();
+
+  /// 冷/热启动只消费一次：session 尚未恢复时继续保留 payload；
+  /// 恢复后仍无会话、payload 非法或账号不符才丢弃。
+  void _consumeNotificationTap() {
+    final session = _session;
+    final router = _router;
+    if (session == null || router == null) return;
+    if (!session.state.isSignedIn) {
+      if (session.state.status == AuthStatus.signedOut) {
+        BackgroundNotifications.taps.consume(
+          currentUserId: null,
+          sessionRestored: true,
+        );
+      }
+      return;
+    }
+    final target = BackgroundNotifications.taps.consume(
+      currentUserId: session.state.user?.id,
+      sessionRestored: true,
+    );
+    if (target == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // 延迟帧期间可能退出/切号或重建 router；导航前复核实际当前 owner
+      // 和当前 router，绝不能把 A 的 payload 交给 B 的 router。
+      final currentSession = _session?.state;
+      final currentRouter = _router;
+      if (currentRouter == null ||
+          currentSession == null ||
+          !currentSession.isSignedIn ||
+          currentSession.user?.id != target.ownerUserId) {
+        return;
+      }
+      currentRouter.go(target.location);
+    });
+  }
+
   /// 最近一次「属于底部某栏」的真实路由位置。
   ///
   /// 任务详情等覆盖层是根 Navigator 上的兄弟路由，页面里读不到外壳栏；
@@ -150,6 +221,9 @@ class _FieldAppState extends State<FieldApp> {
   final _unavailableNotifications = UnavailableNotificationRepository();
   NotificationRepository get _notifications =>
       _dataSources?.notificationRepository ?? _unavailableNotifications;
+  BackgroundNotificationSessionCoordinator? _backgroundCoordinator;
+  Future<void> _backgroundTransition = Future<void>.value();
+  String? _backgroundOwnerUserId;
 
   /// identity + 长期凭据的会话作用域。资料名称/职位刷新不改变它，访问凭据
   /// 到期后的静默刷新也不改变它，因此普通校验或刷新不会清掉页面草稿；
@@ -182,6 +256,7 @@ class _FieldAppState extends State<FieldApp> {
   void _onSessionChanged() {
     if (!mounted) return;
     setState(_syncSessionScope);
+    _consumeNotificationTap();
   }
 
   /// 只在 token 或用户身份变化时重建数据源与路由。
@@ -195,6 +270,34 @@ class _FieldAppState extends State<FieldApp> {
     if (nextKey == _sessionScopeKey && _router != null) {
       return;
     }
+    final String? previousOwner = _backgroundOwnerUserId;
+    final String? nextOwner = authSession?.user.id;
+    final previous = _backgroundCoordinator;
+    previous?.dispose();
+    _backgroundCoordinator = null;
+    final clearCache = _backendDependencies?.api.clearConditionalCache;
+    if (previousOwner != null &&
+        previousOwner != nextOwner &&
+        shouldInitializeAndroidBackgroundNotifications(
+          isWeb: kIsWeb,
+          platform: defaultTargetPlatform,
+        )) {
+      // 清理不等待在途基线请求；新账号只等待旧账号清理完成。
+      final cleanup = previous != null
+          ? previous.stop()
+          : BackgroundNotifications.onSessionChanged(
+              previousUserId: previousOwner,
+              nextUserId: nextOwner,
+              clearConditionalCache: clearCache,
+            );
+      _backgroundTransition =
+          Future.wait<void>([_backgroundTransition, cleanup])
+              .then((_) {})
+              .catchError((Object error) {
+                debugPrint('清理后台通知失败: $error');
+              });
+    }
+    _backgroundOwnerUserId = nextOwner;
     _sessionScopeKey = nextKey;
     _disposeRouter();
     _routeOrigin.reset();
@@ -225,6 +328,21 @@ class _FieldAppState extends State<FieldApp> {
       _dataSources = _backendDependencies?.dataSources;
     }
     _customerRepository ??= _dataSources?.customerRepository;
+    if (shouldInitializeAndroidBackgroundNotifications(
+      isWeb: kIsWeb,
+      platform: defaultTargetPlatform,
+    )) {
+      _backgroundCoordinator = BackgroundNotifications.createSessionCoordinator(
+        repository: _notifications,
+        ownerUserId: authSession.user.id,
+        apiBaseUrl: _runtime?.info.apiBaseUrl?.toString(),
+        clearConditionalCache: _backendDependencies?.api.clearConditionalCache,
+        currentOwnerUserId: () => _session?.state.user?.id,
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startBackgroundNotifications(requestPermission: true);
+      });
+    }
     _router = _buildRouter(_session!);
     _attachRouter(_router!);
   }
@@ -241,6 +359,7 @@ class _FieldAppState extends State<FieldApp> {
   void _attachRouter(GoRouter router) {
     router.routerDelegate.addListener(_onRouteChanged);
     _onRouteChanged();
+    _consumeNotificationTap();
   }
 
   void _disposeRouter() {
@@ -256,6 +375,9 @@ class _FieldAppState extends State<FieldApp> {
 
   @override
   void dispose() {
+    BackgroundNotifications.taps.removeListener(_onNotificationTap);
+    WidgetsBinding.instance.removeObserver(this);
+    _backgroundCoordinator?.dispose();
     _ownedVisualStyle?.dispose();
     _ownedVisualBrightness?.dispose();
     _session?.removeListener(_onSessionChanged);

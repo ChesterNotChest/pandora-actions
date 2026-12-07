@@ -678,6 +678,20 @@
         },
         "type": "object"
       },
+      "ApiResponsePageResultCustomerLiaison": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultCustomerLiaison"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponsePageResultCustomerMembershipBenefitsItem": {
         "properties": {
           "data": {
@@ -1570,6 +1584,48 @@
           "customerType",
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "CustomerLiaison": {
+        "properties": {
+          "authorName": {
+            "description": "当前书写人姓名；未设置或空白时回退为用户ID",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "authorUserId": {
+            "description": "书写人用户标识",
+            "format": "int64",
+            "type": "integer"
+          },
+          "content": {
+            "description": "完整正文；不截断、不按 HTML 渲染",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "customerId": {
+            "description": "记录所属客户",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "liaisonAt": {
+            "description": "UTC 毫秒，响应固定带 Z 和 3 位小数",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorName",
+          "authorUserId",
+          "content",
+          "customerId",
+          "id",
+          "liaisonAt"
         ],
         "type": "object"
       },
@@ -2866,6 +2922,32 @@
         },
         "type": "object"
       },
+      "PageResultCustomerLiaison": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerLiaison"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "PageResultCustomerMembershipBenefitsItem": {
         "properties": {
           "items": {
@@ -4128,6 +4210,69 @@
         "required": [
           "teamName"
         ],
+        "type": "object"
+      },
+      "DepartmentListSummary": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptName": {
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "restrictedBusiness": {
+            "type": "boolean",
+            "description": "该部门存在超出当前操作者人员级任务+日志查看的可见成员"
+          }
+        },
+        "required": [
+          "restrictedBusiness"
+        ],
+        "type": "object"
+      },
+      "PageResultDepartmentListSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentListSummary"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultDepartmentListSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultDepartmentListSummary"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       }
     }
@@ -5714,6 +5859,65 @@
         ]
       }
     },
+    "/api/customers/{id}/liaisons": {
+      "get": {
+        "operationId": "liaisonPage",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerLiaison"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
     "/api/customers/{id}/memberships": {
       "get": {
         "operationId": "membershipPage",
@@ -6302,7 +6506,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResultDepartmentSummary"
+                  "$ref": "#/components/schemas/ApiResponsePageResultDepartmentListSummary"
                 }
               }
             },
@@ -7650,6 +7854,14 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7661,7 +7873,42 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "private, no-cache",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              },
+              "ETag": {
+                "description": "当前通知分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              },
+              "Vary": {
+                "description": "Authorization",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified，If-None-Match 匹配且无正文",
+            "headers": {
+              "ETag": {
+                "description": "当前通知分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
           }
         },
         "tags": [

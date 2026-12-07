@@ -89,6 +89,7 @@ class PreviewNotifications extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
+    bool conditional = false,
   }) async {
     loads++;
     this.filter = filter;
@@ -177,6 +178,13 @@ class PreviewCustomers implements CustomerRepository {
 
   @override
   Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
+    int customerId, {
+    required int page,
+    required int size,
+  }) async => _empty(page, size);
+
+  @override
+  Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
     int customerId, {
     required int page,
     required int size,

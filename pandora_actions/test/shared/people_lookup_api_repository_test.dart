@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/shared/people_lookup/people_lookup_api_repository.dart';
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
@@ -160,8 +161,8 @@ void main() {
         case '/api/departments':
           return jsonResponse({
             'items': [
-              {'deptId': 1, 'deptName': '研发部'},
-              {'deptId': 2, 'deptName': '市场部'},
+              {'deptId': 1, 'deptName': '研发部', 'restrictedBusiness': false},
+              {'deptId': 2, 'deptName': '市场部', 'restrictedBusiness': true},
             ],
             'last': true,
           });
@@ -231,6 +232,15 @@ void main() {
       api.invoke,
       currentUserId: () => api.currentUserId,
     );
+    final rootRows = await repo.load(
+      const PeopleLookupLocation.root(),
+      keyword: '',
+      scope: PeopleLookupScope.directory,
+    );
+    expect(rootRows[0].restrictedBusiness, isFalse);
+    expect(rootRows[0].label, '研发部');
+    expect(rootRows[1].restrictedBusiness, isTrue);
+    expect(rootRows[1].label, '市场部');
     const PeopleLookupLocation other = PeopleLookupLocation(
       level: PeopleLookupLevel.other,
       id: 'other',
@@ -274,7 +284,7 @@ void main() {
           return jsonResponse({
             'items': [
               {
-                'deptId': page == '0' ? 1 : 2,
+                'deptId': page == '0' ? 1 : 2, 'restrictedBusiness': false,
                 'deptName': page == '0' ? '研发部' : '市场部',
               },
             ],
@@ -378,7 +388,7 @@ void main() {
         case '/api/departments':
           return jsonResponse({
             'items': [
-              if (active) {'deptId': 1, 'deptName': '有效部门'},
+              if (active) {'deptId': 1, 'deptName': '有效部门', 'restrictedBusiness': false},
             ],
             'last': true,
           });
@@ -516,4 +526,50 @@ void main() {
     );
     expect(calls, 0);
   });
+
+  Future<void> expectMalformedFor(Map<String, dynamic> Function() row) async {
+    final FieldApiTestHarness harness = FieldApiTestHarness((request) async {
+      switch (request.url.path) {
+        case '/api/departments':
+          return jsonResponse({
+            'items': [row()],
+            'last': true,
+          });
+        case '/api/users':
+          return jsonResponse({'items': [], 'last': true});
+      }
+      fail('unexpected ${request.url}');
+    });
+    final api = await harness.build();
+    addTearDown(harness.dispose);
+    final repo = PeopleLookupApiRepository(
+      api.invoke,
+      currentUserId: () => api.currentUserId,
+    );
+    await expectLater(
+      repo.load(
+        const PeopleLookupLocation.root(),
+        keyword: '',
+        scope: PeopleLookupScope.directory,
+      ),
+      throwsA(isA<AppFailure>()),
+    );
+  }
+
+  test('集合缺少 restrictedBusiness 为 malformed', () async {
+    await expectMalformedFor(() => {'deptId': 1, 'deptName': '研发部'});
+  });
+
+  test('集合 restrictedBusiness 为 null 为 malformed', () async {
+    await expectMalformedFor(
+      () => {'deptId': 1, 'deptName': '研发部', 'restrictedBusiness': null},
+    );
+  });
+
+  test('集合 restrictedBusiness 非 bool 为 malformed', () async {
+    await expectMalformedFor(
+      () => {'deptId': 1, 'deptName': '研发部', 'restrictedBusiness': 'true'},
+    );
+  });
+
 }

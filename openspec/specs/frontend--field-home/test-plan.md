@@ -279,67 +279,54 @@ Spec: [spec.md](spec.md)
 #### Scenario: 问候头部不是完整页眉
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::首页无页眉，通知从安全区下开始且不遮挡两区
-  - [X] pandora_actions/test/field/home/home_greeting_test.dart::安全区下问候与下拉刷新
-- Assertion scope: 现有用例断言无 `PageHeader`、铃铛不遮挡两区、命中 ≥48；新增用例在顶部安全区 24 下断言问候 84 高、摘要紧随、从问候区域下拉仍触发同一刷新协调。
-- Coverage note: 新增用例覆盖安全区位移、84 高问候和问候区域下拉；无完整 PageHeader 由几何用例同时证明。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::安全区下问候与下拉刷新`
+- Assertion scope: 断言无 `PageHeader`、问候头部高 84、安全区偏移与下拉刷新仍生效；新增 ID/入口不得改变该结构。
 
 #### Scenario: 共享任务加号不出现
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口
-  - [X] pandora_actions/test/field/home/home_top_action_test.dart::顶部留白点击不触发新建任务
-- Assertion scope: 首页无「新建任务」tooltip、无 add 图标；注入 `openTaskCreate` 后点击顶部区域不触发创建。
-- Coverage note: `home_top_action_test` 点击的 (8,40) 实际在左页边距，不在头像（头像绝对 x16..62）；迁移时改到问候区域并保留“不触发新建”断言，不要声称点击点在头像上。
+  - [X] `pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+- Assertion scope: 首页没有「新建任务」tooltip 与加号；点击头像或本人 ID 只触发资料入口回调，任务创建回调计数保持 0。
 
 #### Scenario: 每日事项入口可实际使用
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_layout_smoke_test.dart::首页点击每日事项加号打开新建
-  - [X] pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项可选择起始日期并保存
-- Assertion scope: 点击每日事项 `+` 打开 `DailyPlansKeys.editor`，不出现 `HomeExpandedPage`；表单无「时间/时刻」控件，内容 trim 后保存；选 2026-11-06 后 POST 的 startInstant 为目标日东八区零点（2026-11-05T16:00:00.000Z），成功后编辑器关闭。
-- Coverage note: 没有 spy 断言共享任务创建回调为零；本场景只证明入口进入每日事项表单并走每日事项仓储。
+  - [X] `pandora_actions/test/field/daily_plans/daily_plans_editor_test.dart::新建每日事项可选择起始日期并保存`
+- Assertion scope: 每日事项表单可打开、选择日期并保存为每日事项，不创建共享任务。
+- Coverage note: 现有用例从每日事项区直接打开，不专门断言首页 `+` 的位置；首页入口布局由 `home_page_test.dart::每日事项月历在首屏与两区共存` 覆盖共存，未覆盖点击路径。
 
 ### Requirement: 首页问候使用真实会话与业务时段
 
 #### Scenario: 真实姓名与头像或首字降级
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名和头像首字且不显示用户 ID
-  - [X] pandora_actions/test/shared/user_avatar_test.dart::有认证头图字节时显示真实图片，未设置时回退姓名首字
-  - [X] pandora_actions/test/shared/user_avatar_test.dart::读取失败回退文字，不显示破图
-  - [X] pandora_actions/test/shared/user_avatar_test.dart::fallbackBackgroundColor默认保持butter且首页可覆写
-- Assertion scope: 现有/新增用例以带 `displayName` 的会话构建首页，断言问候为「顾言，早上好」、头像圆心 (39,39)/直径 46、姓名 left77/基线46/23/600、头像用该用户 id 读取、无图时为「顾」、页面不出现用户 id/假头像；`UserAvatar` 可选 `fallbackBackgroundColor` 默认仍为 butter，首页传 #FFDDA2；首页显式传 `dependencies.avatarRepository`，测试注入 fake repo 验证实际读取；现有头像用例证明真实图片、首字回退和读取失败回退。
-- Coverage note: 头像用例单独测 `UserAvatar`，首页整合、显式头像端口与新增可选参数由问候用例承担；同一问候用例同时核对姓名与端口读取。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
+- Assertion scope: 显示「顾言，早上好」、`ID user-a`，头像不存在时显示「顾」首字；`ID` 文本 left16/top64，头像圆心 `(39,39)`/直径 46，姓名 left77/基线46、23/600；不显示示例姓名或伪造头像。
 
 #### Scenario: 切换用户不显示上一用户头像
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_greeting_test.dart::A到B头像pending不显示A图片或姓名
-  - [X] pandora_actions/test/shared/user_avatar_test.dart::userId变化且新futurepending时不保留旧snapshot
-- Assertion scope: 新增用例在同一首页先显示 A 的图片，再切换 session 到 B 并让 B 头像 future 保持 pending；断言当前帧不出现 A 的图片或姓名、B 使用回退/占位；B future 完成后只显示 B；A 的迟到结果不影响 B。共享头像用例另证 userId 变化时 FutureBuilder 不保留旧 snapshot。
-- Coverage note: 旧 `user_avatar_test` 通过新 `pumpWidget`/`pumpAndSettle` 切换用户，跳过 pending 中间帧；新增用例补这个中间帧。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::A到B头像pending不显示A图片或姓名`
+- Assertion scope: A 的姓名、`ID user-a` 与图片在切到 B 后立即消失；B 的姓名、`ID user-b` 与「李」首字显示；B 头像完成后只显示 B 图片，A 仍未回到界面。
 
 #### Scenario: 业务时段边界
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_greeting_test.dart::时段在 04-59-05-00-11-00-13-00-18-00 边界切换
-- Assertion scope: 使用 +08 业务时区依次断言 04:59 晚上好、05:00/10:59 早上好、11:00/12:59 中午好、13:00/17:59 下午好、18:00/23:59 晚上好；不使用设备本地时间。
-- Coverage note: 用例已覆盖全部边界；现有 `DailyPlansSection` 的跨日 timer 测试只覆盖业务日期，不替代问候时段。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::时段在 04-59-05-00-11-00-13-00-18-00 边界切换`
+- Assertion scope: 04:59/05:00/10:59/11:00/12:59/13:00/17:59/18:00/23:59 分别显示晚上好/早上好/早上好/中午好/中午好/下午好/下午好/晚上好/晚上好。
 
 #### Scenario: 生命周期与时段边界刷新
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_greeting_test.dart::跨时段边界与前台恢复更新且销毁取消定时器
-- Assertion scope: 在 10:59 推进到 11:00 断言「中午好」；模拟 `AppLifecycleState.resumed` 到 13:05 断言「下午好」；dispose 后推进定时器不再回调/setState。
-- Coverage note: 用例已覆盖边界、前台恢复与销毁；现有 `daily_plans_calendar_test.dart::恢复前台同步业务当天标识` 只覆盖每日事项 today，不替代问候。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::跨时段边界与前台恢复更新且销毁取消定时器`
+- Assertion scope: 10:59→11:00 与恢复前台到 13:05 更新问候；销毁后定时器取消、无异常。
 
 #### Scenario: 无会话不伪造姓名或头像
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_greeting_test.dart::无会话只显示你好且不渲染假头像
-- Assertion scope: 在 `FieldPageDependencies.none` 或空用户下断言只显示「你好」，没有 `UserAvatar`、没有空 id 的「?」、没有硬编码示例姓名。
-- Coverage note: 用例已覆盖无会话；生产路径有会话，但异常/独立 widget 测试显式不伪造。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::无会话只显示你好且不渲染假头像`
+- Assertion scope: 只显示「你好」，不渲染 `UserAvatar`，不存在 `idKey`/`profileEntryKey`，不出现用户 ID 或示例姓名。
 
 ### Requirement: 首页参考图几何、颜色与真实渲染
 
@@ -454,3 +441,42 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/shared/user_avatar_test.dart::未接线端口回退姓名首字且不报错
 - Assertion scope: 端口为未接线的显式回退实现时，首页构建问候头部不报错，头像回退姓名首字。
+
+### Requirement: 首页头像与本人 ID 进入我的
+
+#### Scenario: 点击头像进入我的
+
+- Test/check:
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::首页头像与本人 ID 进入我的栏`
+  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::journalSubroutesDoNotAddSixthTab`
+- Assertion scope: 点击头像后资料回调只触发一次，通知与任务创建回调不触发；真实外壳中点击身份入口后 `activeBranch=profile` 且底部仍为 5 栏，返回首页仍显示「张三，」姓名问候。
+
+#### Scenario: 点击本人 ID 进入我的
+
+- Test/check:
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
+  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::首页头像与本人 ID 进入我的栏`
+- Assertion scope: 点击 `idKey` 只触发一次资料回调，通知与任务创建回调不触发；真实外壳返回首页后点击本人 ID 仍进入 `profile`；ID 文本显示当前会话值 `ID user-a`。
+
+#### Scenario: 铃铛与身份命中区分离
+
+- Test/check:
+  - [X] `flutter test test/field/home/home_notification_badge_test.dart`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+  - [X] `pandora_actions/test/field/home/home_page_test.dart::通知动作可用时点击铃铛调用回调`
+- Assertion scope: 铃铛为 48×48 且位于问候头部、不遮挡摘要、各未读数显示完整；身份命中区宽 60、与铃铛矩形不相交；点头像/ID 不触发通知，点铃铛只触发通知回调、不触发资料入口。
+
+#### Scenario: 无会话不伪造入口
+
+- Test/check:
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::无会话只显示你好且不渲染假头像`
+- Assertion scope: 无会话时没有头像、ID、身份命中区或点击回调，仅「你好」。
+
+#### Scenario: 身份入口不改变问候几何
+
+- Test/check:
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::安全区下问候与下拉刷新`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
+- Assertion scope: 390×844、1.0 字号下问候高 84、头像圆心 `(39,39)`/直径 46、姓名 left77/基线46、ID left16/top64；身份命中区底部不超过摘要顶部 108，不覆盖摘要。

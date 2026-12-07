@@ -3,6 +3,7 @@ package com.pandora.server.controller;
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.PageResult;
+import com.pandora.server.services.CustomerLiaisonService;
 import com.pandora.server.services.CustomerMembershipService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
@@ -26,13 +27,16 @@ public class CustomerController {
 
     private final PermissionService permissions;
     private final CustomerService customers;
+    private final CustomerLiaisonService liaisons;
     private final CustomerMembershipService memberships;
     private final CustomerUserService users;
 
     public CustomerController(PermissionService permissions, CustomerService customers,
+                              CustomerLiaisonService liaisons,
                               CustomerMembershipService memberships, CustomerUserService users) {
         this.permissions = permissions;
         this.customers = customers;
+        this.liaisons = liaisons;
         this.memberships = memberships;
         this.users = users;
     }
@@ -69,6 +73,15 @@ public class CustomerController {
             @RequestBody CustomerDtos.UpdateRequest request) {
         return ApiResponse.ok(CustomerDtos.Detail.of(
                 customers.patch(permissions.currentActor(token), id, request)));
+    }
+
+    @GetMapping("/{id}/liaisons")
+    public ApiResponse<PageResult<CustomerDtos.LiaisonItem>> liaisonPage(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(liaisons.page(permissions.currentActor(token), id, page, size));
     }
 
     @GetMapping("/{id}/memberships")

@@ -6,6 +6,7 @@ import 'core/auth/auth_session.dart';
 import 'core/auth/auth_session_controller.dart';
 import 'field/api/field_backend_dependencies.dart';
 import 'field/api/field_data_sources.dart';
+import 'field/features/notifications/background/background_notification_workmanager.dart';
 import 'field/splash/field_home_preload.dart';
 import 'core/auth/session_store.dart';
 import 'core/runtime/runtime.dart';
@@ -26,6 +27,9 @@ import 'field/style/field_visual_style_store.dart';
 /// 入口负责：绑定初始化、Web 路径路由、运行时信息、会话控制器，
 /// 并把它们注入 [RuntimeScope]。开屏仅在恢复会话经服务端确认后预加载首页首屏与未读数。
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // 仅 Android 进入 WorkManager/本地通知插件路径；失败不能阻止 APP 启动。
+  await BackgroundNotifications.bootstrapMain();
   final runtime = await startFieldRuntime();
   runApp(fieldAppRoot(runtime));
 }

@@ -13,6 +13,8 @@ import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart
 class DirectoryFake implements PeopleLookupRepository {
   final queries = <String>[];
   Future<List<PeopleLookupRow>> Function(String keyword)? search;
+  List<PeopleLookupRow>? rootRows;
+  List<PeopleLookupRow>? detailRows;
   bool fail = false;
   int invalidations = 0;
   @override
@@ -30,6 +32,9 @@ class DirectoryFake implements PeopleLookupRepository {
     if (fail) throw StateError('failed');
     if (keyword.isNotEmpty && search != null) {
       return search!(keyword);
+    }
+    if (location.level == PeopleLookupLevel.root && rootRows != null) {
+      return rootRows!;
     }
     if (location.level == PeopleLookupLevel.root) {
       return const [
@@ -55,7 +60,7 @@ class DirectoryFake implements PeopleLookupRepository {
         ),
       ];
     }
-    return [
+    return detailRows ?? [
       PeopleLookupRow.person(
         const LookupPerson(
           id: '1',
@@ -174,6 +179,7 @@ Future<void> pumpDirectory(
   DirectoryFake repo, {
   PeopleLookupScope scope = PeopleLookupScope.directory,
   ValueChanged<LookupPerson>? onPersonTap,
+  bool selectionMode = false,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -182,6 +188,7 @@ Future<void> pumpDirectory(
         repository: repo,
         scope: scope,
         onPersonTap: onPersonTap,
+        selectionMode: selectionMode,
       ),
     ),
   );
@@ -433,6 +440,92 @@ void main() {
     expect(find.text('新结果'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('受限部门灰显但仍可进入且不额外探测', (tester) async {
+    final DirectoryFake repo = DirectoryFake()
+      ..rootRows = [
+        PeopleLookupRow.group(
+          label: '受限部门',
+          restrictedBusiness: true,
+          destination: const PeopleLookupLocation(
+            level: PeopleLookupLevel.department,
+            id: 'd1',
+            label: '受限部门',
+          ),
+        ),
+      ]
+      ..detailRows = [
+        PeopleLookupRow.person(
+          const LookupPerson(
+            id: '7',
+            name: '无权人员',
+            username: 'denied',
+            position: '员工',
+            canViewBusiness: false,
+          ),
+        ),
+        PeopleLookupRow.person(
+          const LookupPerson(
+            id: '8',
+            name: '可查看人员',
+            username: 'allowed',
+            position: '员工',
+          ),
+        ),
+      ];
+    final tapped = <LookupPerson>[];
+    await pumpDirectory(tester, repo, onPersonTap: tapped.add);
+
+    final Material material = tester.widget<Material>(
+      find.ancestor(of: find.text('受限部门'), matching: find.byType(Material)).first,
+    );
+    expect(material.color, const Color(0xFFF0F0F0));
+    final Text title = tester.widget<Text>(find.text('受限部门'));
+    expect(title.style?.color, const Color(0xFF757575));
+    final ListTile tile = tester.widget<ListTile>(find.byType(ListTile));
+    expect(tile.onTap, isNotNull);
+
+    await tester.tap(find.text('受限部门'));
+    await tester.pumpAndSettle();
+    expect(repo.queries, contains('department:d1/'));
+    expect(repo.queries.any((query) => query.contains('tasks')), isFalse);
+    expect(repo.queries.any((query) => query.contains('journals')), isFalse);
+
+    // 进入灰部门的人员层后，无权人员仍不可点、灰显且不触发员工视图。
+    await tester.tap(find.text('研发组'));
+    await tester.pumpAndSettle();
+    final Finder denied = find.byKey(
+      const ValueKey<String>('people-lookup-person:7'),
+    );
+    expect(tester.widget<ListTile>(denied).onTap, isNull);
+    expect(find.byIcon(Icons.lock_outline), findsNothing);
+    expect(find.text('无权限'), findsNothing);
+    expect(
+      tester.widget<Text>(find.text('无权人员')).style?.color,
+      const Color(0xFF757575),
+    );
+    final int beforeDeniedTap = repo.queries.length;
+    await tester.tap(denied);
+    await tester.pumpAndSettle();
+    expect(tapped, isEmpty, reason: '无权人员不能打开员工视图');
+    expect(repo.queries.length, beforeDeniedTap);
+
+    // 选人模式只收窄候选，不因部门业务提示禁用组行或灰度。
+    await pumpDirectory(tester, repo, selectionMode: true);
+    final Material selectedMaterial = tester.widget<Material>(
+      find.ancestor(of: find.text('受限部门'), matching: find.byType(Material)).first,
+    );
+    expect(selectedMaterial.color, isNot(const Color(0xFFF0F0F0)));
+    final ListTile selectedGroup = tester.widget<ListTile>(
+      find.byType(ListTile).first,
+    );
+    expect(selectedGroup.onTap, isNotNull);
+    final int beforeSelectionTap = repo.queries.length;
+    await tester.tap(find.text('受限部门'));
+    await tester.pumpAndSettle();
+    expect(repo.queries.length, beforeSelectionTap + 1);
+    expect(repo.queries.last, 'department:d1/');
+  });
+
 }
 
 class _GroupingDirectory extends DirectoryFake {
@@ -456,4 +549,7 @@ class _GroupingDirectory extends DirectoryFake {
         ),
       ),
   ];
+
+
+
 }

@@ -1,5 +1,7 @@
 import 'package:chopper/chopper.dart';
 import 'package:pandora_actions/core/api/generated/client_index.dart';
+import 'package:pandora_actions/core/api/backend_api.dart'
+    show ConditionalReadResult;
 
 /// 员工端适配器与共享后端客户端之间的最小边界。
 ///
@@ -18,6 +20,25 @@ abstract interface class FieldApi {
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
     request,
   );
+
+  Future<dynamic> invokeFull({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(
+      Openapi client,
+      String? authorization,
+    )
+    request,
+  });
+
+  Future<ConditionalReadResult> invokeConditional({
+    required String cacheKey,
+    required Future<Response<dynamic>> Function(
+      Openapi client,
+      String? authorization,
+      String? ifNoneMatch,
+    )
+    request,
+  });
 
   /// 当前登录用户 id（后端 64 位整数，以字符串保存）。
   ///

@@ -1168,6 +1168,46 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponsePageResultCustomerLiaison>>
+  _apiCustomersIdLiaisonsGet({
+    String? authorization,
+    required int? id,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'liaisonPage',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/${id}/liaisons');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponsePageResultCustomerLiaison,
+      ApiResponsePageResultCustomerLiaison
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultCustomerMembershipBenefitsItem>>
   _apiCustomersIdMembershipsGet({
     String? authorization,
@@ -1553,7 +1593,8 @@ final class _$Openapi extends Openapi {
   }
 
   @override
-  Future<Response<ApiResponsePageResultDepartmentSummary>> _apiDepartmentsGet({
+  Future<Response<ApiResponsePageResultDepartmentListSummary>>
+  _apiDepartmentsGet({
     String? authorization,
     String? name,
     int? page,
@@ -1587,8 +1628,8 @@ final class _$Openapi extends Openapi {
       tag: swaggerMetaData,
     );
     return client.send<
-      ApiResponsePageResultDepartmentSummary,
-      ApiResponsePageResultDepartmentSummary
+      ApiResponsePageResultDepartmentListSummary,
+      ApiResponsePageResultDepartmentListSummary
     >($request);
   }
 
@@ -2560,6 +2601,7 @@ final class _$Openapi extends Openapi {
     int? size,
     String? filter,
     String? category,
+    String? ifNoneMatch,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -2580,6 +2622,7 @@ final class _$Openapi extends Openapi {
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
+      if (ifNoneMatch != null) 'If-None-Match': ifNoneMatch,
     };
     final Request $request = Request(
       'GET',

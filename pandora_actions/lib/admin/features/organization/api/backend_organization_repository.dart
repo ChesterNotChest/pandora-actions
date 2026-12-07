@@ -183,11 +183,16 @@ class BackendOrganizationRepository
 
   @override
   Future<OrganizationOverview> loadOverview() async {
-    final (users, departments, teams) = await (
+    // 三路并行读取；Future.wait 会把首个业务错误原样抛出，
+    // 不用 record.wait（它把 AppFailure 包成 ParallelWaitError）。
+    final results = await Future.wait<Object>([
       _context.users.loadAll(refresh: true),
       _readAllDepartments(),
       _readAllTeams(),
-    ).wait;
+    ]);
+    final users = results[0] as List<AdminUserRecord>;
+    final departments = results[1] as List<DepartmentListSummary>;
+    final teams = results[2] as List<TeamSummary>;
     if (users.any((u) => !u.hasAffiliationContract)) {
       throw AppFailure.malformedResponse(message: '组织归属信息不完整，请稍后重试。');
     }
@@ -269,8 +274,8 @@ class BackendOrganizationRepository
     position: OrgPosition.parse(_context.actor.positionName),
   );
 
-  Future<List<DepartmentSummary>> _readAllDepartments() async {
-    final result = <DepartmentSummary>[];
+  Future<List<DepartmentListSummary>> _readAllDepartments() async {
+    final result = <DepartmentListSummary>[];
     var page = 0;
     while (true) {
       final data = await _context.api.invoke(
@@ -280,12 +285,12 @@ class BackendOrganizationRepository
           size: pageSize,
         ),
       );
-      final dto = PageResultDepartmentSummary.fromJson(asJsonMap(data));
+      final dto = PageResultDepartmentListSummary.fromJson(asJsonMap(data));
       final last = dto.last;
       if (last == null) {
         throw AppFailure.malformedResponse(message: '部门列表缺少末页标记。');
       }
-      result.addAll(dto.items ?? const <DepartmentSummary>[]);
+      result.addAll(dto.items ?? const <DepartmentListSummary>[]);
       if (last) break;
       page += 1;
       if (page > 1000) {

@@ -262,6 +262,7 @@ class _Repository extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
+    bool conditional = false,
   }) async {
     lastFilter = filter;
     lastCategory = category;

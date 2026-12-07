@@ -1,0 +1,372 @@
+package com.pandora.server.tests.CustomerLiaisonTest;
+
+import com.pandora.server.requests.CustomerDtos;
+import com.pandora.server.schema.Role;
+import com.pandora.server.services.CustomerService;
+import com.pandora.server.services.CustomerUserService;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 对接记录 HTTP 契约：沿用客户详情授权、作者投影、稳定分页、UTC 毫秒和统一错误边界。
+ *
+ * <p>只有认证令牌是测试替身；客户、授权、对接记录和错误响应都走真实 MySQL 与
+ * 真实控制器。当前 {@code customer_user} 只有 {@code disabled_at}，没有
+ * {@code revoke_at}；撤销场景按既有 {@code isActive} 语义验证，不提前实现到期字段。
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "PANDORA_MYSQL_TEST", matches = "true")
+@Transactional
+@Import(ModuleTestConfiguration.class)
+public class CustomerLiaisonHttpTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired CustomerService customers;
+    @Autowired CustomerUserService customerUsers;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ModuleTestConfiguration.TestUsers users;
+
+    @Test
+    @DisplayName("创始人与普通关联读取")
+    void founderAndRelatedEmployeeRead() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact admin = users.create(Role.ADMIN);
+        PermissionEvaluator.UserFact unrelated = users.create(Role.EMPLOYEE);
+        long first = createCustomer(founder, "授权客户甲");
+        long second = createCustomer(founder, "授权客户乙");
+        insert(first, unrelated.id(), Instant.parse("2026-11-01T00:00:00.000Z"), "甲记录一");
+        insert(first, admin.id(), Instant.parse("2026-11-01T00:00:01.000Z"), "甲记录二");
+        insert(second, founder.id(), Instant.parse("2026-11-01T00:00:02.000Z"), "乙记录");
+        customerUsers.set(founder, first, admin.id(),
+                new CustomerDtos.CustomerUserWrite(false, false, false, false));
+
+        JsonNode founderFirst = data(mvc.perform(get("/api/customers/" + first + "/liaisons")
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(2, founderFirst.path("total").asLong());
+        assertEquals(2, founderFirst.path("items").size());
+        for (JsonNode item : founderFirst.path("items")) {
+            assertEquals(first, item.path("customerId").asLong());
+            long authorId = item.path("authorUserId").asLong();
+            assertTrue(authorId == unrelated.id() || authorId == admin.id());
+            assertEquals(authorName(authorId), item.path("authorName").asText());
+            assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
+                    "liaisonAt", "content"), propertyNames(item));
+        }
+
+        JsonNode founderSecond = data(mvc.perform(get("/api/customers/" + second + "/liaisons")
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(1, founderSecond.path("total").asLong());
+        assertEquals("乙记录", founderSecond.path("items").get(0).path("content").asText());
+        assertEquals(founder.id(), founderSecond.path("items").get(0)
+                .path("authorUserId").asLong());
+        assertEquals(authorName(founder.id()), founderSecond.path("items").get(0)
+                .path("authorName").asText());
+
+        JsonNode adminFirst = data(mvc.perform(get("/api/customers/" + first + "/liaisons")
+                        .header("Authorization", users.authorization(admin)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(2, adminFirst.path("total").asLong());
+        for (JsonNode item : adminFirst.path("items")) {
+            assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
+                    "liaisonAt", "content"), propertyNames(item));
+        }
+
+        mvc.perform(get("/api/customers/" + second + "/liaisons")
+                        .header("Authorization", users.authorization(admin)))
+                .andExpect(status().isForbidden());
+        // unrelated 是甲客户一条记录的作者，但没有 customer_user 关系：作者身份不授予读取权。
+        mvc.perform(get("/api/customers/" + first + "/liaisons")
+                        .header("Authorization", users.authorization(unrelated)))
+                .andExpect(status().isForbidden());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, first, unrelated.id()));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, second, admin.id()));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, first, founder.id()));
+    }
+
+    @Test
+    @DisplayName("授权撤销或到期即时拒绝")
+    void revokedGrantIsRejectedImmediately() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "撤销客户");
+        insert(customerId, employee.id(), Instant.parse("2026-11-02T00:00:00.000Z"),
+                "撤销前可见");
+        customerUsers.set(founder, customerId, employee.id(),
+                new CustomerDtos.CustomerUserWrite(false, false, false, false));
+
+        JsonNode visible = data(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(employee)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(employee.id(), visible.path("items").get(0)
+                .path("authorUserId").asLong());
+        assertEquals(authorName(employee.id()), visible.path("items").get(0)
+                .path("authorName").asText());
+        mvc.perform(delete("/api/customers/" + customerId + "/users/" + employee.id())
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isOk());
+
+        MvcResult rejected = mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(employee)))
+                .andExpect(status().isForbidden()).andReturn();
+        JsonNode body = body(rejected);
+        assertTrue(body.path("data").isNull());
+        assertFalse(body.has("items"));
+        assertFalse(json.writeValueAsString(body).contains("撤销前可见"));
+
+        // 撤销只写 disabled_at；当前 schema 尚无 revoke_at，到期拒绝由另一变更实现。
+        Integer active = jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=? "
+                        + "and disabled_at is null", Integer.class, customerId, employee.id());
+        assertEquals(0, active);
+    }
+
+    @Test
+    @DisplayName("越权与不存在不泄露")
+    void unrelatedAndMissingCustomerDoNotLeak() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact unrelated = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "不泄露客户");
+        insert(customerId, unrelated.id(), Instant.parse("2026-11-03T00:00:00.000Z"),
+                "不泄露正文");
+
+        JsonNode existingHidden = body(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(unrelated)))
+                .andExpect(status().isForbidden()).andReturn());
+        long missingId = Long.MAX_VALUE - 9;
+        JsonNode missingHidden = body(mvc.perform(get("/api/customers/" + missingId + "/liaisons")
+                        .header("Authorization", users.authorization(unrelated)))
+                .andExpect(status().isForbidden()).andReturn());
+        assertEquals(existingHidden.get("error"), missingHidden.get("error"));
+        assertTrue(existingHidden.path("data").isNull());
+        assertTrue(missingHidden.path("data").isNull());
+        assertFalse(json.writeValueAsString(existingHidden).contains("不泄露客户"));
+        assertFalse(json.writeValueAsString(missingHidden).contains("不泄露客户"));
+
+        JsonNode founderMissing = body(mvc.perform(get("/api/customers/" + missingId + "/liaisons")
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isNotFound()).andReturn());
+        assertEquals("NOT_FOUND", founderMissing.path("error").path("code").asText());
+        assertTrue(founderMissing.path("data").isNull());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, unrelated.id()));
+    }
+
+    @Test
+    @DisplayName("分页与排序")
+    void pagingOrderingAndParameterBounds() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        long customerId = createCustomer(founder, "分页客户");
+        Instant base = Instant.parse("2026-11-04T00:00:00.000Z");
+        List<Row> rows = new ArrayList<>();
+        for (int i = 0; i < 21; i++) {
+            Instant at = base.plusMillis(i / 3);
+            rows.add(new Row(insert(customerId, founder.id(), at, "分页正文-" + i), at));
+        }
+        List<Long> expected = rows.stream()
+                .sorted(Comparator.comparing(Row::at).reversed()
+                        .thenComparing(Row::id, Comparator.reverseOrder()))
+                .map(Row::id).toList();
+
+        JsonNode first = data(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(0, first.path("page").asInt());
+        assertEquals(20, first.path("size").asInt());
+        assertEquals(21, first.path("total").asLong());
+        assertEquals(20, first.path("items").size());
+        assertFalse(first.path("last").asBoolean());
+
+        JsonNode second = data(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("page", "1").param("size", "20"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(1, second.path("page").asInt());
+        assertEquals(20, second.path("size").asInt());
+        assertEquals(21, second.path("total").asLong());
+        assertEquals(1, second.path("items").size());
+        assertTrue(second.path("last").asBoolean());
+
+        List<Long> actual = new ArrayList<>();
+        first.path("items").forEach(item -> actual.add(item.path("id").asLong()));
+        second.path("items").forEach(item -> actual.add(item.path("id").asLong()));
+        assertEquals(expected, actual);
+        assertEquals(21, new HashSet<>(actual).size());
+        for (JsonNode item : first.path("items")) {
+            assertEquals(customerId, item.path("customerId").asLong());
+            assertEquals(founder.id(), item.path("authorUserId").asLong());
+            assertEquals(authorName(founder.id()), item.path("authorName").asText());
+            assertTrue(item.path("liaisonAt").asText()
+                    .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"));
+            assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
+                    "liaisonAt", "content"), propertyNames(item));
+        }
+
+        JsonNode max = data(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("size", "100"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(100, max.path("size").asInt());
+        assertEquals(21, max.path("items").size());
+        assertTrue(max.path("last").asBoolean());
+
+        mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertTrue(propertyNames(
+                        body(result).path("error").path("fields")).contains("size")));
+        mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertTrue(propertyNames(
+                        body(result).path("error").path("fields")).contains("page")));
+    }
+
+    @Test
+    @DisplayName("空集合与末页")
+    void emptyAndBeyondLastPage() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        long empty = createCustomer(founder, "空记录客户");
+        long other = createCustomer(founder, "他客户");
+        insert(other, founder.id(), Instant.parse("2026-11-05T00:00:00.000Z"), "他客户记录一");
+        insert(other, founder.id(), Instant.parse("2026-11-05T00:00:01.000Z"), "他客户记录二");
+        insert(empty, founder.id(), Instant.parse("2026-11-05T00:00:02.000Z"), "目标记录一");
+        insert(empty, founder.id(), Instant.parse("2026-11-05T00:00:03.000Z"), "目标记录二");
+        insert(empty, founder.id(), Instant.parse("2026-11-05T00:00:04.000Z"), "目标记录三");
+
+        long noRecords = createCustomer(founder, "真正空客户");
+        JsonNode none = data(mvc.perform(get("/api/customers/" + noRecords + "/liaisons")
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(0, none.path("total").asLong());
+        assertEquals(0, none.path("items").size());
+        assertEquals(0, none.path("page").asInt());
+        assertEquals(20, none.path("size").asInt());
+        assertTrue(none.path("last").asBoolean());
+
+        JsonNode beyond = data(mvc.perform(get("/api/customers/" + empty + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("page", "5").param("size", "20"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(3, beyond.path("total").asLong());
+        assertEquals(0, beyond.path("items").size());
+        assertEquals(5, beyond.path("page").asInt());
+        assertEquals(20, beyond.path("size").asInt());
+        assertTrue(beyond.path("last").asBoolean());
+
+        // 合法页码的 int 上限也必须按 long 计算 consumed，不能先溢出成负的 last=false。
+        JsonNode maxPage = data(mvc.perform(get("/api/customers/" + empty + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("page", String.valueOf(Integer.MAX_VALUE))
+                        .param("size", "20"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(3, maxPage.path("total").asLong());
+        assertEquals(0, maxPage.path("items").size());
+        assertEquals(Integer.MAX_VALUE, maxPage.path("page").asInt());
+        assertEquals(20, maxPage.path("size").asInt());
+        assertTrue(maxPage.path("last").asBoolean());
+
+        JsonNode secondPage = data(mvc.perform(get("/api/customers/" + empty + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("page", "1").param("size", "2"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(3, secondPage.path("total").asLong());
+        assertEquals(1, secondPage.path("items").size());
+        assertEquals(1, secondPage.path("page").asInt());
+        assertEquals(2, secondPage.path("size").asInt());
+        assertTrue(secondPage.path("last").asBoolean());
+        JsonNode firstPage = data(mvc.perform(get("/api/customers/" + empty + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .param("page", "0").param("size", "2"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(3, firstPage.path("total").asLong());
+        assertEquals(2, firstPage.path("items").size());
+        assertEquals("目标记录三", firstPage.path("items").get(0).path("content").asText());
+        assertEquals("目标记录二", firstPage.path("items").get(1).path("content").asText());
+        assertEquals("目标记录一", secondPage.path("items").get(0).path("content").asText());
+        for (JsonNode item : firstPage.path("items")) {
+            assertTrue(item.path("content").asText().startsWith("目标记录"));
+            assertEquals(empty, item.path("customerId").asLong());
+        }
+        assertTrue(secondPage.path("items").get(0).path("content").asText()
+                .startsWith("目标记录"));
+    }
+
+    private JsonNode data(MvcResult result) {
+        return body(result).path("data");
+    }
+
+    private JsonNode body(MvcResult result) {
+        return json.readTree(result.getResponse().getContentAsByteArray());
+    }
+
+    private static Set<String> propertyNames(JsonNode node) {
+        Set<String> names = new HashSet<>();
+        node.propertyNames().forEach(names::add);
+        return names;
+    }
+
+    private String authorName(long userId) {
+        return jdbc.queryForObject("select real_name from app_user where user_id=?",
+                String.class, userId);
+    }
+
+    private long createCustomer(PermissionEvaluator.UserFact founder, String name) {
+        return ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
+                name, "ENTERPRISE", null, null, null, null)).get("id")).longValue();
+    }
+
+    private long insert(long customerId, long authorUserId, Instant at, String content) {
+        jdbc.update("insert into liaison(customer_id, author_user_id, liaison_at, content) "
+                        + "values (?,?,?,?)",
+                customerId, authorUserId, Timestamp.from(at), content);
+        return jdbc.queryForObject(
+                "select id from liaison where customer_id=? order by id desc limit 1",
+                Long.class, customerId);
+    }
+
+    private record Row(long id, Instant at) {
+    }
+}

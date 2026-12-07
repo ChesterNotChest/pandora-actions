@@ -35,6 +35,16 @@ typedef CustomerBenefit = ({
 });
 typedef MembershipDefinition = ({int id, String name, String benefitsContent});
 
+/// 客户对接记录：服务端返回完整正文与作者投影，折叠只是本地展示状态。
+typedef CustomerLiaison = ({
+  int id,
+  int customerId,
+  int authorUserId,
+  String authorName,
+  DateTime liaisonAt,
+  String content,
+});
+
 final class CustomerView {
   const CustomerView({
     required this.id,

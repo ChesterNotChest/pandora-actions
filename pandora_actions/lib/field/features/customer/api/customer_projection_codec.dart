@@ -52,6 +52,18 @@ abstract final class CustomerProjectionCodec {
     );
   }
 
+  static CustomerLiaison liaison(Object? payload) {
+    final data = _object(payload);
+    return (
+      id: _int(data, 'id'),
+      customerId: _int(data, 'customerId'),
+      authorUserId: _int(data, 'authorUserId'),
+      authorName: _string(data, 'authorName'),
+      liaisonAt: _instant(data, 'liaisonAt'),
+      content: _string(data, 'content'),
+    );
+  }
+
   static MembershipDefinition membership(Object? payload) {
     final data = _object(payload);
     return (

@@ -26,6 +26,13 @@ class _Repository implements CustomerRepository {
   }
 
   @override
+  Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
+    int customerId, {
+    required int page,
+    required int size,
+  }) async => CustomerPage(items: const [], page: page, size: size, total: 0);
+
+  @override
   Future<CustomerPage<CustomerView>> listCustomers({
     required String keyword,
     required int page,

@@ -3,7 +3,7 @@ package com.pandora.server.tests.DepartmentTest;
 import com.pandora.server.controller.DepartmentController;
 import com.pandora.server.requests.CountResult;
 import com.pandora.server.requests.DepartmentDetail;
-import com.pandora.server.requests.DepartmentSummary;
+import com.pandora.server.requests.DepartmentListSummary;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.DepartmentService;
@@ -44,7 +44,7 @@ public class DepartmentControllerTest {
     @DisplayName("集合读取：返回统一结构，数据在数据字段中")
     void listReturnsUnifiedEnvelope() throws Exception {
         when(departmentService.readDepartments(any(), any(), any())).thenReturn(
-                new PageResult<>(List.of(new DepartmentSummary(3, "研发部", 9L)), 0, 20, 1, true));
+                new PageResult<>(List.of(new DepartmentListSummary(3, "研发部", 9L, false)), 0, 20, 1, true));
 
         mockMvc.perform(get("/api/departments"))
                 .andExpect(status().isOk())
@@ -52,6 +52,8 @@ public class DepartmentControllerTest {
                 .andExpect(jsonPath("$.error").isEmpty())
                 .andExpect(jsonPath("$.data.items[0].deptId").value(3))
                 .andExpect(jsonPath("$.data.items[0].deptName").value("研发部"))
+                .andExpect(jsonPath("$.data.items[0].restrictedBusiness").isBoolean())
+                .andExpect(jsonPath("$.data.items[0].restrictedBusiness").value(false))
                 .andExpect(jsonPath("$.data.last").value(true));
     }
 

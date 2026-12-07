@@ -108,6 +108,79 @@ void main() {
     },
   );
 
+  test('liaison 路径与 customerId 映射', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/customers/9/liaisons');
+      expect(request.url.queryParameters, containsPair('size', '2'));
+      switch (request.url.queryParameters['page']) {
+        case '0':
+          return jsonResponse({
+            'items': [
+              {
+                'id': 11,
+                'customerId': 9,
+                'authorUserId': 17,
+                'authorName': '王敏',
+                'liaisonAt': '2026-01-02T03:04:05.678Z',
+                'content': '第一行\n第二行',
+              },
+              {
+                'id': 12,
+                'customerId': 9,
+                'authorUserId': 18,
+                'authorName': '李倩',
+                'liaisonAt': '2026-01-01T08:00:00.123Z',
+                'content': '另一条',
+              },
+            ],
+            'page': 0,
+            'size': 2,
+            'total': 3,
+          });
+        case '1':
+          return jsonResponse({
+            'items': <Object>[],
+            'page': 1,
+            'size': 2,
+            'total': 3,
+          });
+        default:
+          fail('Unexpected liaison page: ${request.url}');
+      }
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+
+    final first = await repository.listCustomerLiaisons(9, page: 0, size: 2);
+    expect(first.items, hasLength(2));
+    expect(first.items.first.id, 11);
+    expect(first.items.first.customerId, 9);
+    expect(first.items.first.authorUserId, 17);
+    expect(first.items.first.authorName, '王敏');
+    expect(first.items.first.liaisonAt.toUtc().millisecond, 678);
+    expect(first.items.first.content, '第一行\n第二行');
+    expect(first.items.last.authorUserId, 18);
+    expect(first.items.last.authorName, '李倩');
+    expect(first.total, 3);
+    expect(first.hasMore, isTrue);
+
+    final last = await repository.listCustomerLiaisons(9, page: 1, size: 2);
+    expect(last.items, isEmpty);
+    expect(last.page, 1);
+    expect(last.size, 2);
+    expect(last.total, 3);
+    expect(last.hasMore, isFalse);
+    expect(harness.requests, hasLength(2));
+    expect(
+      harness.requests.every(
+        (r) => r.headers['Authorization'] == 'Bearer test-token',
+      ),
+      isTrue,
+    );
+  });
+
   test('创建前候选只按本人 customer_user 查询', () async {
     final harness = FieldApiTestHarness((request) async {
       expect(request.method, 'GET');

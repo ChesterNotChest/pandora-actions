@@ -12,6 +12,12 @@ abstract interface class CustomerRepository {
   Future<CustomerView> createCustomer(CustomerInput input);
   Future<CustomerView> updateCustomer(int id, CustomerInput input);
 
+  Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
+    int customerId, {
+    required int page,
+    required int size,
+  });
+
   Future<CustomerPage<MembershipDefinition>> listMemberships({
     required int page,
     required int size,

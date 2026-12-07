@@ -899,6 +899,28 @@ Map<String, dynamic> _$ApiResponsePageResultCustomerDetailToJson(
   'success': instance.success,
 };
 
+ApiResponsePageResultCustomerLiaison
+_$ApiResponsePageResultCustomerLiaisonFromJson(Map<String, dynamic> json) =>
+    ApiResponsePageResultCustomerLiaison(
+      data: json['data'] == null
+          ? null
+          : PageResultCustomerLiaison.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponsePageResultCustomerLiaisonToJson(
+  ApiResponsePageResultCustomerLiaison instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponsePageResultCustomerMembershipBenefitsItem
 _$ApiResponsePageResultCustomerMembershipBenefitsItemFromJson(
   Map<String, dynamic> json,
@@ -1737,6 +1759,26 @@ Map<String, dynamic> _$CustomerDetailToJson(CustomerDetail instance) =>
       'membershipBenefits': instance.membershipBenefits?.toJson(),
       'name': instance.name,
       'notes': instance.notes,
+    };
+
+CustomerLiaison _$CustomerLiaisonFromJson(Map<String, dynamic> json) =>
+    CustomerLiaison(
+      authorName: json['authorName'] as String,
+      authorUserId: (json['authorUserId'] as num).toInt(),
+      content: json['content'] as String,
+      customerId: (json['customerId'] as num).toInt(),
+      id: (json['id'] as num).toInt(),
+      liaisonAt: DateTime.parse(json['liaisonAt'] as String),
+    );
+
+Map<String, dynamic> _$CustomerLiaisonToJson(CustomerLiaison instance) =>
+    <String, dynamic>{
+      'authorName': instance.authorName,
+      'authorUserId': instance.authorUserId,
+      'content': instance.content,
+      'customerId': instance.customerId,
+      'id': instance.id,
+      'liaisonAt': instance.liaisonAt.toIso8601String(),
     };
 
 CustomerMembershipBenefitsGroup _$CustomerMembershipBenefitsGroupFromJson(
@@ -2811,6 +2853,30 @@ Map<String, dynamic> _$PageResultCustomerDetailToJson(
   'total': instance.total,
 };
 
+PageResultCustomerLiaison _$PageResultCustomerLiaisonFromJson(
+  Map<String, dynamic> json,
+) => PageResultCustomerLiaison(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => CustomerLiaison.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultCustomerLiaisonToJson(
+  PageResultCustomerLiaison instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
 PageResultCustomerMembershipBenefitsItem
 _$PageResultCustomerMembershipBenefitsItemFromJson(Map<String, dynamic> json) =>
     PageResultCustomerMembershipBenefitsItem(
@@ -3849,6 +3915,73 @@ UpdateTeamRequest _$UpdateTeamRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$UpdateTeamRequestToJson(UpdateTeamRequest instance) =>
     <String, dynamic>{'teamName': instance.teamName};
+
+DepartmentListSummary _$DepartmentListSummaryFromJson(
+  Map<String, dynamic> json,
+) => DepartmentListSummary(
+  deptId: (json['deptId'] as num?)?.toInt(),
+  deptName: json['deptName'] as String?,
+  leaderId: (json['leaderId'] as num?)?.toInt(),
+  restrictedBusiness: json['restrictedBusiness'] as bool,
+);
+
+Map<String, dynamic> _$DepartmentListSummaryToJson(
+  DepartmentListSummary instance,
+) => <String, dynamic>{
+  'deptId': instance.deptId,
+  'deptName': instance.deptName,
+  'leaderId': instance.leaderId,
+  'restrictedBusiness': instance.restrictedBusiness,
+};
+
+PageResultDepartmentListSummary _$PageResultDepartmentListSummaryFromJson(
+  Map<String, dynamic> json,
+) => PageResultDepartmentListSummary(
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map(
+            (e) => DepartmentListSummary.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+  last: json['last'] as bool?,
+  page: (json['page'] as num?)?.toInt(),
+  size: (json['size'] as num?)?.toInt(),
+  total: (json['total'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$PageResultDepartmentListSummaryToJson(
+  PageResultDepartmentListSummary instance,
+) => <String, dynamic>{
+  'items': instance.items?.map((e) => e.toJson()).toList(),
+  'last': instance.last,
+  'page': instance.page,
+  'size': instance.size,
+  'total': instance.total,
+};
+
+ApiResponsePageResultDepartmentListSummary
+_$ApiResponsePageResultDepartmentListSummaryFromJson(
+  Map<String, dynamic> json,
+) => ApiResponsePageResultDepartmentListSummary(
+  data: json['data'] == null
+      ? null
+      : PageResultDepartmentListSummary.fromJson(
+          json['data'] as Map<String, dynamic>,
+        ),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponsePageResultDepartmentListSummaryToJson(
+  ApiResponsePageResultDepartmentListSummary instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
 
 ApiProfileAvatarPost$RequestBody _$ApiProfileAvatarPost$RequestBodyFromJson(
   Map<String, dynamic> json,
