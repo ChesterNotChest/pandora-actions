@@ -144,7 +144,8 @@ public class CustomerMembershipService {
             return;
         }
         CustomerUser relation = customerUsers.findByCustomerIdAndUserId(customerId, actor.id())
-                .filter(CustomerUser::isActive)
+                .filter(user -> user.isActiveAt(clock.instant()
+                        .truncatedTo(java.time.temporal.ChronoUnit.MILLIS)))
                 .orElseThrow(BusinessException::forbidden);
         if (!relation.isCanViewMembership()) {
             throw BusinessException.forbidden();

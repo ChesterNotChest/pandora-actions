@@ -1873,10 +1873,33 @@ Map<String, dynamic> _$CustomerUpdateRequestToJson(
   'notes': instance.notes,
 };
 
+CustomerUserCreateRequest _$CustomerUserCreateRequestFromJson(
+  Map<String, dynamic> json,
+) => CustomerUserCreateRequest(
+  canViewAddress: json['canViewAddress'] as bool? ?? false,
+  canViewContact: json['canViewContact'] as bool? ?? false,
+  canViewMembership: json['canViewMembership'] as bool? ?? false,
+  canViewNotes: json['canViewNotes'] as bool? ?? false,
+  revokeAt: json['revokeAt'] == null
+      ? null
+      : DateTime.parse(json['revokeAt'] as String),
+  userId: (json['userId'] as num).toInt(),
+);
+
+Map<String, dynamic> _$CustomerUserCreateRequestToJson(
+  CustomerUserCreateRequest instance,
+) => <String, dynamic>{
+  'canViewAddress': instance.canViewAddress,
+  'canViewContact': instance.canViewContact,
+  'canViewMembership': instance.canViewMembership,
+  'canViewNotes': instance.canViewNotes,
+  'revokeAt': instance.revokeAt?.toIso8601String(),
+  'userId': instance.userId,
+};
+
 CustomerUserGrantView _$CustomerUserGrantViewFromJson(
   Map<String, dynamic> json,
 ) => CustomerUserGrantView(
-  active: json['active'] as bool?,
   canViewAddress: json['canViewAddress'] as bool?,
   canViewContact: json['canViewContact'] as bool?,
   canViewMembership: json['canViewMembership'] as bool?,
@@ -1887,6 +1910,9 @@ CustomerUserGrantView _$CustomerUserGrantViewFromJson(
   grantedBy: (json['grantedBy'] as num?)?.toInt(),
   id: (json['id'] as num?)?.toInt(),
   name: json['name'] as String?,
+  revokeAt: json['revokeAt'] == null
+      ? null
+      : DateTime.parse(json['revokeAt'] as String),
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
@@ -1896,7 +1922,6 @@ CustomerUserGrantView _$CustomerUserGrantViewFromJson(
 Map<String, dynamic> _$CustomerUserGrantViewToJson(
   CustomerUserGrantView instance,
 ) => <String, dynamic>{
-  'active': instance.active,
   'canViewAddress': instance.canViewAddress,
   'canViewContact': instance.canViewContact,
   'canViewMembership': instance.canViewMembership,
@@ -1905,6 +1930,7 @@ Map<String, dynamic> _$CustomerUserGrantViewToJson(
   'grantedBy': instance.grantedBy,
   'id': instance.id,
   'name': instance.name,
+  'revokeAt': instance.revokeAt?.toIso8601String(),
   'updatedAt': instance.updatedAt?.toIso8601String(),
   'userId': instance.userId,
 };
@@ -1916,6 +1942,9 @@ CustomerUserWriteRequest _$CustomerUserWriteRequestFromJson(
   canViewContact: json['canViewContact'] as bool? ?? false,
   canViewMembership: json['canViewMembership'] as bool? ?? false,
   canViewNotes: json['canViewNotes'] as bool? ?? false,
+  revokeAt: json['revokeAt'] == null
+      ? null
+      : DateTime.parse(json['revokeAt'] as String),
 );
 
 Map<String, dynamic> _$CustomerUserWriteRequestToJson(
@@ -1925,6 +1954,7 @@ Map<String, dynamic> _$CustomerUserWriteRequestToJson(
   'canViewContact': instance.canViewContact,
   'canViewMembership': instance.canViewMembership,
   'canViewNotes': instance.canViewNotes,
+  'revokeAt': instance.revokeAt?.toIso8601String(),
 };
 
 DailyItemCreateRequest _$DailyItemCreateRequestFromJson(

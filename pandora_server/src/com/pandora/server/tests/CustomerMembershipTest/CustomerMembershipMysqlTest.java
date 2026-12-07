@@ -311,8 +311,7 @@ public class CustomerMembershipMysqlTest {
         }
 
         PermissionEvaluator.UserFact employee = user(Role.EMPLOYEE);
-        customerUsers.set(fixture.founder(), fixture.customerId(), employee.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true));
+        customerUsers.create(fixture.founder(), fixture.customerId(), new CustomerDtos.CustomerUserCreateRequest(employee.id(), false, false, false, true, null));
         PageResult<CustomerDtos.BenefitsItem> employeePage = customerMemberships.list(employee,
                 fixture.customerId(), 1, 20);
         assertEquals(1, employeePage.items().size());

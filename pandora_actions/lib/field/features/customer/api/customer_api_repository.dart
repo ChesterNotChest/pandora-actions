@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:chopper/chopper.dart';
 import 'package:pandora_actions/core/api/customer_update_patch.dart';
+import 'package:pandora_actions/core/api/customer_user_write_patch.dart';
 import 'package:pandora_actions/core/api/generated/openapi.enums.swagger.dart'
     as enums;
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as api;
@@ -267,21 +268,48 @@ final class CustomerApiRepository implements CustomerRepository {
   }
 
   @override
+  Future<void> createCustomerUser(
+    int id,
+    int userId,
+    CustomerUserAccess access, {
+    DateTime? revokeAt,
+  }) async {
+    await _api.invoke(
+      (client, auth) => client.apiCustomersIdUsersPost(
+        authorization: auth,
+        id: id,
+        body: api.CustomerUserCreateRequest(
+          userId: userId,
+          canViewContact: access.canViewContact,
+          canViewAddress: access.canViewAddress,
+          canViewNotes: access.canViewNotes,
+          canViewMembership: access.canViewMembership,
+          revokeAt: revokeAt,
+        ),
+      ),
+    );
+  }
+
+  @override
   Future<void> setCustomerUser(
     int id,
     int userId,
-    CustomerUserAccess access,
-  ) async {
+    CustomerUserAccess access, {
+    required bool keepRevokeAt,
+    DateTime? revokeAt,
+  }) async {
     await _api.invoke(
       (client, auth) => client.apiCustomersIdUsersUserIdPut(
         authorization: auth,
         id: id,
         userId: userId,
-        body: api.CustomerUserWriteRequest(
+        body: CustomerUserWritePatch(
           canViewContact: access.canViewContact,
           canViewAddress: access.canViewAddress,
           canViewNotes: access.canViewNotes,
           canViewMembership: access.canViewMembership,
+          keepRevokeAt: keepRevokeAt,
+          revokeAt: revokeAt,
         ),
       ),
     );

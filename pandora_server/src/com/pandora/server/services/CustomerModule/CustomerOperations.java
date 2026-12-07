@@ -52,19 +52,22 @@ public class CustomerOperations {
     private final MembershipRepository memberships;
     private final PermissionService permissions;
     private final AdminAuditRecorder audit;
+    private final java.time.Clock clock;
 
     public CustomerOperations(CustomerRepository customers,
                               CustomerUserRepository customerUsers,
                               CustomerMembershipRepository customerMemberships,
                               MembershipRepository memberships,
                               PermissionService permissions,
-                              AdminAuditRecorder audit) {
+                              AdminAuditRecorder audit,
+                              java.time.Clock clock) {
         this.customers = customers;
         this.customerUsers = customerUsers;
         this.customerMemberships = customerMemberships;
         this.memberships = memberships;
         this.permissions = permissions;
         this.audit = audit;
+        this.clock = clock;
     }
 
     public void requireView(PermissionEvaluator.UserFact actor) {
@@ -98,10 +101,11 @@ public class CustomerOperations {
         Paging.requireValid(page, size);
         String pattern = likePattern(keyword);
         Long visibleUser = viewAll(actor) ? null : actor.id();
-        long total = customers.countSearch(pattern, visibleUser);
+        java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        long total = customers.countSearch(pattern, visibleUser, now);
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
-                : customers.searchPage(pattern, visibleUser, PageRequest.of(page, size));
+                : customers.searchPage(pattern, visibleUser, now, PageRequest.of(page, size));
         return PageResult.of(rows.stream().map(CustomerOperations::summary).toList(),
                 page, size, total);
     }
@@ -125,8 +129,9 @@ public class CustomerOperations {
             return new VisibleCustomer(customer, null, true);
         }
         // 非 mng 先证明本人关系；无关系时无论客户是否存在都只返回 403。
+        java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         CustomerUser relation = customerUsers.findByCustomerIdAndUserId(id, actor.id())
-                .filter(CustomerUser::isActive)
+                .filter(user -> user.isActiveAt(now))
                 .orElseThrow(BusinessException::forbidden);
         Customer customer = customers.findById(id).orElseThrow(BusinessException::notFound);
         return new VisibleCustomer(customer, relation, false);

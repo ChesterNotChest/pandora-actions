@@ -23,7 +23,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
   - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipMysqlTest.java::仓储仅暴露deleteByCustomerIdAndMembershipId且无通用delete
   - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::removingAssigneeClearsItsDisplayOrder
-- Assertion scope: 业务实体/关系仓储不提供物理删除；客户当前会员关系仅暴露 `deleteByCustomerIdAndMembershipId(customerId,membershipId)`，不存在通用 `delete`/批量删除；`task_user` 显式移除仍置失效保留行。
+- Assertion scope: 业务实体/关系仓储不提供通用物理删除；客户当前会员关系仅暴露 `deleteByCustomerIdAndMembershipId(customerId,membershipId)`；客户授权只允许按客户+人员组合人工收回、按关系 id 和到期条件窄删除；不存在通用 `delete`/全表删除；`task_user` 显式移除仍置失效保留行。
 
 #### Scenario: 显式手动关系行物理移除
 
@@ -62,6 +62,19 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::controllerServiceRepositoryAndEntityDoNotExposeDeletionOrRestoreCapabilities
 - Assertion scope: 评论接口/客户端/服务/仓储不提供删除、停用或恢复；旧 disabled 只作不可写历史过滤；本例外不新增评论删除能力。
 - Coverage note: 除“客户当前会员关系物理删除”这一新例外行外，其余场景复用主 test-plan 的已存在真实定位；不新建无关测试组。
+
+#### Scenario: 客户授权自动到期物理删除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserExpiryCleanupMysqlTest.java::expiredRowsDestroyedNarrowlyWithoutAudit
+- Assertion scope: 自动到期清理按行物理删除该 customer_user；不删除客户、任务关联、通知或其它实体
+
+#### Scenario: 客户授权人工收回物理删除
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMysqlTest.java::manualRevokeDeletesImmediatelyAndIsIdempotent
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMigrationMysqlTest.java::upgradeDestroysRevokedRowsAndKeepsValidOnes
+- Assertion scope: 该customer_user关系物理不存在，不保留disabled_at；重复操作幂等，客户与其它关系不变；查询不写库，不触发物理清理
 
 ### Requirement: 瞬时统一以 UTC 存储并保留毫秒精度
 

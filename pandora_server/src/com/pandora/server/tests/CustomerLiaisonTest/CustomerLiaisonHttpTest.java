@@ -40,8 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 对接记录 HTTP 契约：沿用客户详情授权、作者投影、稳定分页、UTC 毫秒和统一错误边界。
  *
  * <p>只有认证令牌是测试替身；客户、授权、对接记录和错误响应都走真实 MySQL 与
- * 真实控制器。当前 {@code customer_user} 只有 {@code disabled_at}，没有
- * {@code revoke_at}；撤销场景按既有 {@code isActive} 语义验证，不提前实现到期字段。
+ * 真实控制器。{@code customer_user} 的有效性由 {@code revoke_at} 表达：
+ * 人工收回物理删除，到期由共用有效谓词即时拒绝，无需等待清理任务。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -69,8 +69,8 @@ public class CustomerLiaisonHttpTest {
         insert(first, unrelated.id(), Instant.parse("2026-11-01T00:00:00.000Z"), "甲记录一");
         insert(first, admin.id(), Instant.parse("2026-11-01T00:00:01.000Z"), "甲记录二");
         insert(second, founder.id(), Instant.parse("2026-11-01T00:00:02.000Z"), "乙记录");
-        customerUsers.set(founder, first, admin.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false));
+        customerUsers.create(founder, first, new CustomerDtos.CustomerUserCreateRequest(
+                admin.id(), false, false, false, false, null));
 
         JsonNode founderFirst = data(mvc.perform(get("/api/customers/" + first + "/liaisons")
                         .header("Authorization", users.authorization(founder)))
@@ -131,8 +131,9 @@ public class CustomerLiaisonHttpTest {
         long customerId = createCustomer(founder, "撤销客户");
         insert(customerId, employee.id(), Instant.parse("2026-11-02T00:00:00.000Z"),
                 "撤销前可见");
-        customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false));
+        customerUsers.create(founder, customerId,
+                new CustomerDtos.CustomerUserCreateRequest(employee.id(),
+                        false, false, false, false, null));
 
         JsonNode visible = data(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
                         .header("Authorization", users.authorization(employee)))
@@ -153,11 +154,34 @@ public class CustomerLiaisonHttpTest {
         assertFalse(body.has("items"));
         assertFalse(json.writeValueAsString(body).contains("撤销前可见"));
 
-        // 撤销只写 disabled_at；当前 schema 尚无 revoke_at，到期拒绝由另一变更实现。
-        Integer active = jdbc.queryForObject(
-                "select count(*) from customer_user where customer_id=? and user_id=? "
-                        + "and disabled_at is null", Integer.class, customerId, employee.id());
-        assertEquals(0, active);
+        // 人工收回按统一物理删除合同移除关系行，不保留撤销状态。
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, employee.id()));
+
+        // 定时到期即时失权：到期前可读；把收回时刻设为创建时刻（合法过去时刻）
+        // 后立即 403，无需等待后台清理，关系行仍在。
+        customerUsers.create(founder, customerId,
+                new CustomerDtos.CustomerUserCreateRequest(employee.id(),
+                        false, false, false, false,
+                        Instant.now().plusSeconds(3600)));
+        mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(employee)))
+                .andExpect(status().isOk());
+
+        CustomerDtos.CustomerUserWrite expired = new CustomerDtos.CustomerUserWrite(
+                false, false, false, false);
+        expired.setRevokeAt(jdbc.queryForObject(
+                "select created_at from customer_user where customer_id=? and user_id=?",
+                Timestamp.class, customerId, employee.id()).toInstant());
+        customerUsers.update(founder, customerId, employee.id(), expired);
+        MvcResult expiredBody = mvc.perform(get("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(employee)))
+                .andExpect(status().isForbidden()).andReturn();
+        assertFalse(json.writeValueAsString(body(expiredBody)).contains("撤销前可见"));
+        assertEquals(1, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, employee.id()));
     }
 
     @Test

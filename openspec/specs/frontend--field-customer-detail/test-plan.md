@@ -100,3 +100,45 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::正文完整展示
 - Assertion scope: 含多行或接近上限的正文在展开态完整可滚动阅读，不截断、不按 HTML 渲染；折叠态只做视觉摘要，作者姓名在两种状态都保持显示。
+
+### Requirement: 授权维护显示收回时刻并只展示有效关系
+
+#### Scenario: picker 分钟向上取整与立即收回
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::picker 分钟向上取整：恰整分钟取该分钟，带秒/毫秒进到下一分钟
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::picker 分钟下界跨小时与跨日
+- Assertion scope: 最早分别为10:23、10:24，仅早于下界的时分不可选，同日更晚仍可选；合法过去时刻提示立即收回；提交精确值不早于created_at
+
+#### Scenario: 已有收回时刻完整编辑与取消
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::共用选择器完整初始化日期时分且取消保持原值
+- Assertion scope: 日历和滚轮均初始化为现有值；只改小时不改日期和分钟；确认后整体写回，取消/遮罩/返回保持原草稿
+
+#### Scenario: 清空收回时刻长期有效
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::清空收回时间发送显式 null 且长期有效
+- Assertion scope: 发送显式revokeAt=null，列表显示长期有效；已收回或到期关系不能被旧编辑清空恢复，404后提示重新添加并刷新
+
+#### Scenario: 创建、更新与冲突分流
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::新增授权默认四项关闭，单独授权会员权益并可收回
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::编辑有效行走更新：未动收回时间缺键保持
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::404/409 关闭失效编辑并刷新提示，400 保留草稿
+- Assertion scope: 新增走POST、已有行走PUT；409提示已有授权并刷新，404提示授权已收回请重新添加并关闭失效编辑，400显示收回时间错误并保留草稿
+
+#### Scenario: 人工与定时收回后名单消失
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::名单只展示有效关系且按钮统一为收回
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::到期后刷新名单即时消失且不阻挡再次授权
+- Assertion scope: 相应人员不再展示，不存在历史分组或重授；再次添加走新建，后台尚未清理的到期行也不阻挡新建
+
+#### Scenario: 到期刷新与当前用户失权
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::本人失权时沿 handleFailure 清草稿并标记 accessLost
+- Assertion scope: 立即按当前有效集合更新；本人失权时清草稿并关闭可操作内容，不保留旧权限

@@ -72,13 +72,38 @@ Future<DateTime?> showPaperDateTimePicker({
   String helpText = '日期与时间',
   DateTime? firstDate,
   DateTime? lastDate,
+  DateTime? minimumDateTime,
 }) {
+  final minimum = minimumDateTime == null
+      ? null
+      : minimumDateTime
+            .add(const Duration(minutes: 1))
+            .subtract(
+              Duration(
+                seconds: minimumDateTime.second,
+                milliseconds: minimumDateTime.millisecond,
+                microseconds: minimumDateTime.microsecond,
+              ),
+            );
+  final lower =
+      minimumDateTime != null &&
+          minimumDateTime.second == 0 &&
+          minimumDateTime.millisecond == 0 &&
+          minimumDateTime.microsecond == 0
+      ? minimumDateTime
+      : minimum;
+  if (lower != null && initialDateTime.isBefore(lower)) {
+    initialDateTime = lower;
+  }
   final DateTime date = _dateOnly(initialDateTime);
   DateTime first = _dateOnly(firstDate ?? DateTime.utc(2000));
   DateTime last = _dateOnly(lastDate ?? DateTime.utc(2100, 12, 31));
   // 既有数据超出调用方默认范围时，至少先让原值可选，避免选择器无法打开。
   if (date.isBefore(first)) first = date;
   if (date.isAfter(last)) last = date;
+  if (lower != null && first.isBefore(_dateOnly(lower))) {
+    first = _dateOnly(lower);
+  }
 
   return showDialog<DateTime>(
     context: context,
@@ -88,6 +113,7 @@ Future<DateTime?> showPaperDateTimePicker({
         firstDate: first,
         lastDate: last,
         helpText: helpText,
+        minimumDateTime: lower,
       );
     },
   );
@@ -224,12 +250,14 @@ class _PaperDateTimePickerDialog extends StatefulWidget {
     required this.firstDate,
     required this.lastDate,
     required this.helpText,
+    this.minimumDateTime,
   });
 
   final DateTime initialDateTime;
   final DateTime firstDate;
   final DateTime lastDate;
   final String helpText;
+  final DateTime? minimumDateTime;
 
   @override
   State<_PaperDateTimePickerDialog> createState() =>
@@ -298,21 +326,38 @@ class _PaperDateTimePickerDialogState
     if (!_canSelectDate(date)) return;
     setState(() {
       _selectedDate = date;
+      _clampTime();
     });
   }
 
   void _selectHour(int hour) {
+    if (hour < _minimumHour) return;
     if (hour == _hour) return;
     setState(() {
       _hour = hour;
+      _clampTime();
     });
   }
 
   void _selectMinute(int minute) {
+    if (minute < _minimumMinute) return;
     if (minute == _minute) return;
     setState(() {
       _minute = minute;
     });
+  }
+
+  bool get _isMinimumDay =>
+      widget.minimumDateTime != null &&
+      _selectedDate == _dateOnly(widget.minimumDateTime!);
+  int get _minimumHour => _isMinimumDay ? widget.minimumDateTime!.hour : 0;
+  int get _minimumMinute =>
+      _isMinimumDay && _hour == widget.minimumDateTime!.hour
+      ? widget.minimumDateTime!.minute
+      : 0;
+  void _clampTime() {
+    if (_hour < _minimumHour) _hour = _minimumHour;
+    if (_minute < _minimumMinute) _minute = _minimumMinute;
   }
 
   void _confirm() {
@@ -693,6 +738,7 @@ class _PaperDateTimePickerDialogState
                       label: '小时',
                       value: _hour,
                       max: 23,
+                      min: _minimumHour,
                       onChanged: _selectHour,
                     ),
                   ),
@@ -706,6 +752,7 @@ class _PaperDateTimePickerDialogState
                       label: '分钟',
                       value: _minute,
                       max: 59,
+                      min: _minimumMinute,
                       onChanged: _selectMinute,
                     ),
                   ),
@@ -808,6 +855,7 @@ class _CompactWheel extends StatefulWidget {
     required this.label,
     required this.value,
     required this.max,
+    this.min = 0,
     required this.onChanged,
   });
 
@@ -815,6 +863,7 @@ class _CompactWheel extends StatefulWidget {
   final String label;
   final int value;
   final int max;
+  final int min;
   final ValueChanged<int> onChanged;
 
   @override
@@ -828,18 +877,33 @@ class _CompactWheelState extends State<_CompactWheel> {
   );
 
   @override
+  void didUpdateWidget(_CompactWheel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _controller.hasClients &&
+            (_controller.page! - widget.value).abs() > 0.01) {
+          _controller.jumpToPage(widget.value);
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
   void _onPageChanged(int index) {
+    if (index < widget.min) return;
     if (index == widget.value) return;
     widget.onChanged(index);
   }
 
   void _step(int delta) {
-    final int target = (widget.value + delta).clamp(0, widget.max);
+    final int target = (widget.value + delta).clamp(widget.min, widget.max);
     if (target == widget.value || !_controller.hasClients) return;
     unawaited(
       _controller.animateToPage(
@@ -861,9 +925,9 @@ class _CompactWheelState extends State<_CompactWheel> {
       value: _two(widget.value),
       hint: '上下滚动选择',
       increasedValue: widget.value < widget.max ? _two(widget.value + 1) : null,
-      decreasedValue: widget.value > 0 ? _two(widget.value - 1) : null,
+      decreasedValue: widget.value > widget.min ? _two(widget.value - 1) : null,
       onIncrease: widget.value < widget.max ? () => _step(1) : null,
-      onDecrease: widget.value > 0 ? () => _step(-1) : null,
+      onDecrease: widget.value > widget.min ? () => _step(-1) : null,
       excludeSemantics: true,
       child: SizedBox(
         key: widget.viewportKey,
@@ -885,7 +949,7 @@ class _CompactWheelState extends State<_CompactWheel> {
           child: PageView.builder(
             controller: _controller,
             scrollDirection: Axis.vertical,
-            physics: const PageScrollPhysics(),
+            physics: _MinimumPagePhysics(widget.min),
             onPageChanged: _onPageChanged,
             itemCount: widget.max + 1,
             itemBuilder: (BuildContext context, int index) {
@@ -893,7 +957,11 @@ class _CompactWheelState extends State<_CompactWheel> {
               final TextStyle style = (selected ? text.section : text.dense)
                   .copyWith(
                     height: 1.0,
-                    color: selected ? colors.ink : colors.inkMuted,
+                    color: index < widget.min
+                        ? colors.inkMuted.withValues(alpha: 0.35)
+                        : selected
+                        ? colors.ink
+                        : colors.inkMuted,
                   );
               // 上下邻项只有约 10px 进入视口：让它们的字形贴向中心，
               // 而不是把中心留在视口外只露出一点字底/字顶。
@@ -913,6 +981,30 @@ class _CompactWheelState extends State<_CompactWheel> {
         ),
       ),
     );
+  }
+}
+
+class _MinimumPagePhysics extends PageScrollPhysics {
+  const _MinimumPagePhysics(this.minimumPage, {super.parent});
+  final int minimumPage;
+
+  @override
+  _MinimumPagePhysics applyTo(ScrollPhysics? ancestor) =>
+      _MinimumPagePhysics(minimumPage, parent: buildParent(ancestor));
+
+  @override
+  double applyBoundaryConditions(ScrollMetrics position, double value) {
+    if (position is PageMetrics && position.page != null) {
+      final lower =
+          position.pixels +
+          (minimumPage - position.page!) *
+              position.viewportDimension *
+              position.viewportFraction;
+      if (value < lower && value < position.pixels) {
+        return value - (position.pixels < lower ? position.pixels : lower);
+      }
+    }
+    return super.applyBoundaryConditions(position, value);
   }
 }
 

@@ -290,8 +290,7 @@ public class CustomerPermissionMysqlTest {
         Map<String, Object> second = create(founder, "未关联客户", "ORDINARY", null, null, null, null);
         long firstId = ((Number) first.get("id")).longValue();
         long secondId = ((Number) second.get("id")).longValue();
-        customerUsers.set(founder, firstId, admin.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, false));
+        customerUsers.create(founder, firstId, new CustomerDtos.CustomerUserCreateRequest(admin.id(), false, false, false, false, null));
 
         PageResult<CustomerDtos.Summary> adminPage = customers.page(admin, null, 0, 20);
         assertEquals(1, adminPage.total());
@@ -324,8 +323,7 @@ public class CustomerPermissionMysqlTest {
         customerMemberships.add(founder, customerId, membership.id());
 
         PermissionEvaluator.UserFact contactOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, contactOnly.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(contactOnly.id(), true, false, false, false, null));
         Map<String, Object> contactView = customers.get(contactOnly, customerId);
         assertTrue(contactView.containsKey("contact"));
         assertFalse(contactView.containsKey("address"));
@@ -334,8 +332,7 @@ public class CustomerPermissionMysqlTest {
         assertFalse(contactView.containsKey("membershipContracts"));
 
         PermissionEvaluator.UserFact benefitOnly = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, benefitOnly.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(benefitOnly.id(), false, false, false, true, null));
         Map<String, Object> benefitView = customers.get(benefitOnly, customerId);
         assertFalse(benefitView.containsKey("contact"));
         assertFalse(benefitView.containsKey("address"));
@@ -357,8 +354,7 @@ public class CustomerPermissionMysqlTest {
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         long customerId = ((Number) create(founder, "撤销客户", "ENTERPRISE",
                 null, null, null, null).get("id")).longValue();
-        customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(employee.id(), true, false, false, false, null));
 
         assertEquals(1, customers.page(employee, null, 0, 20).total());
         assertEquals(customerId, customers.get(employee, customerId).get("id"));
@@ -366,19 +362,16 @@ public class CustomerPermissionMysqlTest {
         customerUsers.remove(founder, customerId, employee.id());
         assertEquals(0, customers.page(employee, null, 0, 20).total());
         assertForbidden(() -> customers.get(employee, customerId));
-        assertEquals(1, jdbc.queryForObject(
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer_user where customer_id=? and user_id=?",
+                Integer.class, customerId, employee.id()),
+                "人工收回物理删除关系行");
+
+        // 重复收回幂等成功，仍无关系行。
+        customerUsers.remove(founder, customerId, employee.id());
+        assertEquals(0, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=? and user_id=?",
                 Integer.class, customerId, employee.id()));
-        java.sql.Timestamp disabled = jdbc.queryForObject(
-                "select disabled_at from customer_user where customer_id=? and user_id=?",
-                java.sql.Timestamp.class, customerId, employee.id());
-        assertTrue(disabled != null);
-
-        customerUsers.remove(founder, customerId, employee.id());
-        java.sql.Timestamp still = jdbc.queryForObject(
-                "select disabled_at from customer_user where customer_id=? and user_id=?",
-                java.sql.Timestamp.class, customerId, employee.id());
-        assertEquals(disabled, still);
     }
 
     @Test
@@ -414,8 +407,14 @@ public class CustomerPermissionMysqlTest {
                 boolean address = (mask & 2) != 0;
                 boolean notes = (mask & 4) != 0;
                 boolean benefits = (mask & 8) != 0;
-                customerUsers.set(founder, customerId, actor.id(),
-                        new CustomerDtos.CustomerUserWrite(contact, address, notes, benefits));
+                if (mask == 0) {
+                    customerUsers.create(founder, customerId,
+                            new CustomerDtos.CustomerUserCreateRequest(
+                                    actor.id(), contact, address, notes, benefits, null));
+                } else {
+                    customerUsers.update(founder, customerId, actor.id(),
+                            new CustomerDtos.CustomerUserWrite(contact, address, notes, benefits));
+                }
 
                 Map<String, Object> detail = customers.get(actor, customerId);
                 assertEquals(contact, detail.containsKey("contact"), role + " contact " + mask);
