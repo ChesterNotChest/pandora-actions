@@ -166,4 +166,14 @@ VERDICT: APPROVE
 - `CustomerLiaisonHttpTest`：5 例通过（含到期即时拒绝联验）；`CustomerLiaisonMysqlTest`：4 例通过。
 - CustomerUser 12 类与客户/会员/权限回归结果见 PR 评论。
 
+## tasks 3.3 渲染验收（2026-12-07）
+
+- 可复现截图测试：`pandora_actions/test/field/customers/customer_user_access_preview_test.dart`（明暗两主题各一个 testWidgets，2 例通过）。
+- 输出目录：`.cache/ui-audit/add-customer-authorization-expiry/`（按 `.gitignore` 不入库），共 6 张：
+  - `01-access-create-form-light/dark.png`：新增授权紧凑表单——标题、人员与创建时刻、四项权限开关、收回时刻只读框（长期有效）、清空/日历图标、取消/保存。
+  - `02-access-edit-form-light/dark.png`：编辑授权——标题"编辑授权"、开关按现有权限回显（联系方式与会员权益为开）、收回时刻 `2027.01.15 18:30` 完整显示、清空图标位于字段标题右侧。
+  - `03-access-date-time-picker-light/dark.png`：共用日历时分弹窗——顶部选中 `1月15日周五 18:30`、日历定位 `2027年1月` 并选中 15 日、小时/分钟滚轮选中 18:30、取消/确定；更早日期按 `minimumDateTime` 灰显禁用。
+- 明暗两主题下弹窗、文字、开关、滚轮与按钮对比度正常，无白色残留、文字不可见或布局截断。
+- 结论：渲染符合任务描述，等待审查方查看截图后批准 tasks 3.3。
+
 VERDICT: REVISE
