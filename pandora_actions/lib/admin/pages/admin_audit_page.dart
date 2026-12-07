@@ -308,18 +308,6 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
   }
 
   Widget _buildPager(BuildContext context) {
-    final AppTextStyles styles = AppTheme.text(context);
-    final AppColors colors = AppTheme.colors(context);
-    final buttonStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size(76, 32),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      side: BorderSide(color: colors.inkMuted),
-      foregroundColor: colors.ink,
-      disabledForegroundColor: colors.inkMuted.withValues(alpha: .6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      textStyle: styles.dense,
-    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 24, 12),
       child: Wrap(
@@ -328,27 +316,28 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
         spacing: 10,
         runSpacing: 6,
         children: [
-          OutlinedButton(
+          PaperButton(
             key: AdminAuditPage.previousPageKey,
-            style: buttonStyle,
+            label: '上一页',
+            variant: PaperButtonVariant.secondary,
             onPressed: _controller.hasPreviousPage ? _previousPage : null,
-            child: const Text('上一页'),
           ),
-          TextButton(
+          PaperButton(
             key: const ValueKey('audit-page-jump'),
+            label:
+                '第${_controller.page + 1}页/共${_controller.total == null ? '—' : _controller.totalPages}页',
+            variant: PaperButtonVariant.secondary,
+            // 跳页对话框会等待用户输入；按钮回调不能返回未完成的 Future，
+            // 否则 PaperButton 会一直处于提交中并显示无限进度动画。
             onPressed: _controller.isReady && _controller.totalPages > 0
-                ? _jumpToPage
+                ? () => unawaited(_jumpToPage())
                 : null,
-            child: Text(
-              '第${_controller.page + 1}页/共${_controller.total == null ? '—' : _controller.totalPages}页',
-              style: styles.dense,
-            ),
           ),
-          OutlinedButton(
+          PaperButton(
             key: AdminAuditPage.nextPageKey,
-            style: buttonStyle,
+            label: '下一页',
+            variant: PaperButtonVariant.secondary,
             onPressed: _controller.hasNextPage ? _nextPage : null,
-            child: const Text('下一页'),
           ),
         ],
       ),
@@ -433,12 +422,12 @@ class _AuditPageJumpDialogState extends State<_AuditPageJumpDialog> {
       width: 240,
       child: Form(
         key: form,
-        child: TextFormField(
+        child: PaperTextField(
           key: const ValueKey('audit-page-jump-input'),
           controller: input,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: '页码（1–${widget.total}）'),
+          label: '页码（1–${widget.total}）',
           validator: (value) {
             final n = int.tryParse(value?.trim() ?? '');
             return n == null || n < 1 || n > widget.total
@@ -450,11 +439,12 @@ class _AuditPageJumpDialogState extends State<_AuditPageJumpDialog> {
       ),
     ),
     actions: [
-      TextButton(
+      PaperButton(
+        label: '取消',
+        variant: PaperButtonVariant.secondary,
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
       ),
-      FilledButton(onPressed: submit, child: const Text('跳转')),
+      PaperButton(label: '跳转', onPressed: submit),
     ],
   );
 }

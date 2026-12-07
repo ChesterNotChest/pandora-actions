@@ -101,10 +101,16 @@ void main() {
       tester,
       repository: repo,
       viewport: const Size(1284, 900),
+      adminDensity: true,
     );
     await tester.tap(find.byKey(const ValueKey('audit-page-jump')));
     await tester.pumpAndSettle();
     final input = find.byKey(const ValueKey('audit-page-jump-input'));
+    final decorator = tester.widget<InputDecorator>(
+      find.descendant(of: input, matching: find.byType(InputDecorator)),
+    );
+    expect(decorator.decoration!.isDense, isTrue);
+    expect(decorator.decoration!.labelText, startsWith('页码（1–'));
     final calls = repo.callCount;
     for (final value in ['0', '9999', '1.5', 'abc']) {
       await tester.enterText(input, value);

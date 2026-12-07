@@ -30,7 +30,7 @@ void main() {
       find.byKey(const ValueKey<String>('audit-detail-toggle-900')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('数据迁移（SYSTEM）'), findsWidgets);
+    expect(find.text('数据迁移（系统）'), findsWidgets);
     expect(find.text('编辑人员'), findsNothing);
     expect(find.text('分配部门'), findsNothing);
   });
@@ -52,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AuditTexts.detailTitle), findsOneWidget);
-    expect(find.text('VALIDATION_FAILED'), findsOneWidget);
+    expect(find.text('VALIDATION_FAILED'), findsNothing);
     expect(find.text('提交内容未通过校验'), findsOneWidget);
     expect(find.text(AuditTexts.detailAfterFailed), findsOneWidget);
     for (final String forbidden in <String>[

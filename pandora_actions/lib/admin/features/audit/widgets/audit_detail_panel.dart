@@ -144,10 +144,6 @@ class AuditDetailPanel extends StatelessWidget {
                     ),
                     if (entry.isFailure) ...<Widget>[
                       _DetailLine(
-                        label: AuditTexts.detailErrorCode,
-                        value: entry.errorCode ?? '未提供',
-                      ),
-                      _DetailLine(
                         label: AuditTexts.detailErrorReason,
                         value: entry.errorReason ?? '未提供',
                       ),
@@ -166,6 +162,12 @@ class AuditDetailPanel extends StatelessWidget {
                       child: AuditJsonTree(
                         side: 'before',
                         data: entry.beforeJson,
+                        compareData: entry.afterJson ?? const {},
+                        showDiff:
+                            !entry.isTrigger &&
+                            !entry.isFailure &&
+                            !entry.beforeTruncated &&
+                            !entry.afterTruncated,
                         emptyLabel: AuditTexts.detailBeforeEmpty,
                       ),
                     ),
@@ -196,6 +198,10 @@ class AuditDetailPanel extends StatelessWidget {
                             )
                           : AuditJsonTree(
                               side: 'after',
+                              compareData: entry.beforeJson,
+                              showDiff:
+                                  !entry.beforeTruncated &&
+                                  !entry.afterTruncated,
                               data:
                                   entry.afterJson ?? const <String, dynamic>{},
                               emptyLabel: AuditTexts.detailAfterEmpty,
@@ -279,7 +285,6 @@ class _SnapshotSection extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
         Container(
           width: double.infinity,
-          constraints: BoxConstraints(minHeight: colors.isAdminLight ? 260 : 0),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: colors.lilac,

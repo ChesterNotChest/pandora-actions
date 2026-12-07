@@ -9,6 +9,7 @@ import 'package:pandora_actions/admin/features/audit/audit_stats_models.dart';
 import 'package:pandora_actions/admin/pages/admin_audit_page.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
+import 'package:pandora_actions/core/ui/paper_density.dart';
 
 /// 固定业务时刻：UTC 2026-10-25 04:00，即东八区 2026-10-25 12:00。
 DateTime auditClock() => DateTime.utc(2026, 10, 25, 4);
@@ -375,16 +376,20 @@ Future<void> pumpAuditPage(
   VoidCallback? onBack,
   Brightness brightness = Brightness.light,
   Size viewport = const Size(1280, 900),
+  bool adminDensity = false,
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final app = auditPageHarness(
+    repository: repository,
+    onBack: onBack,
+    brightness: brightness,
+  );
   await tester.pumpWidget(
-    auditPageHarness(
-      repository: repository,
-      onBack: onBack,
-      brightness: brightness,
-    ),
+    adminDensity
+        ? PaperDensityScope(density: const PaperDensity(), child: app)
+        : app,
   );
   await tester.pumpAndSettle();
 }

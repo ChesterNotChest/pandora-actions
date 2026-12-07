@@ -93,11 +93,15 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
   Widget _buildField(int index) {
     switch (index) {
       case 0:
-        return _AuditDateField(
+        return PaperOptionalDateField(
           key: AuditFilterBar.startDateKey,
           date: _controller.draftStart,
           label: AuditTexts.startDateLabel,
           placeholder: '未选择',
+          dense: true,
+          clearable: true,
+          initialDate: _controller.today,
+          textStyle: AppTheme.text(context).dense.copyWith(fontSize: 13),
           firstDate: DateTime(2000),
           lastDate: _controller.today,
           onChanged: _controller.setStartDate,
@@ -106,11 +110,15 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
           calendarKey: AuditFilterBar.startDateCalendarKey,
         );
       case 1:
-        return _AuditDateField(
+        return PaperOptionalDateField(
           key: AuditFilterBar.endDateKey,
           date: _controller.draftEnd,
           label: AuditTexts.endDateLabel,
           placeholder: '未选择',
+          dense: true,
+          clearable: true,
+          initialDate: _controller.today,
+          textStyle: AppTheme.text(context).dense.copyWith(fontSize: 13),
           firstDate: DateTime(2000),
           lastDate: _controller.today,
           onChanged: _controller.setEndDate,
@@ -119,14 +127,14 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
           calendarKey: AuditFilterBar.endDateCalendarKey,
         );
       case 2:
-        return TextField(
+        return PaperTextField(
           key: AuditFilterBar.keywordKey,
           controller: _keyword,
-          style: AppTheme.text(context).dense.copyWith(fontSize: 13),
-          decoration: const InputDecoration(hintText: AuditTexts.actorLabel),
+          label: AuditTexts.actorLabel,
+          semanticLabel: AuditTexts.actorLabel,
           textInputAction: TextInputAction.search,
           onChanged: _controller.setKeyword,
-          onSubmitted: (_) {
+          onFieldSubmitted: (_) {
             unawaited(_controller.applyFilters());
           },
         );
@@ -242,7 +250,7 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
         data: Theme.of(context).copyWith(inputDecorationTheme: decoration),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final base = <double>[140, 140, 128, 128, 104, 72, 64, 56, 64];
+            final base = <double>[184, 184, 116, 120, 96, 72, 64, 56, 64];
             final minimum =
                 base.fold<double>(0, (sum, value) => sum + value * scale) +
                 8 * 8;
@@ -258,34 +266,20 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
                     if (i > 0) const SizedBox(width: 8),
                     SizedBox(
                       width: base[i] * scale + (i < 7 ? extra : 0),
-                      height: 32 * scale,
                       child: i < 7
                           ? _buildField(i)
-                          : OutlinedButton(
+                          : PaperButton(
                               key: i == 7
                                   ? AuditFilterBar.resetKey
                                   : AuditFilterBar.applyKey,
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .surface,
-                                textStyle: AppTheme.text(context).dense
-                                    .copyWith(fontSize: 13),
-                              ),
+                              label: i == 7
+                                  ? AuditTexts.resetLabel
+                                  : AuditTexts.applyLabel,
+                              variant: PaperButtonVariant.secondary,
                               onPressed: () => unawaited(
                                 i == 7
                                     ? _controller.resetFilters()
                                     : _controller.applyFilters(),
-                              ),
-                              child: Text(
-                                i == 7
-                                    ? AuditTexts.resetLabel
-                                    : AuditTexts.applyLabel,
                               ),
                             ),
                     ),
@@ -308,20 +302,6 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
                     child: row,
                   ),
                 ),
-                for (final error in [
-                  _controller.startDateError,
-                  _controller.endDateError,
-                ])
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        error,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
               ],
             );
           },
@@ -346,198 +326,15 @@ class _AuditDropdown<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: label,
-    child: Semantics(
+    child: PaperDropdownField<T>(
+      key: ValueKey(value),
       label: label,
-      child: DropdownButtonFormField<T>(
-        key: ValueKey(value),
-        initialValue: value,
-        isDense: true,
-        isExpanded: true,
-        iconSize: 16,
-        style: AppTheme.text(context).dense.copyWith(fontSize: 13),
-        decoration: InputDecoration(hintText: label),
-        items: [
-          for (final item in items)
-            DropdownMenuItem(
-              value: item.value,
-              enabled: item.enabled,
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.text(context).dense.copyWith(fontSize: 13),
-              ),
-            ),
-        ],
-        onChanged: onChanged,
-      ),
+      value: value,
+      dense: true,
+      iconSize: 16,
+      textStyle: AppTheme.text(context).dense.copyWith(fontSize: 13),
+      items: items,
+      onChanged: onChanged,
     ),
   );
-}
-
-/// 系统日志筛选区专用的紧凑日期字段。
-///
-/// 参考布局把两个日期字段压到约 140 宽；通用 [PaperOptionalDateField] 的
-/// 默认内边距和 48 宽图标按钮会把完整日期挤出输入区。本控件保留同样的
-/// 只读日期选择、清除与日历动作，但使用 22 宽的紧凑动作和更小的内边距。
-class _AuditDateField extends StatefulWidget {
-  const _AuditDateField({
-    super.key,
-    required this.date,
-    required this.label,
-    required this.placeholder,
-    required this.firstDate,
-    required this.lastDate,
-    required this.onChanged,
-    required this.clearKey,
-    required this.calendarKey,
-    this.errorText,
-  });
-
-  final DateTime? date;
-  final String label;
-  final String placeholder;
-  final DateTime firstDate;
-  final DateTime lastDate;
-  final ValueChanged<DateTime?> onChanged;
-  final String? errorText;
-  final Key clearKey;
-  final Key calendarKey;
-
-  @override
-  State<_AuditDateField> createState() => _AuditDateFieldState();
-}
-
-class _AuditDateFieldState extends State<_AuditDateField> {
-  late final TextEditingController _controller = TextEditingController(
-    text: _text(widget.date),
-  );
-
-  static String _text(DateTime? date) =>
-      date == null ? '' : AppDate.dayShort(date);
-
-  @override
-  void didUpdateWidget(covariant _AuditDateField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final String text = _text(widget.date);
-    if (_controller.text != text) _controller.text = text;
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _openPicker() async {
-    DateTime initial = widget.date ?? widget.lastDate;
-    DateTime firstDate = widget.firstDate;
-    DateTime lastDate = widget.lastDate;
-    if (initial.isBefore(firstDate)) firstDate = initial;
-    if (initial.isAfter(lastDate)) lastDate = initial;
-    final DateTime? picked = await showPaperDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: firstDate,
-      lastDate: lastDate,
-      helpText: widget.label,
-    );
-    if (!mounted || picked == null) return;
-    final DateTime selected = DateTime(picked.year, picked.month, picked.day);
-    final DateTime? current = widget.date;
-    if (current != null &&
-        current.year == selected.year &&
-        current.month == selected.month &&
-        current.day == selected.day) {
-      return;
-    }
-    widget.onChanged(selected);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    final AppTextStyles text = AppTheme.text(context);
-    final bool hasValue = widget.date != null;
-    return Semantics(
-      button: true,
-      label: widget.label,
-      child: TextFormField(
-        controller: _controller,
-        readOnly: true,
-        showCursor: false,
-        enableInteractiveSelection: false,
-        keyboardType: TextInputType.none,
-        style: text.dense.copyWith(fontSize: 13),
-        cursorColor: colors.ink,
-        onTap: () => unawaited(_openPicker()),
-        decoration: InputDecoration(
-          hintText: widget.label,
-          errorMaxLines: 3,
-          isDense: true,
-          contentPadding: const EdgeInsets.fromLTRB(
-            AppSpace.sm,
-            6,
-            AppSpace.xxs,
-            6,
-          ),
-          suffixIconConstraints: const BoxConstraints(
-            minWidth: 0,
-            minHeight: 0,
-          ),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (hasValue)
-                _CompactDateAction(
-                  actionKey: widget.clearKey,
-                  tooltip: '清除日期',
-                  glyph: PaperGlyph.close,
-                  onPressed: () => widget.onChanged(null),
-                ),
-              _CompactDateAction(
-                actionKey: widget.calendarKey,
-                tooltip: '选择日期',
-                glyph: PaperGlyph.calendar,
-                onPressed: () => unawaited(_openPicker()),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CompactDateAction extends StatelessWidget {
-  const _CompactDateAction({
-    required this.actionKey,
-    required this.tooltip,
-    required this.glyph,
-    required this.onPressed,
-  });
-
-  final Key actionKey;
-  final String tooltip;
-  final PaperGlyph glyph;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors colors = AppTheme.colors(context);
-    return IconButton(
-      key: actionKey,
-      tooltip: tooltip,
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        fixedSize: const Size(22, 24),
-        minimumSize: const Size(22, 24),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
-      ),
-      iconSize: 16,
-      icon: PaperIcon(glyph, size: 16, color: colors.inkMuted),
-    );
-  }
 }

@@ -1,0 +1,55 @@
+# Plan Review
+
+## Review Record
+
+- Change: fix-admin-personnel-layout-and-theme
+- Reviewer: 独立全新上下文审查者（DeepSeek Harness / deepseek-flash），未参与本计划作者工作；按当前工作区实际内容独立复审，未以作者说明替代阅读。
+- Access: read-only; this file is the only write.
+- Reviewed plan: proposal.md, specs/backend--employee-contract/spec.md, specs/frontend--admin-personnel/spec.md, specs/frontend--admin-home/spec.md, specs/frontend--admin-shell/spec.md, design.md, test-plan.md。
+- Read-only context: `PaperButton`/`PaperTextField`/`PaperDateField`/`PaperDropdownField`/`PaperIconButton` 的实际尺寸与可访问性 API；`PaperDensityScope` 计划位置；`AdminHomeView`、`JournalWallCard`、`JournalWallGrid`、`AdminHomeController`、`AdminHomePage`；`AdminNavRail`/`AdminSessionFooter`；主规格 `frontend--admin-home`/`frontend--admin-shell`。只核对可行性，不判断实现完成度。
+- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after checking unchanged assertions, or external run/log changes alone, does not invalidate this review.
+- Scope limit: planning only. Implementation, task completion, test execution, and archive readiness are out of scope. Adjacent `fix-admin-task-history-response` is not reviewed; new home test mappings are checked for feasibility only and not executed.
+- Re-check of prior findings: B1 全 Web 范围、B2 `PaperIconButton` 视觉/命中分离、B3 只禁纵向 `Expanded` 与登出 `expand: true`、B4 日格/标签行高、N1 `AsyncRegion` 最小高度均已按实际内容核对闭环。
+- Content check: 合同提醒 5 个场景与人员/合同布局既有场景保留；home 旧“首页绿墙内容填充卡片”已由 `REMOVED Requirements` 替换，旧放大尺寸由紧凑要求替换；八个月窗口、删除统计范围和范围校验保留一致。
+- Cross-change check: A（eda68f3b）已提交且未改；C 不修改 `standard--frontend-visual-style`，home/shell/人员/合同 delta 与 A 不冲突。`PaperDensityScope` 位于 `core/ui`，不要求 core 反向 import admin。
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+None.
+
+## Verdict
+
+VERDICT: APPROVE
+
+## PR #127 实施走审（2026-12-07）
+
+- 审查者：Codex 主代理。前面的 APPROVE 是原计划审查结论，本节为实现审查。
+- 实现基线：最新 `c6a4120e`，包括撤回附件上传专项要求及恢复共用错误提示。对照 dev `736b89a8`，审查共享控件与明暗外壳、首页八个月窗口、人员及合同、组织入口、审计快照和任务历史。
+- 历史整理：原 64 个独有提交归为 5 类，产品文件树与原 `ffb887e5` 一致；后续 `c6a4120e` 纳入相应分类。保留 moyi 的作者、提交者、原时间和源提交说明，不添加其他作者标签。旧 `moyi-fix-C-Web` 已删除，保留 PR #127 及 `codex/admin-layout-review`。
+
+### [P2] 人员状态列仍会在放大文字时溢出
+
+- 输入：真实管理外壳与人员页，1366×768、1.3 倍字号。最新附件调整同步后，定向重跑仍出现 `A RenderFlex overflowed by 4.3 pixels on the right`。
+- 关联实现：`personnel_list_view.dart:491` 的状态列和 `:497` 新增合同提醒列共同分配行宽；状态标签内 `personnel_status_chip.dart:39` 的图标与完整文字 Row 仅获 71 逻辑像素，内容超出右边界。
+- 规格依据：`responsive-admin-web/design.md` 要求常见窗口及放大文字下保留可读内容；该 change 的任务 2.2 要核对主要页面溢出。按 `frontend--admin-shell` 的“缩放与短窗口”和人员页窄屏要求，使用列宽分配、可换行状态标签或局部滚动解决；保留状态图标、完整文字和语义，不靠缩字、裁切或移除布局异常断言通过。
+- 复现定位：`test/admin/ui_audit/web_final_audit_render_test.dart`，`人员页 1366x768-scale-1.3：工具行对齐、标签与值不粘连`。日志：`.cache/pr127-latest-personnel-recheck.log`；仅在隔离测试副本增加错误输出后定位到上述 Row，日志 `.cache/pr127-overflow-renderer.log`，产品源码未改。
+
+### [P2] 新规格变更尚未对齐已有回归测试
+
+- 审计页面、脱敏及响应式测试仍查找 `数据迁移（SYSTEM）`、`目标：人员 #42`、含数据库 ID 的关联标签；当前审计规格要求中文职位、目标/关联类型不展示数据库标识。按 `frontend--admin-operation-audit` 的“系统日志列表显示结果并提供安全详情”更新期望，并保留目标类型、关联类型、详情打开及脱敏断言。
+- `test/admin/shell/admin_shell_layout_test.dart:73` 仍要求窄窗口常驻 `AdminNavRail`，与新 `frontend--admin-shell` 的“窄窗口导航”冲突。改为验证抽屉可展开、文字导航完整、选择后关闭，以及退出和明暗切换可达。
+- `web_final_audit_render_test.dart:186` 仍把人员搜索框固定在旧工作区左边距 `contentLeft + 4`，而新人员规格明确搜索位于左侧统一卡片内。按卡片内边距和表头/内容对齐检查，保留独立的溢出与可达性断言。
+- 上述旧断言涉及 13 个失败用例；它们与上一项真实溢出分开处理。最新合同附件修正沿用共用错误提示，不恢复已撤回的专项要求。
+
+### 验证记录及结论
+
+- 完整管理端、共享控件、登录及合同 API 定向运行：1194 项通过、15 项失败。其中 1 项是执行副本最初未带后端动作枚举源码；补齐同一提交源码后，合同工作区及审计分页共 20 项重跑通过。余下为上述 13 项旧期望和 1 项真实布局溢出。
+- 最新人员尺寸组合定向重跑：4 项通过、1 项失败，失败即上述状态标签溢出。未改产品代码、未取消失败检查。
+- 后端合同分类及日期测试：6 项中 5 项通过、1 项 MySQL 条件测试跳过，无失败；未为本轮开启 SQL 或 Jenkins。日志：`.cache/pr127-contract-unit-tests.log`。
+- 当前实现审查结论为 REQUEST_CHANGES。修正以上两项并重跑对应回归后复审，再决定 LGTM 和合入 dev。

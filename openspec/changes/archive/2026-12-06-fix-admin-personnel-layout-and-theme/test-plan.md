@@ -230,15 +230,16 @@
   - [ ] pandora_actions/test/core/ui/paper_density_test.dart::无PaperDensityScope时APP默认高度与label不变
   - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页控件28
   - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::人员右栏控件28
-  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::组织页控件28
-  - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::审计页控件28
+  - [X] pandora_actions/test/admin/personnel/personnel_table_query_test.dart::表头筛选图标使用共享密度且命中足够
+  - [X] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::默认目录层级树线箭头独立展开及删除回退
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::pagerAndDetailCloseUseDensityControls
   - [ ] pandora_actions/test/admin/goal/admin_goal_page_test.dart::目标页控件28
   - [ ] pandora_actions/test/admin/goal_archive/admin_goal_archive_page_test.dart::归档页控件28
-  - [ ] pandora_actions/test/admin/task_history/admin_task_history_page_test.dart::任务历史页控件28
+  - [X] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::分页图标使用共享密度且命中足够
   - [ ] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端登录控件28
   - [ ] pandora_actions/test/admin/loading/admin_loading_flow_test.dart::加载与准备页控件28
   - [ ] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::人员弹窗按钮28
-- Assertion scope: 拟建共享/逐页断言 `PaperButton` 常规视觉 28、autoHeight、命中 44、无 cartoon；字段 dense 视觉 28；`PaperIconButton` 显式视觉 28/命中 44，未传 `visualSize` 时保持旧行为；全 Web 按钮/输入/选择视觉不超过 28，logo 不放大。
+- Assertion scope: 拟建共享/逐页断言 `PaperButton` 常规视觉 28、autoHeight、命中 44、无 cartoon；字段 dense 视觉 28；`PaperIconButton` 显式视觉 28/命中 44，未传 `visualSize` 时保持旧行为；全 Web 按钮/输入/选择视觉不超过 28，logo 不放大。本次已覆盖审计翻页/页码、审计详情关闭、任务历史翻页、组织树展开/收起、人员表头筛选：视觉不超过 28、命中不少于 44。
 
 #### Scenario: 迁移字段保留标签与语义
 

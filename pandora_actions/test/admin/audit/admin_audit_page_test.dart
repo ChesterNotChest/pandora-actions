@@ -202,8 +202,15 @@ void main() {
         .map((PaperButton button) => button.label)
         .toSet();
     expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
+    // 页码指示本身是翻页动作的一部分，按实际页码数字变化。
+    final RegExp pageIndicator = RegExp(r'^第\d+页/共.+页$');
     expect(
-      buttonLabels.difference(allowed),
+      buttonLabels
+          .where(
+            (String label) =>
+                !allowed.contains(label) && !pageIndicator.hasMatch(label),
+          )
+          .toSet(),
       isEmpty,
       reason: '系统日志页只应有筛选、翻页与读取恢复动作：$buttonLabels',
     );
@@ -259,7 +266,7 @@ void main() {
 
     expect(find.text(AuditTexts.errorTitle), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('audit-row-1')), findsNothing);
-    final TextField keyword = tester.widget<TextField>(
+    final PaperTextField keyword = tester.widget<PaperTextField>(
       find.byKey(AuditFilterBar.keywordKey),
     );
     expect(keyword.controller?.text, '保留我');
