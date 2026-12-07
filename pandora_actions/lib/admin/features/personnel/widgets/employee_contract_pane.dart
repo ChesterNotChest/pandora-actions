@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'personnel_field_grid.dart';
+
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/admin/shell/admin_long_text.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -120,27 +122,33 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     return AnimatedBuilder(
       animation: controller,
       builder: (BuildContext context, Widget? child) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            _buildTopBar(context, text, controller),
-            const SizedBox(height: AppSpace.sm),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    if (controller.mode == EmployeeContractPaneMode.create)
-                      _buildCreateForm(context, text, colors, controller)
-                    else
-                      _buildContractBody(context, text, colors, controller),
-                    const SizedBox(height: AppSpace.md),
-                    _buildHistory(context, text, controller),
-                  ],
+        return Padding(
+          padding: const EdgeInsets.all(AppSpace.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _buildTopBar(context, text, controller),
+              const SizedBox(height: AppSpace.sm),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (controller.mode == EmployeeContractPaneMode.create)
+                        _buildCreateForm(context, text, colors, controller)
+                      else
+                        _buildContractBody(context, text, colors, controller),
+                      if (controller.mode != EmployeeContractPaneMode.create &&
+                          controller.history.isNotEmpty) ...[
+                        const SizedBox(height: AppSpace.md),
+                        _buildHistory(context, text, controller),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -171,13 +179,15 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
             style: text.section,
           ),
         ),
-        PaperButton(
-          key: const Key('employee-contract-create'),
-          label: '新合同',
-          variant: PaperButtonVariant.secondary,
-          height: 36,
-          onPressed: () => unawaited(_startCreate()),
-        ),
+        if (controller.phase != AsyncPhase.empty &&
+            controller.mode != EmployeeContractPaneMode.create)
+          PaperButton(
+            key: const Key('employee-contract-create'),
+            label: '新合同',
+            variant: PaperButtonVariant.secondary,
+            height: 36,
+            onPressed: () => unawaited(_startCreate()),
+          ),
       ],
     );
   }
@@ -194,6 +204,12 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     if (!mounted) return;
     widget.controller.backToDetail();
     widget.onBack();
+  }
+
+  /// 从新建表单返回合同列表时，同样先处理未提交的草稿。
+  Future<void> _returnToContracts() async {
+    if (!await _confirmLeaveIfNeeded() || !mounted) return;
+    widget.controller.backToDetail();
   }
 
   /// 离开保护：无草稿直接放行；有草稿时保存成功或明确放弃才放行。
@@ -440,65 +456,88 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                   label: '返回合同',
                   variant: PaperButtonVariant.secondary,
                   height: 36,
-                  onPressed: controller.backToDetail,
+                  onPressed: () => unawaited(_returnToContracts()),
                 ),
               ],
             ),
             const SizedBox(height: AppSpace.sm),
-            PaperTextField(
-              key: const Key('employee-contract-no'),
+            PersonnelFieldGridRow(
               label: '合同编号',
-              controller: _contractNoController,
-              errorText: errors[EmployeeContractField.contractNo],
-              enabled: !controller.isSubmitting,
-              onChanged: controller.updateContractNo,
+              child: PaperTextField(
+                key: const Key('employee-contract-no'),
+                semanticLabel: '合同编号',
+                dense: true,
+                controller: _contractNoController,
+                errorText: errors[EmployeeContractField.contractNo],
+                enabled: !controller.isSubmitting,
+                onChanged: controller.updateContractNo,
+              ),
             ),
             const SizedBox(height: AppSpace.xs),
-            PaperDropdownField<EmployeeContractTermType>(
-              key: const Key('employee-contract-term-type'),
+            PersonnelFieldGridRow(
               label: '期限类型',
-              value: controller.draft.termType,
-              errorText: errors[EmployeeContractField.termType],
-              enabled: !controller.isSubmitting,
-              items: <PaperDropdownItem<EmployeeContractTermType>>[
-                for (final term in EmployeeContractTermType.values)
-                  PaperDropdownItem<EmployeeContractTermType>(
-                    value: term,
-                    label: term.label,
-                  ),
-              ],
-              onChanged: controller.updateTermType,
+              child: PaperDropdownField<EmployeeContractTermType>(
+                key: const Key('employee-contract-term-type'),
+                semanticLabel: '期限类型',
+                dense: true,
+                value: controller.draft.termType,
+                errorText: errors[EmployeeContractField.termType],
+                enabled: !controller.isSubmitting,
+                items: <PaperDropdownItem<EmployeeContractTermType>>[
+                  for (final term in EmployeeContractTermType.values)
+                    PaperDropdownItem<EmployeeContractTermType>(
+                      value: term,
+                      label: term.label,
+                    ),
+                ],
+                onChanged: controller.updateTermType,
+              ),
             ),
             const SizedBox(height: AppSpace.xs),
-            PaperDateField(
-              key: const Key('employee-contract-signed-on'),
+            PersonnelFieldGridRow(
               label: '签订日期',
-              date: controller.draft.signedOn ?? DateTime(1990),
-              errorText: errors[EmployeeContractField.signedOn],
-              enabled: !controller.isSubmitting,
-              onChanged: controller.updateSignedOn,
+              child: PaperDateField(
+                key: const Key('employee-contract-signed-on'),
+                semanticLabel: '签订日期',
+                dense: true,
+                date: controller.draft.signedOn,
+                errorText: errors[EmployeeContractField.signedOn],
+                enabled: !controller.isSubmitting,
+                onChanged: controller.updateSignedOn,
+              ),
             ),
             const SizedBox(height: AppSpace.xs),
-            PaperDateField(
-              key: const Key('employee-contract-starts-on'),
+            PersonnelFieldGridRow(
               label: '开始日期',
-              date: controller.draft.startsOn ?? DateTime(1990),
-              errorText: errors[EmployeeContractField.startsOn],
-              enabled: !controller.isSubmitting,
-              onChanged: controller.updateStartsOn,
+              child: PaperDateField(
+                key: const Key('employee-contract-starts-on'),
+                semanticLabel: '开始日期',
+                dense: true,
+                date: controller.draft.startsOn,
+                errorText: errors[EmployeeContractField.startsOn],
+                enabled: !controller.isSubmitting,
+                onChanged: controller.updateStartsOn,
+              ),
             ),
             const SizedBox(height: AppSpace.xs),
             if (controller.draft.termType == EmployeeContractTermType.fixed)
-              PaperDateField(
-                key: const Key('employee-contract-ends-on'),
+              PersonnelFieldGridRow(
                 label: '结束日期',
-                date: controller.draft.endsOn ?? DateTime(1990),
-                errorText: errors[EmployeeContractField.endsOn],
-                enabled: !controller.isSubmitting,
-                onChanged: controller.updateEndsOn,
+                child: PaperDateField(
+                  key: const Key('employee-contract-ends-on'),
+                  semanticLabel: '结束日期',
+                  dense: true,
+                  date: controller.draft.endsOn,
+                  errorText: errors[EmployeeContractField.endsOn],
+                  enabled: !controller.isSubmitting,
+                  onChanged: controller.updateEndsOn,
+                ),
               ),
             const SizedBox(height: AppSpace.md),
-            _buildAttachment(context, text, colors, controller),
+            PersonnelFieldGridRow(
+              label: '附件',
+              child: _buildAttachment(context, text, colors, controller),
+            ),
             const SizedBox(height: AppSpace.md),
             if (controller.formMessage != null)
               Text(
@@ -746,15 +785,10 @@ class _FactRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = AppTheme.text(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xxs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(width: 96, child: Text(label, style: text.dense)),
-          Expanded(child: Text(value, style: text.body)),
-        ],
-      ),
+    return PersonnelFieldGridRow(
+      label: label,
+      readOnly: true,
+      child: Text(value, style: text.body),
     );
   }
 }

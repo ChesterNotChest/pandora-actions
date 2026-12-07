@@ -13,6 +13,7 @@ import 'package:pandora_actions/admin/features/organization/organization_reposit
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/core/ui/paper_density.dart';
 
 /// 产品文案与界面中**不得出现**的实现状态词（接口 / 契约 / 端点 / 适配器 / 接入方式等）。
 ///
@@ -845,29 +846,33 @@ Future<void> pumpOrganizationPage(
   String? focusUserId,
   String? sessionKey,
   Future<void> Function(String userId)? onOpenPersonnel,
+  bool adminDensity = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.light(),
-      builder: (context, child) {
-        final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
-        );
-      },
-      home: AdminOrganizationPage(
-        repository: repository,
-        initialDepartmentId: initialDepartmentId,
-        initialTeamId: initialTeamId,
-        focusUserId: focusUserId,
-        sessionKey: sessionKey,
-        onOpenPersonnel: onOpenPersonnel,
-      ),
+  final Widget app = MaterialApp(
+    theme: AppTheme.light(),
+    builder: (context, child) {
+      final media = MediaQuery.of(context);
+      return MediaQuery(
+        data: media.copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      );
+    },
+    home: AdminOrganizationPage(
+      repository: repository,
+      initialDepartmentId: initialDepartmentId,
+      initialTeamId: initialTeamId,
+      focusUserId: focusUserId,
+      sessionKey: sessionKey,
+      onOpenPersonnel: onOpenPersonnel,
     ),
+  );
+  await tester.pumpWidget(
+    adminDensity
+        ? PaperDensityScope(density: const PaperDensity(), child: app)
+        : app,
   );
   // 首屏没有任何焦点输入与自动滚动，正常静止；这里同时验证页面不会持续排帧。
   await tester.pumpAndSettle();

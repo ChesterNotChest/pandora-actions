@@ -109,6 +109,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   bool _openingForm = false;
   String? _selectedUserId;
   bool _showContracts = false;
+  bool _narrowDetailVisible = false;
   GlobalKey<PersonnelDetailPaneState> _detailKey =
       GlobalKey<PersonnelDetailPaneState>();
   bool _reportedAdmissionDenied = false;
@@ -134,6 +135,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   void initState() {
     super.initState();
     _selectedUserId = widget.initialUserId;
+    _narrowDetailVisible = widget.initialUserId != null;
     _contractController = EmployeeContractController(
       repository: widget.contractRepository,
     );
@@ -423,7 +425,11 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   Future<void> _openDetail(Personnel person) => _selectUser(person.id);
 
   Future<void> _selectUser(String? userId) async {
-    if (userId == null || userId.isEmpty || userId == _selectedUserId) return;
+    if (userId == null || userId.isEmpty) return;
+    if (userId == _selectedUserId) {
+      if (!_narrowDetailVisible) setState(() => _narrowDetailVisible = true);
+      return;
+    }
     if (!await (_detailKey.currentState?.mayLeave() ?? Future.value(true)) ||
         !mounted) {
       return;
@@ -435,10 +441,25 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     }
     setState(() {
       _selectedUserId = userId;
+      _narrowDetailVisible = true;
       _showContracts = false;
       _detailKey = GlobalKey<PersonnelDetailPaneState>();
     });
     if (_leaveGuard?.owns(this) == true) _leaveGuard!.selectedUserId = userId;
+  }
+
+  Future<void> _returnToPersonnelList() async {
+    if (_showContracts && _contractController.hasUnsavedDraft) {
+      if (!await _confirmContractsLeave() || !mounted) return;
+    } else if (!await (_detailKey.currentState?.mayLeave() ??
+            Future.value(true)) ||
+        !mounted) {
+      return;
+    }
+    setState(() {
+      _showContracts = false;
+      _narrowDetailVisible = false;
+    });
   }
 
   /// #110 的右栏合同插槽：外部注入优先；否则在管理员资格下用页面持有的
@@ -598,6 +619,109 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+        final narrow = constraints.maxWidth < 840;
+        final list = PaperCard(
+          outerBorder: true,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          child: Column(
+            children: [
+              PersonnelRootSection(
+                controller: _controller,
+                onOpenDetail: _openDetail,
+                reminderController: _reminderController,
+              ),
+              _buildToolbar(context),
+              if (_reminderController.failure != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '合同到期信息暂不可用',
+                          key: const Key('contract-reminder-failure'),
+                          style: AppTheme.text(context).dense,
+                        ),
+                      ),
+                      PaperButton(
+                        key: const Key('contract-reminder-retry'),
+                        label: '重试',
+                        variant: PaperButtonVariant.secondary,
+                        onPressed: () => unawaited(_reminderController.retry()),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: PullToRefresh(
+                  onRefresh: _controller.refresh,
+                  child: Column(
+                    children: [
+                      PersonnelTableHeader(controller: _controller),
+                      const SizedBox(height: 8),
+                      Expanded(child: _buildContent(context)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+        final detail = PaperCard(
+          outerBorder: true,
+          padding: EdgeInsets.zero,
+          child: _selectedUserId == null
+              ? const Center(child: Text('请选择人员查看资料'))
+              : _showContracts && contractsPane != null
+              ? contractsPane(
+                  context,
+                  _selectedUserId!,
+                  () => setState(() => _showContracts = false),
+                )
+              : PersonnelDetailPane(
+                  key: _detailKey,
+                  userId: _selectedUserId!,
+                  repository: widget.repository,
+                  access: _access,
+                  organizationRepository: widget.organizationRepository,
+                  onOpenOrganization: widget.onOpenOrganization,
+                  onOpenContracts: contractsPane == null
+                      ? null
+                      : () => setState(() => _showContracts = true),
+                  onChanged: _controller.refresh,
+                ),
+        );
+        if (narrow) {
+          final minListWidth = math.max(480.0 * scale, constraints.maxWidth);
+          return IndexedStack(
+            key: const Key('personnel-narrow-workspace'),
+            index: _narrowDetailVisible ? 1 : 0,
+            sizing: StackFit.expand,
+            children: [
+              SingleChildScrollView(
+                key: const Key('personnel-workspace-horizontal'),
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: minListWidth,
+                  height: constraints.maxHeight,
+                  child: list,
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PaperButton(
+                    key: const Key('personnel-back-to-list'),
+                    label: '返回人员列表',
+                    variant: PaperButtonVariant.secondary,
+                    onPressed: () => unawaited(_returnToPersonnelList()),
+                  ),
+                  Expanded(child: detail),
+                ],
+              ),
+            ],
+          );
+        }
         final leftMinimum = 480.0 * scale;
         final rightMinimum = 360.0 * scale.clamp(1.0, 1.3);
         final width = math.max(
@@ -617,85 +741,9 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: leftWidth,
-                  child: Column(
-                    children: [
-                      PersonnelRootSection(
-                        controller: _controller,
-                        onOpenDetail: _openDetail,
-                        reminderController: _reminderController,
-                      ),
-                      _buildToolbar(context),
-                      // 到期提醒批量读取失败：独立提示与重试，人员表保持可用。
-                      if (_reminderController.failure != null)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8, right: 8),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '合同到期信息暂不可用',
-                                  key: const Key('contract-reminder-failure'),
-                                  style: AppTheme.text(context).dense,
-                                ),
-                              ),
-                              TextButton(
-                                key: const Key('contract-reminder-retry'),
-                                onPressed: () =>
-                                    unawaited(_reminderController.retry()),
-                                child: const Text('重试'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      Expanded(
-                        child: PullToRefresh(
-                          onRefresh: _controller.refresh,
-                          child: PaperCard(
-                            outerBorder: true,
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                            child: Column(
-                              children: [
-                                PersonnelTableHeader(controller: _controller),
-                                const SizedBox(height: 8),
-                                Expanded(child: _buildContent(context)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                SizedBox(width: leftWidth, child: list),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: PaperCard(
-                    outerBorder: true,
-                    padding: EdgeInsets.zero,
-                    child: _selectedUserId == null
-                        ? const Center(child: Text('请选择人员查看资料'))
-                        : _showContracts && contractsPane != null
-                        ? contractsPane(
-                            context,
-                            _selectedUserId!,
-                            () => setState(() => _showContracts = false),
-                          )
-                        : PersonnelDetailPane(
-                            key: _detailKey,
-                            userId: _selectedUserId!,
-                            repository: widget.repository,
-                            access: _access,
-                            organizationRepository:
-                                widget.organizationRepository,
-                            onOpenOrganization: widget.onOpenOrganization,
-                            onOpenContracts: contractsPane == null
-                                ? null
-                                : () => setState(() => _showContracts = true),
-                            onChanged: _controller.refresh,
-                          ),
-                  ),
-                ),
+                Expanded(child: detail),
               ],
             ),
           ),
@@ -709,35 +757,29 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     child: Row(
       children: [
         Expanded(
-          child: TextField(
+          child: PaperTextField(
             key: const Key('personnel-search'),
+            label: '搜索姓名、登录名或电话',
             controller: _keywordController,
             textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _applyKeyword(),
-            style: const TextStyle(fontSize: 12),
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              prefixIcon: IconButton(
-                tooltip: '搜索',
-                icon: const Icon(Icons.search, size: 14),
-                onPressed: _applyKeyword,
-              ),
-              hintText: '搜索姓名、登录名或电话',
-              errorText: _keywordError,
-            ),
+            onFieldSubmitted: (_) => _applyKeyword(),
+            errorText: _keywordError,
           ),
+        ),
+        PaperIconButton(
+          glyph: PaperGlyph.search,
+          semanticLabel: '搜索人员',
+          tooltip: '搜索',
+          onPressed: _applyKeyword,
         ),
         if (_controller.total != null)
           Text('共 ${_controller.total} 条', style: AppTheme.text(context).dense),
         if (_controller.canManageOthers)
-          IconButton(
+          PaperIconButton(
             key: const Key('personnel-create'),
+            glyph: PaperGlyph.plus,
+            semanticLabel: '新建人员',
             tooltip: '新建人员',
-            icon: const Icon(Icons.add),
             onPressed: _openingForm ? null : () => unawaited(_openCreate()),
           ),
       ],

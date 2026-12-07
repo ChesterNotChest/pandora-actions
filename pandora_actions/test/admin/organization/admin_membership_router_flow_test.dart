@@ -1,3 +1,4 @@
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 
 import 'dart:async';
@@ -242,7 +243,7 @@ void main() {
       expect(find.byType(PersonnelDetailPane), findsOneWidget);
       expect(
         tester
-            .widget<TextField>(find.byKey(const Key('personnel-search')))
+            .widget<PaperTextField>(find.byKey(const Key('personnel-search')))
             .controller!
             .text,
         '张',

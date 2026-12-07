@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+
 // Browser acceptance fixture only. Never imported by a production entrypoint.
 import 'dart:convert';
 import 'dart:js_interop';
@@ -50,7 +52,8 @@ Future<void> main() async {
           (ModalRoute.of(element)?.isCurrent ?? true)) {
         organization = true;
       }
-      if (widget is TextField && widget.key == const Key('personnel-search')) {
+      if (widget is PaperTextField &&
+          widget.key == const Key('personnel-search')) {
         keyword = widget.controller?.text;
       }
       if (widget is Text && widget.data == '姓名 ↑') ascending = true;

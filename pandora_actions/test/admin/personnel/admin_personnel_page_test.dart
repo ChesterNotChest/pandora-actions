@@ -143,7 +143,7 @@ void main() {
     await pumpFrames(tester);
     expect(find.text('请为其办理复职（已离职）'), findsWidgets);
     expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
-    final restore = find.widgetWithText(TextButton, '办理复职');
+    final restore = find.widgetWithText(PaperButton, '办理复职');
     await tester.ensureVisible(restore);
     await tester.tap(restore);
     await pumpFrames(tester);
@@ -855,7 +855,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('窄屏使用同字段的卡片列表', (WidgetTester tester) async {
+    testWidgets('窄屏可从人员列表进入完整详情并返回', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: 'u-1', name: '张三')],
       );
@@ -867,13 +867,140 @@ void main() {
       );
 
       expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('personnel-row-u-1')));
+      await pumpFrames(tester);
       expect(find.text('电话'), findsWidgets);
       expect(find.byType(PersonnelDetailPane), findsOneWidget);
-      expect(find.text('姓名'), findsWidgets, reason: '窄屏保留表格和详情');
+      expect(find.text('姓名'), findsWidgets);
+      await tester.tap(find.byKey(const Key('personnel-back-to-list')));
+      await pumpFrames(tester);
+      expect(find.byKey(const Key('personnel-row-u-1')), findsOneWidget);
     });
   });
 
   group('合同右栏与到期提醒', () {
+    testWidgets('提醒加载中不伪称无合同', (tester) async {
+      final gate = Completer<void>();
+      final repository = FakePersonnelRepository(
+        records: [testPersonnel(id: '1', name: '甲')],
+      );
+      final contracts = FakeEmployeeContractRepository(
+        reminders: EmployeeContractReminderPage(
+          asOfDate: DateTime(2026, 6, 1),
+          items: const [],
+        ),
+      )..remindersGate = gate;
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+      );
+      expect(find.text('合同信息读取中'), findsOneWidget);
+      expect(find.text('无合同'), findsNothing);
+      gate.complete();
+      await pumpFrames(tester);
+      expect(find.text('合同信息读取中'), findsNothing);
+      expect(find.text('无合同'), findsNothing);
+    });
+
+    testWidgets('行末区分无合同、已到期和无有效合同', (tester) async {
+      final repository = FakePersonnelRepository(
+        records: [
+          testPersonnel(id: '1', name: '甲'),
+          testPersonnel(id: '2', name: '乙'),
+          testPersonnel(id: '3', name: '丙'),
+        ],
+      );
+      final contracts = FakeEmployeeContractRepository(
+        reminders: EmployeeContractReminderPage(
+          asOfDate: DateTime(2026, 6, 1),
+          items: const [
+            EmployeeContractReminder(
+              userId: 1,
+              contractId: null,
+              daysRemaining: null,
+              kind: EmployeeContractReminderKind.noContract,
+            ),
+            EmployeeContractReminder(
+              userId: 2,
+              contractId: 7,
+              daysRemaining: null,
+              kind: EmployeeContractReminderKind.expired,
+            ),
+            EmployeeContractReminder(
+              userId: 3,
+              contractId: null,
+              daysRemaining: null,
+              kind: EmployeeContractReminderKind.noValidContract,
+            ),
+          ],
+        ),
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+      );
+      expect(find.text('无合同'), findsOneWidget);
+      expect(find.text('合同已到期'), findsOneWidget);
+      expect(find.text('无有效合同'), findsOneWidget);
+    });
+
+    testWidgets('仅停用历史显示无有效合同，其余无提醒人员不造状态', (tester) async {
+      final repository = FakePersonnelRepository(
+        records: [
+          testPersonnel(id: '1', name: '未生效'),
+          testPersonnel(id: '2', name: '无固定期限'),
+          testPersonnel(id: '3', name: '仅停用历史'),
+          testPersonnel(id: '4', name: '已离职', status: PersonnelStatus.disabled),
+        ],
+      );
+      // 服务端已完成合同分类与账号过滤；页面只呈现其稀疏结果。
+      final contracts = FakeEmployeeContractRepository(
+        reminders: EmployeeContractReminderPage(
+          asOfDate: DateTime(2026, 6, 1),
+          items: const [
+            EmployeeContractReminder(
+              userId: 3,
+              kind: EmployeeContractReminderKind.noValidContract,
+              contractId: null,
+              daysRemaining: null,
+            ),
+          ],
+        ),
+      );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+      );
+      for (final id in ['1', '2', '4']) {
+        final row = find.byKey(Key('personnel-row-$id'));
+        expect(
+          find.descendant(of: row, matching: find.text('无合同')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('无有效合同')),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: row, matching: find.textContaining('到期')),
+          findsNothing,
+        );
+      }
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('personnel-row-3')),
+          matching: find.text('无有效合同'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('提醒读取失败独立提示并可重试，人员表保持可用', (WidgetTester tester) async {
       // 人员 id 为数字字符串，与合同提醒的 userId 语义一致。
       final FakePersonnelRepository repository = FakePersonnelRepository(
@@ -906,6 +1033,8 @@ void main() {
       );
       expect(find.byKey(const Key('contract-reminder-retry')), findsOneWidget);
       expect(find.text('张三'), findsWidgets);
+      expect(find.text('合同信息读取失败'), findsOneWidget);
+      expect(find.text('无合同'), findsNothing);
       expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
 
       // 重试成功后横幅消失，行级提醒 chip 出现。
@@ -913,10 +1042,10 @@ void main() {
       await tester.tap(find.byKey(const Key('contract-reminder-retry')));
       await pumpFrames(tester);
       expect(find.byKey(const Key('contract-reminder-failure')), findsNothing);
-      expect(find.text('合同 30 天后到期'), findsOneWidget);
+      expect(find.text('合同将在30天后到期'), findsOneWidget);
     });
 
-    testWidgets('服务端返回 0 天时人员行显示合同 0 天后到期', (WidgetTester tester) async {
+    testWidgets('服务端返回 0 天时人员行显示合同今天到期', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: '1', name: '张三')],
       );
@@ -939,7 +1068,7 @@ void main() {
         contractRepository: contracts,
       );
 
-      expect(find.text('合同 0 天后到期'), findsOneWidget);
+      expect(find.text('合同今天到期'), findsOneWidget);
     });
 
     testWidgets('命中提醒的员工行显示到期 chip；详情提供合同入口', (WidgetTester tester) async {
@@ -955,7 +1084,7 @@ void main() {
                 EmployeeContractReminder(
                   userId: 1,
                   contractId: 7,
-                  daysRemaining: 31,
+                  daysRemaining: 1,
                 ),
               ],
             ),
@@ -967,8 +1096,8 @@ void main() {
         contractRepository: contracts,
       );
 
-      // 到期边界由服务端判定：服务端返回的提醒（含 31 天）原样渲染。
-      expect(find.text('合同 31 天后到期'), findsOneWidget);
+      // 到期边界由服务端判定：服务端返回的提醒原样渲染。
+      expect(find.text('合同将在1天后到期'), findsOneWidget);
       // 详情右栏提供劳动合同入口；进入后原位切换为合同窗格。
       final contractEntry = find.text('管理合同');
       expect(contractEntry, findsWidgets);
@@ -1058,7 +1187,44 @@ void main() {
       expect(find.textContaining('上传成功'), findsOneWidget);
     }
 
-    testWidgets('实际人员页停用先显示不可恢复确认，成功后行提醒消失', (WidgetTester tester) async {
+    testWidgets('窄窗口返回列表前保护合同草稿', (tester) async {
+      final repository = FakePersonnelRepository(
+        records: [testPersonnel(id: '1', name: '张三')],
+      );
+      final contracts = buildContracts();
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+        surface: const Size(700, 800),
+      );
+      await tester.tap(find.byKey(const Key('personnel-row-1')));
+      await pumpFrames(tester);
+      await tester.tap(find.text('管理合同').first);
+      await pumpFrames(tester);
+      await tester.tap(find.byKey(const Key('employee-contract-empty-create')));
+      await pumpFrames(tester);
+      await tester.enterText(
+        find.byKey(const Key('employee-contract-no')),
+        '草稿合同',
+      );
+      await tester.tap(find.byKey(const Key('personnel-back-to-list')));
+      await pumpFrames(tester);
+      expect(find.text('放弃未提交的合同草稿？'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('contracts-leave-cancel')));
+      await pumpFrames(tester);
+      expect(find.text('草稿合同'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('personnel-back-to-list')));
+      await pumpFrames(tester);
+      await tester.tap(find.byKey(const Key('contracts-leave-discard')));
+      await pumpFrames(tester);
+      expect(find.byKey(const Key('personnel-row-1')), findsOneWidget);
+      expect(contracts.createCallCount, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('实际人员页停用后到期提醒变为无有效合同', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[testPersonnel(id: '1', name: '张三')],
       );
@@ -1081,7 +1247,7 @@ void main() {
         viewer: adminViewer,
         contractRepository: contracts,
       );
-      expect(find.text('合同 30 天后到期'), findsOneWidget);
+      expect(find.text('合同将在30天后到期'), findsOneWidget);
 
       await tester.tap(find.text('管理合同').first);
       await pumpFrames(tester);
@@ -1101,12 +1267,24 @@ void main() {
       await pumpFrames(tester);
       contracts.reminders = EmployeeContractReminderPage(
         asOfDate: DateTime(2026, 6, 1),
-        items: <EmployeeContractReminder>[],
+        items: const <EmployeeContractReminder>[
+          EmployeeContractReminder(
+            userId: 1,
+            contractId: null,
+            daysRemaining: null,
+            kind: EmployeeContractReminderKind.noValidContract,
+          ),
+        ],
       );
       await tester.tap(find.byKey(const Key('contracts-disable-confirm')));
       await pumpFrames(tester, frames: 40);
       expect(contracts.disableCallCount, 1);
-      expect(find.text('合同 30 天后到期'), findsNothing);
+      expect(find.text('合同将在30天后到期'), findsNothing);
+      expect(find.text('无有效合同'), findsOneWidget);
+      expect(
+        find.byKey(const Key('employee-contract-history-7')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('返回资料保存并离开：创建成功后重查该员工提醒', (WidgetTester tester) async {
@@ -1132,7 +1310,7 @@ void main() {
         contractRepository: contracts,
         contractFilePicker: filePicker(),
       );
-      expect(find.text('合同 30 天后到期'), findsOneWidget);
+      expect(find.text('合同将在30天后到期'), findsOneWidget);
 
       await tester.tap(find.text('管理合同').first);
       await pumpFrames(tester);
@@ -1152,7 +1330,7 @@ void main() {
       await pumpFrames(tester, frames: 40);
 
       expect(contracts.createCallCount, 1);
-      expect(find.text('合同 5 天后到期'), findsOneWidget);
+      expect(find.text('合同将在5天后到期'), findsOneWidget);
       expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
     });
 
@@ -1201,7 +1379,7 @@ void main() {
       await pumpFrames(tester, frames: 40);
 
       expect(contracts.createCallCount, 1);
-      expect(find.text('合同 3 天后到期'), findsOneWidget);
+      expect(find.text('合同将在3天后到期'), findsOneWidget);
       expect(find.text('合同管理 · 张三'), findsNothing);
     });
 
@@ -1250,7 +1428,7 @@ void main() {
 
       expect(await leaving, isTrue);
       expect(contracts.createCallCount, 1);
-      expect(find.text('合同 1 天后到期'), findsOneWidget);
+      expect(find.text('合同将在1天后到期'), findsOneWidget);
     });
 
     testWidgets('提醒请求失权联动清除已打开合同与草稿', (WidgetTester tester) async {
@@ -1332,7 +1510,7 @@ void main() {
         viewer: adminViewer,
         contractRepository: contracts,
       );
-      expect(find.text('合同 30 天后到期'), findsOneWidget);
+      expect(find.text('合同将在30天后到期'), findsOneWidget);
 
       // 服务端已进入新业务日；页面自身刷新条件（非手工调用控制器）重新核对。
       contracts.reminders = EmployeeContractReminderPage(
@@ -1342,11 +1520,11 @@ void main() {
         ],
       );
       await tester.enterText(find.byKey(const Key('personnel-search')), '张');
-      await tester.tap(find.byIcon(Icons.search));
+      await tester.tap(find.byTooltip('搜索'));
       await pumpFrames(tester, frames: 40);
 
       expect(contracts.remindersCallCount, greaterThan(1));
-      expect(find.text('合同 29 天后到期'), findsOneWidget);
+      expect(find.text('合同将在29天后到期'), findsOneWidget);
     });
   });
 }

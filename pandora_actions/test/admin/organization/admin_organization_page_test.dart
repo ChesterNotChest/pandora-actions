@@ -63,12 +63,17 @@ void main() {
     expect(repository.overview!.snapshot.departmentOf('d1')!.leader, isNull);
     expect(find.textContaining('未任命负责人'), findsWidgets);
     expect(find.byType(AlertDialog), findsNothing);
-    await tester.tap(find.byType(DropdownButton<OrgPosition?>));
+    await tester.tap(find.byType(DropdownButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('团队长').last);
     await tester.pumpAndSettle();
     expect(find.text(personNoDepartment.name), findsNothing);
     expect(find.text(personLeadUnknownDepartments.name), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全部身份').last);
+    await tester.pumpAndSettle();
+    expect(find.text(personNoDepartment.name), findsOneWidget);
   });
 
   testWidgets('归档树只读任务', (tester) async {
@@ -98,9 +103,9 @@ void main() {
     expect(repository.createdTeams, isEmpty);
     expect(repository.memberAdditions, isEmpty);
     expect(repository.loadCount, 1);
-    await tester.tap(find.widgetWithText(TextButton, '关闭').last);
+    await tester.tap(find.widgetWithText(PaperButton, '关闭').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.tap(find.byTooltip('关闭部门归档'));
     await tester.pumpAndSettle();
     final founder = BoardArchiveRepository()
       ..overview = overviewFixture(viewer: founderViewer);

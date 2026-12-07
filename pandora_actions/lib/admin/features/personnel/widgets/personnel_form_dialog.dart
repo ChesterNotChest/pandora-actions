@@ -196,14 +196,15 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                   const SizedBox(height: AppSpace.sm),
                   const Text('角色由组织任命决定'),
                   if (widget.onOpenOrganization != null)
-                    TextButton(
+                    PaperButton(
+                      label: '前往组织页任命',
+                      variant: PaperButtonVariant.secondary,
                       onPressed: submitting
                           ? null
                           : () {
                               Navigator.pop(context);
                               widget.onOpenOrganization!();
                             },
-                      child: const Text('前往组织页任命'),
                     ),
                   const SizedBox(height: AppSpace.formRow),
                   PaperTextField(
@@ -252,9 +253,10 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     ),
                     if (controller.duplicatePerson!.isDisabled &&
                         !controller.duplicatePerson!.isRoot)
-                      TextButton(
+                      PaperButton(
+                        label: '办理复职',
+                        variant: PaperButtonVariant.secondary,
                         onPressed: submitting ? null : _reinstateDuplicate,
-                        child: const Text('办理复职'),
                       ),
                   ],
                   if (controller.submitError != null) ...<Widget>[

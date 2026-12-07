@@ -76,9 +76,10 @@ class PersonnelRootSection extends StatelessWidget {
     child: Row(
       children: [
         if (controller.rootFailure != null)
-          TextButton(
+          PaperButton(
+            label: '顶层人员读取失败，重试',
+            variant: PaperButtonVariant.secondary,
             onPressed: controller.refreshRootPersonnel,
-            child: const Text('顶层人员读取失败，重试'),
           ),
         for (final root in controller.rootPersonnel)
           Padding(
@@ -114,34 +115,54 @@ class PersonnelTableHeader extends StatelessWidget {
         ('状态', PersonnelSortColumn.status),
       ])
         Expanded(
-          child: _HeaderCell(
-            label: entry.$1,
-            column: entry.$2,
-            controller: controller,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: _HeaderCell(
+              label: entry.$1,
+              column: entry.$2,
+              controller: controller,
+            ),
           ),
         ),
+      const Expanded(child: SizedBox.shrink()),
     ],
   );
 }
 
-/// 行级合同到期提醒 chip：命中 [EmployeeContractReminderController] 的员工
-/// 显示「合同 N 天后到期」；未注入控制器、未命中或加载中都不占位。
+/// 行级合同提示；读取中和失败不冒充无合同。
 class _ContractReminderChip extends StatelessWidget {
-  const _ContractReminderChip({required this.daysRemaining});
-
-  final int daysRemaining;
+  const _ContractReminderChip({required this.label});
+  final String label;
 
   static Widget forPerson(
     Personnel person,
-    EmployeeContractReminderController? reminderController,
+    EmployeeContractReminderController? controller,
   ) {
-    final EmployeeContractReminder? reminder = reminderController?.reminderFor(
-      person.id,
-    );
-    if (reminder == null) return const SizedBox.shrink();
+    if (controller == null) return const SizedBox.shrink();
+    final state = controller.stateFor(person.id);
+    final reminder = controller.reminderFor(person.id);
+    final String? label = switch (state) {
+      ContractReminderState.hidden => null,
+      ContractReminderState.loading => '合同信息读取中',
+      ContractReminderState.failed => '合同信息读取失败',
+      ContractReminderState.ready => switch (reminder?.kind) {
+        EmployeeContractReminderKind.expiring =>
+          reminder!.daysRemaining == 0
+              ? '合同今天到期'
+              : '合同将在${reminder.daysRemaining}天后到期',
+        EmployeeContractReminderKind.expired => '合同已到期',
+        EmployeeContractReminderKind.noContract => '无合同',
+        EmployeeContractReminderKind.noValidContract => '无有效合同',
+        null => null,
+      },
+    };
+    if (label == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(left: 4),
-      child: _ContractReminderChip(daysRemaining: reminder.daysRemaining),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: _ContractReminderChip(label: label),
+      ),
     );
   }
 
@@ -159,7 +180,7 @@ class _ContractReminderChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: colors.hairline, width: AppStroke.hair),
       ),
-      child: Text('合同 $daysRemaining 天后到期', style: text.nav),
+      child: Text(label, style: text.nav),
     );
   }
 }
@@ -241,21 +262,23 @@ class _HeaderCell extends StatelessWidget {
               ),
             ),
             actions: [
-              TextButton(
+              PaperButton(
+                label: '清除此列',
+                variant: PaperButtonVariant.secondary,
                 onPressed: () {
                   positions.clear();
                   statuses.clear();
                   Navigator.pop(context, true);
                 },
-                child: const Text('清除此列'),
               ),
-              TextButton(
+              PaperButton(
+                label: '取消',
+                variant: PaperButtonVariant.secondary,
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
               ),
-              TextButton(
+              PaperButton(
+                label: '应用',
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('应用'),
               ),
             ],
           ),
@@ -329,15 +352,14 @@ class _HeaderCell extends StatelessWidget {
             ),
           ),
         ),
-        IconButton(
+        PaperIconButton(
           key: Key('personnel-filter-${column.name}'),
+          glyph: PaperGlyph.filter,
+          semanticLabel: '筛选$label',
           tooltip: '筛选$label',
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
-          iconSize: 16,
+          size: 16,
+          color: filtered ? AppTheme.colors(context).coralAccent : null,
           onPressed: () => _filter(context),
-          icon: Icon(filtered ? Icons.filter_alt : Icons.filter_alt_outlined),
         ),
       ],
     );
@@ -371,21 +393,25 @@ class _TextFilterDialogState extends State<_TextFilterDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text('筛选${widget.label}'),
-    content: TextField(
+    content: PaperTextField(
       controller: input,
       autofocus: true,
-      decoration: InputDecoration(errorText: error),
+      label: widget.label,
+      errorText: error,
     ),
     actions: [
-      TextButton(
+      PaperButton(
+        label: '清除此列',
+        variant: PaperButtonVariant.secondary,
         onPressed: () => Navigator.pop(context, ''),
-        child: const Text('清除此列'),
       ),
-      TextButton(
+      PaperButton(
+        label: '取消',
+        variant: PaperButtonVariant.secondary,
         onPressed: () => Navigator.pop(context),
-        child: const Text('取消'),
       ),
-      TextButton(
+      PaperButton(
+        label: '应用',
         onPressed: () {
           if (input.text.trim().runes.length > widget.max) {
             setState(() => error = '最多 ${widget.max} 个字符');
@@ -393,7 +419,6 @@ class _TextFilterDialogState extends State<_TextFilterDialog> {
             Navigator.pop(context, input.text);
           }
         },
-        child: const Text('应用'),
       ),
     ],
   );
@@ -463,10 +488,17 @@ class _PersonnelRowState extends State<_PersonnelRow> {
                         ),
                       ),
                     ),
-                  Expanded(child: PersonnelStatusChip(status: person.status)),
-                  _ContractReminderChip.forPerson(
-                    person,
-                    widget.reminderController,
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: PersonnelStatusChip(status: person.status),
+                    ),
+                  ),
+                  Expanded(
+                    child: _ContractReminderChip.forPerson(
+                      person,
+                      widget.reminderController,
+                    ),
                   ),
                 ],
               ),
