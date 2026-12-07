@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'admin_web_font_registry.dart';
 
@@ -41,10 +42,10 @@ class AdminFontManifestBootstrap extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 20),
-                  FilledButton(
+                  PaperButton(
                     key: retryKey,
+                    label: '重试',
                     onPressed: onRetry,
-                    child: const Text('重试'),
                   ),
                 ] else ...[
                   const SizedBox(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/errors/app_failure.dart';
+import '../../core/ui/paper_ui.dart';
 
 typedef AdminSetupRegistration = ({
   String username,
@@ -57,14 +58,15 @@ class _AdminSetupGateState extends State<AdminSetupGate> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text('无法查询管理员设置状态'),
-                      FilledButton(
+                      PaperButton(
+                        label: '重试',
                         onPressed: () =>
                             setState(() => _pending = widget.port.pending()),
-                        child: const Text('重试'),
                       ),
-                      TextButton(
+                      PaperButton(
+                        label: '返回登录',
+                        variant: PaperButtonVariant.secondary,
                         onPressed: _dismiss,
-                        child: const Text('返回登录'),
                       ),
                     ],
                   ),
@@ -115,7 +117,7 @@ class _AdminSetupPageState extends State<_AdminSetupPage> {
         password: _password.text,
         email: _email.text.trim(),
         phone: _phone.text.trim(),
-          setupCode: _code.text,
+        setupCode: _code.text,
       ));
       if (mounted) widget.onDone();
     } on Object catch (failure) {
@@ -176,13 +178,14 @@ class _AdminSetupPageState extends State<_AdminSetupPage> {
                           ),
                         ),
                       const SizedBox(height: 8),
-                      FilledButton(
+                      PaperButton(
+                        label: _saving ? '正在注册' : '注册管理员',
                         onPressed: _saving ? null : _submit,
-                        child: Text(_saving ? '正在注册' : '注册管理员'),
                       ),
-                      TextButton(
+                      PaperButton(
+                        label: '返回登录',
+                        variant: PaperButtonVariant.secondary,
                         onPressed: _saving ? null : widget.onDone,
-                        child: const Text('返回登录'),
                       ),
                     ],
                   ),
@@ -204,14 +207,14 @@ class _AdminSetupPageState extends State<_AdminSetupPage> {
     TextInputType? keyboard,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(
+    child: PaperTextField(
+      label: label,
       controller: controller,
       enabled: !_saving,
       obscureText: secret,
       autocorrect: !secret,
       enableSuggestions: !secret,
       keyboardType: keyboard,
-      decoration: InputDecoration(labelText: label),
       validator: (value) {
         if (required && (value == null || value.trim().isEmpty)) {
           return '请输入$label';

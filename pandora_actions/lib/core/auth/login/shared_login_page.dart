@@ -380,6 +380,9 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
               const SizedBox(height: 24),
               PaperTextField(
                 key: LoginKeys.usernameField,
+                contentPadding: widget.variant == LoginVariant.admin
+                    ? const EdgeInsets.symmetric(horizontal: 8, vertical: 7)
+                    : null,
                 controller: _username,
                 focusNode: _usernameFocus,
                 enabled: !_submitting,
@@ -396,6 +399,9 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
               const SizedBox(height: 12),
               PaperTextField(
                 key: LoginKeys.passwordField,
+                contentPadding: widget.variant == LoginVariant.admin
+                    ? const EdgeInsets.symmetric(horizontal: 8, vertical: 7)
+                    : null,
                 controller: _password,
                 focusNode: _passwordFocus,
                 enabled: !_submitting,
@@ -405,14 +411,19 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
                   PaperGlyph.lock,
                   semanticLabel: '密码',
                 ),
-                suffixIcon: PaperIconButton(
-                  glyph: PaperGlyph.visibilityOff,
-                  semanticLabel: _obscurePassword ? '显示密码' : '隐藏密码',
-                  label: _obscurePassword ? '显示' : '隐藏',
+                suffixIcon: IconButton(
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  padding: EdgeInsets.zero,
+                  icon: const PaperIcon(PaperGlyph.visibilityOff),
                   tooltip: _obscurePassword ? '显示密码' : '隐藏密码',
-                  enabled: !_submitting,
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
+                  onPressed: _submitting
+                      ? null
+                      : () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
                 ),
                 textInputAction: TextInputAction.done,
                 autovalidateMode: AutovalidateMode.onUserInteraction,

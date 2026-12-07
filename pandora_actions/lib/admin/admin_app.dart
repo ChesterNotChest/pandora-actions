@@ -7,6 +7,9 @@ import 'package:go_router/go_router.dart';
 import '../core/auth/auth.dart';
 import '../core/runtime/runtime_scope.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/field_visual_style_store.dart';
+import '../core/theme/visual_brightness.dart';
+import '../core/ui/paper_density.dart';
 import 'loading/admin_font_manifest_bootstrap.dart';
 import 'shell/admin_setup_gate.dart';
 import 'loading/admin_preparation_environment.dart';
@@ -52,6 +55,7 @@ class AdminApp extends StatefulWidget {
     this.initialLocation,
     this.fontManifestLoader,
     this.preparation,
+    this.visualBrightness,
   });
 
   final AdminSessionPort? session;
@@ -76,12 +80,15 @@ class AdminApp extends StatefulWidget {
 
   /// Test seam; production creates one controller after the manifest is ready.
   final AdminWorkspacePreparation? preparation;
+  final VisualBrightnessController? visualBrightness;
 
   @override
   State<AdminApp> createState() => _AdminAppState();
 }
 
 class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
+  late final VisualBrightnessController _brightness;
+  late final bool _ownsBrightness;
   late final AdminSessionPort _session;
   late final AdminAccessGuard _guard;
   GoRouter? _router;
@@ -99,6 +106,14 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _ownsBrightness = widget.visualBrightness == null;
+    _brightness =
+        widget.visualBrightness ??
+        VisualBrightnessController(
+          VisualBrightness.system,
+          kIsWeb ? const SecureFieldVisualStyleStore() : null,
+        );
+    if (_ownsBrightness) unawaited(_brightness.restore());
     _fontManifestLoader =
         widget.fontManifestLoader ?? _defaultFontManifestLoader;
     _loadFontManifest();
@@ -263,6 +278,7 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_ownsBrightness) _brightness.dispose();
     if (_admissionListening) {
       _guard.removeListener(_handleAdmission);
     }
@@ -276,12 +292,25 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PaperDensityScope(
+    density: const PaperDensity(),
+    child: VisualBrightnessScope(
+      controller: _brightness,
+      child: ListenableBuilder(
+        listenable: _brightness,
+        builder: (context, _) => _buildApp(),
+      ),
+    ),
+  );
+
+  Widget _buildApp() {
     final manifest = _fontManifest;
     if (manifest == null) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+        darkTheme: AppTheme.dark(),
+        themeMode: _brightness.themeMode,
         home: AdminFontManifestBootstrap(
           error: _fontManifestError,
           onRetry: _loadFontManifest,
@@ -294,6 +323,8 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+        darkTheme: AppTheme.dark(),
+        themeMode: _brightness.themeMode,
         home: AdminFontManifestBootstrap(onRetry: _loadFontManifest),
       );
     }
@@ -306,6 +337,7 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
         fontFamilyFallback: manifest.fallbackFamilies,
       ),
       darkTheme: AppTheme.dark(fontFamilyFallback: manifest.fallbackFamilies),
+      themeMode: _brightness.themeMode,
       routerConfig: router,
       builder: (context, child) {
         final routed = AdminSessionScope(

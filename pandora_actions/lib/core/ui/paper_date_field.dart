@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../theme/app_theme.dart';
+import 'paper_density.dart';
 import 'paper_icon.dart';
 import 'paper_icon_button.dart';
 
@@ -88,6 +89,11 @@ class PaperOptionalDateField extends StatefulWidget {
     required this.date,
     required this.onChanged,
     this.label,
+    this.semanticLabel,
+    this.dense,
+    this.clearKey,
+    this.calendarKey,
+    this.textStyle,
     this.helperText,
     this.errorText,
     this.enabled = true,
@@ -105,6 +111,11 @@ class PaperOptionalDateField extends StatefulWidget {
   final ValueChanged<DateTime?> onChanged;
 
   final String? label;
+  final String? semanticLabel;
+  final bool? dense;
+  final Key? clearKey;
+  final Key? calendarKey;
+  final TextStyle? textStyle;
   final String? helperText;
   final String? errorText;
   final bool enabled;
@@ -183,6 +194,76 @@ class _PaperOptionalDateFieldState extends State<PaperOptionalDateField> {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
     final bool hasValue = widget.date != null;
+    final bool dense =
+        widget.dense ??
+        PaperDensityScope.maybeOf(context)?.denseFields ??
+        false;
+
+    if (dense) {
+      return Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: widget.semanticLabel ?? widget.label,
+              button: true,
+              enabled: widget.enabled,
+              child: TextFormField(
+                controller: _controller,
+                enabled: widget.enabled,
+                readOnly: true,
+                showCursor: false,
+                enableInteractiveSelection: false,
+                keyboardType: TextInputType.none,
+                style: widget.textStyle ?? text.body,
+                cursorColor: colors.ink,
+                onTap: widget.enabled ? () => unawaited(_openPicker()) : null,
+                decoration: InputDecoration(
+                  labelText: widget.label,
+                  hintText: widget.placeholder,
+                  helperText: widget.helperText,
+                  helperMaxLines: 3,
+                  errorText: widget.errorText,
+                  errorMaxLines: 3,
+                  isDense: true,
+                  constraints: const BoxConstraints(minHeight: 28),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (widget.clearable && hasValue)
+            PaperIconButton(
+              key:
+                  widget.clearKey ??
+                  const ValueKey<String>('paper-optional-date-clear'),
+              glyph: PaperGlyph.close,
+              semanticLabel: '清除日期',
+              tooltip: '清除日期',
+              size: 16,
+              hitSize: 44,
+              visualSize: 28,
+              color: colors.inkMuted,
+              enabled: widget.enabled,
+              onPressed: () => widget.onChanged(null),
+            ),
+          PaperIconButton(
+            key: widget.calendarKey,
+            glyph: PaperGlyph.calendar,
+            semanticLabel: '选择日期',
+            tooltip: '选择日期',
+            size: 16,
+            hitSize: 44,
+            visualSize: 28,
+            color: colors.inkMuted,
+            enabled: widget.enabled,
+            onPressed: () => unawaited(_openPicker()),
+          ),
+        ],
+      );
+    }
 
     return Semantics(
       button: true,
@@ -260,6 +341,8 @@ class PaperDateField extends StatefulWidget {
     required this.date,
     required this.onChanged,
     this.label,
+    this.semanticLabel,
+    this.dense,
     this.helperText,
     this.errorText,
     this.enabled = true,
@@ -267,14 +350,16 @@ class PaperDateField extends StatefulWidget {
     this.lastDate,
   });
 
-  /// 当前日期值；只读取年月日用于显示，非空。
-  final DateTime date;
+  /// 当前日期值；空值显示为未填写。
+  final DateTime? date;
 
   /// 确认选择后调用。回传值保留 [date] 的既有时刻。
   final ValueChanged<DateTime> onChanged;
 
   /// 可访问名称；与 [PaperTextField] 的标签一致。
   final String? label;
+  final String? semanticLabel;
+  final bool? dense;
 
   final String? helperText;
 
@@ -293,13 +378,13 @@ class PaperDateField extends StatefulWidget {
 
 class _PaperDateFieldState extends State<PaperDateField> {
   late final TextEditingController _controller = TextEditingController(
-    text: AppDate.day(widget.date),
+    text: widget.date == null ? '' : AppDate.day(widget.date!),
   );
 
   @override
   void didUpdateWidget(PaperDateField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final String text = AppDate.day(widget.date);
+    final String text = widget.date == null ? '' : AppDate.day(widget.date!);
     if (_controller.text != text) _controller.text = text;
   }
 
@@ -313,7 +398,7 @@ class _PaperDateFieldState extends State<PaperDateField> {
     if (!widget.enabled) return;
     // Material 日期选择器按主机本地日期比较；业务值只借它的年月日组件，
     // 返回后由 applySelectedDate 还原业务墙钟/日历日语义。
-    final DateTime initial = _pickerDate(widget.date);
+    final DateTime initial = _pickerDate(widget.date ?? DateTime.now());
     DateTime firstDate = _pickerDate(widget.firstDate ?? DateTime(2000));
     DateTime lastDate = _pickerDate(widget.lastDate ?? DateTime(2100));
     // 既有数据的日期若在默认浏览范围之外，仍应能显示并选择一个合法日期，
@@ -326,13 +411,15 @@ class _PaperDateFieldState extends State<PaperDateField> {
       initialDate: initial,
       firstDate: firstDate,
       lastDate: lastDate,
-      helpText: widget.label,
+      helpText: widget.label ?? widget.semanticLabel,
     );
     // 选择器等待期间页面可能已销毁或进入提交中；此时不得再写回。
     if (!mounted || !widget.enabled || picked == null) return;
-    final DateTime selected = applySelectedDate(widget.date, picked);
+    final DateTime selected = applySelectedDate(widget.date ?? initial, picked);
     // 确认同一天不构成修改；尤其不要因此清掉仍未解决的起止顺序错误。
-    if (AppDate.isSameDay(widget.date, selected)) return;
+    if (widget.date != null && AppDate.isSameDay(widget.date!, selected)) {
+      return;
+    }
     widget.onChanged(selected);
   }
 
@@ -343,8 +430,13 @@ class _PaperDateFieldState extends State<PaperDateField> {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final bool dense =
+        widget.dense ??
+        PaperDensityScope.maybeOf(context)?.denseFields ??
+        false;
 
     return Semantics(
+      label: widget.semanticLabel ?? widget.label,
       button: true,
       enabled: widget.enabled,
       child: TextFormField(
@@ -362,7 +454,12 @@ class _PaperDateFieldState extends State<PaperDateField> {
               }
             : null,
         decoration: InputDecoration(
+          isDense: dense,
+          contentPadding: dense
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2)
+              : null,
           labelText: widget.label,
+          hintText: widget.date == null ? '未填写' : null,
           helperText: widget.helperText,
           helperMaxLines: 3,
           // 明确错误文字：与 PaperTextField 的呈现一致。

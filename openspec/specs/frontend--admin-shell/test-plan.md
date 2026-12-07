@@ -239,3 +239,119 @@ Spec: [spec.md](spec.md)
 - 职位变更未同时断言业务操作按新职位矩阵重新判定。
 - 任务管理移除未逐路由断言绑定为空；`/task-history` 非管理员深链缺端到端断言。
 - 手机端任务能力保留未断言接口与日历的职位权限判定未被改动。
+
+
+### Requirement: 管理端侧栏常驻明暗切换
+
+#### Scenario: 登出与明暗切换同行常驻
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_logout_test.dart::登出与明暗切换同行且窄栏可用
+- Assertion scope: 拟建断言登出按钮与明暗切换控件在同一 Row，登出 `PaperButton` 保留 `expand: true`，两者不启用 cartoon、视觉高度 28、命中至少 44，显示切换目标“夜间/白天”并有准确语义；200 宽侧栏下不重叠、不溢出，也不使用 Material `Switch`。
+
+#### Scenario: 切换明暗保留页面状态
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::切换明暗保留人员筛选分页与合同草稿
+- Assertion scope: 拟建断言切换后人员页筛选/分页、所选员工、合同草稿、路由和会话快照不变，只改变现有 adminLight/dark 主题模式；不产生业务请求。
+
+#### Scenario: 管理端没有风格切换
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端保留adminLight与深色且无风格开关
+- Assertion scope: 拟建断言侧栏和设置入口没有办公/卡通风格切换；管理端不读取员工风格键，不出现新主题、`cartoon: true` 或平行组件；现有 adminLight/dark 颜色与导航/工作区视觉保持。
+
+#### Scenario: 加载、登录、准备和工作区主题连贯
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::字体加载登录准备工作区同一明暗源
+- Assertion scope: 拟建断言字体加载、登录、准备门和工作区都由同一明暗 controller 驱动，使用现有 adminLight/dark 主题源，不出现中途闪回其他主题或第二套局部主题。
+
+#### Scenario: 非管理员也可见并可用
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_logout_test.dart::非管理员可见明暗切换
+- Assertion scope: 拟建断言团队长等已准入非管理员仍看到并使用明暗切换，不因职位隐藏，切换不改变权限。
+
+
+### Requirement: 管理端全Web紧凑操作控件
+
+#### Scenario: 全Web控件高度与视觉命中分离
+
+- Test/check:
+  - [ ] pandora_actions/test/core/ui/paper_components_test.dart::管理端密度下PaperButton与字段28且无cartoon
+  - [ ] pandora_actions/test/core/ui/paper_components_test.dart::PaperIconButton视觉28命中44且默认保持旧行为
+  - [ ] pandora_actions/test/core/ui/paper_density_test.dart::无PaperDensityScope时APP默认高度与label不变
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页控件28
+  - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::人员右栏控件28
+  - [X] pandora_actions/test/admin/personnel/personnel_table_query_test.dart::表头筛选图标使用共享密度且命中足够
+  - [X] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::默认目录层级树线箭头独立展开及删除回退
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::pagerAndDetailCloseUseDensityControls
+  - [ ] pandora_actions/test/admin/goal/admin_goal_page_test.dart::目标页控件28
+  - [ ] pandora_actions/test/admin/goal_archive/admin_goal_archive_page_test.dart::归档页控件28
+  - [X] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::分页图标使用共享密度且命中足够
+  - [ ] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端登录控件28
+  - [ ] pandora_actions/test/admin/loading/admin_loading_flow_test.dart::加载与准备页控件28
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::人员弹窗按钮28
+- Assertion scope: 拟建共享/逐页断言 `PaperButton` 常规视觉 28、autoHeight、命中 44、无 cartoon；字段 dense 视觉 28；`PaperIconButton` 显式视觉 28/命中 44，未传 `visualSize` 时保持旧行为；全 Web 按钮/输入/选择视觉不超过 28，logo 不放大。本次已覆盖审计翻页/页码、审计详情关闭、任务历史翻页、组织树展开/收起、人员表头筛选：视觉不超过 28、命中不少于 44。
+
+#### Scenario: 迁移字段保留标签与语义
+
+- Test/check:
+  - [ ] pandora_actions/test/core/ui/paper_components_test.dart::dense不清除visible label与semanticLabel
+  - [ ] pandora_actions/test/core/ui/paper_density_test.dart::PaperDensityScope只收紧密度不清label
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::组织弹窗字段保留label
+  - [ ] pandora_actions/test/admin/task_history/admin_task_history_page_test.dart::任务历史筛选字段保留label
+- Assertion scope: 拟建断言 scope/dense 只改变 isDense/高度，不移除 `labelText`、helper/error 或 semanticLabel；其他页迁移字段仍有可见标签与准确语义；仅 `PersonnelFieldGridRow` 外置标签时字段 label 为空但同语义 `semanticLabel` 存在，不出现标签消失或无名称输入。
+
+#### Scenario: 表格与内容容器不压缩
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_responsive_test.dart::紧凑控件下人员表宽分页键盘保持
+  - [ ] pandora_actions/test/admin/personnel/employee_contract_pane_test.dart::合同历史表行高滚动保持
+  - [ ] pandora_actions/test/admin/organization/admin_organization_responsive_test.dart::组织树/表行高不压缩
+  - [ ] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::审计表行高与筛选分页保持
+  - [ ] pandora_actions/test/admin/goal/admin_goal_responsive_test.dart::目标表行高与拖拽保持
+  - [ ] pandora_actions/test/admin/goal_archive/admin_goal_archive_responsive_test.dart::归档长文本与表格保持
+- Assertion scope: 拟建断言各页表格/历史表/组织树/审计表/目标表列宽、行高、分页、筛选、键盘选择、滚动和长文本完整阅读保持原行为；控件高度上限不作用于表格/内容容器。
+
+#### Scenario: 大字与局部扩展
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::大字字段错误局部扩展
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::大字首页可滚动控件自然增高
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::大字组织弹窗可滚动
+  - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::大字审计筛选与表格可滚动
+- Assertion scope: 拟建断言系统字级放大后控件/行可自然增高，错误只在当前行展开，页面可滚动到达动作与完整文字；不裁切、不重叠、不把内容压回 28。
+
+#### Scenario: 不使用全局缩放
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页无Transform或整页缩放
+  - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端无整页缩放且现有视觉保持
+- Assertion scope: 拟建断言全 Web 页面/工作区不存在整页 `Transform`、整页 `FittedBox` 或 browser zoom 式缩放；现有 logo 的局部品牌缩放不作为控件尺寸依据；紧凑尺寸来自共享密度 scope、dense 字段和局部布局。
+
+
+### Requirement: 管理端页面标题基准
+
+#### Scenario: 每页字号不超过本页实际标题
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页字号不超本页36标题
+  - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::人员页字号不超本页实际标题
+  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::组织页字号不超本页实际标题
+  - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::审计页字号不超本页实际标题
+  - [ ] pandora_actions/test/admin/goal/admin_goal_page_test.dart::目标页字号不超本页实际标题
+  - [ ] pandora_actions/test/admin/goal_archive/admin_goal_archive_page_test.dart::归档页字号不超本页实际标题
+  - [ ] pandora_actions/test/admin/task_history/admin_task_history_page_test.dart::任务历史页字号不超本页实际标题
+  - [ ] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端登录字号不超现有标题
+  - [ ] pandora_actions/test/admin/loading/admin_loading_flow_test.dart::加载准备页字号不超现有正文层级
+  - [ ] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::人员弹窗字号不超所在页面标题
+- Assertion scope: 拟建逐页比较本页最大正文/控件文字与当前实际标题字号，断言不超过；首页/外壳 36、登录现有 `headlineMedium`、加载/准备现有正文层级、弹窗不超过所在页面标题；不新增更大字号。
+
+#### Scenario: 不通过调大标题规避
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端页面标题字号保持基线
+  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页标题保持36
+- Assertion scope: 拟建断言各页标题字号与本变更基线一致，未被调大；无标题页面未新增更大标题来容纳内容。

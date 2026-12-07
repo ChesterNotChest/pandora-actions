@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'paper_density.dart';
 import 'paper_icon.dart';
 
 /// 按钮的视觉角色。页面按业务语义选用，**不得互换**主要与次要的外观。
@@ -55,6 +56,8 @@ class PaperButton extends StatefulWidget {
     this.icon,
     this.expand = false,
     this.height = defaultHeight,
+    this.autoHeight,
+    this.minTouchTarget,
     this.onLongPress,
     this.autofocus = false,
     this.focusNode,
@@ -89,6 +92,8 @@ class PaperButton extends StatefulWidget {
   /// 既有外观的固定高度；对卡通外观是视觉最小高度，默认使用
   /// [cartoonHeight]。文字放大时允许自动增高。
   final double height;
+  final bool? autoHeight;
+  final double? minTouchTarget;
   final VoidCallback? onLongPress;
   final bool autofocus;
   final FocusNode? focusNode;
@@ -236,7 +241,16 @@ class PaperButtonState extends State<PaperButton> {
         ? BorderRadius.circular(12)
         : AppRadius.pillOf(widget.height);
 
-    final double spinnerSize = cartoon ? 16 : widget.height * 0.42;
+    final density = PaperDensityScope.maybeOf(context);
+    final double visualHeight =
+        density != null && widget.height > density.controlHeight
+        ? density.controlHeight
+        : widget.height;
+    final bool autoHeight = widget.autoHeight ?? (density != null && !cartoon);
+    final double touchHeight =
+        widget.minTouchTarget ?? density?.minTouchTarget ?? visualHeight;
+
+    final double spinnerSize = cartoon ? 16 : visualHeight * 0.42;
     final Widget child = busy
         ? SizedBox(
             width: spinnerSize,
@@ -264,11 +278,11 @@ class PaperButtonState extends State<PaperButton> {
                   widget.label,
                   style: text.nav.copyWith(color: effectiveForeground),
                   textAlign: cartoon ? TextAlign.center : TextAlign.start,
-                  softWrap: cartoon,
-                  overflow: cartoon
+                  softWrap: cartoon || autoHeight,
+                  overflow: cartoon || autoHeight
                       ? TextOverflow.visible
                       : TextOverflow.ellipsis,
-                  maxLines: cartoon ? null : 1,
+                  maxLines: cartoon || autoHeight ? null : 1,
                 ),
               ),
             ],
@@ -303,15 +317,21 @@ class PaperButtonState extends State<PaperButton> {
           ? Duration.zero
           : const Duration(milliseconds: 90),
       curve: Curves.easeOut,
-      height: cartoon ? null : widget.height,
-      constraints: cartoon ? BoxConstraints(minHeight: cartoonMinHeight) : null,
+      height: cartoon || autoHeight ? null : visualHeight,
+      constraints: cartoon
+          ? BoxConstraints(minHeight: cartoonMinHeight)
+          : autoHeight
+          ? BoxConstraints(minHeight: visualHeight)
+          : null,
       width: widget.expand ? double.infinity : null,
       padding: cartoon
           ? const EdgeInsets.symmetric(
               horizontal: AppSpace.sm,
               vertical: AppSpace.xs,
             )
-          : const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          : EdgeInsets.symmetric(
+              horizontal: density == null ? AppSpace.md : AppSpace.xs,
+            ),
       transform: cartoon && _pressed && !disabled
           ? Matrix4.translationValues(0, _cartoonShadowOffset, 0)
           : null,
@@ -352,6 +372,15 @@ class PaperButtonState extends State<PaperButton> {
               minHeight: PaperButton.cartoonMinTouchTarget,
               minWidth: PaperButton.cartoonMinTouchTarget,
             ),
+            child: Center(
+              widthFactor: widget.expand ? null : 1,
+              heightFactor: 1,
+              child: surface,
+            ),
+          )
+        : touchHeight > visualHeight
+        ? ConstrainedBox(
+            constraints: BoxConstraints(minHeight: touchHeight),
             child: Center(
               widthFactor: widget.expand ? null : 1,
               heightFactor: 1,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'admin_workspace_preparation_controller.dart';
 
@@ -74,10 +75,10 @@ class _PreparationError extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
-        FilledButton(
+        PaperButton(
           key: AdminWorkspacePreparationGate.retryKey,
+          label: '重试',
           onPressed: onRetry,
-          child: const Text('重试'),
         ),
       ],
     ),

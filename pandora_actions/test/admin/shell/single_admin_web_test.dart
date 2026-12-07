@@ -1,10 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/core/ui/paper_density.dart';
 import 'package:pandora_actions/admin/shell/admin_password_dialog.dart';
 import 'package:pandora_actions/admin/shell/admin_setup_gate.dart';
 
 void main() {
+  testWidgets('管理员设置在小窗口和两倍字号下可滚动', (tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _openSetup(tester, _SetupPort());
+    final code = find.widgetWithText(TextFormField, '内部设置码');
+    await tester.ensureVisible(code);
+    await tester.enterText(code, 'test-setup-code');
+    final submit = find.widgetWithText(PaperButton, '注册管理员');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(600));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('pending administrator setup opens registration automatically', (
     tester,
   ) async {
@@ -22,6 +41,20 @@ void main() {
     ]) {
       expect(find.widgetWithText(TextFormField, label), findsOneWidget);
     }
+    final password = find.widgetWithText(TextFormField, '密码');
+    final input = tester.widget<TextField>(
+      find.descendant(of: password, matching: find.byType(TextField)),
+    );
+    expect(input.obscureText, isTrue);
+    expect(input.autocorrect, isFalse);
+    expect(input.enableSuggestions, isFalse);
+    final submit = find.widgetWithText(PaperButton, '注册管理员');
+    final surface = find.descendant(
+      of: submit,
+      matching: find.byType(AnimatedContainer),
+    );
+    expect(tester.getSize(surface).height, 28);
+    expect(tester.getSize(submit).height, greaterThanOrEqualTo(44));
     await tester.ensureVisible(find.text('返回登录'));
     await tester.tap(find.text('返回登录'));
     await tester.pumpAndSettle();
@@ -40,7 +73,7 @@ void main() {
     await enter('密码', 'new-password');
     await enter('确认密码', 'mismatch');
     await enter('内部设置码', 'test-setup-code');
-    final submit = find.widgetWithText(FilledButton, '注册管理员');
+    final submit = find.widgetWithText(PaperButton, '注册管理员');
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
@@ -116,10 +149,13 @@ void main() {
 
 Future<void> _openSetup(WidgetTester tester, _SetupPort port) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: AdminSetupGate(
-        port: port,
-        child: const Scaffold(body: Text('现有账号登录')),
+    PaperDensityScope(
+      density: const PaperDensity(),
+      child: MaterialApp(
+        home: AdminSetupGate(
+          port: port,
+          child: const Scaffold(body: Text('现有账号登录')),
+        ),
       ),
     ),
   );

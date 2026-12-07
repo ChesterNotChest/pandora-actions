@@ -7,11 +7,13 @@ import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:pandora_actions/admin/loading/admin_font_manifest_bootstrap.dart';
 import 'package:pandora_actions/admin/loading/admin_web_font_registry.dart';
+import 'package:pandora_actions/admin/loading/admin_workspace_preparation_gate.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
 import 'package:pandora_actions/admin/shell/admin_login_gate.dart';
 import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/theme/visual_brightness.dart';
 
 import '../personnel/support/fake_personnel_repository.dart';
 import '../shell/support/admin_shell_test_support.dart';
@@ -144,6 +146,87 @@ void _expectNoAdminFallback(ThemeData theme) {
 }
 
 void main() {
+  testWidgets('字体加载、登录、准备与工作区使用同一明暗偏好', (tester) async {
+    final manifest = Completer<AdminWebFontManifest>();
+    final brightness = VisualBrightnessController(VisualBrightness.dark);
+    addTearDown(brightness.dispose);
+    final session = FakeAdminSessionPort(
+      initial: const AdminSessionSnapshot(
+        status: AdminAdmissionStatus.unauthenticated,
+      ),
+    );
+    final preparation = FakeAdminWorkspacePreparation(ready: false);
+    await tester.pumpWidget(
+      AdminApp(
+        session: session,
+        bindings: shellTestBindings(),
+        fontManifestLoader: () => manifest.future,
+        preparation: preparation,
+        visualBrightness: brightness,
+      ),
+    );
+    await tester.pump();
+    expect(
+      Theme.of(
+        tester.element(find.byKey(AdminFontManifestBootstrap.loadingKey)),
+      ).brightness,
+      Brightness.dark,
+    );
+    expect(
+      tester.widget<Text>(find.text('请稍候')).style!.fontSize,
+      Theme.of(tester.element(find.text('请稍候'))).textTheme.bodyMedium!.fontSize,
+    );
+    manifest.complete(_manifest());
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(AdminLoginGate))).brightness,
+      Brightness.dark,
+    );
+    session.emit(
+      const AdminSessionSnapshot(
+        status: AdminAdmissionStatus.admitted,
+        principal: AdminPrincipal(
+          userId: 'admin-1',
+          displayName: '管理员',
+          position: AdminPosition.administrator,
+        ),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(
+      find.byKey(AdminWorkspacePreparationGate.loadingKey),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.text('正在准备工作区')).style!.fontSize,
+      Theme.of(tester.element(find.text('正在准备工作区')))
+          .textTheme
+          .bodyMedium!
+          .fontSize,
+    );
+    expect(
+      Theme.of(
+        tester.element(find.byKey(AdminWorkspacePreparationGate.loadingKey)),
+      ).brightness,
+      Brightness.dark,
+    );
+    preparation.setReady(true);
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(ShellTestPage))).brightness,
+      Brightness.dark,
+    );
+    brightness.value = VisualBrightness.light;
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(ShellTestPage))).brightness,
+      Brightness.light,
+    );
+    expect(find.byType(ShellTestPage), findsOneWidget);
+  });
+
   testWidgets('adminThemeAppliesManifestFallbackToEveryTextStyle', (
     tester,
   ) async {
