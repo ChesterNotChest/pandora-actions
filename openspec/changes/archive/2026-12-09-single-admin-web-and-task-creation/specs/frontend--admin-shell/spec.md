@@ -1,8 +1,13 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: 管理端登录不按职位拦截`
+- TO: `### Requirement: 管理端仅允许当前在职管理员准入`
+
 ## MODIFIED Requirements
 
-### Requirement: 管理端登录不按职位拦截
+### Requirement: 管理端仅允许当前在职管理员准入
 Web SHALL 以服务端的管理端准入结果决定是否进入工作区。有效管理员可进入；准入被拒时停留或返回登录页，并清理 Web 会话。未知账号、错误密码和停用账号 SHALL 统一显示既有认证失败，不暴露账号状态。
 
 #### Scenario: 非管理员以有效凭据登录

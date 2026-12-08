@@ -58,8 +58,9 @@ class _AdminSetupGateState extends State<AdminSetupGate> {
                     children: [
                       const Text('无法查询管理员设置状态'),
                       FilledButton(
-                        onPressed: () =>
-                            setState(() => _pending = widget.port.pending()),
+                        onPressed: () => setState(() {
+                          _pending = widget.port.pending();
+                        }),
                         child: const Text('重试'),
                       ),
                       TextButton(

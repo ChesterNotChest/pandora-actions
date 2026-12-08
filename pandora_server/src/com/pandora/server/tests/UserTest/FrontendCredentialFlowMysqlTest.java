@@ -220,6 +220,33 @@ public class FrontendCredentialFlowMysqlTest {
         exchange(get("/api/users/active-count").header("Authorization", afterChange), null, 403);
     }
 
+    @Test
+    void adminBusinessDenialKeepsWebAdmission() throws Exception {
+        suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String username = "api_admin_" + suffix;
+        String password = "Test-" + UUID.randomUUID();
+        previousAdminId = new TransactionTemplate(transactions).execute(status -> {
+            Long existing = jdbc.query("select user_id from app_user where position_name = ? for update",
+                    rows -> rows.next() ? rows.getLong(1) : null, "管理员");
+            if (existing != null) {
+                jdbc.update("update app_user set position_name = ? where user_id = ?", "员工", existing);
+            }
+            users.saveWithPassword(new User(username, "接口验收管理员", Position.ADMIN), password);
+            return existing;
+        });
+
+        JsonNode login = ok(post("/api/admin/auth/login"), Map.of("username", username, "password", password));
+        assertThat(login.path("adminAdmission").asText()).isEqualTo("GRANTED");
+        String admin = "Bearer " + login.path("token").asText();
+
+        JsonNode denied = exchange(post("/api/customers").header("Authorization", admin),
+                Map.of("name", "接口验收客户" + suffix, "customerType", "ENTERPRISE"), 403);
+        assertThat(denied.path("error").path("code").asText()).isEqualTo("FORBIDDEN");
+        assertThat(denied.path("error").path("fields").has("adminAdmission")).isFalse();
+
+        ok(get("/api/admin/auth/me").header("Authorization", admin), null);
+    }
+
     /**
      * 有界等待报告后台任务的终态；每 50ms 读取一次，超时抛出带最后响应的失败。
      * 不依赖固定长 sleep，也不把 IN_PROGRESS 当作已生成。

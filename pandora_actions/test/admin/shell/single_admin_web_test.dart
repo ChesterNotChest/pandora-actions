@@ -5,6 +5,33 @@ import 'package:pandora_actions/admin/shell/admin_password_dialog.dart';
 import 'package:pandora_actions/admin/shell/admin_setup_gate.dart';
 
 void main() {
+  for (final waiting in [true, false]) {
+    testWidgets(
+      waiting
+          ? 'setup status failure retries to registration'
+          : 'setup status failure retries to login',
+      (tester) async {
+        final port = _SetupPort()
+          ..waiting = waiting
+          ..pendingFailures = 1;
+        await _openSetup(tester, port);
+        expect(find.text('无法查询管理员设置状态'), findsOneWidget);
+        expect(port.pendingChecks, 1);
+
+        await tester.tap(find.widgetWithText(FilledButton, '重试'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(port.pendingChecks, 2);
+        expect(find.text('无法查询管理员设置状态'), findsNothing);
+        expect(
+          find.text(waiting ? '注册管理员账号' : '现有账号登录'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
   testWidgets('pending administrator setup opens registration automatically', (
     tester,
   ) async {
@@ -130,9 +157,18 @@ class _SetupPort implements AdminSetupPort {
   bool waiting = true;
   bool reject = false;
   int submissions = 0;
+  int pendingFailures = 0;
+  int pendingChecks = 0;
 
   @override
-  Future<bool> pending() async => waiting;
+  Future<bool> pending() async {
+    pendingChecks++;
+    if (pendingFailures > 0) {
+      pendingFailures--;
+      throw StateError('status unavailable');
+    }
+    return waiting;
+  }
 
   @override
   Future<void> register(AdminSetupRegistration registration) async {

@@ -679,20 +679,23 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::adminCreatesUserWithGeneratedPassword
-- Assertion scope: 初始口令由系统生成并一次性交付，存储里只有散列。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
+- Assertion scope: 创建返回由系统生成的一次性初始密码，长度与字节上限合法，响应 JSON 包含该密码，存储散列可匹配且不含明文；新员工可用该初始密码完成员工端登录。
 
 #### Scenario: 录入请求不决定初始密码
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::createRequestCarriesNoPassword
-- Assertion scope: 录入接口不接收密码字段。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::unknownFieldsOnUserRequestsAreRejectedOverHttp
+- Assertion scope: `CreateRequest` 记录组件不含任何 password 字段，调用方不能提交自选密码；携带形状外字段的 HTTP 创建/更新整单 `400` 且不写入。
+- Coverage note: 结构级断言加未知字段拒绝；未专门以 `password` 字段名发一次 HTTP 请求。
 
 #### Scenario: 列表与详情不返回密码
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::readShapesCarryNoPassword
-- Assertion scope: 列表与详情读形状均不含口令或散列。
+- Assertion scope: `UserDtos.Summary` 与 `UserDtos.Detail` 的记录组件均不含 password 字段，因此列表与详情序列化不出现初始密码、当前密码或散列。
+- Coverage note: 这是响应形状断言；未逐字段比对真实 JSON 响应。
 
 ### Requirement: 登录名按原字符区分大小写
 
@@ -1144,22 +1147,26 @@ Spec: [spec.md](spec.md)
 #### Scenario: 部署期建立首个管理员
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/BootstrapAdminRunnerTest.java::空库且配置完整：建立管理员，库中只有散列
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/BootstrapAdminRunnerTest.java::首个管理员保留配置中的原字符大小写
-- Assertion scope: 空库且配置完整时按配置建立管理员，保留原字符大小写，存储只有散列。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::registersOnEmptyDatabase
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
+- Assertion scope: 空库保持待设置；固定设置码注册成功后状态完成，唯一管理员散列接受自选密码；全应用 HTTP 用例验证真实待设置状态、固定码注册和 Web 登录。
 
 #### Scenario: 可选配置不是本轮必须功能
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/BootstrapAdminRunnerTest.java::已有任何用户时不再引导，避免重启覆盖既有账号
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/BootstrapAdminRunnerTest.java::未配置时跳过；配置不完整或口令不合规时启动失败
-- Assertion scope: 未配置或已有用户时引导器跳过；登录期建号入口不存在（见下一场景）。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupFixedCodeTest.java::fixedCodeIgnoresLegacySettingsInBothProfiles
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
+- Assertion scope: 在 `dev`、`prod` profile 注入旧 `ADMIN_SETUP_CODE_SHA256` 后，配置值被拒且首层校验前不访问数据库；全应用用例中旧 bootstrap 配置不建号，旧码被拒，固定码通过并完成注册。
+- Coverage note: 全应用用例使用 `test` profile；双 profile 配置无效性由独立上下文覆盖。
 
 #### Scenario: 不存在登录期建号入口
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/controller/AuthController.java:1-90（源码人工复核，非自动化断言）：无注册/自助建号端点
-- Assertion scope: 登录期无建号入口由人工复核佐证。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::failedRegistrationKeepsLegacyState
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupFixedCodeTest.java::repeatedWrongSetupCodesAreRateLimitedBeforeDatabaseReads
+- Assertion scope: 未持有效设置码的注册请求返回 `403` 且不创建账号；错误码与缺失码返回同一业务提示；持有有效码但用户名冲突返回 `409`；拒绝响应不暴露账号存在性；同一来源连续错误设置码达到阈值后返回 `429`，且在设置码校验失败前不读取数据库或账号仓储。
+- Coverage note: 建号入口是独立设置端点而非登录接口；未用路由清单断言不存在其他登录期建号入口。新增频控用例使用真实 `LoginAttemptGuard` 与 mock 仓储。
 
 ### Requirement: 在岗人员计数排除已离职用户
 
@@ -1215,30 +1222,26 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无枚举入口
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::缺失或伪造凭据一律 401，不泄露账号存在性
-  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable`
-  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::credentialFailuresAreIndistinguishable`
-- Assertion scope: 登录端点对未知账号返回与失败一致的 401，无账号存在性差异；服务层不存在账号、错误口令与停用账号均返回统一认证失败，管理端 HTTP 响应不返回用户资料或准入标记。
-- Coverage note: 测试覆盖登录接口，其他公开入口是否存在账号枚举仍需单独核查。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::missingOrForgedCredentialsAreUnauthenticated
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::credentialFailuresAreIndistinguishable
+- Assertion scope: 管理端登录对未知账号、错误密码和停用账号返回同一失败且不含账号存在性字段；无令牌或伪造令牌访问认证会话返回统一 `401`，不泄露账号状态。
+- Coverage note: 只覆盖登录与会话路由的响应；未枚举认证控制器全部公开路由，仓库级“无枚举入口”仍需人工审查。
 
 #### Scenario: 凭据失败先于任何登录规则
 
 - Test/check:
-  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::credentialFailuresAreIndistinguishable`
-  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::invalidOrDisabledCredentialsNeverReadPosition`
-  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable`
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/LoginAttemptGuardTest.java::账号阈值触发防护，到期自动恢复
-- Assertion scope: 凭据校验先于防护/准入规则执行，失败计数在凭据校验之后累计；管理端未知账号、错误凭据和停用账号均返回 UNAUTHENTICATED，HTTP 不包含用户数据或准入标记；错误口令和停用路径不读取用户职位。
-- Coverage note: 登录规则的内部访问未单独探测。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::invalidOrDisabledCredentialsNeverReadPosition
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::credentialFailuresAreIndistinguishable
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable
+- Assertion scope: 错误密码或停用账号在读取职位之前即返回统一认证失败；HTTP 响应无 `adminAdmission`、无数据、无账号存在性差异。
 
 #### Scenario: 有效凭据不因职位被额外拒绝
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::有效凭据不因职位而拒绝；职位变化后管理端会话仍有效
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::职位变化不使管理端会话失效，资源仍按当前职位判定
-  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::employeeCanLoginToAdminConsole`
-  - [X] `pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::employeeAdminLoginIsGrantedWithoutPositionGate`
-- Assertion scope: 有效凭据登录不设职位门槛；职位变化不失效既有会话；员工凭有效凭据获得管理端会话与准入，后续 me 返回员工职位。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::nonAdminsCannotLoginToWeb
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::employeeCannotLoginToAdminConsole
+- Assertion scope: 账号有效、凭据正确时仍按当前职位校验 Web 准入；非管理员得到 `DENIED` 且不签发 Web 会话，员工端登录合同不受影响。
 
 ### Requirement: 防护不改变职位、权限矩阵与登录规则
 
@@ -2027,3 +2030,32 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/integration/TaskHandoverPersonnelMysqlTest.java::复职不取回历史责任
 - Assertion scope: 仍按既有规则清空归属回总候选池且保留密码，不套用在职人员调动前的拦截；不取回旧任务，异常遗留责任在同一事务走现有修正，失败整体回滚
 - Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+### Requirement: 管理员账号最多一个
+
+#### Scenario: 首次注册接管管理员
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::registrationReplacesLegacyAdministrators
+- Assertion scope: 注册后唯一管理员为新账号，在职与停用旧管理员均降为员工并清除过渡标记，旧会话被撤销，旧账号审计记录保留，新账号散列接受自选密码。
+- Coverage note: 账号与会话使用聚合断言，未按旧账号 ID 逐条比较；接管后的 HTTP 登录未在该用例内执行，空库 HTTP 冒烟用例覆盖新管理员 Web 登录。
+
+#### Scenario: 注册未成功时保留原管理员
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::failedRegistrationKeepsLegacyState
+- Assertion scope: 缺失/错误设置码、用户名冲突及完成标记提交前注入写入失败均被拒绝；最终待设置状态、旧管理员数量、未撤销会话和样本审计记录保留，失败用户名不存在。
+- Coverage note: 只在全部拒绝及回滚后检查聚合结果；未在每次失败后分别建立独立快照，也未逐条比较旧账号与会话字段。
+
+#### Scenario: 并发和重复注册
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::onlyOneConcurrentRegistrationSucceeds
+- Assertion scope: 两个并发注册只成功一个；完成后有效设置码重试返回 `409`；竞争失败者与重放用户名均未创建；状态完成且所有账号中仅一名管理员。
+- Coverage note: 未直接比对唯一管理员用户名与成功请求，也未逐条比较失败前后的既有账号字段。
+
+#### Scenario: 第二名管理员写入被拒
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::rejectsSecondAdministrator
+- Assertion scope: 完成设置后，更新既有账号、插入新管理员、创建过渡标记绕过唯一约束均被数据库约束拒绝，最终管理员数量仍为一。

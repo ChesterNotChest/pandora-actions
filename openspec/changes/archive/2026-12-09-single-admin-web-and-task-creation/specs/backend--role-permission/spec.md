@@ -1,8 +1,13 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: 管理端登录不按职位拦截`
+- TO: `### Requirement: 管理端仅允许当前在职管理员准入`
+
 ## MODIFIED Requirements
 
-### Requirement: 管理端登录不按职位拦截
+### Requirement: 管理端仅允许当前在职管理员准入
 服务端 SHALL 先校验凭据与账号状态，再仅向在职管理员签发 Web 会话；非管理员有效凭据 SHALL 返回准入拒绝。Web 会话的当前用户资格 SHALL 在会话校验与受保护请求中重新核验。员工端认证与业务资源权限矩阵保持既有合同。
 
 #### Scenario: 员工以有效凭据登录管理端

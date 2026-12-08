@@ -423,80 +423,84 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::departmentHeadCreationEntersPendingReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::teamLeadAndEmployeeCreationEntersPendingReview
-- Assertion scope: 计划断言：任务进入待审核，不因职位较高而免审
+- Assertion scope: 部门老总、团队长与员工创建任务均保存为 `PENDING_REVIEW`，不因职位较高而免审；响应 `notice` 不再按实际审核人数量生成。
+- Coverage note: 顶级职位的免审路径见下一条。
 
 #### Scenario: 顶级职位创建任务免审
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::founderWithoutAffiliationRequiresExplicitDepartment
-  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::administratorWithoutAffiliationCreatesTaskReviewedByFounder
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::topLevelCreatesInProgress
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::topLevelWithoutActualSuperiorStaysInProgress
-- Assertion scope: 计划断言：任务即时自审通过进入进行中；解析出他人时仍进入待审核。管理员负责人解析到创始人时由创始人审核 真实业务路径补充：创始人显式选择部门创建后自审进入进行中，管理员同样显式选择部门但仍待创始人审核，管理员不能自审。
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::administratorCreatesWithoutReviewButEditRequiresFounder
+- Assertion scope: 管理员与创始人创建直接进入 `IN_PROGRESS`；管理员创建持久化一条操作者为实际管理员的 `TASK_REVIEW_APPROVED`，不产生 `TASK_REVIEW_REQUESTED`；后续编辑才进入待审核并由创始人审核。
+- Coverage note: 未单独删除创始人账号验证“管理员创建不依赖是否存在创始人”；现有断言已证明管理员创建直接进行中且无审核请求。
 
 #### Scenario: 无实际上级账号不影响判定
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::topLevelWithoutActualSuperiorStaysInProgress
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::employeeWithoutActualSuperiorStillEntersPendingReview
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
-- Assertion scope: 计划断言：仍按结构树负责人与创始人兜底解析，不因账号集合改变；不生成“缺少审核人”提示
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
+- Assertion scope: 团队负责人空缺时回退部门负责人，部门负责人本人被排除后回退创始人；移除实际账号后仍按结构槽解析；不自动通过，不生成“缺少审核人”提示。
 
 #### Scenario: 审核范围不可配置
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::reviewPolicyTypeIsRetired
-- Assertion scope: 计划断言：不存在审核起始层配置或调整入口，每次提交均按当前负责人和当前组织事实解析
+- Assertion scope: 旧 `TaskReviewPolicy` 源文件不存在且生产/测试源码无引用；`application.yml` 不出现 `review` 加 `start/level/layer` 的审核起始层配置。
+- Coverage note: 该检查针对源码与部署配置；运行期动态覆盖入口未另设 API 检查。
 
 #### Scenario: 当前负责人是普通团队成员
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::teamLeadDepartureKeepsEmployeeResponsibleAndNewLeadReviewsSameRequest
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
-- Assertion scope: 计划断言：Z 团队负责人是唯一审核人；Z 空缺或离职时依次回退部门负责人、创始人，不选择同部门其他团队负责人 真实业务路径补充：团队长离职后负责人仍为员工，同一开放请求先交部门老总，再随补任交新团队长，状态和轮次不变。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::employeeWithoutActualSuperiorStillEntersPendingReview
+- Assertion scope: 团队成员由所属团队有效负责人审核；团队负责人空缺或离职时回退部门负责人，不选同部门其他团队负责人。
+- Coverage note: 部门负责人也空缺时回退创始人的同一条链路未在该用例直接构造；部门直属成员的“负责人空缺回退创始人”在 `teamDeptFounderFallback` 中另有断言。
 
 #### Scenario: 当前负责人是部门直属成员
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::departmentHeadDepartureOnDirectEmployeeTaskMovesToFounderThenNewHead
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
-- Assertion scope: 计划断言：部门有效负责人是唯一审核人；部门负责人空缺或离职时由创始人审核，不虚构团队负责人 真实业务路径补充：直属员工的部门老总离职时原请求交创始人，正常补任后交新部门老总并实际审核，任务负责人不变。
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::departmentHeadDepartureOnDirectEmployeeTaskMovesToFounderThenNewHead
+- Assertion scope: 部门直属成员由部门负责人审核，不虚构团队负责人；部门负责人空缺或离职时由创始人审核，同一开放请求在补任新负责人后转交且任务状态、负责人和轮次不变。
 
 #### Scenario: 当前负责人是部门负责人
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
-- Assertion scope: 计划断言：不选择本人作为上级，由创始人审核
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::departmentHeadWithoutActualSuperiorStillEntersPendingReview
+- Assertion scope: 部门负责人本人不作为自己的上级，审核人回退创始人；任务保持待审核，不自动通过。
 
 #### Scenario: 当前负责人是创始人
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::reviewEligibleCurrentReviewer
-- Assertion scope: 计划断言：创始人兜底为本人，允许按实际操作者自审；管理员负责人仍由创始人审核
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskServiceTest.java::topLevelCreatesInProgress
+- Assertion scope: 创始人兜底为本人并允许自审；管理员负责人仍解析到创始人审核；创始人创建进入进行中。
 
 #### Scenario: 同部门换团队后审核人变化但负责人不变
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
   - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::sameDepartmentTeamChangeKeepsResponsibleAndHistoryRecipients
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewTest.java::contentChangeAfterSameDepartmentTeamMoveUsesNewTeamLead
-- Assertion scope: 计划断言：任务负责人不替换，审核人按 Z 团队负责人、部门负责人、创始人顺序重新解析 真实 HTTP 路径补充：同一待审请求换组后旧团队长失权，新团队长可读取原请求并审核；负责人、创建人、任务部门和轮次不变，历史结果与评论收件关系不重建。
+- Assertion scope: 同部门换团队后负责人、创建人、任务部门、状态和通知轮次不变；旧团队负责人被拒绝，新团队负责人可读取并处理同一开放请求；历史结果与评论收件关系不重建。
 
 #### Scenario: 离职顺延后创始人审核部门负责人
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews
-  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorDepartureSucceedsToDepartmentHeadAndFounderCompletes
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::responsibleSuccessionFallsBackToFounderAndFailureRollsBack
-  - [X] pandora_server/src/com/pandora/server/tests/TaskHistoryTest/TaskHistoryMysqlTest.java::responsibleSuccessionAppendsExactlyOneVersion
-- Assertion scope: 计划断言：该部门负责人之上没有更近负责人，由创始人审核；不由原团队负责人或旧创建人审核 真实 HTTP 路径补充：部门老总、团队长均在岗，员工在待审核或待验收时离职；任务交给部门老总，同一开放请求交创始人处理，部门老总不能自审。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
+- Assertion scope: 员工离职后任务负责人顺延部门老总，任务仍待审核；旧团队长失权，创始人取得同一开放请求并实际审核；状态不自动通过，只追加一条顺延版本。
+- Coverage note: 由部门负责人兜底为任务负责人后由创始人审核；未构造部门负责人之上还有更近负责人的分支。
 
 #### Scenario: 旧审核人不能继续审核
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskCurrentFactsMysqlTest.java::oldTeamLeaderCannotApproveAfterCommittedHrChange
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewTest.java::contentChangeAfterSameDepartmentTeamMoveUsesNewTeamLead
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewTest.java::nonCurrentIdentitiesCannotReviewPending
-- Assertion scope: 计划断言：服务端按操作时当前审核人拒绝，任务状态与处理结果不变；旧通知或详情投影不放行
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskCloseReviewTest.java::oldTeamLeadCannotReviewClosureAfterTeamMove
+- Assertion scope: 真实 MySQL 当前事实下旧团队长审核返回 `FORBIDDEN`，任务状态、负责人、关联、标签与通知均不变且不追加版本；历史创建人/普通关联/全局身份同样不能审核待审或待验收任务，失败后详情与关联行保持一致。
 
 ### Requirement: 上级审核是有状态约束的独立动作
 

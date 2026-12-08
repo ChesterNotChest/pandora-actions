@@ -450,48 +450,50 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/TagTest/TagServiceTest.java::selectedRejectsActorWithoutTargetViewPermission
 - Assertion scope: 非创始人（含管理员）标签 create/edit/delete 全 403，创始人可建；管理员为目标创建者时可给进行中任务增标签，详情与列表 tags 同步反映且按选择顺序返回。`selectedRejectsActorWithoutTargetViewPermission` 补选择侧的拒绝分支：员工对日志目标没有查看权时读取已选标签返回 `FORBIDDEN`/403，且不读取标签仓储，证明“读取已选标签继承目标查看权限”与标签定义管理权限相互独立。该用例的 Mock 范围为：`RolePermissionRepository` 返回员工 `hie:view:jrnl`、`UserFactsPort` 返回日志创建人且下属集合为空、`EntityManager` 返回目标日志；`TargetAccess`/`JournalAccess` 使用真实权限判定，标签仓储为 Mock 并断言零交互。该用例不验证管理员可增删标签的正向路径，正向路径由上述 MySQL 用例覆盖；也不以 HTTP 状态码为断言对象。
 
-### Requirement: 管理端登录不按职位拦截
+### Requirement: 管理端仅允许当前在职管理员准入
 
 #### Scenario: 员工以有效凭据登录管理端
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::员工以有效凭据登录管理端：签发管理端会话且准入通过
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::员工以正确凭据登录管理端：签发管理端会话与准入通过
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::employeeCanLoginToAdminConsole
-- Assertion scope: 员工凭据登录管理端返回成功会话且准入结论为通过，响应中不出现职位不足的拒绝。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::nonAdminsCannotLoginToWeb
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::employeeCannotLoginToAdminConsole
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
+- Assertion scope: 所有已认证职位中仅管理员获得 `GRANTED` Web 会话；其他职位返回 `403`、`adminAdmission=DENIED` 且不签发令牌；员工的员工端登录保持 `NOT_APPLICABLE`；真实 HTTP 流程中管理员会话可访问 `/api/admin/auth/me`，员工登录管理端被拒但员工端资料可用。
 
 #### Scenario: 职位变化不使管理端会话失效
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::职位变化不使管理端会话失效，资源仍按当前职位判定
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::有效凭据不因职位而拒绝；职位变化后管理端会话仍有效
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::positionChangeDoesNotDenyAdminSession
-- Assertion scope: 改职位后同一管理端会话仍通过准入，资源判定改用变化后的当前职位矩阵结果。服务层同时验证 currentActorId 仍返回同一人，currentSession 返回当前员工职位。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::demotedAdminCannotRestoreWebSession
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::positionChangeDeniesAdminSession
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
+- Assertion scope: 管理员降为员工后，旧 Web 会话在 `/api/admin/auth/me`、`/api/users/active-count` 及会话校验中均返回 `403 DENIED`，不能凭旧会话继续访问。
+- Coverage note: 场景名保留旧锚点；当前规格正文要求失权后拒绝准入，断言以该行为为准。
 
 #### Scenario: 凭据错误与停用账号仍被拒绝
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::账号不存在、口令错误、账号停用：同一 code、状态与文案
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::管理端登录的未知账号、错误密码与停用账号统一 401
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::credentialFailuresAreIndistinguishable
-- Assertion scope: 未知账号、错密码、停用账号三种失败返回同一 code/状态/文案（401），不签发会话，文案不泄露账号是否存在。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::invalidOrDisabledCredentialsNeverReadPosition
+- Assertion scope: 未知账号、错误密码与停用账号返回同一 `401 UNAUTHENTICATED`、同一文案，不返回 `adminAdmission` 或会话数据；失败路径不读取职位。
 
 #### Scenario: 资源权限矩阵保持不变
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskPermissionTest.java::responsibleOnlyMaintenance
-  - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/RolePermissionMysqlTest.java::employeeWebAdmissionDoesNotGrantCompanyGoalWrites
-- Assertion scope: 管理端准入不扩大资源权限；员工无目标增改资格，任务维护仍只认当前负责人，根用户也不因身份获得他人任务编辑资格。
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::founderAndRelatedAdminHttp
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::adminBusinessDenialKeepsWebAdmission
+- Assertion scope: 管理员用合法 `name` + `customerType=ENTERPRISE` 请求 `POST /api/customers` 返回 `403 FORBIDDEN`，错误字段不含 `adminAdmission`；同一真实 Web 会话随后访问 `/api/admin/auth/me` 仍成功，业务拒绝不等同于准入拒绝。
+- Coverage note: `CustomerHttpTest` 使用测试认证令牌覆盖资源矩阵；新增真实会话用例覆盖准入保持。
 
 ### Requirement: Web 准入不赋予额外服务权限
 
 #### Scenario: 员工登录与受限服务
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::员工端登录与 me：统一响应体、令牌与身份字段
-  - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/RolePermissionMysqlTest.java::employeeWebAdmissionDoesNotGrantCompanyGoalWrites
-- Assertion scope: 员工登录返回统一响应体、令牌与身份字段；受限写入 `require(edit, goal)` 抛 403，两段分属不同用例。
-- Coverage note: 实际登录会话携带令牌调用受限业务的端到端组合没有单列；当前分别验证准入与资源拒绝。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::adminBusinessDenialKeepsWebAdmission
+- Assertion scope: 员工端令牌访问 `/api/admin/auth/me` 被拒，但可访问 `/api/profile`；管理员 Web 会话创建客户仍被资源权限拒绝，随后管理端准入检查仍成功；登录成功不扩大业务权限。
+- Coverage note: 员工端受限服务由员工端资料与管理员会话路径分别覆盖，未穷举所有资源操作。
 
 ### Requirement: 操作审计资源只读且仅管理员可查看
 
