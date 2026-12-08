@@ -4,7 +4,7 @@
 
 - [x] 1.1 按 design D1 在既有合同模块实现四类稀疏提醒及公开纯分类器，保留业务日期和未停用合同规则；实现并运行 `EmployeeContractReminderClassifierTest`。对应 test-plan：`backend--employee-contract` →「到期提醒按页面人员批量读取」→「无合同与已到期明确分类」「仅停用历史与未来未生效」「多合同分类优先级」。
 - [x] 1.2 在 `EmployeeContractOperations.reminders` 批量筛合法在职人员后一次读取合同，更新 DTO/OpenAPI 并重生成客户端；运行 `EmployeeContractMysqlTest` 中映射的边界/批量/账号排除测试。对应同一 Requirement →「提醒边界和批量范围」「已离职与未知人员不提示」，验证 0/1/30/31、负天数、未知/离职和查询批次数，不存派生状态。
-- [x] 1.3 同步前端模型、提醒 controller 和行末 chip，区分读取中/失败/ready，不以空响应冒充无合同；实现并运行 `employee_contract_reminder_test.dart` 与 `admin_personnel_page_test.dart` 的映射用例。对应 test-plan：`frontend--admin-personnel` →「停用下载和列表到期提示」→「批量提醒失败与分页更新」「无合同与已到期行末状态」「未生效、仅停用历史、无固定期限和已离职」「加载与失败不伪称无合同」。
+- [ ] 1.3 同步前端模型、提醒 controller 和行末 chip，区分读取中/失败/ready，不以空响应冒充无合同；实现并运行 `employee_contract_reminder_test.dart` 与 `admin_personnel_page_test.dart` 的映射用例。对应 test-plan：`frontend--admin-personnel` →「停用下载和列表到期提示」→「批量提醒失败与分页更新」「无合同与已到期行末状态」「未生效、仅停用历史、无固定期限和已离职」「加载与失败不伪称无合同」。
 - [x] 1.4 补并运行停用即将到期合同后转“无有效合同”、选择历史下载与失权/失败测试，保留原合同历史。对应同一 Requirement →「到期边界与停用刷新」「下载按所选历史合同」，按 test-plan 中现有及拟建测试分别核验断言。
 
 ## 2. 右栏原位稳定网格

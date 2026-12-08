@@ -53,3 +53,12 @@ VERDICT: APPROVE
 - 最新人员尺寸组合定向重跑：4 项通过、1 项失败，失败即上述状态标签溢出。未改产品代码、未取消失败检查。
 - 后端合同分类及日期测试：6 项中 5 项通过、1 项 MySQL 条件测试跳过，无失败；未为本轮开启 SQL 或 Jenkins。日志：`.cache/pr127-contract-unit-tests.log`。
 - 当前实现审查结论为 REQUEST_CHANGES。修正以上两项并重跑对应回归后复审，再决定 LGTM 和合入 dev。
+
+### 逆归档与修正约束（2026-12-09）
+
+- 原审查意见及其验证记录完整保留，结论保持 `CHANGES_REQUESTED`。原记录对应其中注明的审查提交；最新分支提交的修正效果仍须复审，本次未重跑测试或认定问题已修复。
+- 将 `fix-admin-personnel-layout-and-theme` 与 `responsive-admin-web` 从 archive 恢复为 active，保留已有实现和已同步的主规格，不回滚产品代码。
+- 按原审查意见恢复未勾选：`fix-admin-personnel-layout-and-theme/tasks.md` 的 1.3；`responsive-admin-web/tasks.md` 的 1.1、2.2、3.1、3.3。其余已完成项保持。
+- 后续按原意见核对人员状态列放大溢出，以及审计、窄窗口导航和人员搜索布局的旧回归断言，修正后运行对应回归，再复审是否 LGTM。保留完整内容、可达性、脱敏和布局异常断言，不以缩字、裁切、删除断言通过检查。
+- **LGTM前不要归档SPEC；修正过程禁止过度工程，防御性工程且spec未要求则视为未达要求。**
+- 本补充直接编辑原 review，不另开审查或评论；仓库中的完整审查记录位于 `openspec/changes/fix-admin-personnel-layout-and-theme/review.md`。
