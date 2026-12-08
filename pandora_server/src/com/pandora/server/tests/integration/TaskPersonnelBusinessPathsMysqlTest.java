@@ -1851,8 +1851,22 @@ public class TaskPersonnelBusinessPathsMysqlTest {
 
     private long ensureIdentity(String username, String realName, Position position, String password) {
         return new TransactionTemplate(transactions).execute(status -> {
-            User user = users.findByUsername(username)
-                    .orElseGet(() -> new User(username, realName, position));
+            User user = users.findByUsername(username).orElse(null);
+            if (user == null && position == Position.ADMIN) {
+                // 单管理员约束：接管既有当前管理员，而不是插入第二行。
+                List<Long> admins = jdbc.queryForList(
+                        "select user_id from app_user where position_name='管理员' "
+                                + "and legacy_admin=false order by user_id limit 1",
+                        Long.class);
+                if (!admins.isEmpty()) {
+                    user = users.findById(admins.get(0)).orElse(null);
+                }
+            }
+            if (user == null) {
+                user = new User(username, realName, position);
+            } else if (position == Position.ADMIN) {
+                user.setUsername(username);
+            }
             user.setRealName(realName);
             user.setPosition(position);
             user.setStatus(AccountStatus.ENABLED);

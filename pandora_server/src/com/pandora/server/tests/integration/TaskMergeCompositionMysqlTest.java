@@ -111,8 +111,20 @@ public class TaskMergeCompositionMysqlTest {
     @BeforeEach
     void setUp() {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        TestDatabaseFixtures.upsertUser(jdbc, 9_000_000L, "ci-merge-audit-admin",
-                "合并审计管理员", "管理员");
+        // 单管理员约束：优先接管库中已有管理员，否则落唯一管理员行。
+        Long existingAdmin = jdbc.query(
+                "select user_id from app_user where position_name='管理员' "
+                        + "and legacy_admin=false order by user_id limit 1",
+                rs -> rs.next() ? rs.getLong(1) : null);
+        if (existingAdmin != null) {
+            admin = existingAdmin;
+            jdbc.update("update app_user set position_name='管理员', status='ENABLED', "
+                    + "department_id=null, team_id=null where user_id=?", admin);
+        } else {
+            TestDatabaseFixtures.upsertUser(jdbc, 9_000_000L, "ci-merge-audit-admin",
+                    "合并审计管理员", "管理员");
+            admin = 9_000_000L;
+        }
         when(actors.authenticatedId(any())).thenAnswer(invocation -> {
             String authorization = invocation.getArgument(0);
             if (authorization == null || !authorization.startsWith("Bearer ")) {
@@ -121,7 +133,6 @@ public class TaskMergeCompositionMysqlTest {
             return Long.parseLong(authorization.substring("Bearer ".length()));
         });
 
-        admin = createUser("admin", "合并管理员", "管理员");
         founder = createUser("founder", "合并创始人", "创始人");
         departmentHead = createUser("head", "合并部门老总", "部门老总");
         teamLead = createUser("lead", "合并团队长", "团队长");
@@ -132,12 +143,12 @@ public class TaskMergeCompositionMysqlTest {
     void personnelKeywordIsFilteredInMysqlBeforePagination() throws Exception {
         JsonNode first = getJson("/api/users?keyword=" + suffix + "&page=0&size=1", admin, 200)
                 .path("data");
-        assertThat(first.path("total").asLong()).isEqualTo(5);
+        assertThat(first.path("total").asLong()).isEqualTo(4);
         assertThat(first.path("items").size()).isEqualTo(1);
         assertThat(first.path("last").asBoolean()).isFalse();
-        JsonNode last = getJson("/api/users?keyword=" + suffix + "&page=4&size=1", admin, 200)
+        JsonNode last = getJson("/api/users?keyword=" + suffix + "&page=3&size=1", admin, 200)
                 .path("data");
-        assertThat(last.path("total").asLong()).isEqualTo(5);
+        assertThat(last.path("total").asLong()).isEqualTo(4);
         assertThat(last.path("last").asBoolean()).isTrue();
         assertThat(first.path("items").get(0).path("userId").asLong())
                 .isNotEqualTo(last.path("items").get(0).path("userId").asLong());
@@ -355,7 +366,7 @@ public class TaskMergeCompositionMysqlTest {
     }
 
     private long createUser(String usernamePart, String realName, String position) {
-        long id=users.create(new UserFact(9_000_000L,Role.ADMIN),new UserDtos.CreateRequest("merge_"+usernamePart+"_"+suffix,realName,TestIdCards.next(),null,null,null)).userId();
+        long id=users.create(new UserFact(admin,Role.ADMIN),new UserDtos.CreateRequest("merge_"+usernamePart+"_"+suffix,realName,TestIdCards.next(),null,null,null)).userId();
         if("管理员".equals(position) || "创始人".equals(position)) {
             jdbc.update("update app_user set position_name=? where user_id=?", position, id);
             entityManager.clear();

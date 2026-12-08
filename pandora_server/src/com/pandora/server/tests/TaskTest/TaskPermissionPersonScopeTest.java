@@ -85,9 +85,9 @@ public class TaskPermissionPersonScopeTest {
         var second = fixture.service.create(TaskFixture.管理员,
                 TaskFixture.createRequest("派发任务", TaskFixture.at(1), TaskFixture.at(6),
                         List.of(TaskFixture.员工), 10)).task();
+        // 管理员创建动作即时通过，不再进入待审核；本用例只核对关联可见范围。
+        assertEquals(TaskStatus.IN_PROGRESS, second.status());
         fixture.service.review(TaskFixture.队长, first.id(),
-                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
-        fixture.service.review(TaskFixture.创始人, second.id(),
                 com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT);
 
         var page = fixture.service.list(TaskFixture.员工, null, null, null, null,

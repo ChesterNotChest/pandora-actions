@@ -829,8 +829,8 @@ public class TaskApiTest {
         assertEquals(TaskFixture.管理员, dispatched.creatorId());
         assertEquals(TaskFixture.管理员, dispatched.responsibleUserId());
         assertEquals(List.of(TaskFixture.员工), dispatched.assigneeIds());
-        assertEquals(TaskStatus.PENDING_REVIEW, dispatched.status(),
-                "顶层派发不读取空部门，也不因派发自动通过");
+        assertEquals(TaskStatus.IN_PROGRESS, dispatched.status(),
+                "顶层派发使用显式部门，并由当前管理员创建动作即时通过");
     }
 
     @Test

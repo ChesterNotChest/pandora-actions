@@ -88,3 +88,27 @@ VERDICT: APPROVE
 - 既有 `TaskSchemaContractTest.activeTablesHaveEntityAndRepository` 的仓储清单失败仍保留原记录，本次未修改该检查或仓储实现。
 
 VERDICT: APPROVE
+
+## 测试对接修复补记（2026-12-09，PR #120 收尾）
+
+- 复核范围：本轮只改测试夹具与测试断言，未改产品约束、业务代码、主规格、CI 或 Jenkins 配置；未切分支、未提交/推送，未启动 SQL 或全量 CI。用户既有 `pubspec.lock` 改动未触碰。
+- 失败分类：Jenkins 日志中大量 `Tests run` 失败的共同根因是 `app_user.uq_app_user_single_admin`。`ModuleTestConfiguration.TestUsers.persist` 按每次 `create(Role.ADMIN)` 插入一名新管理员，与单管理员唯一列冲突；另一类是同类的硬编码/原始 SQL 夹具（`TaskMergeCompositionMysqlTest`、`TaskArchiveWriteSerializationMysqlTest`、`OrganizationReadOnlyNoRepairMysqlTest`、`JournalUserDisableConcurrencyMysqlTest`、`TaskPersonnelBusinessPathsMysqlTest`、`UsernameCaseSensitivityMysqlTest`）在库中已有管理员时仍插入或改名第二行。还有少量用例仍按“管理员创建后待审核”断言，以及 `TaskSchemaContractTest.activeTablesHaveEntityAndRepository` 未纳入 V63 `liaison` 表。
+- 夹具修正：
+  - `TestUsers.create(Role.ADMIN)` 在真实 MySQL 夹具中优先复用当前夹具仍有效的管理员，其次接管库中已有当前管理员，无法复用时才插入唯一新行；复用/接管时只归一测试身份字段，不清除测试显式设置的组织字段。
+  - 原始 SQL/JPA 夹具改为接管既有管理员；非自有行不删除，仍由原夹具/事务回滚负责。
+  - `UsernameCaseSensitivityMysqlTest` 采用“先降级既有管理员、创建本用例管理员、清理时删除并恢复原管理员”的顺序，任何时刻最多一名管理员。
+  - 需要两名管理员的旧用例按单管理员语义拆分：`EmployeeContractHttpTest` 用同一管理员携带为另一操作者签发的有效凭据验证操作者绑定；`NotificationJournalMaskingMysqlTest`、`NotificationMysqlTest`、`CustomerLiaisonMysqlTest` 的第二参与者改用与本用例断言无关的既有角色。
+  - 管理员创建即时通过的断言已对齐 PR #120 设计；`TaskSchemaContractTest` 清单补入 `liaison`，数量保持 32 并继续执行一表一实体/一仓储检查。
+- 验证：
+  - `pandora_server/mvnw.cmd -B -ntp -DskipTests test-compile`：COMPILE SUCCESS。
+  - 非 MySQL 定向测试：`TaskSchemaContractTest`、`TaskApiTest`、`TaskWriteValidationHttpTest`、`TaskDepartmentEligibilitySqliteTest`、`TaskPermissionPersonScopeTest`，合计 78 项，0 failures/0 errors/0 skipped。
+  - 真实 MySQL 用例本轮未执行：`pandora-ci-mysql-verify` 由 Jenkins #140 独占，父端未宣布结束前不写入该库、不启动 SQL。因此 `AnnotationMysqlTest`、`OrganizationAccessEndToEndMysqlTest`、`TaskMergeCompositionMysqlTest`、`TaskPersonnelBusinessPathsMysqlTest`、`TaskHandoverPersonnelMysqlTest`、`TaskHandoverHistoryMysqlTest`、`LiteralKeywordMysqlTest`、`OrganizationReadOnlyNoRepairMysqlTest`、`TaskRelationConcurrencyMysqlTest`、`TaskTargetPersonMysqlTest`、`EmployeeContract*MysqlTest`/`EmployeeContractHttp*Test`、`UsernameCaseSensitivityMysqlTest`、`CredentialAccessLogTest`、`TaskHistoryMysqlTest`、`Audit*MysqlTest`、`Journal*MysqlTest`、`TaskArchiveWriteSerializationMysqlTest`、`TaskContractMysqlTest`、`Notification*MysqlTest` 等仍未取得本轮运行证据。
+- 边界：不以编译或非 MySQL 结果替代真实 MySQL 结论；最终以父端 #140 日志与独立审核为准。
+
+## 父端测试对接复核补记（2026-12-09）
+
+- 已逐份复核上述测试改动，产品唯一管理员约束保持不变。移除共用夹具捕获数据库异常后回退的逻辑，直接复用既有管理员，数据库错误正常暴露；审计快照测试使用普通职位变更验证历史快照，避免额外创建管理员。
+- 最终定向复测上述五类非 MySQL 测试：78/78 通过，无跳过。
+- Jenkins #140 已完整结束：后端 2153 项，5 failures、115 errors、4 skipped；主要为旧管理员夹具、管理员创建即时通过的旧断言及遗漏的 liaison 清单。已按本节修正，等待下一轮真实 MySQL 验证。
+- Flutter 镜像的 gzip 响应返回过期插件索引；仓库 Jenkinsfile、现有 dev Jenkins 及锁文件统一使用官方 pub.dev。锁文件只替换 133 项源地址，依赖版本与散列均保持原提交值。官方源已实际下载 flutter_local_notifications 23.0.4，未降低插件版本。
+- 按已提交依赖版本构建 dev APK 成功，实际 APK 的 7 个原生插件注册校验通过；大小 77318914 字节，SHA-256 为 91725533827f3809acf704af6c079ee942175e6c70115729aeba0d6928b3cd0c。

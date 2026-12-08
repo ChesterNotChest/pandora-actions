@@ -258,7 +258,7 @@ public class TaskDepartmentEligibilitySqliteTest {
         assertEquals(ADMIN, dispatched.creatorId());
         assertEquals(ADMIN, dispatched.responsibleUserId());
         assertEquals(List.of(EMPLOYEE), dispatched.assigneeIds());
-        assertEquals(TaskStatus.PENDING_REVIEW, dispatched.status());
+        assertEquals(TaskStatus.IN_PROGRESS, dispatched.status());
         assertEquals(tasks + 2, taskCount());
         assertEquals(relationsBefore + 2, relationCount());
     }

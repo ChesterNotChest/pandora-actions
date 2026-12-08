@@ -130,6 +130,15 @@ public class OrganizationAccessEndToEndMysqlTest {
 
         TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
 
+        // 单管理员约束：若库中已有当前管理员，直接接管其 id，不再插入第二行。
+        Long existingAdmin = jdbc.query(
+                "select user_id from app_user where position_name='管理员' "
+                        + "and legacy_admin=false order by user_id limit 1",
+                rs -> rs.next() ? rs.getLong(1) : null);
+        if (existingAdmin != null) {
+            admin = existingAdmin;
+        }
+
         jdbc.update("update app_user set position_name='员工' where position_name='创始人'");
         seedUser(founder, "创始人");
         seedUser(admin, "管理员");
@@ -270,8 +279,10 @@ public class OrganizationAccessEndToEndMysqlTest {
         long otherDepartment = createReviewTask(employee21, "other-department");
         assertReviewForbidden(deptHead1, otherDepartment);
 
-        assertThat(postJson(reviewRequest(taskIds.get(admin)), founder).path("status").asText())
-                .isEqualTo("IN_PROGRESS");
+        // 管理员创建即时通过；创始人可读但不再有待审核可处理。
+        JsonNode administratorTask = getJson(get("/api/tasks/" + taskIds.get(admin)), founder);
+        assertThat(administratorTask.path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(administratorTask.path("reviewEligible").asBoolean()).isFalse();
         assertReviewForbidden(admin, taskIds.get(founder));
     }
 
@@ -341,7 +352,7 @@ public class OrganizationAccessEndToEndMysqlTest {
             if (creators.contains(creator)) {
                 JsonNode data = getJson(request, actor);
                 assertThat(data.path("creatorId").asLong()).isEqualTo(creator);
-                boolean pending = creator != founder;
+                boolean pending = creator != founder && creator != admin;
                 assertThat(data.path("reviewEligible").asBoolean())
                         .as("actor=%s creator=%s reviewEligible", actor, creator)
                         .isEqualTo(pending && actor == reviewerOf(creator));
@@ -471,6 +482,12 @@ public class OrganizationAccessEndToEndMysqlTest {
         usernames.put(userId, username);
         TestDatabaseFixtures.upsertUser(jdbc, userId,
                 username, "真实组织回归-" + userId, position);
+        // upsert 按主键更新时不改 username；接管既有管理员时仍要对齐本用例的
+        // 用户名投影，避免日志 creatorKeyword 断言查到旧名字。
+        jdbc.update("update app_user set username=? where user_id=?", username, userId);
+        if ("管理员".equals(position) || "创始人".equals(position)) {
+            jdbc.update("update app_user set department_id=null, team_id=null where user_id=?", userId);
+        }
     }
 
     private int insertDepartment(String name, long leaderId) {
