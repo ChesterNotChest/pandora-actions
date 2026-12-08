@@ -116,7 +116,7 @@ class _AdminSetupPageState extends State<_AdminSetupPage> {
         password: _password.text,
         email: _email.text.trim(),
         phone: _phone.text.trim(),
-          setupCode: _code.text,
+        setupCode: _code.text,
       ));
       if (mounted) widget.onDone();
     } on Object catch (failure) {

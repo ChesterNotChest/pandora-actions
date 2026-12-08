@@ -24,10 +24,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(port.pendingChecks, 2);
         expect(find.text('无法查询管理员设置状态'), findsNothing);
-        expect(
-          find.text(waiting ? '注册管理员账号' : '现有账号登录'),
-          findsOneWidget,
-        );
+        expect(find.text(waiting ? '注册管理员账号' : '现有账号登录'), findsOneWidget);
       },
     );
   }
