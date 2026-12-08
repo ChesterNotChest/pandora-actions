@@ -1,5 +1,7 @@
 # Proposal
 
+> 2026-12-09：本计划拆分为 [simplify-customer-membership-model](../../simplify-customer-membership-model/proposal.md) 和 [import-customers-from-excel](../../import-customers-from-excel/proposal.md)，依次实施。本计划按被替代计划归档，原实施任务保持未完成；后续实施与验收由两个新 change 承接。本次归档跳过主规格同步。
+
 ## Why
 
 上一版把会员目录、客户会员关系、序号主键绑定和双时间判新一起引入，规模大于实际需求。用户确认本轮真实需求是把 20 列 Excel 中少量客户字段导入现有客户表，按同名客户的会员到期日/下单时间决定整行更新，并彻底退役两张会员表；序号、联系方式/地址和无关订单列不参与。
