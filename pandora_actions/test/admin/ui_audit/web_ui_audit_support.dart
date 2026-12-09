@@ -14,6 +14,7 @@ import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/admin/shell/admin_shell.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_density.dart';
 
 import '../goal/fake_goal_repository.dart';
 import '../home/fake_admin_home_repository.dart';
@@ -188,6 +189,7 @@ Future<void> pumpAuditPage(
   required String location,
   double textScale = 1.0,
   Brightness brightness = Brightness.light,
+  bool adminDensity = false,
 }) async {
   await tester.runAsync(loadAuditFont);
   tester.view.physicalSize = viewport;
@@ -209,7 +211,12 @@ Future<void> pumpAuditPage(
         key: auditBoundaryKey,
         child: MediaQuery(
           data: media.copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child ?? const SizedBox.shrink(),
+          child: adminDensity
+              ? PaperDensityScope(
+                  density: const PaperDensity(),
+                  child: child ?? const SizedBox.shrink(),
+                )
+              : child ?? const SizedBox.shrink(),
         ),
       );
     },

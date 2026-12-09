@@ -8,6 +8,105 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'support/fake_employee_contract_repository.dart';
 
 void main() {
+  test('读取中、失败和重试成功分别呈现真实状态', () async {
+    final gate = Completer<void>();
+    final repository =
+        FakeEmployeeContractRepository(
+            reminders: EmployeeContractReminderPage(
+              asOfDate: DateTime(2026, 6, 1),
+              items: const [],
+            ),
+          )
+          ..remindersGate = gate
+          ..nextRemindersFailure = AppFailure.network();
+    final controller = EmployeeContractReminderController(
+      repository: repository,
+      canManageContracts: true,
+    );
+    addTearDown(controller.dispose);
+    final pending = controller.syncVisible(['1']);
+    expect(controller.stateFor('1'), ContractReminderState.loading);
+    gate.complete();
+    await pending;
+    expect(controller.stateFor('1'), ContractReminderState.failed);
+    repository.nextRemindersFailure = null;
+    await controller.retry();
+    expect(controller.stateFor('1'), ContractReminderState.ready);
+    expect(controller.reminderFor('1'), isNull);
+    expect(controller.stateFor('2'), ContractReminderState.hidden);
+  });
+
+  test('同日刷新空结果清除先前提醒', () async {
+    final repository = FakeEmployeeContractRepository(
+      reminders: EmployeeContractReminderPage(
+        asOfDate: DateTime(2026, 6, 1),
+        items: const [
+          EmployeeContractReminder(userId: 1, contractId: 7, daysRemaining: 1),
+        ],
+      ),
+    );
+    final controller = EmployeeContractReminderController(
+      repository: repository,
+      canManageContracts: true,
+    );
+    addTearDown(controller.dispose);
+    await controller.syncVisible(['1']);
+    expect(controller.reminderFor('1'), isNotNull);
+    repository.reminders = EmployeeContractReminderPage(
+      asOfDate: DateTime(2026, 6, 1),
+      items: const [],
+    );
+    await controller.syncVisible(['1'], verify: true);
+    expect(controller.reminderFor('1'), isNull);
+    expect(controller.stateFor('1'), ContractReminderState.ready);
+  });
+
+  test('解析四类提醒并拒绝未知分类', () {
+    for (final entry in <String, EmployeeContractReminderKind>{
+      'EXPIRING': EmployeeContractReminderKind.expiring,
+      'EXPIRED': EmployeeContractReminderKind.expired,
+      'NO_CONTRACT': EmployeeContractReminderKind.noContract,
+      'NO_VALID_CONTRACT': EmployeeContractReminderKind.noValidContract,
+    }.entries) {
+      final json = <String, dynamic>{
+        'userId': 1,
+        'kind': entry.key,
+        'contractId': entry.key == 'EXPIRING' || entry.key == 'EXPIRED'
+            ? 7
+            : null,
+        'daysRemaining': entry.key == 'EXPIRING' ? 0 : null,
+      };
+      expect(EmployeeContractReminder.fromJson(json).kind, entry.value);
+    }
+    expect(
+      () => EmployeeContractReminder.fromJson({'userId': 1, 'kind': 'NEW'}),
+      throwsStateError,
+    );
+  });
+
+  test('即将到期响应只接受服务端 0 到 30 天', () {
+    for (final days in [0, 1, 30]) {
+      final reminder = EmployeeContractReminder.fromJson({
+        'userId': 1,
+        'kind': 'EXPIRING',
+        'contractId': 7,
+        'daysRemaining': days,
+      });
+      expect(reminder.daysRemaining, days);
+    }
+    for (final days in [-1, 31]) {
+      expect(
+        () => EmployeeContractReminder.fromJson({
+          'userId': 1,
+          'kind': 'EXPIRING',
+          'contractId': 7,
+          'daysRemaining': days,
+        }),
+        throwsStateError,
+      );
+    }
+  });
+
   test('去重、按上限截断并只查一次', () async {
     final repository = FakeEmployeeContractRepository(
       reminders: EmployeeContractReminderPage(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'paper_density.dart';
 
 /// 文本输入 —— 内容表面、主文字色文字、次要文字色 `1` 像素轮廓、圆角 `12`；
 /// 获得焦点时采用主文字色 `2` 像素轮廓；校验失败给出**明确错误文字**，
@@ -10,10 +11,14 @@ class PaperTextField extends StatefulWidget {
   const PaperTextField({
     super.key,
     this.label,
+    this.semanticLabel,
+    this.dense,
+    this.contentPadding,
     this.hintText,
     this.helperText,
     this.controller,
     this.focusNode,
+    this.autofocus = false,
     this.initialValue,
     this.onChanged,
     this.onFieldSubmitted,
@@ -21,6 +26,8 @@ class PaperTextField extends StatefulWidget {
     this.keyboardType,
     this.textInputAction,
     this.obscureText = false,
+    this.autocorrect = true,
+    this.enableSuggestions = true,
     this.enabled = true,
     this.readOnly = false,
     this.maxLines = 1,
@@ -38,11 +45,15 @@ class PaperTextField extends StatefulWidget {
 
   /// 可访问名称；也是校验失败时的定位依据。
   final String? label;
+  final String? semanticLabel;
+  final bool? dense;
+  final EdgeInsetsGeometry? contentPadding;
 
   final String? hintText;
   final String? helperText;
   final TextEditingController? controller;
   final FocusNode? focusNode;
+  final bool autofocus;
   final String? initialValue;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onFieldSubmitted;
@@ -50,6 +61,8 @@ class PaperTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final bool obscureText;
+  final bool autocorrect;
+  final bool enableSuggestions;
   final bool enabled;
   final bool readOnly;
   final int? maxLines;
@@ -125,19 +138,26 @@ class PaperTextFieldState extends State<PaperTextField> {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final bool dense =
+        widget.dense ??
+        PaperDensityScope.maybeOf(context)?.denseFields ??
+        false;
 
     return KeyedSubtree(
       // 供页面在提交失败后定位到具体字段。
       key: widget.fieldKey,
       child: Semantics(
         textField: true,
-        label: widget.label,
+        label: widget.semanticLabel ?? widget.label,
         child: TextFormField(
           controller: _controller,
           focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
           enabled: widget.enabled,
           readOnly: widget.readOnly,
           obscureText: widget.obscureText,
+          autocorrect: widget.autocorrect,
+          enableSuggestions: widget.enableSuggestions,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
           textCapitalization: widget.textCapitalization,
@@ -148,6 +168,12 @@ class PaperTextFieldState extends State<PaperTextField> {
           style: text.body,
           cursorColor: colors.ink,
           decoration: InputDecoration(
+            isDense: dense,
+            contentPadding:
+                widget.contentPadding ??
+                (dense
+                    ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2)
+                    : null),
             labelText: widget.label,
             hintText: widget.hintText,
             helperText: widget.helperText,
@@ -156,7 +182,13 @@ class PaperTextFieldState extends State<PaperTextField> {
             errorText: errorText,
             errorMaxLines: 3,
             prefixIcon: widget.prefixIcon,
+            prefixIconConstraints: dense && widget.prefixIcon != null
+                ? const BoxConstraints(minWidth: 28, minHeight: 28)
+                : null,
             suffixIcon: widget.suffixIcon,
+            suffixIconConstraints: dense && widget.suffixIcon != null
+                ? const BoxConstraints(minWidth: 28, minHeight: 28)
+                : null,
             counterText: widget.maxLength == null ? widget.counterText : null,
             counterStyle: text.dense,
           ),
@@ -191,31 +223,46 @@ class PaperDropdownField<T> extends StatelessWidget {
     required this.items,
     required this.onChanged,
     this.label,
+    this.semanticLabel,
+    this.dense,
     this.value,
     this.errorText,
     this.hintText,
+    this.textStyle,
+    this.iconSize,
     this.enabled = true,
   });
 
   final List<PaperDropdownItem<T>> items;
   final ValueChanged<T?> onChanged;
   final String? label;
+  final String? semanticLabel;
+  final bool? dense;
   final T? value;
   final String? errorText;
   final String? hintText;
+  final TextStyle? textStyle;
+  final double? iconSize;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
+    final bool useDense =
+        dense ?? PaperDensityScope.maybeOf(context)?.denseFields ?? false;
     return Semantics(
-      label: label,
+      label: semanticLabel ?? label,
       child: DropdownButtonFormField<T>(
         initialValue: value,
         isExpanded: true,
-        style: text.body,
+        style: textStyle ?? text.body,
+        iconSize: iconSize ?? 24,
         hint: hintText == null ? null : Text(hintText!, style: text.dense),
         decoration: InputDecoration(
+          isDense: useDense,
+          contentPadding: useDense
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2)
+              : null,
           labelText: label,
           errorText: errorText,
           errorMaxLines: 3,
@@ -227,7 +274,7 @@ class PaperDropdownField<T> extends StatelessWidget {
               enabled: item.enabled,
               child: Text(
                 item.label,
-                style: text.body,
+                style: textStyle ?? text.body,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'admin_login_gate.dart';
 import 'admin_nav.dart';
@@ -52,6 +53,7 @@ class AdminShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 760;
     final scope = AdminSessionScope.maybeOf(context);
     final snapshot = scope?.session.snapshot.value;
     if (snapshot != null && !snapshot.isAdmitted) {
@@ -66,38 +68,74 @@ class AdminShell extends StatelessWidget {
       location: location,
       child: Scaffold(
         backgroundColor: scheme.surface,
+        drawer: compact
+            ? Drawer(
+                width: AdminNavRail.narrowWidth,
+                child: AdminNavRail(
+                  location: location,
+                  narrow: true,
+                  onSelect: (path) {
+                    Navigator.of(context).pop();
+                    _handleSelect(context, path);
+                  },
+                ),
+              )
+            : null,
         body: LayoutBuilder(
           builder: (context, constraints) {
             final narrow = constraints.maxWidth < narrowBreakpoint;
             final Widget workspace = Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                AdminNavRail(
-                  location: location,
-                  narrow: narrow,
-                  onSelect: (path) => _handleSelect(context, path),
-                ),
+                if (!compact)
+                  AdminNavRail(
+                    location: location,
+                    narrow: narrow,
+                    onSelect: (path) => _handleSelect(context, path),
+                  ),
                 Expanded(
                   child: AdminWorkArea(
-                    padding: contentPadding,
+                    padding: compact
+                        ? const EdgeInsets.fromLTRB(16, 16, 16, 16)
+                        : contentPadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        Text(
-                          '管理后台 / ${location.contains('archive') ? '目标管理 / 已归档目标' : AdminNav.items.where((item) => item.matches(location)).map((item) => item.label).firstOrNull ?? '首页'}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
+                        Row(
+                          children: [
+                            if (compact)
+                              Builder(
+                                builder: (innerContext) => PaperIconButton(
+                                  key: const ValueKey<String>(
+                                    'admin-open-navigation',
+                                  ),
+                                  tooltip: '打开导航',
+                                  semanticLabel: '打开导航',
+                                  glyph: PaperGlyph.dragHandle,
+                                  onPressed: () =>
+                                      Scaffold.of(innerContext).openDrawer(),
+                                ),
+                              ),
+                            Expanded(
+                              child: Text(
+                                '管理后台 / ${location.contains('archive') ? '目标管理 / 已归档目标' : AdminNav.items.where((item) => item.matches(location)).map((item) => item.label).firstOrNull ?? '首页'}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         if (location != AdminRoutes.home)
                           Row(
                             children: <Widget>[
                               if (location.contains('archive')) ...<Widget>[
-                                IconButton(
+                                PaperIconButton(
                                   tooltip: '返回目标管理',
-                                  icon: const Icon(Icons.chevron_left),
+                                  semanticLabel: '返回目标管理',
+                                  glyph: PaperGlyph.chevronLeft,
                                   onPressed: () =>
                                       _handleSelect(context, AdminRoutes.goals),
                                 ),
@@ -115,10 +153,11 @@ class AdminShell extends StatelessWidget {
                                                 .map((item) => item.label)
                                                 .firstOrNull ??
                                             '首页',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 36,
                                     fontWeight: FontWeight.w800,
                                     height: 1.1,
+                                    color: scheme.onSurface,
                                   ),
                                 ),
                               ),
@@ -146,7 +185,9 @@ class AdminShell extends StatelessWidget {
             // 极小视口或大字号时，保留页面可读的最小空间并允许双向滚动，
             // 不把整个界面压缩到不可读，也不让固定页眉挤占工作区。
             final double scale = MediaQuery.textScalerOf(context).scale(1);
-            final double minWidth = math.max(480, 360 * scale);
+            final double minWidth = compact
+                ? math.max(320, 240 * scale)
+                : math.max(480, 360 * scale);
             final double minHeight = 300 * math.max(1, scale);
             if (constraints.maxWidth < minWidth ||
                 constraints.maxHeight < minHeight) {

@@ -4,10 +4,39 @@ import 'package:pandora_actions/admin/features/personnel/personnel_list_controll
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_list_view.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/core/ui/paper_density.dart';
 
 import 'support/fake_personnel_repository.dart';
 
 void main() {
+  testWidgets('顶层人员读取失败可重试恢复', (tester) async {
+    final repository = FakePersonnelRepository();
+    final controller = PersonnelListController(
+      repository: repository,
+      access: PersonnelAccess.forOperator(adminViewer),
+    )..rootFailure = const PersonnelFailure(PersonnelFailureKind.timeout);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) => PersonnelRootSection(
+              controller: controller,
+              onOpenDetail: (_) async {},
+            ),
+          ),
+        ),
+      ),
+    );
+    final retry = find.widgetWithText(PaperButton, '顶层人员读取失败，重试');
+    expect(retry, findsOneWidget);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(controller.rootFailure, isNull);
+    expect(retry, findsNothing);
+  });
+
   testWidgets('五列表头排序三态切换，其他条件驻留并回到首批', (tester) async {
     final repository = FakePersonnelRepository(
       records: [
@@ -117,6 +146,17 @@ void main() {
     ]) {
       await tester.tap(find.byKey(Key('personnel-filter-${entry.$1}')));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(PaperTextField),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).autofocus,
+        isTrue,
+      );
       await tester.enterText(find.byType(TextField), entry.$2);
       await tester.tap(find.text('应用'));
       await tester.pumpAndSettle();
@@ -145,7 +185,17 @@ void main() {
       PersonnelStatus.disabled,
     });
     expect(controller.total, 1);
-    expect(find.byIcon(Icons.filter_alt), findsNWidgets(5));
+    for (final column in PersonnelSortColumn.values) {
+      final PaperIconButton filter = tester.widget<PaperIconButton>(
+        find.byKey(Key('personnel-filter-${column.name}')),
+      );
+      expect(filter.glyph, PaperGlyph.filter);
+      expect(
+        filter.color,
+        isNotNull,
+        reason: '已生效筛选的图标使用强调色',
+      );
+    }
     for (final column in PersonnelSortColumn.values) {
       final button = find.byKey(Key('personnel-sort-${column.name}'));
       for (final direction in [
@@ -272,5 +322,55 @@ void main() {
       const PersonnelQuery(sortBy: PersonnelSortColumn.phone).isValid,
       isFalse,
     );
+  });
+
+  testWidgets('表头筛选图标使用共享密度且命中足够', (tester) async {
+    final controller = PersonnelListController(
+      repository: FakePersonnelRepository(),
+      access: PersonnelAccess.forOperator(adminViewer),
+    )..setVisible(true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      PaperDensityScope(
+        density: const PaperDensity(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: 800,
+                child: AnimatedBuilder(
+                  animation: controller,
+                  builder: (context, _) =>
+                      PersonnelTableHeader(controller: controller),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final column in PersonnelSortColumn.values) {
+      final Finder filter = find.byKey(
+        Key('personnel-filter-${column.name}'),
+      );
+      expect(filter, findsOneWidget);
+      expect(tester.getSize(filter).height, greaterThanOrEqualTo(44));
+      expect(
+        tester
+            .getSize(
+              find
+                  .descendant(of: filter, matching: find.byType(Container))
+                  .first,
+            )
+            .height,
+        lessThanOrEqualTo(28),
+      );
+      expect(
+        tester.widget<PaperIconButton>(filter).glyph,
+        PaperGlyph.filter,
+      );
+    }
   });
 }

@@ -722,6 +722,24 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 输入：管理员翻页或改筛选后本批最多100名员工需要提醒，提醒请求失败再重试且旧页迟到；另以非管理员打开人员表。断言：每批只请求一次且仅携带本批去重id，失败独立显示可重试状态且不阻塞人员表；旧批响应不覆盖新批，非管理员提醒零请求；31天、负天数和无结果不提示，0、1、30使用服务端天数，停用或新增后失效对应提醒。
 - Coverage note: 本组用例覆盖批量去重/上限、失败重试、多 chunk 释放、旧批迟到成功或失败不覆盖、业务日倒序、翻页补齐、旧批所有权释放、`refreshUser` 补齐仍可见员工且缓存去重、失权回调与零请求；31/负值的服务端排除由 A `reminderWindow`/`reminders` 覆盖，B 对服务端返回天数原样渲染，0 天由页面 0 天用例显式显示。停用后的提醒失效由实际人员页停用成功用例覆盖。
 
+#### Scenario: 无合同与已到期行末状态
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::无合同与已到期行末显示明确文字
+- Assertion scope: 拟建断言 NO_CONTRACT 行末显示“无合同”，EXPIRED 行末显示“合同已到期”；两者都不显示“X天后到期”、剩余天数或虚构入口。
+
+#### Scenario: 未生效、仅停用历史、无固定期限和已离职
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::未生效仅停用无固定期限与已离职行末
+- Assertion scope: 拟建断言仅有停用历史显示“无有效合同”，未来未生效、无固定期限、生效中但不在 0–30 天窗口和已离职不占位；0、1、30 天的生效中仍显示到期，不被“生效中不占位”覆盖；已离职或未知人员不显示“无合同”，页面不按客户端日期推断或伪造分类。
+
+#### Scenario: 加载与失败不伪称无合同
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/employee_contract_reminder_test.dart::行末读取中与失败状态
+  - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::加载和失败时行末不显示无合同
+- Assertion scope: 拟建断言在途未查员工行末显示“合同信息读取中”，失败未查员工显示“合同信息读取失败”并可重试；两种状态都不出现“无合同”“无有效合同”“合同已到期”，人员表仍可用。
 ### Requirement: 默认合同跨页及规范文件名
 
 #### Scenario: 跨页默认与历史下载名
@@ -733,3 +751,44 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::端到端：选人→上传→冲突重试→创建→下载→停用→提醒→切人草稿
 - Assertion scope: 输入：默认生效中合同在第二页以后，首次进入并再选另一历史合同下载。断言：先按defaultContractId读取正确详情；切历史后显示/下载绑定该id及其attachmentName，左表状态不变。适配器断言page/size及员工/合同id准确传给生成客户端，defaultContractId和attachmentName原样映射，下载失败保留错误且不拼公开地址。
 - Coverage note: 控制器用例验证默认合同不在当前页时按 id 读取详情；窗格用例验证选择历史后的上方展示与下载绑定；适配器用例验证 page/size、defaultContractId/attachmentName 映射、原始 PDF 字节及空内容失败；端到端用例串联选人→上传→409 同 receipt 重试→创建→历史下载→停用→提醒→切人草稿。
+
+
+### Requirement: 人员右栏字段与合同新建保持稳定网格
+
+#### Scenario: 资料读态与编辑态同网格
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::资料读态切编辑标签值同网格
+- Assertion scope: 拟建断言点击“编辑资料”前后，姓名/身份证号/邮箱/电话标签的 x/y 或宽度不跳变，值列起点一致；输入态仍使用共享字段，保存/取消在上方；取消恢复服务器事实。
+
+#### Scenario: 紧凑控件不压缩内容表
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::右栏控件高度28且历史表不压缩
+  - [ ] pandora_actions/test/admin/personnel/employee_contract_pane_test.dart::合同表单控件高度28且历史表不压缩
+- Assertion scope: 拟建断言右栏按钮/输入/选择视觉高度不超过 28，标签值仍对齐；人员表/合同历史表行高、列宽、分页和长文本阅读保持原行为，不因控件上限压扁或裁切。
+
+#### Scenario: 800宽与两倍字级业务输入
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::800宽两倍字级资料输入错误只扩展当前行
+- Assertion scope: 拟建断言 800 宽、2x 字级下编辑姓名、非法电话和超长邮箱，错误出现在对应值列下方；标签/值仍对齐，右栏可滚动到动作和错误，不出现整页重排、横向溢出或字段丢失；控件允许自然增高。
+
+#### Scenario: 合同新建复用同一网格
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/employee_contract_pane_test.dart::合同新建标签值同网格且错误只扩展当前行
+- Assertion scope: 拟建断言合同新建的编号、期限类型、日期标签和值使用与资料相同的标签列/值列；空编号、反向日期或无期限结束值的错误只扩展当前行，历史表仍可见，800 宽/2x 可滚动。
+
+#### Scenario: 已提交合同只读且无编辑入口
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/employee_contract_pane_test.dart::已提交合同没有编辑入口与可写字段
+- Assertion scope: 拟建断言 ready 合同详情无编辑按钮、无 `PaperTextField`/可写日期字段、无保存动作；只有新建草稿显示输入；下载/停用仍按原条件出现。
+
+#### Scenario: 只读合同不产生写入请求
+
+- Test/check:
+  - [ ] pandora_actions/test/admin/personnel/employee_contract_pane_test.dart::只读合同切换与窗口变化零写入
+  - [ ] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::端到端：读取、下载、停用与提醒不产生编辑请求
+- Assertion scope: 拟建断言打开/切换已提交合同、调整宽度或字级不调用 create/update/客户绑定；只有明确停用或新建动作产生对应写入。

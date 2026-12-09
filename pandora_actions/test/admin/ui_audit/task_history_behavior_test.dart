@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/ui/paper_ui.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -53,7 +55,83 @@ class ControlledHistory extends PreviewHistory {
   }
 }
 
+class EmptyRelationsHistory extends ControlledHistory {
+  @override
+  Future<HistoryDetail> detail(String taskId, String versionId) async {
+    final value = await super.detail(taskId, versionId);
+    return HistoryDetail(
+      value.version,
+      {...value.snapshot, 'assignees': <Object>[], 'tags': <Object>[]},
+      value.currentToken,
+      value.canRestore,
+    );
+  }
+}
+
 void main() {
+  testWidgets('详情中空的关联人和标签明确显示无', (tester) async {
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(800, 600),
+      location: AdminRoutes.taskHistory,
+      page: AdminTaskHistoryPage(repository: EmptyRelationsHistory()),
+    );
+    await tester.tap(find.text('完成客户服务平台首页优化'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('V2 · 林雨'));
+    await tester.pumpAndSettle();
+    expect(find.text('无'), findsNWidgets(2));
+    expect(drainLayoutExceptions(tester), isEmpty);
+  });
+
+  testWidgets('窄屏按选择顺序开放详情且人名不显示编号', (tester) async {
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(800, 600),
+      location: AdminRoutes.taskHistory,
+      page: AdminTaskHistoryPage(repository: ControlledHistory()),
+    );
+    PaperButton button(String label) =>
+        tester.widget<PaperButton>(find.widgetWithText(PaperButton, label));
+    expect(button('时间线').onPressed, isNull);
+    expect(button('详情').onPressed, isNull);
+    await tester.tap(find.text('完成客户服务平台首页优化'));
+    await tester.pumpAndSettle();
+    expect(button('时间线').onPressed, isNotNull);
+    expect(button('详情').onPressed, isNull);
+    await tester.tap(find.text('V2 · 林雨'));
+    await tester.pumpAndSettle();
+    expect(button('详情').onPressed, isNotNull);
+    expect(find.text('林雨'), findsOneWidget);
+    expect(find.text('林雨、周宁'), findsOneWidget);
+    expect(find.textContaining('林雨 (#'), findsNothing);
+    expect(find.textContaining('周宁 (#'), findsNothing);
+    expect(drainLayoutExceptions(tester), isEmpty);
+  });
+
+  testWidgets('800宽两倍字号可切换任务、时间线和详情', (tester) async {
+    final repo = ControlledHistory();
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(800, 600),
+      textScale: 2,
+      adminDensity: true,
+      location: AdminRoutes.taskHistory,
+      page: AdminTaskHistoryPage(repository: repo),
+    );
+    await tester.tap(find.text('完成客户服务平台首页优化'));
+    await tester.pumpAndSettle();
+    expect(find.text('V2 · 林雨'), findsOneWidget);
+    await tester.ensureVisible(find.text('V2 · 林雨'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('V2 · 林雨'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('详情').first);
+    await tester.pumpAndSettle();
+    expect(find.text('恢复到此版本'), findsOneWidget);
+    expect(drainLayoutExceptions(tester), isEmpty);
+  });
+
   Future<void> pump(WidgetTester tester, ControlledHistory repo) =>
       pumpAuditPage(
         tester,
@@ -240,8 +318,8 @@ void main() {
       await dialog(tester);
       await tester.tap(find.text('确认恢复'));
       await tester.pump();
-      final retry = find.widgetWithText(TextButton, '重试');
-      expect(tester.widget<TextButton>(retry).onPressed, isNull);
+      final retry = find.widgetWithText(PaperButton, '重试');
+      expect(tester.widget<PaperButton>(retry).onPressed, isNull);
       final reads = repo.taskReads;
       await tester.tap(retry);
       await tester.pump();
@@ -259,12 +337,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('正在恢复…'), findsNothing);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
-      expect(tester.widget<TextButton>(retry).onPressed, isNotNull);
+      expect(tester.widget<PaperButton>(retry).onPressed, isNotNull);
       if (fails) {
         expect(find.text('本次恢复失败'), findsOneWidget);
         expect(
           tester
-              .widget<FilledButton>(find.widgetWithText(FilledButton, '恢复到此版本'))
+              .widget<PaperButton>(find.widgetWithText(PaperButton, '恢复到此版本'))
               .onPressed,
           isNotNull,
         );
@@ -279,4 +357,33 @@ void main() {
       expect(find.text('正在恢复…'), findsNothing);
     });
   }
+
+  testWidgets('分页图标使用共享密度且命中足够', (tester) async {
+    final repo = ControlledHistory();
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(1600, 1800),
+      adminDensity: true,
+      location: AdminRoutes.taskHistory,
+      page: AdminTaskHistoryPage(repository: repo),
+    );
+    await tester.pumpAndSettle();
+    for (final Finder control in <Finder>[
+      find.byTooltip('上一页'),
+      find.byTooltip('下一页'),
+    ]) {
+      expect(control, findsOneWidget);
+      expect(tester.getSize(control).height, greaterThanOrEqualTo(44));
+      expect(
+        tester
+            .getSize(
+              find
+                  .descendant(of: control, matching: find.byType(Container))
+                  .first,
+            )
+            .height,
+        lessThanOrEqualTo(28),
+      );
+    }
+  });
 }

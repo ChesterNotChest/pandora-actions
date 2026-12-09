@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
 import 'package:pandora_actions/admin/features/organization/organization_placement.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
@@ -59,6 +60,7 @@ void main() {
         t,
         repository: r,
         size: const Size(1600, 1800),
+        adminDensity: true,
       );
       expect(r.overview!.snapshot.directory, hasLength(207));
       for (final id in ['dense-d1', 'dense-d2', 'dense-d3']) {
@@ -103,21 +105,34 @@ void main() {
         expect(t.getSize(line).width, greaterThan(0));
         expect(t.widget<ColoredBox>(line).color.a, greaterThan(0));
       }
-      IconData? arrow(String kind, String id) =>
-          (t
-                      .widget<IconButton>(
-                        find.byKey(ValueKey('org.toggle.$kind.$id')),
-                      )
-                      .icon
-                  as Icon)
-              .icon;
-      expect(arrow('department', 'dense-d1'), Icons.keyboard_arrow_down);
-      expect(arrow('team', 'dense-d1-t1'), Icons.keyboard_arrow_down);
+      PaperGlyph arrow(String kind, String id) => t
+          .widget<PaperIconButton>(
+            find.byKey(ValueKey('org.toggle.$kind.$id')),
+          )
+          .glyph;
+      expect(arrow('department', 'dense-d1'), PaperGlyph.chevronDown);
+      expect(arrow('team', 'dense-d1-t1'), PaperGlyph.chevronDown);
+      final toggleControl = find.byKey(
+        const ValueKey('org.toggle.team.dense-d1-t1'),
+      );
+      expect(t.getSize(toggleControl).height, greaterThanOrEqualTo(44));
+      expect(
+        t.getSize(
+          find
+              .descendant(of: toggleControl, matching: find.byType(Container))
+              .first,
+        ).height,
+        lessThanOrEqualTo(28),
+      );
+      expect(
+        t.widget<PaperIconButton>(toggleControl).semanticLabel,
+        contains('收起'),
+      );
       expect(stack('teamMember', 'dense-d1-t2'), findsNothing);
       expect(stack('departmentMember', 'dense-d2'), findsNothing);
       await toggle(t, 'team', 'dense-d1-t1');
       expect(teamSlots, findsNothing);
-      expect(arrow('team', 'dense-d1-t1'), Icons.chevron_right);
+      expect(arrow('team', 'dense-d1-t1'), PaperGlyph.chevronRight);
       expect(stack('departmentMember', 'dense-d1'), findsOneWidget);
       await toggle(t, 'team', 'dense-d1-t2', up: false);
       expect(stack('teamMember', 'dense-d1-t2'), findsOneWidget);
@@ -127,7 +142,7 @@ void main() {
         find.byKey(const ValueKey('org.row.team.dense-d1-t1')),
         findsNothing,
       );
-      expect(arrow('department', 'dense-d1'), Icons.chevron_right);
+      expect(arrow('department', 'dense-d1'), PaperGlyph.chevronRight);
       expect(r.moves, isEmpty);
       await toggle(t, 'department', 'dense-d1');
       final old = r.overview!;
@@ -209,6 +224,10 @@ void main() {
       );
       expect(find.text('1 / 20'), findsOneWidget);
       await type(t, 'pool', 'dense-pool-01');
+      expect(
+        find.descendant(of: search('pool'), matching: find.text('姓名或账号')),
+        findsOneWidget,
+      );
       expect(inStack('pool', 'pool', name('dense-pool-01')), findsOneWidget);
       expect(inStack('pool', 'pool', name('dense-pool-02')), findsNothing);
       expect(find.text('1 / 40'), findsOneWidget);
@@ -216,27 +235,33 @@ void main() {
       expect(search('team.dense-d1-t1'), findsNothing);
       await toggle(t, 'team', 'dense-d1-t1');
       expect(
-        t.widget<TextField>(search('team.dense-d1-t1')).controller!.text,
+        t.widget<PaperTextField>(search('team.dense-d1-t1')).controller!.text,
         name('dense-d1-t1-01'),
       );
       await toggle(t, 'department', 'dense-d1');
       await toggle(t, 'department', 'dense-d2', up: false);
       expect(
-        t.widget<TextField>(search('department.dense-d2')).controller!.text,
+        t
+            .widget<PaperTextField>(search('department.dense-d2'))
+            .controller!
+            .text,
         isEmpty,
       );
       await toggle(t, 'department', 'dense-d2');
       await toggle(t, 'department', 'dense-d1');
       expect(
-        t.widget<TextField>(search('department.dense-d1')).controller!.text,
+        t
+            .widget<PaperTextField>(search('department.dense-d1'))
+            .controller!
+            .text,
         'dense-d1-direct-01',
       );
       expect(
-        t.widget<TextField>(search('team.dense-d1-t1')).controller!.text,
+        t.widget<PaperTextField>(search('team.dense-d1-t1')).controller!.text,
         name('dense-d1-t1-01'),
       );
       expect(
-        t.widget<TextField>(search('pool')).controller!.text,
+        t.widget<PaperTextField>(search('pool')).controller!.text,
         'dense-pool-01',
       );
       await type(t, 'team.dense-d1-t1', '没有这个人');

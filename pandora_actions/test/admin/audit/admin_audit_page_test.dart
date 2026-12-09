@@ -67,7 +67,8 @@ void main() {
     );
     await pumpAuditPage(tester, repository: repository);
 
-    expect(find.text('数据迁移（SYSTEM）'), findsWidgets);
+    // 迁移操作者按「姓名（系统）」显示中文职位，不暴露 SYSTEM 内部码。
+    expect(find.text('数据迁移（系统）'), findsWidgets);
     expect(find.text('编辑人员'), findsNothing);
     expect(find.text('分配部门'), findsNothing);
   });
@@ -94,7 +95,8 @@ void main() {
     expect(find.byKey(AuditFilterBar.targetTypeKey), findsOneWidget);
     expect(find.text('管理员甲（管理员）'), findsOneWidget);
     expect(find.text('重置人员密码'), findsOneWidget);
-    expect(find.text('目标：人员 #42'), findsOneWidget);
+    expect(find.text('目标：人员'), findsOneWidget);
+    expect(find.textContaining('#42'), findsNothing, reason: '目标不得展示数据库标识');
 
     // 不复制 /system 的运行环境读数。
     for (final String forbidden in <String>[
@@ -202,8 +204,15 @@ void main() {
         .map((PaperButton button) => button.label)
         .toSet();
     expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
+    // 页码指示本身是翻页动作的一部分，按实际页码数字变化。
+    final RegExp pageIndicator = RegExp(r'^第\d+页/共.+页$');
     expect(
-      buttonLabels.difference(allowed),
+      buttonLabels
+          .where(
+            (String label) =>
+                !allowed.contains(label) && !pageIndicator.hasMatch(label),
+          )
+          .toSet(),
       isEmpty,
       reason: '系统日志页只应有筛选、翻页与读取恢复动作：$buttonLabels',
     );
@@ -259,7 +268,7 @@ void main() {
 
     expect(find.text(AuditTexts.errorTitle), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('audit-row-1')), findsNothing);
-    final TextField keyword = tester.widget<TextField>(
+    final PaperTextField keyword = tester.widget<PaperTextField>(
       find.byKey(AuditFilterBar.keywordKey),
     );
     expect(keyword.controller?.text, '保留我');
@@ -289,12 +298,30 @@ void main() {
     );
     await pumpAuditPage(tester, repository: repository);
 
-    expect(find.text('目标：部门 #5'), findsOneWidget);
-    expect(find.text('关联：人员 #42'), findsOneWidget);
-    expect(find.text('目标：任务 #9'), findsOneWidget);
-    expect(find.text('关联：标签 #3'), findsOneWidget);
-    expect(find.text('目标：评论 #11'), findsOneWidget);
-    expect(find.text('关联：日志 #8'), findsOneWidget);
+    expect(find.text('目标：部门'), findsOneWidget);
+    expect(find.text('关联：人员'), findsOneWidget);
+    expect(find.text('目标：任务'), findsOneWidget);
+    expect(find.text('关联：标签'), findsOneWidget);
+    expect(find.text('目标：评论'), findsOneWidget);
+    expect(find.text('关联：日志'), findsOneWidget);
+    // 目标与关联只用中文类型名，不出现内部类型码或数据库标识。
+    for (final String leaked in <String>[
+      '#5',
+      '#42',
+      '#9',
+      '#3',
+      '#11',
+      '#8',
+      'DEPARTMENT',
+      'MEMBERSHIP',
+      'COMMENT',
+    ]) {
+      expect(
+        find.textContaining(leaked),
+        findsNothing,
+        reason: '目标/关联不得展示内部码或数据库标识：$leaked',
+      );
+    }
     expect(find.text('添加部门成员'), findsOneWidget);
     expect(find.text('添加标签'), findsOneWidget);
     expect(find.text('发表评论'), findsOneWidget);
@@ -447,7 +474,7 @@ void main() {
     expect(find.byKey(AuditFilterBar.startDateKey), findsOneWidget);
     expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('目标：部门 #5'),
+      find.text('目标：部门'),
       300,
       scrollable: find
           .descendant(
@@ -456,7 +483,7 @@ void main() {
           )
           .first,
     );
-    expect(find.text('目标：部门 #5'), findsOneWidget);
-    expect(find.text('关联：标签 #3'), findsOneWidget);
+    expect(find.text('目标：部门'), findsOneWidget);
+    expect(find.text('关联：标签'), findsOneWidget);
   });
 }

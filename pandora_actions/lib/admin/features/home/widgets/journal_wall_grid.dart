@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -31,14 +33,11 @@ class JournalWallGrid extends StatelessWidget {
   final JournalWallData data;
   final JournalWallScale scale;
 
-  /// 放大的日格边长，保留桌面绿墙的完整可视高度。
-  static const double cellSize = 27;
+  /// 日格边长。
+  static const double cellSize = 16;
 
   /// 日格之间的留白。
-  static const double cellGap = 8;
-
-  /// 月份标签行高（密集文字一行）。
-  static const double monthLabelHeight = AppSpace.md + 2;
+  static const double cellGap = 4;
 
   /// 单列宽度（格 + 间距）。
   static const double columnWidth = cellSize + cellGap;
@@ -46,7 +45,12 @@ class JournalWallGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
-    final TextStyle labelStyle = text.dense.copyWith(fontSize: 16);
+    final TextStyle labelStyle = text.dense.copyWith(fontSize: 13, height: 1.0);
+    final double labelLineHeight = math.max(
+      16,
+      MediaQuery.textScalerOf(context).scale(13),
+    );
+    final double rowHeight = math.max(cellSize, labelLineHeight);
 
     // 窄屏或放大字号下横向可滚动：不挤压、不裁切、不为塞下内容缩字。
     return SingleChildScrollView(
@@ -56,15 +60,13 @@ class JournalWallGrid extends StatelessWidget {
         children: <Widget>[
           Padding(
             // 与网格首行对齐（月份标签行 + 其下间距）。
-            padding: const EdgeInsets.only(
-              top: monthLabelHeight + AppSpace.xxs,
-            ),
+            padding: EdgeInsets.only(top: labelLineHeight + AppSpace.xxs),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
                 for (int row = 0; row < 7; row++) ...<Widget>[
                   SizedBox(
-                    height: cellSize,
+                    height: rowHeight,
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: Text(
@@ -88,7 +90,7 @@ class JournalWallGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 SizedBox(
-                  height: monthLabelHeight,
+                  height: labelLineHeight,
                   child: _MonthLabelBand(data: data, style: labelStyle),
                 ),
                 const SizedBox(height: AppSpace.xxs),
@@ -100,7 +102,7 @@ class JournalWallGrid extends StatelessWidget {
                       index < data.weeks.length;
                       index++
                     ) ...<Widget>[
-                      _weekColumn(data.weeks[index]),
+                      _weekColumn(data.weeks[index], rowHeight),
                       if (index != data.weeks.length - 1)
                         const SizedBox(width: cellGap),
                     ],
@@ -114,17 +116,22 @@ class JournalWallGrid extends StatelessWidget {
     );
   }
 
-  Widget _weekColumn(JournalWallWeek week) {
+  Widget _weekColumn(JournalWallWeek week, double rowHeight) {
     return Column(
       children: <Widget>[
         for (int row = 0; row < week.cells.length; row++) ...<Widget>[
-          JournalWallDayTile(
-            // key 只标在真实业务日期上：按周对齐多出来的空位不冒充数据。
-            key: week.cells[row].isData
-                ? JournalWallDayTile.keyFor(week.cells[row].date)
-                : null,
-            cell: week.cells[row],
-            shade: scale.shadeFor(week.cells[row].count),
+          SizedBox(
+            height: rowHeight,
+            child: Center(
+              child: JournalWallDayTile(
+                // key 只标在真实业务日期上：按周对齐多出来的空位不冒充数据。
+                key: week.cells[row].isData
+                    ? JournalWallDayTile.keyFor(week.cells[row].date)
+                    : null,
+                cell: week.cells[row],
+                shade: scale.shadeFor(week.cells[row].count),
+              ),
+            ),
           ),
           if (row != week.cells.length - 1) const SizedBox(height: cellGap),
         ],
@@ -133,77 +140,72 @@ class JournalWallGrid extends StatelessWidget {
   }
 }
 
-/// 月份标签带：按周列的实际跨度分组，而不是把整段月份文字塞进 20 宽的单列。
-///
-/// - 每组宽度 = 该月包含的周列数 × 单列宽度；
-/// - 标签用短月份（如「6月」），完整年份与范围由卡片上的统计范围行给出；
-/// - 跨月分组不足一行标签宽度时省略该标签（稀疏显示），不缩小字号、不裁切。
+/// 月份标签以每月首个真实日期所在周为起点，窗口外占位不生成标签。
 class _MonthLabelBand extends StatelessWidget {
   const _MonthLabelBand({required this.data, required this.style});
 
   final JournalWallData data;
   final TextStyle style;
 
-  List<_MonthSpan> _spans() {
-    final List<_MonthSpan> spans = <_MonthSpan>[];
-    for (final JournalWallWeek week in data.weeks) {
-      final DateTime monday = week.monday;
-      if (spans.isEmpty ||
-          spans.last.year != monday.year ||
-          spans.last.month != monday.month) {
-        spans.add(_MonthSpan(year: monday.year, month: monday.month));
+  List<_MonthLabel> _labels() {
+    final labels = <_MonthLabel>[];
+    for (var index = 0; index < data.weeks.length; index++) {
+      for (final cell in data.weeks[index].cells) {
+        if (!cell.isData) continue;
+        final date = cell.date;
+        if (labels.isEmpty ||
+            labels.last.year != date.year ||
+            labels.last.month != date.month) {
+          labels.add(_MonthLabel(date.year, date.month, index));
+        }
       }
-      spans.last.weekCount += 1;
     }
-    return spans;
+    return labels;
   }
 
   @override
   Widget build(BuildContext context) {
-    final TextScaler scaler = MediaQuery.textScalerOf(context);
-    return Row(
-      children: <Widget>[
-        for (final _MonthSpan span in _spans())
-          SizedBox(
-            width: span.weekCount * JournalWallGrid.columnWidth,
-            child: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final String label = '${span.month}月';
-                final TextPainter painter = TextPainter(
-                  text: TextSpan(text: label, style: style),
-                  textDirection: Directionality.of(context),
-                  textScaler: scaler,
-                  maxLines: 1,
-                )..layout();
-                final bool fits = painter.width <= constraints.maxWidth;
-                painter.dispose();
-                if (!fits) return const SizedBox.shrink();
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    label,
-                    key: ValueKey<String>(
-                      'journal-month-${span.year}-${span.month}',
-                    ),
-                    style: style,
-                    maxLines: 1,
-                    softWrap: false,
-                  ),
-                );
-              },
+    final labels = _labels();
+    var width = data.weeks.length * JournalWallGrid.columnWidth;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: '${label.month}月', style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      width = math.max(
+        width,
+        label.weekIndex * JournalWallGrid.columnWidth + painter.width,
+      );
+      painter.dispose();
+    }
+    return SizedBox(
+      width: width,
+      child: Stack(
+        children: [
+          for (final label in labels)
+            Positioned(
+              left: label.weekIndex * JournalWallGrid.columnWidth,
+              child: Text(
+                '${label.month}月',
+                key: ValueKey('journal-month-${label.year}-${label.month}'),
+                style: style,
+                maxLines: 1,
+                softWrap: false,
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-class _MonthSpan {
-  _MonthSpan({required this.year, required this.month});
-
+class _MonthLabel {
+  const _MonthLabel(this.year, this.month, this.weekIndex);
   final int year;
   final int month;
-  int weekCount = 0;
+  final int weekIndex;
 }
 
 /// 绿墙里的一格：一个业务日期与该日真实条数。

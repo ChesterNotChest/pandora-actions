@@ -33,8 +33,8 @@ public interface EmployeeContractRepository extends Repository<EmployeeContract,
     /** 同一员工当前未停用的全部合同，用于闭区间判定。 */
     List<EmployeeContract> findByUserIdAndDisabledAtIsNull(Long userId);
 
-    /** 批量提醒：只取本页人员未停用的合同，一次查询。 */
-    List<EmployeeContract> findByUserIdInAndDisabledAtIsNull(Collection<Long> userIds);
+    /** 批量提醒：一次读取本页在职人员全部合同，含停用历史。 */
+    List<EmployeeContract> findByUserIdIn(Collection<Long> userIds);
 
     /** 上传对象是否已被任一合同引用，含已停用历史。 */
     boolean existsByAttachmentObjectKey(String attachmentObjectKey);

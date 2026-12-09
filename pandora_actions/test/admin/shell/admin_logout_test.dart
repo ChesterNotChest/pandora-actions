@@ -39,6 +39,12 @@ void main() {
           initialLocation: AdminRoutes.home,
         );
 
+        if (size.width < 760) {
+          await tester.tap(
+            find.byKey(const ValueKey<String>('admin-open-navigation')),
+          );
+          await tester.pumpAndSettle();
+        }
         expect(
           find.descendant(
             of: find.byType(AdminNavRail),

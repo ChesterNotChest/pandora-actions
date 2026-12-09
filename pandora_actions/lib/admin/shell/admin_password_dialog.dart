@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/errors/app_failure.dart';
+import '../../core/ui/paper_ui.dart';
 
 class AdminPasswordDialog extends StatefulWidget {
   const AdminPasswordDialog({super.key, required this.changePassword});
@@ -67,13 +68,14 @@ class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        PaperButton(
+          label: '取消',
+          variant: PaperButtonVariant.secondary,
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('取消'),
         ),
-        FilledButton(
+        PaperButton(
+          label: _saving ? '正在保存' : '保存',
           onPressed: _saving ? null : _submit,
-          child: Text(_saving ? '正在保存' : '保存'),
         ),
       ],
     ),
@@ -83,13 +85,13 @@ class _AdminPasswordDialogState extends State<AdminPasswordDialog> {
     String label, {
     TextEditingController? controller,
     bool confirm = false,
-  }) => TextFormField(
+  }) => PaperTextField(
+    label: label,
     controller: controller,
     enabled: !_saving,
     obscureText: true,
     autocorrect: false,
     enableSuggestions: false,
-    decoration: InputDecoration(labelText: label),
     validator: (value) {
       if (value == null || value.isEmpty) return '请输入$label';
       if (confirm && value != _next.text) return '两次输入的新密码不一致';

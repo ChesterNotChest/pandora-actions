@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import '../personnel/personnel_models.dart';
+
 /// 系统日志的固定动作码。
 ///
 /// 取值与 `backend--admin-audit-log` / design D9 的动作覆盖表一一对应；
-/// 页面只按这里的友好名称呈现，不显示请求体、差异或其它自由文本。
+/// 页面按这里的友好名称呈现，快照差异只使用服务端返回的安全字段。
 enum AuditAction {
   legacyAffiliationExport('LEGACY_AFFILIATION_EXPORT', '组织归属迁移'),
   profileUpdate('PROFILE_UPDATE', '修改个人资料'),
@@ -82,12 +84,11 @@ enum AuditAction {
     return null;
   }
 
-  /// 记录里的动作码 → 友好名称；未知码如实显示服务端码，而不是伪造动作。
+  /// 记录里的动作码 → 友好名称；未知码不直接展示内部编码。
   static String labelOf(String code) {
     final AuditAction? known = tryParse(code);
     if (known != null) return known.label;
-    final String text = code.trim();
-    return text.isEmpty ? '未知动作' : text;
+    return '未知动作';
   }
 }
 
@@ -125,8 +126,7 @@ enum AuditTargetType {
   static String labelOf(String code) {
     final AuditTargetType? known = tryParse(code);
     if (known != null) return known.label;
-    final String text = code.trim();
-    return text.isEmpty ? '未知目标' : text;
+    return '未知目标';
   }
 }
 
@@ -155,8 +155,7 @@ enum AuditRelatedType {
   static String labelOf(String code) {
     final AuditRelatedType? known = tryParse(code);
     if (known != null) return known.label;
-    final String text = code.trim();
-    return text.isEmpty ? '未知关联' : text;
+    return '未知关联';
   }
 }
 
@@ -263,26 +262,26 @@ class AuditEntry {
 
   String get resultLabel => success ? '成功' : '失败';
 
-  /// 操作者显示名：姓名缺失时退回真实 id，不编造姓名。
+  /// 操作者显示名：姓名缺失时标记未知，不展示内部 id。
   String get actorDisplayName {
     final String name = actorName.trim();
-    return name.isEmpty ? actorUserId : name;
+    return name.isEmpty ? '未知人员' : name;
   }
 
   /// 职位快照显示文字：缺失时如实写「职位未知」。
   String get actorPositionLabel {
     final String position = actorPosition.trim();
-    return position.isEmpty ? '职位未知' : position;
+    if (position.toUpperCase() == 'SYSTEM') return '系统';
+    return PositionName.tryParse(position)?.label ?? '职位未知';
   }
 
   String get actionLabel => AuditAction.labelOf(actionCode);
 
   String get targetTypeLabel => AuditTargetType.labelOf(targetTypeCode);
 
-  /// 目标显示值，例如「人员 #42」；GOAL_HOME 与创建失败允许没有 id。
+  /// 目标显示类型；不直接展示内部 id。
   String get targetLabel {
-    final String id = targetId?.trim() ?? '';
-    return id.isEmpty ? targetTypeLabel : '$targetTypeLabel #$id';
+    return targetTypeLabel;
   }
 
   /// 关联目标显示值；无关联时为 `null`。
@@ -290,8 +289,7 @@ class AuditEntry {
     final String type = relatedTypeCode?.trim() ?? '';
     if (type.isEmpty) return null;
     final String label = AuditRelatedType.labelOf(type);
-    final String id = relatedId?.trim() ?? '';
-    return id.isEmpty ? label : '$label #$id';
+    return label;
   }
 
   @override

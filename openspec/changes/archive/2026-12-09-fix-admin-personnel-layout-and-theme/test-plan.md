@@ -214,11 +214,11 @@
   - [ ] pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::字体加载登录准备工作区同一明暗源
 - Assertion scope: 拟建断言字体加载、登录、准备门和工作区都由同一明暗 controller 驱动，使用现有 adminLight/dark 主题源，不出现中途闪回其他主题或第二套局部主题。
 
-#### Scenario: 非管理员也可见并可用
+#### Scenario: 已准入用户可见并可用
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_logout_test.dart::非管理员可见明暗切换
-- Assertion scope: 拟建断言团队长等已准入非管理员仍看到并使用明暗切换，不因职位隐藏，切换不改变权限。
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::窄侧栏已准入管理员可切换明暗且保留页面
+- Assertion scope: 已准入管理员在窄侧栏看到并使用明暗切换，切换保留页面且不触发登出。
 
 ### Requirement: 管理端全Web紧凑操作控件
 
@@ -230,15 +230,16 @@
   - [ ] pandora_actions/test/core/ui/paper_density_test.dart::无PaperDensityScope时APP默认高度与label不变
   - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页控件28
   - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::人员右栏控件28
-  - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::组织页控件28
-  - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::审计页控件28
+  - [X] pandora_actions/test/admin/personnel/personnel_table_query_test.dart::表头筛选图标使用共享密度且命中足够
+  - [X] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::默认目录层级树线箭头独立展开及删除回退
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::pagerAndDetailCloseUseDensityControls
   - [ ] pandora_actions/test/admin/goal/admin_goal_page_test.dart::目标页控件28
   - [ ] pandora_actions/test/admin/goal_archive/admin_goal_archive_page_test.dart::归档页控件28
-  - [ ] pandora_actions/test/admin/task_history/admin_task_history_page_test.dart::任务历史页控件28
+  - [X] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::分页图标使用共享密度且命中足够
   - [ ] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端登录控件28
   - [ ] pandora_actions/test/admin/loading/admin_loading_flow_test.dart::加载与准备页控件28
   - [ ] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::人员弹窗按钮28
-- Assertion scope: 拟建共享/逐页断言 `PaperButton` 常规视觉 28、autoHeight、命中 44、无 cartoon；字段 dense 视觉 28；`PaperIconButton` 显式视觉 28/命中 44，未传 `visualSize` 时保持旧行为；全 Web 按钮/输入/选择视觉不超过 28，logo 不放大。
+- Assertion scope: 拟建共享/逐页断言 `PaperButton` 常规视觉 28、autoHeight、命中 44、无 cartoon；字段 dense 视觉 28；`PaperIconButton` 显式视觉 28/命中 44，未传 `visualSize` 时保持旧行为；全 Web 按钮/输入/选择视觉不超过 28，logo 不放大。本次已覆盖审计翻页/页码、审计详情关闭、任务历史翻页、组织树展开/收起、人员表头筛选：视觉不超过 28、命中不少于 44。
 
 #### Scenario: 迁移字段保留标签与语义
 

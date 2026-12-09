@@ -73,7 +73,7 @@ public final class EmployeeContractDtos {
     }
 
     @Schema(name = "EmployeeContractReminderItem")
-    public record ReminderItem(long userId, long contractId, int daysRemaining) {
+    public record ReminderItem(long userId, com.pandora.server.services.EmployeeContractModule.EmployeeContractReminderKind kind, Long contractId, Integer daysRemaining) {
     }
 
     @Schema(name = "EmployeeContractReminderResponse")

@@ -17,8 +17,8 @@ void main() {
     expect(AuditAction.tryParse('CUSTOMER_MEMBERSHIP_UPDATE'), isNull);
     expect(AuditTargetType.tryParse('CUSTOMER_MEMBERSHIP'), isNull);
     expect(AuditAction.labelOf('USER_RESTORE'), '复职人员');
-    expect(AuditAction.labelOf('UNKNOWN_ACTION'), 'UNKNOWN_ACTION');
+    expect(AuditAction.labelOf('UNKNOWN_ACTION'), '未知动作');
     expect(AuditTargetType.labelOf('CUSTOMER'), '客户');
-    expect(AuditTargetType.labelOf('UNKNOWN_TARGET'), 'UNKNOWN_TARGET');
+    expect(AuditTargetType.labelOf('UNKNOWN_TARGET'), '未知目标');
   });
 }

@@ -5,6 +5,7 @@ import 'package:pandora_actions/admin/features/audit/audit_texts.dart';
 import 'package:pandora_actions/admin/features/audit/widgets/audit_filter_bar.dart';
 import 'package:pandora_actions/admin/pages/admin_audit_page.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_density.dart';
 
 import 'audit_test_support.dart';
 
@@ -31,14 +32,19 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        // 生产管理端使用 adminLight 纸面主题；边框与内边距会影响参考宽度下的列数。
-        theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
-        home: AdminAuditPage(
-          repository: repository,
-          clock: auditClock,
-          businessTime: auditBusinessTime,
+      // 与 AdminApp 一致：密度 scope 位于 MaterialApp 之上，页面内弹窗
+      // 打开在 Overlay 中时同样继承管理端密度。
+      PaperDensityScope(
+        density: const PaperDensity(),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          // 生产管理端使用 adminLight 纸面主题；边框与内边距会影响参考宽度下的列数。
+          theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+          home: AdminAuditPage(
+            repository: repository,
+            clock: auditClock,
+            businessTime: auditBusinessTime,
+          ),
         ),
       ),
     );
@@ -67,6 +73,29 @@ void main() {
       ),
     );
   }
+
+  testWidgets('审计筛选有值时仍保留字段标签', (tester) async {
+    await pumpWithTextScale(
+      tester,
+      width: auditReferencePageWidth,
+      textScale: 1,
+      repository: repositoryWithEntries(),
+    );
+    await tester.enterText(find.byKey(AuditFilterBar.keywordKey), '张三');
+    await tester.pumpAndSettle();
+    expect(find.text(AuditTexts.actorLabel), findsOneWidget);
+    for (final (key, label) in [
+      (AuditFilterBar.actionKey, AuditTexts.actionLabel),
+      (AuditFilterBar.targetTypeKey, AuditTexts.targetTypeLabel),
+      (AuditFilterBar.resultKey, AuditTexts.resultFilterLabel),
+    ]) {
+      expect(
+        find.descendant(of: find.byKey(key), matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   void expectNoLayoutException(WidgetTester tester, String reason) {
     expect(tester.takeException(), isNull, reason: reason);
@@ -181,28 +210,37 @@ void main() {
     expectDateTextFullyVisible(tester);
 
     // 参考图的关键结构：七个筛选字段同在一条水平线上。
-    final double rowTop = tester.getTopLeft(find.byKey(fields.first)).dy;
+    final double rowCenter = tester.getCenter(find.byKey(fields.first)).dy;
     for (final Key key in fields) {
       expect(
-        tester.getTopLeft(find.byKey(key)).dy,
-        closeTo(rowTop, 0.5),
+        tester.getCenter(find.byKey(key)).dy,
+        closeTo(rowCenter, 0.5),
         reason: '${key.toString()} 应与所有筛选字段同处一行',
       );
     }
 
     final Rect bar = tester.getRect(find.byType(AuditFilterBar));
-    expect(bar.height, lessThanOrEqualTo(56));
+    expect(bar.height, lessThanOrEqualTo(64));
     for (int i = 0; i < fields.length; i++) {
       final rect = tester.getRect(find.byKey(fields[i]));
       expect(rect.left, greaterThanOrEqualTo(bar.left));
       expect(rect.right, lessThanOrEqualTo(bar.right));
-      expect(rect.height, lessThanOrEqualTo(34));
+      expect(rect.height, lessThanOrEqualTo(44));
       if (i > 0) {
         expect(
           rect.left,
           greaterThan(tester.getRect(find.byKey(fields[i - 1])).right),
         );
       }
+    }
+    for (final key in [AuditFilterBar.resetKey, AuditFilterBar.applyKey]) {
+      final button = find.byKey(key);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      final surface = find.descendant(
+        of: button,
+        matching: find.byType(AnimatedContainer),
+      );
+      expect(tester.getSize(surface).height, 28);
     }
 
     // 日期文字与清除/日历两个控件都完整落在日期字段内。
@@ -231,7 +269,7 @@ void main() {
     }
 
     final row = find.byKey(const ValueKey<String>('audit-row-1'));
-    final target = find.descendant(of: row, matching: find.text('目标：人员 #42'));
+    final target = find.descendant(of: row, matching: find.text('目标：人员'));
     final trigger = find.byKey(const ValueKey<String>('audit-trigger-chip-1'));
     expect(
       find.descendant(of: row, matching: find.text('管理员甲（管理员）')),
@@ -264,8 +302,13 @@ void main() {
   testWidgets('triggerTagsShareColumnAcrossDifferentTargetLengths', (
     tester,
   ) async {
-    final entries = [
-      for (final id in ['1', '12345'])
+    // 目标只显示中文类型名，长度差异来自目标类型（人员 / 客户关联人员），
+    // 而不是数据库标识。
+    final entries = <AuditEntry>[
+      for (final (String id, AuditTargetType targetType) in <(
+        String,
+        AuditTargetType,
+      )>[('1', AuditTargetType.user), ('12345', AuditTargetType.customerUser)])
         AuditEntry(
           id: id,
           occurredAt: DateTime.utc(2026, 10, 25, 2, 15),
@@ -273,7 +316,7 @@ void main() {
           actorName: '管理员甲',
           actorPosition: '管理员',
           actionCode: AuditAction.ownPasswordChange.code,
-          targetTypeCode: AuditTargetType.user.code,
+          targetTypeCode: targetType.code,
           targetId: id,
         ),
     ];
@@ -297,14 +340,18 @@ void main() {
         find.byKey(const ValueKey<String>('audit-trigger-chip-12345')),
       );
       expect(first.left, closeTo(second.left, 0.5));
-      for (final id in ['1', '12345']) {
-        final target = tester.getRect(find.text('目标：人员 #$id'));
+      for (final (String id, String label) in <(String, String)>[
+        ('1', '目标：人员'),
+        ('12345', '目标：客户关联人员'),
+      ]) {
+        final target = tester.getRect(find.text(label));
         final tag = tester.getRect(
           find.byKey(ValueKey<String>('audit-trigger-chip-$id')),
         );
         expect(tag.left, greaterThan(target.right));
         expect(tag.center.dy, closeTo(target.center.dy, 1));
       }
+      expect(find.textContaining('#'), findsNothing);
       expectNoLayoutException(tester, '标记列对齐且保留完整目标，不应有溢出');
     }
   });
@@ -349,6 +396,15 @@ void main() {
       matching: find.byType(EditableText),
     );
     expect(tester.widget<EditableText>(startInput).controller.text, isNotEmpty);
+    expect(find.text(AuditTexts.startDateLabel), findsOneWidget);
+    for (final key in [
+      AuditFilterBar.startDateClearKey,
+      AuditFilterBar.startDateCalendarKey,
+    ]) {
+      final size = tester.getSize(find.byKey(key));
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
+    }
 
     await tester.tap(find.byKey(AuditFilterBar.startDateClearKey));
     await tester.pumpAndSettle();
@@ -400,7 +456,7 @@ void main() {
     // 堆叠卡片不隐藏操作者、动作、目标与结果文字。
     expect(find.text('管理员甲（管理员）'), findsWidgets);
     expect(find.text('重置人员密码'), findsWidgets);
-    expect(find.text('目标：人员 #42'), findsWidgets);
+    expect(find.text('目标：人员'), findsWidgets);
     expect(find.text(AuditTexts.successLabel), findsWidgets);
     expect(find.text(AuditTexts.failureLabel), findsWidgets);
   });
@@ -623,5 +679,61 @@ void main() {
     expect(find.text(AuditTexts.emptyTitle), findsOneWidget);
     expect(find.text(AuditTexts.emptyMessage), findsOneWidget);
     expect(find.byKey(AuditFilterBar.applyKey), findsOneWidget);
+  });
+
+  testWidgets('pagerAndDetailCloseUseDensityControls', (
+    WidgetTester tester,
+  ) async {
+    final FakeAdminAuditRepository repository = repositoryWithEntries(
+      total: 40,
+      last: false,
+    );
+    await pumpWithTextScale(
+      tester,
+      width: 1280,
+      textScale: 1.0,
+      repository: repository,
+    );
+    await scrollListTo(tester, find.byKey(AdminAuditPage.nextPageKey));
+    for (final Finder control in <Finder>[
+      find.byKey(AdminAuditPage.previousPageKey),
+      find.byKey(const ValueKey<String>('audit-page-jump')),
+      find.byKey(AdminAuditPage.nextPageKey),
+    ]) {
+      expect(control, findsOneWidget);
+      expect(tester.getSize(control).height, greaterThanOrEqualTo(44));
+      expect(
+        tester
+            .getSize(
+              find
+                  .descendant(
+                    of: control,
+                    matching: find.byType(AnimatedContainer),
+                  )
+                  .first,
+            )
+            .height,
+        lessThanOrEqualTo(28),
+      );
+    }
+    final Finder detailToggle = find.byKey(
+      const ValueKey<String>('audit-detail-toggle-6'),
+    );
+    await scrollListTo(tester, detailToggle);
+    await tester.tap(detailToggle);
+    await tester.pumpAndSettle();
+    final Finder close = find.byTooltip('关闭详情');
+    expect(close, findsOneWidget);
+    expect(tester.getSize(close).height, greaterThanOrEqualTo(44));
+    expect(
+      tester
+          .getSize(
+            find.descendant(of: close, matching: find.byType(Container)).first,
+          )
+          .height,
+      lessThanOrEqualTo(28),
+    );
+    await tester.tap(close);
+    await tester.pumpAndSettle();
   });
 }

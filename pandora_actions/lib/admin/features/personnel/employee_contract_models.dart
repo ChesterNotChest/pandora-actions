@@ -559,26 +559,59 @@ class EmployeeContractAttachment {
   }
 }
 
-/// 员工行到期提醒事实。天数只信服务端 `asOfDate` 派生结果。
+enum EmployeeContractReminderKind {
+  expiring,
+  expired,
+  noContract,
+  noValidContract,
+}
+
+/// 员工行合同提醒事实；分类和天数由服务端派生。
 @immutable
 class EmployeeContractReminder {
   const EmployeeContractReminder({
     required this.userId,
     required this.contractId,
     required this.daysRemaining,
+    this.kind = EmployeeContractReminderKind.expiring,
   });
 
   factory EmployeeContractReminder.fromJson(Map<String, dynamic> json) {
+    final kind = switch (json['kind']) {
+      'EXPIRING' => EmployeeContractReminderKind.expiring,
+      'EXPIRED' => EmployeeContractReminderKind.expired,
+      'NO_CONTRACT' => EmployeeContractReminderKind.noContract,
+      'NO_VALID_CONTRACT' => EmployeeContractReminderKind.noValidContract,
+      _ => throw StateError('合同提醒分类缺失或不正确。'),
+    };
+    final contractId = json['contractId'] == null
+        ? null
+        : _int(json['contractId'], '合同标识');
+    final days = json['daysRemaining'] == null
+        ? null
+        : _int(json['daysRemaining'], '剩余天数');
+    if (kind == EmployeeContractReminderKind.expiring &&
+        (contractId == null || days == null || days < 0 || days > 30)) {
+      throw StateError('到期提醒缺少合法合同或天数。');
+    }
+    if (kind == EmployeeContractReminderKind.expired && contractId == null) {
+      throw StateError('已到期提醒缺少合同标识。');
+    }
+    if (kind != EmployeeContractReminderKind.expiring && days != null) {
+      throw StateError('非即将到期提醒不得包含剩余天数。');
+    }
     return EmployeeContractReminder(
       userId: _int(json['userId'], '员工标识'),
-      contractId: _int(json['contractId'], '合同标识'),
-      daysRemaining: _int(json['daysRemaining'], '剩余天数'),
+      contractId: contractId,
+      daysRemaining: days,
+      kind: kind,
     );
   }
 
   final int userId;
-  final int contractId;
-  final int daysRemaining;
+  final int? contractId;
+  final int? daysRemaining;
+  final EmployeeContractReminderKind kind;
 
   @override
   bool operator ==(Object other) =>
@@ -586,10 +619,11 @@ class EmployeeContractReminder {
       other is EmployeeContractReminder &&
           other.userId == userId &&
           other.contractId == contractId &&
-          other.daysRemaining == daysRemaining;
+          other.daysRemaining == daysRemaining &&
+          other.kind == kind;
 
   @override
-  int get hashCode => Object.hash(userId, contractId, daysRemaining);
+  int get hashCode => Object.hash(userId, contractId, daysRemaining, kind);
 
   static int _int(Object? value, String label) {
     if (value is int) return value;

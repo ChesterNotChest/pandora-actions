@@ -140,7 +140,7 @@ void main() {
   });
 
   group('绿墙读取窗口与按日聚合', () {
-    test('默认窗口为最近 12 周（84 天，含东八区当天）', () async {
+    test('默认窗口为包含当前月的八个自然月', () async {
       final FakeAdminHomeRepository fake = FakeAdminHomeRepository();
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
@@ -150,18 +150,35 @@ void main() {
 
       expect(controller.readTimeout, const Duration(seconds: 10));
       expect(controller.businessToday(), DateTime.utc(2026, 9, 1));
-      expect(controller.greenWallWindowStart(), DateTime.utc(2026, 6, 10));
-      expect(fake.lastWallFrom, DateTime.utc(2026, 6, 10));
+      expect(controller.greenWallWindowStart(), DateTime.utc(2026, 2, 1));
+      expect(fake.lastWallFrom, DateTime.utc(2026, 2, 1));
       expect(fake.lastWallTo, DateTime.utc(2026, 9, 1));
 
       final JournalWallData data = controller.journalWall.requireValue;
-      expect(data.dayCount, 84);
+      expect(data.dayCount, 213);
       expect(data.maxCount, 0);
       expect(data.hasCoverageGap, isFalse);
       for (final JournalDayCount day in data.days) {
         expect(day.count, 0, reason: '未返回的日期在声明覆盖范围内按真实 0 条');
       }
       controller.dispose();
+    });
+
+    test('八个月窗口跨年仍从七个月前的月初开始', () async {
+      final fake = FakeAdminHomeRepository();
+      final controller = AdminHomeController(
+        repository: fake,
+        clock: () => DateTime.utc(2026, 1, 15, 4),
+      );
+      addTearDown(controller.dispose);
+      await controller.load();
+
+      expect(fake.lastWallFrom, DateTime.utc(2025, 6, 1));
+      expect(fake.lastWallTo, DateTime.utc(2026, 1, 15));
+      expect(
+        controller.journalWall.requireValue.days.last.businessDate,
+        DateTime.utc(2026, 1, 15),
+      );
     });
 
     test('业务日期按东八区换算：UTC 前一天晚上属于次日业务日期', () async {
@@ -173,21 +190,24 @@ void main() {
       await controller.load();
 
       expect(fake.lastWallTo, DateTime.utc(2026, 9, 1));
-      expect(fake.lastWallFrom, DateTime.utc(2026, 6, 10));
+      expect(fake.lastWallFrom, DateTime.utc(2026, 2, 1));
       controller.dispose();
     });
 
-    test('窗口周数可配置并夹在允许范围内', () async {
-      expect(AdminHomeController.defaultGreenWallWeeks, 12);
+    test('窗口月数可配置并夹在允许范围内', () async {
+      expect(AdminHomeController.defaultGreenWallMonths, 8);
       final FakeAdminHomeRepository fake = FakeAdminHomeRepository();
       final AdminHomeController controller = AdminHomeController(
         repository: fake,
         clock: _clockSeptemberFirst,
-        greenWallWeeks: 0,
+        greenWallMonths: 0,
       );
       await controller.load();
-      expect(controller.greenWallWeeks, AdminHomeController.minGreenWallWeeks);
-      expect(fake.lastWallFrom, DateTime.utc(2026, 8, 26));
+      expect(
+        controller.greenWallMonths,
+        AdminHomeController.minGreenWallMonths,
+      );
+      expect(fake.lastWallFrom, DateTime.utc(2026, 9, 1));
       controller.dispose();
     });
 

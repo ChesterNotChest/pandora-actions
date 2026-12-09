@@ -252,6 +252,24 @@ enum CustomerUpdateRequestCustomerType {
   const CustomerUpdateRequestCustomerType(this.value);
 }
 
+enum EmployeeContractReminderItemKind {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('EXPIRING')
+  expiring('EXPIRING'),
+  @JsonValue('EXPIRED')
+  expired('EXPIRED'),
+  @JsonValue('NO_CONTRACT')
+  noContract('NO_CONTRACT'),
+  @JsonValue('NO_VALID_CONTRACT')
+  noValidContract('NO_VALID_CONTRACT');
+
+  final String? value;
+
+  const EmployeeContractReminderItemKind(this.value);
+}
+
 enum GoalViewState {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),

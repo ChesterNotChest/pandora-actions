@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_archive.dart';
 import '../organization_models.dart';
@@ -83,9 +84,10 @@ class _ArchiveState extends State<OrganizationArchivePanel> {
           ),
         ),
         actions: [
-          TextButton(
+          PaperButton(
+            label: '关闭',
+            variant: PaperButtonVariant.secondary,
             onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
           ),
         ],
       ),
@@ -105,9 +107,10 @@ class _ArchiveState extends State<OrganizationArchivePanel> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('归档读取失败'),
-              TextButton(
+              PaperButton(
+                label: '重试',
+                variant: PaperButtonVariant.secondary,
                 onPressed: () => setState(_reload),
-                child: const Text('重试'),
               ),
             ],
           );
@@ -168,13 +171,14 @@ class _ArchiveHistoryState extends State<_ArchiveHistory> {
         return Column(
           children: [
             const Text('历史读取失败'),
-            TextButton(
+            PaperButton(
+              label: '重试历史',
+              variant: PaperButtonVariant.secondary,
               onPressed: () => setState(() {
                 entries = widget.repository.loadArchivedTaskHistory(
                   widget.taskId,
                 );
               }),
-              child: const Text('重试历史'),
             ),
           ],
         );

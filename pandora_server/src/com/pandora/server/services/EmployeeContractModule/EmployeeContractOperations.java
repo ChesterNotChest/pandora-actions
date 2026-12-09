@@ -4,6 +4,7 @@ import com.pandora.server.repositories.EmployeeContractRepository.EmployeeContra
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.EmployeeContractDtos;
 import com.pandora.server.schema.AuditAction;
+import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.EmployeeContract;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
@@ -139,22 +140,22 @@ public class EmployeeContractOperations {
         if (unique.isEmpty()) {
             return new EmployeeContractDtos.ReminderResponse(today, List.of());
         }
-        List<EmployeeContract> rows = contracts.findByUserIdInAndDisabledAtIsNull(unique);
+        Set<Long> activeIds = users.findByIdInAndStatus(unique, AccountStatus.ENABLED).stream()
+                .map(User::getId).collect(java.util.stream.Collectors.toSet());
+        List<Long> eligible = unique.stream().filter(activeIds::contains).toList();
+        if (eligible.isEmpty()) {
+            return new EmployeeContractDtos.ReminderResponse(today, List.of());
+        }
+        List<EmployeeContract> rows = contracts.findByUserIdIn(eligible);
         Map<Long, List<EmployeeContract>> byUser = new LinkedHashMap<>();
         for (EmployeeContract row : rows) {
             byUser.computeIfAbsent(row.getUserId(), key -> new ArrayList<>()).add(row);
         }
         List<EmployeeContractDtos.ReminderItem> items = new ArrayList<>();
-        for (Long userId : unique) {
-            List<EmployeeContract> userRows = byUser.getOrDefault(userId, List.of());
-            EmployeeContract current = currentContract(userRows, today);
-            if (current == null) {
-                continue;
-            }
-            Integer days = EmployeeContractStatus.daysUntilExpiry(current.getDisabledAt(),
-                    current.getStartsOn(), current.getEndsOn(), today);
-            if (days != null) {
-                items.add(new EmployeeContractDtos.ReminderItem(userId, current.getId(), days));
+        for (Long userId : eligible) {
+            var result = EmployeeContractReminderClassifier.classify(byUser.getOrDefault(userId, List.of()), today);
+            if (result != null) {
+                items.add(new EmployeeContractDtos.ReminderItem(userId, result.kind(), result.contractId(), result.daysRemaining()));
             }
         }
         return new EmployeeContractDtos.ReminderResponse(today, items);

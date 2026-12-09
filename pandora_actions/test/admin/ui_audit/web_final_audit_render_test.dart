@@ -10,7 +10,9 @@ import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
 import 'package:pandora_actions/admin/pages/admin_home_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
+import 'package:pandora_actions/admin/features/personnel/widgets/personnel_list_view.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
+import 'package:pandora_actions/admin/shell/admin_long_text.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -179,11 +181,20 @@ void main() {
       final Rect search = tester.getRect(
         find.byKey(const Key('personnel-search')),
       );
+      // 搜索位于左侧统一卡片内，按卡片内边距与表头同一列起点对齐。
+      final Rect header = tester.getRect(find.byType(PersonnelTableHeader));
       auditMeasure('personnel.$suffix.work', work);
       auditMeasure('personnel.$suffix.search', search);
+      auditMeasure('personnel.$suffix.header', header);
       expect(
         search.left,
-        moreOrLessEquals(contentLeft(tester) + 4, epsilon: 0.1),
+        greaterThanOrEqualTo(contentLeft(tester) + 20),
+        reason: '搜索框须落在左侧统一卡片的内边距之内',
+      );
+      expect(
+        search.left,
+        moreOrLessEquals(header.left + 4, epsilon: 0.1),
+        reason: '搜索框与表头内容列同一起点对齐',
       );
       expect(search.right, lessThanOrEqualTo(work.right));
 
@@ -196,9 +207,30 @@ void main() {
         expect(gap, greaterThanOrEqualTo(8), reason: '1.3 字号下「登录名」标签与值不得贴在一起');
         await capture(tester, 'personnel-$suffix');
       } else {
-        // 1366 宽表：长姓名与电话保持列布局并可查看完整原文。
-        expect(find.text('姓名'), findsOneWidget);
-        expect(find.text('电话号码'), findsOneWidget);
+        // 窄屏与 1366 宽表都保留列布局：表头姓氏/电话列在，长文本以
+        // AdminOverflowText 呈现并可查看完整原文。
+        final Finder headerFinder = find.byType(PersonnelTableHeader);
+        expect(
+          find.descendant(
+            of: headerFinder,
+            matching: find.textContaining('姓名'),
+          ),
+          findsWidgets,
+          reason: '表头须保留姓名列',
+        );
+        expect(
+          find.descendant(
+            of: headerFinder,
+            matching: find.textContaining('电话'),
+          ),
+          findsWidgets,
+          reason: '表头须保留电话列',
+        );
+        expect(
+          find.byType(AdminOverflowText),
+          findsWidgets,
+          reason: '长姓名与电话以列布局呈现提供完整原文',
+        );
         await capture(tester, 'personnel-$suffix');
       }
     });

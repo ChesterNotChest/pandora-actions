@@ -26,7 +26,7 @@ class AdminHomePage extends StatefulWidget {
     this.repository,
     this.clock,
     this.businessTime,
-    this.greenWallWeeks = AdminHomeController.defaultGreenWallWeeks,
+    this.greenWallMonths = AdminHomeController.defaultGreenWallMonths,
   });
 
   /// 指标读取端口；`null` → 未连接默认实现（显式失败，不返回假数据）。
@@ -38,8 +38,8 @@ class AdminHomePage extends StatefulWidget {
   /// 业务时区；省略时读取构建配置。
   final BusinessTime? businessTime;
 
-  /// 绿墙读取窗口的周数（含当天所在周，默认最近 12 周）。
-  final int greenWallWeeks;
+  /// 绿墙读取窗口的自然月数（含当前月）。
+  final int greenWallMonths;
 
   @override
   State<AdminHomePage> createState() => _AdminHomePageState();
@@ -62,7 +62,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
     if (identical(oldWidget.repository, widget.repository) &&
         identical(oldWidget.clock, widget.clock) &&
         oldWidget.businessTime == widget.businessTime &&
-        oldWidget.greenWallWeeks == widget.greenWallWeeks) {
+        oldWidget.greenWallMonths == widget.greenWallMonths) {
       return;
     }
     // 读取来源变化：换控制器重新读取，绝不把两个来源的数据混在一起。
@@ -86,7 +86,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
     repository: widget.repository,
     clock: widget.clock,
     businessTime: widget.businessTime,
-    greenWallWeeks: widget.greenWallWeeks,
+    greenWallMonths: widget.greenWallMonths,
   );
 
   @override
@@ -96,23 +96,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
       body: SafeArea(
         // 工作区边距由管理端外壳的 AdminWorkArea（24）统一提供；本页不再
         // 叠加第二层外边距，否则首页内容会比组织页、目标页各缩进 16。
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final fixed =
-                constraints.maxWidth >= 960 &&
-                constraints.maxHeight >= 700 &&
-                MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-            return ListenableBuilder(
-              listenable: _controller,
-              builder: (context, child) {
-                final content = AdminHomeView(
-                  controller: _controller,
-                  fillHeight: fixed,
-                );
-                return fixed ? content : SingleChildScrollView(child: content);
-              },
-            );
-          },
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, child) => SingleChildScrollView(
+            child: AdminHomeView(controller: _controller),
+          ),
         ),
       ),
     );

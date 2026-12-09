@@ -227,13 +227,14 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
             ),
           ),
           actions: [
-            TextButton(
+            PaperButton(
+              label: '取消',
+              variant: PaperButtonVariant.secondary,
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('取消'),
             ),
-            FilledButton(
+            PaperButton(
+              label: '确认恢复',
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确认恢复'),
             ),
           ],
         ),
@@ -288,9 +289,10 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
         children: [
           Text(text),
           if (retry != null)
-            TextButton(
+            PaperButton(
+              label: '重试',
+              variant: PaperButtonVariant.secondary,
               onPressed: _saving ? null : retry,
-              child: const Text('重试'),
             ),
         ],
       ),
@@ -300,16 +302,18 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
     alignment: WrapAlignment.center,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      IconButton(
+      PaperIconButton(
+        glyph: PaperGlyph.chevronLeft,
+        semanticLabel: '上一页',
         tooltip: '上一页',
         onPressed: _saving || page.page == 0 ? null : () => load(page.page - 1),
-        icon: const Icon(Icons.chevron_left),
       ),
       Text('第 ${page.page + 1} 页 · 共 ${page.total} 条'),
-      IconButton(
+      PaperIconButton(
+        glyph: PaperGlyph.chevronRight,
+        semanticLabel: '下一页',
         tooltip: '下一页',
         onPressed: _saving || page.last ? null : () => load(page.page + 1),
-        icon: const Icon(Icons.chevron_right),
       ),
     ],
   );
@@ -342,28 +346,27 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
     '任务',
     Column(
       children: [
-        TextField(
+        PaperTextField(
           controller: _search,
           enabled: !_saving,
-          decoration: const InputDecoration(
-            labelText: '任务名称或编号',
-            prefixIcon: Icon(Icons.search),
-          ),
-          onSubmitted: (_) {
+          label: '任务名称或编号',
+          prefixIcon: const Icon(Icons.search),
+          onFieldSubmitted: (_) {
             _keyword = _search.text;
             unawaited(_loadTasks());
           },
         ),
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton(
+          child: PaperButton(
+            label: '搜索',
+            variant: PaperButtonVariant.secondary,
             onPressed: _saving
                 ? null
                 : () {
                     _keyword = _search.text;
                     unawaited(_loadTasks());
                   },
-            child: const Text('搜索'),
           ),
         ),
         Expanded(
@@ -508,10 +511,7 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
                     ),
                     _line('结束时间', _date(detail.snapshot['endTime'] as String)),
                     _line('全天', detail.snapshot['allDay'] == true ? '是' : '否'),
-                    _line(
-                      '创建人',
-                      '${detail.snapshot['creatorName']} (#${detail.snapshot['creatorId']})',
-                    ),
+                    _line('创建人', '${detail.snapshot['creatorName'] ?? '姓名未知'}'),
                     _line(
                       '创建时间',
                       _date(detail.snapshot['createdTime'] as String?),
@@ -522,15 +522,19 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
                     ),
                     _line(
                       '关联人',
-                      (detail.snapshot['assignees'] as List)
-                          .map((p) => '${p['name'] ?? '姓名未知'} (#${p['id']})')
-                          .join('、'),
+                      (detail.snapshot['assignees'] as List).isEmpty
+                          ? '无'
+                          : (detail.snapshot['assignees'] as List)
+                                .map((p) => '${p['name'] ?? '姓名未知'}')
+                                .join('、'),
                     ),
                     _line(
                       '标签',
-                      (detail.snapshot['tags'] as List)
-                          .map((p) => '${p['name']} (#${p['id']})')
-                          .join('、'),
+                      (detail.snapshot['tags'] as List).isEmpty
+                          ? '无'
+                          : (detail.snapshot['tags'] as List)
+                                .map((p) => '${p['name']} (#${p['id']})')
+                                .join('、'),
                     ),
                     if (_restoreError != null)
                       Text(
@@ -540,19 +544,19 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
                         ),
                       ),
                     if (_restoreError != null)
-                      TextButton(
+                      PaperButton(
+                        label: '刷新版本详情',
+                        variant: PaperButtonVariant.secondary,
                         onPressed: _saving
                             ? null
                             : () => _loadDetail(detail.version),
-                        child: const Text('刷新版本详情'),
                       ),
                     const SizedBox(height: 12),
-                    FilledButton.icon(
+                    PaperButton(
+                      label: _saving ? '正在恢复…' : '恢复到此版本',
                       onPressed: _saving || !detail.canRestore
                           ? null
-                          : _restore,
-                      icon: const Icon(Icons.restore),
-                      label: Text(_saving ? '正在恢复…' : '恢复到此版本'),
+                          : () => unawaited(_restore()),
                     ),
                     if (!detail.canRestore) const Text('当前版本或任务状态不支持恢复。'),
                   ],
@@ -575,11 +579,15 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
                 spacing: 8,
                 children: [
                   for (var i = 0; i < 3; i++)
-                    TextButton(
-                      onPressed: _saving
+                    PaperButton(
+                      label: ['任务', '时间线', '详情'][i],
+                      variant: PaperButtonVariant.secondary,
+                      onPressed:
+                          _saving ||
+                              (i == 1 && _task == null) ||
+                              (i == 2 && _requestedVersion == null)
                           ? null
                           : () => setState(() => _pane = i),
-                      child: Text(['任务', '时间线', '详情'][i]),
                     ),
                 ],
               ),

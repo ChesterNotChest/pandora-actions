@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -80,6 +81,8 @@ public class EmployeeContractHttpTest {
     OssStorage storage;
     @Autowired
     OssStorageProperties ossProperties;
+    @Autowired
+    JdbcTemplate jdbc;
 
     private static byte[] pdf(int pages) throws Exception {
         try (PDDocument document = new PDDocument()) {
@@ -447,13 +450,23 @@ public class EmployeeContractHttpTest {
     @DisplayName("提醒只返回本页合法人员")
     void reminders() throws Exception {
         var admin = users.create(Role.ADMIN);
+        var active = users.create(Role.EMPLOYEE);
+        var departed = users.create(Role.EMPLOYEE);
+        jdbc.update("UPDATE app_user SET status='DISABLED' WHERE user_id=?", departed.id());
         String token = users.authorization(admin);
         MvcResult result = mvc.perform(post("/api/employee-contracts/expiry-reminders/query")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userIds\":[0,-1]}"))
+                        .content(json.writeValueAsString(java.util.Map.of("userIds",
+                                java.util.List.of(active.id(), departed.id(), Long.MAX_VALUE, 0L, -1L)))))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertTrue(result.getResponse().getContentAsString().contains("items"));
+        JsonNode items = json.readTree(result.getResponse().getContentAsString()).path("data").path("items");
+        assertTrue(items.isArray());
+        assertEquals(1, items.size());
+        assertEquals(active.id(), items.get(0).path("userId").asLong());
+        assertEquals("NO_CONTRACT", items.get(0).path("kind").asText());
+        assertTrue(items.get(0).path("contractId").isNull());
+        assertTrue(items.get(0).path("daysRemaining").isNull());
     }
 }

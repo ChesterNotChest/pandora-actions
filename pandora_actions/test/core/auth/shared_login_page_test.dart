@@ -86,6 +86,43 @@ void main() {
     return controller;
   }
 
+  testWidgets('管理端登录正文不超过现有标题字号', (tester) async {
+    await setSurface(tester, const Size(1280, 800));
+    final controller = controllerWith(endpoint: ClientEndpoint.admin);
+    await tester.pumpWidget(
+      host(
+        variant: LoginVariant.admin,
+        controller: controller,
+        surface: const Size(1280, 800),
+        theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+      ),
+    );
+    await settleForm(tester);
+    final title = tester.widget<Text>(find.text('管理端登录'));
+    final titleSize = title.style!.fontSize!;
+    expect(
+      titleSize,
+      Theme.of(tester.element(find.text('管理端登录')))
+          .textTheme
+          .headlineMedium!
+          .fontSize,
+    );
+    for (final element
+        in find
+            .descendant(
+              of: find.byType(SharedLoginPage),
+              matching: find.byType(Text),
+            )
+            .evaluate()) {
+      final text = element.widget as Text;
+      final size = DefaultTextStyle.of(element).style
+          .merge(text.style)
+          .fontSize;
+      if (size != null)
+        expect(size, lessThanOrEqualTo(titleSize), reason: text.data);
+    }
+  });
+
   group('员工端登录布局（品牌留白）', () {
     testWidgets('卡片整体下移，上方为连续留白且无占位素材或文字', (tester) async {
       await setSurface(tester, const Size(400, 800));

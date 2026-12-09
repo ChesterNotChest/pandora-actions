@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
+import 'package:pandora_actions/core/theme/visual_brightness.dart';
 
 import 'admin_long_text.dart';
 import 'admin_nav.dart';
@@ -87,11 +88,12 @@ class AdminNavRail extends StatelessWidget {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                const Text(
+                                Text(
                                   'Pandora',
                                   style: TextStyle(
                                     fontSize: 24,
                                     fontWeight: FontWeight.w800,
+                                    color: scheme.onSurface,
                                   ),
                                 ),
                                 Text(
@@ -250,6 +252,9 @@ class AdminSessionFooter extends StatefulWidget {
 
   /// 稳定 key：账户区卡片（测试与集成断言定位）。
   static const Key accountCardKey = ValueKey<String>('admin-session-account');
+  static const Key brightnessButtonKey = ValueKey<String>(
+    'admin-session-brightness',
+  );
 
   final bool narrow;
 
@@ -311,6 +316,7 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
     AdminSessionPort port,
   ) {
     final scheme = Theme.of(context).colorScheme;
+    final brightness = VisualBrightnessScope.maybeOf(context);
     final textTheme = Theme.of(context).textTheme;
     final bool isDark = scheme.brightness == Brightness.dark;
     final Color accountSurface = isDark ? scheme.surface : Colors.white;
@@ -396,19 +402,45 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
           ],
           if (logoutAction != null) ...<Widget>[
             const SizedBox(height: 10),
-            PaperButton(
-              key: AdminSessionFooter.logoutButtonKey,
-              label: _signingOut ? '正在退出' : '登出',
-              icon: PaperGlyph.logout,
-              variant: PaperButtonVariant.secondary,
-              expand: true,
-              semanticHint: '退出当前管理端登录账号',
-              onPressed: _signingOut
-                  ? null
-                  : () {
-                      unawaited(_requestLogout(logoutAction));
-                    },
+            Row(
+              children: [
+                Expanded(
+                  child: PaperButton(
+                    key: AdminSessionFooter.logoutButtonKey,
+                    label: _signingOut ? '正在退出' : '登出',
+                    icon: PaperGlyph.logout,
+                    variant: PaperButtonVariant.secondary,
+                    expand: true,
+                    semanticHint: '退出当前管理端登录账号',
+                    onPressed: _signingOut
+                        ? null
+                        : () => unawaited(_requestLogout(logoutAction)),
+                  ),
+                ),
+                if (brightness != null) ...[
+                  const SizedBox(width: 4),
+                  PaperButton(
+                    key: AdminSessionFooter.brightnessButtonKey,
+                    label: isDark ? '白天' : '夜间',
+                    variant: PaperButtonVariant.secondary,
+                    semanticHint: isDark ? '切换到白天模式' : '切换到夜间模式',
+                    onPressed: brightness.isSaving
+                        ? null
+                        : () => brightness.toggle(scheme.brightness),
+                  ),
+                ],
+              ],
             ),
+            if (brightness?.storageWarning != null) ...[
+              Text(
+                brightness!.storageWarning!,
+                style: textTheme.labelMedium?.copyWith(color: scheme.error),
+              ),
+              PaperButton(
+                label: '重试保存',
+                onPressed: brightness.isSaving ? null : brightness.save,
+              ),
+            ],
             if (_logoutError != null) ...<Widget>[
               const SizedBox(height: 6),
               Semantics(

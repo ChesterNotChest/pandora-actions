@@ -10,6 +10,7 @@ import 'package:pandora_actions/admin/features/home/widgets/journal_wall_grid.da
 import 'package:pandora_actions/admin/features/home/widgets/metric_card.dart';
 import 'package:pandora_actions/admin/pages/admin_home_page.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_density.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'fake_admin_home_repository.dart';
@@ -78,23 +79,68 @@ void _expectPhaseInAllRegions(WidgetTester tester, AsyncPhase phase) {
 }
 
 void main() {
-  testWidgets('桌面首页绿墙填充剩余空间且页面不纵向滚动', (tester) async {
+  testWidgets('首页数值与异步区域保持紧凑并保留真实读数', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = FakeAdminHomeRepository(
+      activeHeadcount: 101,
+      departmentCount: 12,
+      teamCount: 23,
+      goalCount: 34,
+    );
+    await tester.pumpWidget(
+      PaperDensityScope(density: const PaperDensity(), child: _page(fake)),
+    );
+    await _pumpFrames(tester);
+    expect(tester.widget<Text>(find.text('首页')).style?.fontSize, 36);
+    for (final value in ['101', '12', '23', '34']) {
+      expect(tester.widget<Text>(find.text(value)).style?.fontSize, 32);
+    }
+    for (final label in _metricLabels.take(4)) {
+      final region = tester.widget<AsyncRegion>(
+        find.descendant(of: _cardOf(label), matching: find.byType(AsyncRegion)),
+      );
+      expect(region.minHeight, 32);
+    }
+    final wall = tester.widget<AsyncRegion>(
+      find.descendant(
+        of: find.byType(JournalWallCard),
+        matching: find.byType(AsyncRegion),
+      ),
+    );
+    expect(wall.minHeight, 128);
+    final refresh = find.widgetWithText(PaperButton, '重新读取指标');
+    final surface = find.descendant(
+      of: refresh,
+      matching: find.byType(AnimatedContainer),
+    );
+    expect(tester.getSize(surface).height, 28);
+    expect(tester.getSize(refresh).height, greaterThanOrEqualTo(44));
+    final widths = tester
+        .widgetList<MetricCard>(find.byType(MetricCard))
+        .length;
+    expect(widths, 4);
+    final cards = tester.getSize(find.byType(MetricCard).first);
+    for (final card in find.byType(MetricCard).evaluate()) {
+      expect(tester.getSize(find.byWidget(card.widget)).width, cards.width);
+    }
+    expect(find.byType(FittedBox), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('桌面首页自然排列且不放大绿墙', (tester) async {
     tester.view.physicalSize = const Size(1284, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_page(FakeAdminHomeRepository()));
     await _pumpFrames(tester);
     expect(tester.takeException(), isNull);
-    expect(
-      find.byType(SingleChildScrollView).evaluate().where((e) {
-        final widget = e.widget as SingleChildScrollView;
-        return widget.scrollDirection == Axis.vertical;
-      }),
-      isEmpty,
-    );
+    expect(find.byType(JournalWallCard), findsOneWidget);
+    expect(find.byType(FittedBox), findsNothing);
     expect(
       tester.getBottomLeft(find.byType(JournalWallCard)).dy,
-      closeTo(700, 1),
+      lessThan(700),
     );
   });
 
@@ -103,10 +149,10 @@ void main() {
       const AdminHomePage page = AdminHomePage();
       expect(page.repository, isNull);
       expect(page.clock, isNull);
-      expect(page.greenWallWeeks, AdminHomeController.defaultGreenWallWeeks);
+      expect(page.greenWallMonths, AdminHomeController.defaultGreenWallMonths);
 
-      const AdminHomePage configured = AdminHomePage(greenWallWeeks: 4);
-      expect(configured.greenWallWeeks, 4);
+      const AdminHomePage configured = AdminHomePage(greenWallMonths: 4);
+      expect(configured.greenWallMonths, 4);
     });
   });
 
@@ -255,6 +301,49 @@ void main() {
   });
 
   group('绿墙', () {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('月初绿墙仅显示真实八个月，字号 $scale 不裁切', (tester) async {
+        tester.view.physicalSize = const Size(800, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final fake = FakeAdminHomeRepository();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: const Size(800, 900),
+                textScaler: TextScaler.linear(scale),
+              ),
+              child: AdminHomePage(repository: fake, clock: _clock),
+            ),
+          ),
+        );
+        await _pumpFrames(tester);
+        expect(fake.lastWallFrom, DateTime.utc(2026, 2, 1));
+        expect(fake.lastWallTo, DateTime.utc(2026, 9, 1));
+        expect(
+          find.byKey(const ValueKey('journal-month-2026-1')),
+          findsNothing,
+        );
+        double? previousRight;
+        for (var month = 2; month <= 9; month++) {
+          final label = find.byKey(ValueKey('journal-month-2026-$month'));
+          expect(label, findsOneWidget);
+          final text = tester.widget<Text>(label);
+          expect(text.style?.fontSize, 13);
+          expect(text.style?.height, 1.0);
+          final rect = tester.getRect(label);
+          if (previousRight != null)
+            expect(rect.left, greaterThanOrEqualTo(previousRight));
+          previousRight = rect.right;
+        }
+        expect(find.text('统计范围'), findsNothing);
+        expect(JournalWallGrid.cellSize, 16);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('按天呈现每天保存的日志数，格提示只有日期与条数', (WidgetTester tester) async {
       final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
         wallBuilder: (DateTime from, DateTime to) => JournalWallRead(
@@ -269,13 +358,8 @@ void main() {
       await tester.pumpWidget(_page(fake));
       await _pumpFrames(tester);
 
-      // 绿墙卡只保留读图必要信息：一格一天、深浅含义与统计范围。
-      for (final String note in <String>[
-        '一格一天',
-        '颜色越深',
-        '2026.08.01',
-        '最近 12 周，含今天',
-      ]) {
+      // 绿墙卡只保留读图必要信息：一格一天与深浅含义。
+      for (final String note in <String>['一格一天', '颜色越深']) {
         expect(
           find.descendant(
             of: find.byType(JournalWallCard),
@@ -348,7 +432,7 @@ void main() {
       final Iterable<JournalWallDayTile> tiles = tester
           .widgetList<JournalWallDayTile>(find.byType(JournalWallDayTile))
           .where((JournalWallDayTile tile) => tile.cell.isData);
-      expect(tiles, hasLength(84));
+      expect(tiles, hasLength(213));
       for (final JournalWallDayTile tile in tiles) {
         expect(tile.cell.count, 0);
       }
@@ -365,17 +449,8 @@ void main() {
       await tester.pumpWidget(_page(fake));
       await _pumpFrames(tester);
 
-      // 覆盖范围变化时只更新统计范围，不额外显示缺口说明。
-      for (final String note in <String>['2026.08.20', '最近 12 周，含今天']) {
-        expect(
-          find.descendant(
-            of: find.byType(JournalWallCard),
-            matching: find.textContaining(note),
-          ),
-          findsOneWidget,
-          reason: '绿墙卡应写明「$note」',
-        );
-      }
+      // 卡面不展示统计范围，数据仍按真实覆盖窗口呈现。
+      expect(find.text('统计范围'), findsNothing);
 
       final Iterable<JournalWallDayTile> tiles = tester
           .widgetList<JournalWallDayTile>(find.byType(JournalWallDayTile))
@@ -569,7 +644,7 @@ void main() {
           home: Builder(
             builder: (BuildContext context) => MediaQuery(
               data: MediaQuery.of(context)
-                  .copyWith(textScaler: const TextScaler.linear(1.6)),
+                  .copyWith(textScaler: const TextScaler.linear(2.0)),
               child: AdminHomePage(repository: fake, clock: _clock),
             ),
           ),
@@ -577,6 +652,7 @@ void main() {
       );
       await _pumpFrames(tester);
 
+      expect(tester.takeException(), isNull);
       for (final String label in _metricLabels) {
         expect(find.text(label), findsOneWidget);
       }

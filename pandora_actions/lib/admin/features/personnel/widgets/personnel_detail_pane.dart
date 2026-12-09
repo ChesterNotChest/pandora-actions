@@ -16,14 +16,8 @@ import '../../organization/organization_models.dart';
 import '../../organization/organization_repository.dart';
 import 'personnel_confirm_dialog.dart';
 import 'personnel_credential_dialog.dart';
+import 'personnel_field_grid.dart';
 import 'personnel_status_chip.dart';
-
-/// 详情标签列宽度：随系统字号放宽。
-///
-/// 「身份证号」是四个中文字，比「登录名」宽，因此按 72 起算：既避免 1.3 字号下
-/// 标签与值贴在一起，也不让四字标签折行。
-double _labelWidth(BuildContext context) =>
-    72 * MediaQuery.textScalerOf(context).scale(1);
 
 class PersonnelDetailPane extends StatefulWidget {
   const PersonnelDetailPane({
@@ -127,17 +121,20 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
         title: const Text('尚有未保存的资料'),
         content: const Text('请选择保存、放弃修改，或继续编辑。'),
         actions: [
-          TextButton(
+          PaperButton(
+            label: '继续编辑',
+            variant: PaperButtonVariant.secondary,
             onPressed: () => Navigator.pop(context, 'cancel'),
-            child: const Text('继续编辑'),
           ),
-          TextButton(
+          PaperButton(
+            label: '放弃修改',
+            variant: PaperButtonVariant.secondary,
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('放弃修改'),
           ),
-          TextButton(
+          PaperButton(
+            label: '保存',
+            variant: PaperButtonVariant.secondary,
             onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('保存'),
           ),
         ],
       ),
@@ -448,15 +445,6 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
               : AppDate.dayShort(derivedBirthday),
         ),
         _DetailLine(label: '职位', value: person.position.label),
-        if (_form != null) ...[
-          Text('角色由组织任命决定', style: text.dense),
-          if (widget.onOpenOrganization != null && !person.isRoot)
-            TextButton(
-              onPressed: () => unawaited(_requestOrganization()),
-              child: const Text('前往组织页任命'),
-            ),
-          const SizedBox(height: AppSpace.sm),
-        ],
         _editableLine(
           '电话',
           person.phone,
@@ -467,37 +455,44 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
         if (_form == null)
           _DetailLine(label: 'MBTI', value: person.mbti?.label ?? '未填写')
         else
-          PaperDropdownField<String>(
-            key: const Key('personnel-inline-mbti'),
+          PersonnelFieldGridRow(
             label: 'MBTI',
-            value: _form!.values.mbti?.label ?? '',
-            items: [
-              const PaperDropdownItem(value: '', label: '未填写'),
-              for (final type in MbtiType.values)
-                PaperDropdownItem(value: type.label, label: type.label),
-            ],
-            onChanged: (value) => _form!.updateMbti(
-              value == null || value.isEmpty ? null : MbtiType.tryParse(value),
+            child: PaperDropdownField<String>(
+              key: const Key('personnel-inline-mbti'),
+              semanticLabel: 'MBTI',
+              dense: true,
+              value: _form!.values.mbti?.label ?? '',
+              items: [
+                const PaperDropdownItem(value: '', label: '未填写'),
+                for (final type in MbtiType.values)
+                  PaperDropdownItem(value: type.label, label: type.label),
+              ],
+              onChanged: (value) => _form!.updateMbti(
+                value == null || value.isEmpty
+                    ? null
+                    : MbtiType.tryParse(value),
+              ),
             ),
           ),
+        if (_form != null) ...[
+          Text('角色由组织任命决定', style: text.dense),
+          if (widget.onOpenOrganization != null && !person.isRoot)
+            PaperButton(
+              label: '前往组织页任命',
+              variant: PaperButtonVariant.secondary,
+              onPressed: () => unawaited(_requestOrganization()),
+            ),
+          const SizedBox(height: AppSpace.sm),
+        ],
         if (_form?.submitError != null)
           Text(
             _form!.submitError!,
             style: text.dense.copyWith(color: colors.danger),
           ),
         _DetailLine(label: '编号', value: person.id, fullText: true),
-        Padding(
-          padding: const EdgeInsets.only(top: AppSpace.xxs),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SizedBox(
-                width: _labelWidth(context),
-                child: Text('状态', style: text.nav),
-              ),
-              Expanded(child: PersonnelStatusChip(status: person.status)),
-            ],
-          ),
+        PersonnelFieldGridRow(
+          label: '状态',
+          child: PersonnelStatusChip(status: person.status),
         ),
         ..._buildAffiliationSection(context),
         if (controller.failure != null) ...<Widget>[
@@ -539,11 +534,12 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
         semanticsLabel: label == '电话' ? '电话号码 $value' : null,
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xs),
+    return PersonnelFieldGridRow(
+      label: label,
       child: PaperTextField(
         key: Key('personnel-inline-${field.name}'),
-        label: label,
+        semanticLabel: label,
+        dense: true,
         controller: input,
         errorText: _form?.fieldError(field),
         onChanged: onChanged,
@@ -811,26 +807,16 @@ class _DetailLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles text = AppTheme.text(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(
-            width: _labelWidth(context),
-            child: Text(label, style: text.nav),
-          ),
-          Expanded(
-            child: fullText
-                ? AdminOverflowText(
-                    text: value,
-                    style: text.body,
-                    semanticsLabel: semanticsLabel,
-                  )
-                : Text(value, style: text.body),
-          ),
-        ],
-      ),
+    return PersonnelFieldGridRow(
+      label: label,
+      readOnly: true,
+      child: fullText
+          ? AdminOverflowText(
+              text: value,
+              style: text.body,
+              semanticsLabel: semanticsLabel,
+            )
+          : Text(value, style: text.body),
     );
   }
 }

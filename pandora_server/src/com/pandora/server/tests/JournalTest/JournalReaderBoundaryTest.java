@@ -194,6 +194,16 @@ public class JournalReaderBoundaryTest {
     }
 
     @Test
+    @DisplayName("绿墙八个月范围原样传递仓储")
+    void greenWallAcceptsEightCalendarMonthRange() {
+        LocalDate start = LocalDate.of(2026, 4, 1);
+        JournalRepository.Scope scope = new JournalRepository.Scope(7L, false, Set.of());
+        when(access.scope(ACTOR)).thenReturn(scope);
+        reader.greenWall(ACTOR, start, DAY);
+        verify(journals).greenWall(scope, start, DAY);
+    }
+
+    @Test
     @DisplayName("日期区间：greenWall、5 参和 6 参 subordinates 对逆序日期均先 400")
     void reversedRangesAreRejectedBeforeScopeOrRead() {
         when(dates.today()).thenReturn(DAY);

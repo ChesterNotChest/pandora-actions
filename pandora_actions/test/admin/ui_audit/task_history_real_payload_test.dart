@@ -121,7 +121,7 @@ void main() {
     expect(find.text('已完成'), findsOneWidget);
     expect(find.text('完成时间'), findsOneWidget);
     _expectCompletionLine(tester, _completedText());
-    expect(find.text('关联人甲 (#12)'), findsOneWidget);
+    expect(find.text('关联人甲'), findsOneWidget);
     expect(find.text('标签甲 (#3)'), findsOneWidget);
     expect(find.text('版本当时是否已删除'), findsNothing);
     expect(find.textContaining('已删除'), findsNothing);

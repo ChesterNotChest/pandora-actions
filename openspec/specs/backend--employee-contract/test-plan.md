@@ -95,6 +95,30 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 输入：读取剩余 31、30、1、0、负一天及未生效、已停用、无期限合同的本页员工。断言：仅 30、1、0 返回准确天数；结果只含本页合法员工且查询次数不随人数线性增加。
 - Coverage note: `reminderWindow` 覆盖纯函数 0/1/30/31/负值与停用；`reminders` 覆盖批量去重/非法 id/未生效/停用/无期限并断言一次批量查询；BusinessDate 用例覆盖午夜提醒随业务日切换。
 
+#### Scenario: 无合同与已到期明确分类
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderClassifierTest.java::无合同与已到期
+- Assertion scope: 拟建断言零合同行返回 NO_CONTRACT 且无 contractId/days；无生效中/未生效合同但只有已过结束日的未停用合同返回 EXPIRED，最近结束合同 id 正确，days 为空。
+
+#### Scenario: 仅停用历史与未来未生效
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderClassifierTest.java::仅停用历史与未来未生效
+- Assertion scope: 拟建断言只有已停用历史返回 NO_VALID_CONTRACT，只有未来未生效合同不返回条目；两者 daysRemaining 均为空，不把停用历史说成无合同。
+
+#### Scenario: 已离职与未知人员不提示
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::提醒只含合法在职人员
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::提醒排除离职未知与非法id
+- Assertion scope: 拟建在服务层构造 ENABLED、DISABLED、不存在和负 id，断言只有合法在职 id 产生条目；已离职、未知和非法 id 不返回合同编号、合同 id 或分类，不把 missing 伪造成已离职或无合同，也不泄露存在性。纯分类器只覆盖合同分类，不承担账号状态过滤。
+
+#### Scenario: 多合同分类优先级
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderClassifierTest.java::多合同优先级
+- Assertion scope: 拟建断言生效中固定期限 0–30 天为 EXPIRING；生效中但超过 30 天或无固定期限不产生条目；生效中优先；无生效中但存在未生效时不返回已到期；无生效中/未生效且有未停用到期合同时返回 EXPIRED；仅有停用历史时返回 NO_VALID_CONTRACT。
 ### Requirement: 全局默认合同与分页一致
 
 #### Scenario: 默认合同不在历史第一页

@@ -24,6 +24,27 @@ JournalWallData _dataWith(
 
 void main() {
   group('按周对齐的网格', () {
+    test('八个月窗口的未来日期仅是占位，不计入数据', () {
+      final start = DateTime.utc(2026, 2, 1);
+      final today = DateTime.utc(2026, 9, 1);
+      final data = JournalWallData.fromRead(
+        requestedStart: start,
+        requestedEnd: today,
+        read: JournalWallRead(
+          from: start,
+          to: today,
+          days: [JournalDayCount(businessDate: today, count: 3)],
+        ),
+      );
+      final cells = data.weeks.expand((week) => week.cells).toList();
+      expect(cells.where((cell) => cell.isData), hasLength(213));
+      expect(data.days.last.businessDate, today);
+      expect(data.maxCount, 3);
+      final future = cells.where((cell) => cell.date.isAfter(today));
+      expect(future, isNotEmpty);
+      expect(future.every((cell) => !cell.isData && cell.count == 0), isTrue);
+    });
+
     test('一格一个业务日期，列按周一起算，窗口外只留空位', () {
       final JournalWallData data = _dataWith(<JournalDayCount>[]);
 

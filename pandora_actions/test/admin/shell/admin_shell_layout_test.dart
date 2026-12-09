@@ -70,30 +70,109 @@ void main() {
       }
     });
 
-    testWidgets('窗口变窄仍保留左侧导航与可见文字标签', (tester) async {
-      tester.view.physicalSize = const Size(720, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+    testWidgets('窄窗口可展开完整文字导航并释放工作区宽度', (tester) async {
+      for (final (Size size, double scale) in <(Size, double)>[
+        (const Size(720, 640), 1.3),
+        (const Size(800, 640), 1.6),
+        (const Size(1024, 768), 1.0),
+        (const Size(1440, 900), 1.0),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await pumpAdminApp(tester, session: admittedSession());
+        await pumpAdminApp(tester, session: admittedSession());
+        final String where = '${size.width.toInt()}@$scale';
+        final bool compact = size.width < 760;
 
-      expect(find.byType(AdminNavRail), findsOneWidget);
-      expect(find.byType(AdminWorkArea), findsOneWidget);
-      // 重要导航不因窄屏改成纯图标（按条目自身断言，避免与分组名同字相互干扰）。
-      for (final item in AdminNav.items) {
         expect(
-          find.descendant(
-            of: find.byKey(ValueKey<String>('admin-nav-${item.id}')),
-            matching: find.text(item.label),
-          ),
+          find.byType(AdminWorkArea),
           findsOneWidget,
-          reason: '窄屏缺少导航文字标签 ${item.label}',
+          reason: '$where 缺少工作区',
         );
+        final Rect workBefore = rectOf(tester, find.byType(AdminWorkArea));
+
+        if (compact) {
+          // 宽度不足以同时容纳导航与内容：不常驻侧栏，改为可展开的完整导航。
+          expect(
+            find.byType(AdminNavRail),
+            findsNothing,
+            reason: '$where 不应常驻侧栏',
+          );
+          final Finder openNav = find.byKey(
+            const ValueKey<String>('admin-open-navigation'),
+          );
+          expect(openNav, findsOneWidget, reason: '$where 缺少打开导航入口');
+          await tester.tap(openNav);
+          await tester.pumpAndSettle();
+        }
+
+        // 展开后是可读的完整导航，文字标签齐全。
+        expect(
+          find.byType(AdminNavRail),
+          findsOneWidget,
+          reason: '$where 导航不可用',
+        );
+        for (final item in AdminNav.items) {
+          expect(
+            find.descendant(
+              of: find.byKey(ValueKey<String>('admin-nav-${item.id}')),
+              matching: find.text(item.label),
+            ),
+            findsOneWidget,
+            reason: '$where 导航缺少文字标签 ${item.label}',
+          );
+        }
+
+        // 退出与明暗切换仍然可到达（必要时经滚动）。
+        for (final Finder control in <Finder>[
+          find.byKey(AdminSessionFooter.logoutButtonKey),
+          find.byKey(AdminSessionFooter.brightnessButtonKey),
+        ]) {
+          expect(control, findsOneWidget, reason: '$where 缺少会话动作');
+          await tester.ensureVisible(control);
+          await tester.pumpAndSettle();
+          final Rect rect = rectOf(tester, control);
+          expect(
+            rect.height,
+            greaterThan(0),
+            reason: '$where 会话动作不可见',
+          );
+          expect(
+            rect.top,
+            greaterThanOrEqualTo(0),
+            reason: '$where 会话动作越出视口上沿',
+          );
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(size.height + 0.1),
+            reason: '$where 会话动作越出视口下沿',
+          );
+        }
+
+        // 选择页面：窄窗口收起导航，工作区保持可用宽度。
+        await tester.tap(
+          find.byKey(ValueKey<String>('admin-nav-${AdminNav.personnel.id}')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('测试页面：人员'), findsOneWidget, reason: where);
+        if (compact) {
+          expect(
+            find.byType(AdminNavRail),
+            findsNothing,
+            reason: '$where 选择页面后应收起导航',
+          );
+          final Rect workAfter = rectOf(tester, find.byType(AdminWorkArea));
+          expect(
+            workAfter.width,
+            moreOrLessEquals(workBefore.width, epsilon: 0.1),
+            reason: '$where 收起导航后工作区宽度未释放',
+          );
+        }
+        expect(tester.takeException(), isNull, reason: where);
       }
-      final rail = rectOf(tester, find.byType(AdminNavRail));
-      final work = rectOf(tester, find.byType(AdminWorkArea));
-      expect(rail.left, lessThan(work.left));
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets('文字放大后工作区仍可用且无溢出异常', (tester) async {

@@ -27,31 +27,8 @@ class AdminWorkArea extends StatefulWidget {
 }
 
 class _AdminWorkAreaState extends State<AdminWorkArea> {
-  /// 浅色工作区引用图的渐变；浅色下保持这三段颜色不变。
-  static const List<Color> _lightGradientColors = <Color>[
-    Color(0xFFDCEFFA),
-    Color(0xFFEFF5F8),
-    Color(0xFFFFF7E8),
-  ];
-
   late final GlobalKey _boundsKey =
       widget.boundsKey ?? GlobalKey(debugLabel: 'admin-work-area');
-
-  /// 深色不再沿用浅色渐变，而是由当前深色纸面推导：
-  /// - 左上比纸面更暗，保证工作区上沿的固定面包屑文字仍有足够对比度；
-  /// - 中部略深于纸面，与导航栏同族又保留可见分界；
-  /// - 右下叠一层选中色，作为参考图奶油色的深色对应。
-  static List<Color> _gradientColors(ColorScheme scheme) {
-    if (scheme.brightness != Brightness.dark) {
-      return _lightGradientColors;
-    }
-    final Color base = scheme.surfaceContainerLowest;
-    return <Color>[
-      Color.alphaBlend(Colors.black.withValues(alpha: 0.45), base),
-      Color.alphaBlend(Colors.black.withValues(alpha: 0.12), base),
-      Color.alphaBlend(scheme.primaryContainer.withValues(alpha: 0.18), base),
-    ];
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,13 +37,9 @@ class _AdminWorkAreaState extends State<AdminWorkArea> {
       boundsKey: _boundsKey,
       child: Container(
         key: _boundsKey,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: _gradientColors(scheme),
-          ),
-        ),
+        color: scheme.brightness == Brightness.dark
+            ? scheme.surfaceContainerLowest
+            : const Color(0xFFF4F6F9),
         padding: widget.padding,
         alignment: Alignment.topLeft,
         child: widget.child,

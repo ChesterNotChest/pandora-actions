@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'paper_icon.dart';
+import 'paper_density.dart';
 
 /// 页眉或其他位置的操作图标按钮。
 ///
@@ -24,6 +25,7 @@ class PaperIconButton extends StatefulWidget {
     this.tooltip,
     this.size = AppIconSize.action,
     this.hitSize = AppIconSize.headerHit,
+    this.visualSize,
     this.enabled = true,
     this.focusNode,
     this.autofocus = false,
@@ -48,6 +50,7 @@ class PaperIconButton extends StatefulWidget {
 
   final double size;
   final double hitSize;
+  final double? visualSize;
   final bool enabled;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -78,15 +81,18 @@ class _PaperIconButtonState extends State<PaperIconButton> {
         ? colors.butter.withValues(alpha: 0.45)
         : Colors.transparent;
 
+    final density = PaperDensityScope.maybeOf(context);
+    final double baseVisualSize =
+        widget.visualSize ?? density?.controlHeight ?? widget.hitSize;
     final String? label = widget.label?.trim();
     // 操作图标一律在图形下方保留小字。命中范围较小时同步收紧图标与字号，
     // 而不是删除标签；低于 28 的触点无法同时容纳图形和文字，调用方应先
     // 把命中范围扩到至少 28。
     final bool showsLabel =
-        label != null && label.isNotEmpty && widget.hitSize >= 28;
-    final bool compact = widget.hitSize < AppIconSize.headerHit;
+        label != null && label.isNotEmpty && baseVisualSize >= 28;
+    final bool compact = baseVisualSize < AppIconSize.headerHit;
     final double glyphSize = compact
-        ? math.min(widget.size, widget.hitSize * 0.55)
+        ? math.min(widget.size, baseVisualSize * 0.55)
         : widget.size;
     final int labelLength = label?.runes.length ?? 0;
     final double labelSize = compact
@@ -97,10 +103,52 @@ class _PaperIconButtonState extends State<PaperIconButton> {
     final double maxScale = compact
         ? AppDims.iconLabelCompactMaxScale
         : AppDims.iconLabelMaxScale;
+    var visualSize = baseVisualSize;
+    if (density != null &&
+        showsLabel &&
+        MediaQuery.textScalerOf(context).scale(1) > 1) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: AppTheme.text(context).iconLabel.copyWith(fontSize: labelSize),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      visualSize = math.max(
+        visualSize,
+        math.max(painter.width, glyphSize + 1 + painter.height),
+      );
+      painter.dispose();
+    }
+    final double hitSize = density == null
+        ? widget.hitSize
+        : math.max(
+            math.max(widget.hitSize, density.minTouchTarget),
+            visualSize,
+          );
+    Widget labelWidget = ExcludeSemantics(
+      child: Text(
+        label ?? '',
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: AppTheme.text(context).iconLabel
+            .copyWith(fontSize: labelSize, color: stroke),
+      ),
+    );
+    if (density == null) {
+      labelWidget = MediaQuery.withClampedTextScaling(
+        maxScaleFactor: maxScale,
+        child: labelWidget,
+      );
+    }
 
     Widget icon = Container(
-      width: widget.hitSize,
-      height: widget.hitSize,
+      width: visualSize,
+      height: visualSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: overlay, shape: BoxShape.circle),
       child: showsLabel
@@ -110,20 +158,7 @@ class _PaperIconButtonState extends State<PaperIconButton> {
               children: <Widget>[
                 PaperIcon(widget.glyph, size: glyphSize, color: stroke),
                 const SizedBox(height: 1),
-                MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: maxScale,
-                  child: ExcludeSemantics(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.text(context).iconLabel
-                          .copyWith(fontSize: labelSize, color: stroke),
-                    ),
-                  ),
-                ),
+                labelWidget,
               ],
             )
           : PaperIcon(widget.glyph, size: widget.size, color: stroke),
@@ -169,7 +204,11 @@ class _PaperIconButtonState extends State<PaperIconButton> {
           onTapCancel: active ? () => setState(() => _pressed = false) : null,
           onTapUp: active ? (_) => setState(() => _pressed = false) : null,
           onTap: active ? widget.onPressed : null,
-          child: icon,
+          child: SizedBox(
+            width: hitSize,
+            height: hitSize,
+            child: Center(child: icon),
+          ),
         ),
       ),
     );

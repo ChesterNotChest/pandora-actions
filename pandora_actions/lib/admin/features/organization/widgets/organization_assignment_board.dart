@@ -4,6 +4,7 @@ import '../organization_archive.dart';
 import 'organization_archive_panel.dart';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_controller.dart';
 import '../organization_models.dart';
@@ -192,56 +193,30 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 280),
-        child: TextField(
-          key: ValueKey('org.search.$scope'),
-          controller: input,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12),
-          decoration: InputDecoration(
-            labelText: pool ? '姓名或账号' : label,
-            isDense: true,
-            floatingLabelBehavior: FloatingLabelBehavior.never,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            disabledBorder: InputBorder.none,
-            errorBorder: InputBorder.none,
-            focusedErrorBorder: InputBorder.none,
-            hoverColor: Colors.transparent,
-            prefixIconColor: Theme.of(context).colorScheme.onSurface
-                .withValues(alpha: .4),
-            labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: 12,
-              color: Theme.of(context).colorScheme.onSurface
-                  .withValues(alpha: .4),
+        child: Row(
+          children: [
+            Expanded(
+              child: PaperTextField(
+                key: ValueKey('org.search.$scope'),
+                label: pool ? '姓名或账号' : label,
+                controller: input,
+                onChanged: (v) => setState(() {
+                  if (pool) query = v;
+                }),
+              ),
             ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: 5,
-            ),
-            prefixIcon: const Icon(Icons.search, size: 14),
-            prefixIconConstraints: const BoxConstraints(minWidth: 24),
-            suffixIconConstraints: const BoxConstraints(
-              minWidth: 24,
-              minHeight: 24,
-            ),
-            suffixIcon: input.text.isEmpty
-                ? null
-                : IconButton(
-                    key: ValueKey('org.search.clear.$scope'),
-                    tooltip: '清除搜索',
-                    padding: EdgeInsets.zero,
-                    iconSize: 14,
-                    icon: const Icon(Icons.close),
-                    onPressed: () => setState(() {
-                      input.clear();
-                      if (pool) query = '';
-                    }),
-                  ),
-          ),
-          onChanged: (v) => setState(() {
-            if (pool) query = v;
-          }),
+            if (input.text.isNotEmpty)
+              PaperIconButton(
+                key: ValueKey('org.search.clear.$scope'),
+                glyph: PaperGlyph.close,
+                semanticLabel: '清除搜索',
+                tooltip: '清除搜索',
+                onPressed: () => setState(() {
+                  input.clear();
+                  if (pool) query = '';
+                }),
+              ),
+          ],
         ),
       ),
     );
@@ -261,20 +236,25 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
       Text('拖入组织分配 · 拖回此处离开部门', style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 8),
       memberSearch('pool', '姓名或账号', pool: true),
-      DropdownButton<OrgPosition?>(
-        value: roleFilter,
-        isExpanded: true,
-        isDense: true,
+      const SizedBox(height: 8),
+      PaperDropdownField<String>(
+        label: '身份',
+        hintText: '全部身份',
+        value: roleFilter?.name ?? '',
         items: [
-          const DropdownMenuItem(value: null, child: Text('全部身份')),
+          const PaperDropdownItem(value: '', label: '全部身份'),
           for (final role in [
             OrgPosition.employee,
             OrgPosition.teamLeader,
             OrgPosition.departmentHead,
           ])
-            DropdownMenuItem(value: role, child: Text(role.label)),
+            PaperDropdownItem(value: role.name, label: role.label),
         ],
-        onChanged: (v) => setState(() => roleFilter = v),
+        onChanged: (value) => setState(() {
+          roleFilter = value == null || value.isEmpty
+              ? null
+              : OrgPosition.values.firstWhere((role) => role.name == value);
+        }),
       ),
       const SizedBox(height: 8),
     ],
@@ -485,15 +465,12 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
     ),
     child: Row(
       children: [
-        IconButton(
+        PaperIconButton(
           key: ValueKey('org.toggle.$kind.$id'),
+          glyph: opened ? PaperGlyph.chevronDown : PaperGlyph.chevronRight,
+          semanticLabel: '${opened ? '收起' : '展开'}$name',
           tooltip: '${opened ? '收起' : '展开'}$name',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 28, height: 30),
-          icon: Icon(
-            opened ? Icons.keyboard_arrow_down : Icons.chevron_right,
-            size: 18,
-          ),
+          size: 18,
           onPressed: toggle,
         ),
         Icon(
@@ -741,10 +718,11 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
       if (snapshot.departments.isEmpty) ...[
         const Text('当前没有部门'),
         if (controller.policy?.canCreateDepartment == true)
-          TextButton(
+          PaperButton(
             key: OrganizationKeys.emptyCreateDepartment,
+            label: '新建部门',
+            variant: PaperButtonVariant.secondary,
             onPressed: () => showCreateDepartmentDialog(context, controller),
-            child: const Text('新建部门'),
           ),
       ],
       for (final d in departments) departmentPanel(d),
@@ -855,9 +833,11 @@ Widget organizationArchiveButton(
                 Row(
                   children: [
                     const Expanded(child: Text('部门归档')),
-                    IconButton(
+                    PaperIconButton(
+                      glyph: PaperGlyph.close,
+                      semanticLabel: '关闭部门归档',
+                      tooltip: '关闭部门归档',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
                     ),
                   ],
                 ),

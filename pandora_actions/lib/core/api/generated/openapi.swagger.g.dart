@@ -2225,6 +2225,7 @@ EmployeeContractReminderItem _$EmployeeContractReminderItemFromJson(
 ) => EmployeeContractReminderItem(
   contractId: (json['contractId'] as num?)?.toInt(),
   daysRemaining: (json['daysRemaining'] as num?)?.toInt(),
+  kind: employeeContractReminderItemKindNullableFromJson(json['kind']),
   userId: (json['userId'] as num?)?.toInt(),
 );
 
@@ -2233,6 +2234,7 @@ Map<String, dynamic> _$EmployeeContractReminderItemToJson(
 ) => <String, dynamic>{
   'contractId': instance.contractId,
   'daysRemaining': instance.daysRemaining,
+  'kind': employeeContractReminderItemKindNullableToJson(instance.kind),
   'userId': instance.userId,
 };
 

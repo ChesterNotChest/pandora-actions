@@ -48,23 +48,29 @@ class _AuditTableState extends State<AuditTable> {
         context: context,
         builder: (context) => Dialog(
           insetPadding: const EdgeInsets.all(20),
-          child: SizedBox(
-            width: 1200,
-            height: MediaQuery.sizeOf(context).height * .8,
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 1000,
+              maxHeight: MediaQuery.sizeOf(context).height * .8,
+            ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
                     const SizedBox(width: 20),
                     const Expanded(child: Text('操作详情')),
-                    IconButton(
+                    PaperIconButton(
+                      glyph: PaperGlyph.close,
+                      semanticLabel: '关闭详情',
                       tooltip: '关闭详情',
+                      size: 18,
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
                     ),
                   ],
                 ),
-                Expanded(
+                Flexible(
                   child: SingleChildScrollView(
                     child: AuditDetailPanel(
                       entry: entry,

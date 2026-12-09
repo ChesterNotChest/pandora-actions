@@ -44,7 +44,9 @@ class PersonnelStatusChip extends StatelessWidget {
               size: 16,
             ),
             const SizedBox(width: AppSpace.xxs),
-            Text(status.label, style: text.nav),
+            // 列宽被放大字号压到「已离职」放不下时换行，保留图标、完整文字
+            // 与语义；不缩小字号也不裁切。
+            Flexible(child: Text(status.label, style: text.nav)),
           ],
         ),
       ),
