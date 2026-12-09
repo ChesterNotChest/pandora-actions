@@ -264,17 +264,36 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
 
   Widget _personFilter({required bool creator}) {
     final selected = creator ? _creator : _responsible;
+    final category = creator ? '创建人' : '负责人';
+    final value = selected?.name ?? '不限';
+    void choose() => _choosePerson(creator: creator);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextButton(
-          key: ValueKey(creator ? 'creator-filter' : 'responsible-filter'),
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-          onPressed: () => _choosePerson(creator: creator),
-          child: _filterLabel(creator ? '创建人' : '负责人', selected?.name ?? '不限'),
+        Semantics(
+          container: true,
+          button: true,
+          label: '$category筛选，当前 $value',
+          excludeSemantics: true,
+          onTap: choose,
+          child: InkWell(
+            key: ValueKey(creator ? 'creator-filter' : 'responsible-filter'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: choose,
+            child: _filterLabel(
+              category,
+              value,
+              key: ValueKey(
+                creator ? 'creator-filter-label' : 'responsible-filter-label',
+              ),
+            ),
+          ),
         ),
         if (selected != null)
           IconButton(
+            key: ValueKey(
+              creator ? 'creator-filter-clear' : 'responsible-filter-clear',
+            ),
             tooltip: creator ? '清除创建人筛选' : '清除负责人筛选',
             onPressed: () => _filterChanged(() {
               if (creator) {
@@ -475,7 +494,8 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     ),
   );
 
-  Widget _filterLabel(String category, String value) => Container(
+  Widget _filterLabel(String category, String value, {Key? key}) => Container(
+    key: key,
     constraints: const BoxConstraints(minHeight: 48),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(

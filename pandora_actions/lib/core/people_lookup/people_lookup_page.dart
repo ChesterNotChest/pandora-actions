@@ -300,12 +300,13 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                           index++
                         ) ...[
                           if (index > 0) const Text(' / '),
-                          TextButton(
+                          _PeoplePathLink(
                             key: ValueKey('people-path-$index'),
-                            onPressed: index == _frames.length - 1
+                            label: _frames[index].location.label,
+                            current: index == _frames.length - 1,
+                            onTap: index == _frames.length - 1
                                 ? null
                                 : () => _goToFrame(index),
-                            child: Text(_frames[index].location.label),
                           ),
                         ],
                       ],
@@ -560,6 +561,85 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
     _search.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+}
+
+/// 层级路径是纯文字链接，不继承全局 `TextButton` 的按钮表面。
+///
+/// 祖先项保留指针/键盘激活和按钮语义；当前项以选中语义标出且不可点击。
+class _PeoplePathLink extends StatefulWidget {
+  const _PeoplePathLink({
+    super.key,
+    required this.label,
+    required this.current,
+    this.onTap,
+  });
+
+  final String label;
+  final bool current;
+  final VoidCallback? onTap;
+
+  @override
+  State<_PeoplePathLink> createState() => _PeoplePathLinkState();
+}
+
+class _PeoplePathLinkState extends State<_PeoplePathLink> {
+  bool _focused = false;
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
+    final interactive = !widget.current && widget.onTap != null;
+    final textStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: interactive ? colors.ink : colors.inkMuted,
+      fontWeight: widget.current ? FontWeight.w600 : FontWeight.w500,
+      decoration: interactive && (_focused || _hovered)
+          ? TextDecoration.underline
+          : null,
+      decorationColor: colors.focus,
+      decorationThickness: AppStroke.strong,
+    );
+
+    return Semantics(
+      container: true,
+      button: interactive,
+      enabled: interactive,
+      selected: widget.current,
+      focused: _focused,
+      label: widget.current ? '${widget.label}，当前层级' : '返回${widget.label}',
+      excludeSemantics: true,
+      onTap: interactive ? widget.onTap : null,
+      child: FocusableActionDetector(
+        enabled: interactive,
+        mouseCursor: interactive ? SystemMouseCursors.click : MouseCursor.defer,
+        onFocusChange: (value) {
+          if (_focused != value) setState(() => _focused = value);
+        },
+        onShowHoverHighlight: (value) {
+          if (_hovered != value) setState(() => _hovered = value);
+        },
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              if (interactive) widget.onTap!();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: interactive ? widget.onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.xxs,
+              vertical: AppSpace.xs,
+            ),
+            child: Text(widget.label, style: textStyle),
+          ),
+        ),
+      ),
+    );
   }
 }
 
