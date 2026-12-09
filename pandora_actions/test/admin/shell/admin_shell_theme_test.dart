@@ -121,13 +121,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('窄侧栏非管理员可切换明暗且保留页面', (tester) async {
+  testWidgets('窄侧栏已准入管理员可切换明暗且保留页面', (tester) async {
     tester.view.physicalSize = const Size(720, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final brightness = VisualBrightnessController(VisualBrightness.light);
     addTearDown(brightness.dispose);
-    final session = admittedSession(position: AdminPosition.teamLead);
+    final session = admittedSession();
     await tester.pumpWidget(
       AdminApp(
         session: session,

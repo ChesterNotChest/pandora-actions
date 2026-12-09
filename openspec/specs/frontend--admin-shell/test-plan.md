@@ -298,8 +298,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 已准入用户可见并可用
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_logout_test.dart::已准入管理员可见明暗切换
-- Assertion scope: 拟建断言已准入管理员看到并使用明暗切换，切换不改变权限。
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::窄侧栏已准入管理员可切换明暗且保留页面
+- Assertion scope: 已准入管理员在窄侧栏看到并使用明暗切换，切换保留页面且不触发登出。
 
 
 ### Requirement: 管理端全Web紧凑操作控件

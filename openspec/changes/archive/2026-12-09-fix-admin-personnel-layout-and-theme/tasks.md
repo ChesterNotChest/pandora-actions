@@ -17,7 +17,7 @@
 
 - [x] 3.1 以 A 已落地的共享 controller/store/scope 为前置，按 design D3 接入 `AdminApp` 的明暗模式，保留现有 Web 视觉；运行 `admin_app_font_theme_test.dart`/`admin_shell_theme_test.dart` 中的映射用例。对应 test-plan：`frontend--admin-shell` →「管理端侧栏常驻明暗切换」→「加载、登录、准备和工作区主题连贯」「管理端没有风格切换」。
 - [x] 3.2 在 `core/ui/paper_density.dart` 实现通用密度数据与 scope，由 `AdminApp` 注入；按 D2/D3 扩展既有文字按钮的自然高度/命中区、图标按钮的视觉/命中尺寸分离及字段 dense，保留 APP 默认和字段标签；运行 test-plan 的共享组件及各页字段测试。对应 `frontend--admin-shell` →「管理端全Web紧凑操作控件」→「全Web控件高度与视觉命中分离」「迁移字段保留标签与语义」，core 不反向引用 admin，不启用卡通外观。
-- [x] 3.3 在 `AdminSessionFooter` 登出同行右侧放常驻明暗 `PaperButton`，登出保留 `expand: true`；保存/重试复用 A，保留页面状态；运行 `admin_logout_test.dart` 和侧栏主题映射测试。对应 `frontend--admin-shell` →「管理端侧栏常驻明暗切换」→「登出与明暗切换同行常驻」「切换明暗保留页面状态」「非管理员也可见并可用」，检查 200 宽侧栏不重叠。
+- [x] 3.3 在 `AdminSessionFooter` 登出同行右侧放常驻明暗 `PaperButton`，登出保留 `expand: true`；保存/重试复用 A，保留页面状态；运行 `admin_logout_test.dart` 和侧栏主题映射测试。对应 `frontend--admin-shell` →「管理端侧栏常驻明暗切换」→「登出与明暗切换同行常驻」「切换明暗保留页面状态」「已准入用户可见并可用」，检查 200 宽侧栏不重叠。
 - [x] 3.4 按 D3 在组织、目标/归档、任务历史、审计、人员/合同、登录、加载/准备和弹窗的实际调用点接入共享按钮/字段；运行上述页面的映射用例。对应 `frontend--admin-shell` →「管理端全Web紧凑操作控件」→「表格与内容容器不压缩」「大字与局部扩展」「不使用全局缩放」，保留表格、键盘、分页和长文本阅读行为；任务历史响应修复由独立 change 承担。收尾时把审计翻页与页码、审计详情关闭、任务历史翻页、组织树展开/收起、人员表头筛选的原生 Material 控件并入共享按钮，视觉 28、命中 44，断言见 test-plan 同名场景。
 - [x] 3.5 按每页当前实际标题落实字号上限，不调大标题规避；运行跨页字号测试。对应 `frontend--admin-shell` →「管理端页面标题基准」→「每页字号不超过本页实际标题」「不通过调大标题规避」。
 
