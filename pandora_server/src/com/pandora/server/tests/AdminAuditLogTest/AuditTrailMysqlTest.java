@@ -285,7 +285,7 @@ public class AuditTrailMysqlTest {
         assertEquals(java.time.LocalDateTime.ofInstant(
                 Instant.parse("2026-10-22T02:00:00Z"), ZoneOffset.UTC), occurred);
 
-        jdbc.update("update app_user set real_name='快照乙', position_name='管理员' where user_id=?",
+        jdbc.update("update app_user set real_name='快照乙', position_name='员工' where user_id=?",
                 founder.id());
         Map<String, Object> historical = event(AuditAction.TAG_CREATE, tag.tagId());
         assertEquals("快照甲", historical.get("actor_name"));

@@ -4,10 +4,15 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.UserModule.AdminSetupService;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import com.pandora.server.services.shared.BusinessException;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -43,6 +48,26 @@ class AdminSetupFixedCodeTest {
                             () -> setup.register(request("yuyebuhuiting_012"), "fixture"));
                     assertEquals(409, consumed.status());
                 });
+    }
+
+    @Test
+    void repeatedWrongSetupCodesAreRateLimitedBeforeDatabaseReads() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UserRepository users = mock(UserRepository.class);
+        LoginAttemptGuard guard = new LoginAttemptGuard(
+                Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC),
+                5, 3, 900, 900, 3600);
+        AdminSetupService setup = new AdminSetupService(jdbc, users, guard);
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            var rejected = assertThrows(BusinessException.class,
+                    () -> setup.register(request("wrong-code"), "198.51.100.10"));
+            assertEquals(403, rejected.status());
+        }
+        var limited = assertThrows(BusinessException.class,
+                () -> setup.register(request("wrong-code"), "198.51.100.10"));
+        assertEquals(429, limited.status());
+        verifyNoInteractions(jdbc, users);
     }
 
     private static AdminSetupService.Registration request(String code) {

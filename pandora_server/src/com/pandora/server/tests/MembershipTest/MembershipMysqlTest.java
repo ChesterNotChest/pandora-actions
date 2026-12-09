@@ -56,8 +56,7 @@ public class MembershipMysqlTest {
                 "分离客户", "ENTERPRISE", null, null, null, null)).get("id")).longValue();
         customerMemberships.add(founder, customerId, membership.id());
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
-        customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(employee.id(), false, false, false, true, null));
 
         assertEquals(403, statusOf(() -> memberships.page(employee, 0, 20)));
         assertEquals(403, statusOf(() -> memberships.create(employee,

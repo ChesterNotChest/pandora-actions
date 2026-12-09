@@ -117,12 +117,20 @@ public class CustomerController {
         return ApiResponse.ok(users.page(permissions.currentActor(token), id, page, size));
     }
 
+    @PostMapping("/{id}/users")
+    public ApiResponse<CustomerDtos.CustomerUserView> createUser(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable long id,
+            @RequestBody CustomerDtos.CustomerUserCreateRequest request) {
+        return ApiResponse.ok(users.create(permissions.currentActor(token), id, request));
+    }
+
     @PutMapping("/{id}/users/{userId}")
-    public ApiResponse<CustomerDtos.CustomerUserView> setUser(
+    public ApiResponse<CustomerDtos.CustomerUserView> updateUser(
             @RequestHeader(value = "Authorization", required = false) String token,
             @PathVariable long id, @PathVariable long userId,
             @RequestBody CustomerDtos.CustomerUserWrite request) {
-        return ApiResponse.ok(users.set(permissions.currentActor(token), id, userId, request));
+        return ApiResponse.ok(users.update(permissions.currentActor(token), id, userId, request));
     }
 
     @DeleteMapping("/{id}/users/{userId}")

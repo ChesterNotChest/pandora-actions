@@ -37,6 +37,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,6 +52,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +64,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
@@ -92,6 +95,7 @@ public class CustomerTaskMysqlTest {
     @MockitoSpyBean CustomerTaskRepository customerTaskRepository;
     @MockitoSpyBean AuditAppender auditAppender;
     @MockitoSpyBean TaskRepository taskRepository;
+    @MockitoSpyBean Clock clock;
 
     private final Set<Long> userIds = new HashSet<>();
     private final Set<Long> customerIds = new HashSet<>();
@@ -341,6 +345,59 @@ public class CustomerTaskMysqlTest {
 
     @Test
     @Timeout(60)
+    @DisplayName("收回时刻边界：单次集合读取共用同一 now，不因内部采时差异报 500")
+    void singleNowKeepsCollectionTotalAndProjectionConsistentAtExpiryBoundary() {
+        PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
+        PermissionEvaluator.UserFact owner = user(Role.EMPLOYEE);
+        PermissionEvaluator.UserFact reviewer = user(Role.DEPARTMENT_HEAD);
+        long customerId = customer(founder, "采时边界客户");
+        grantAll(founder, customerId, owner);
+        long taskId = ownerTask(owner, reviewer, "采时边界任务");
+        tasks.review(reviewer.id(), taskId, ReviewDecision.ACCEPT);
+        customerTasks.bind(owner.id(), taskId, customerId);
+        // 收回时刻取真实时钟之后的未来值：定时清理按真实时钟不会抢先删除该行。
+        Instant expiry = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+                .plusSeconds(3600);
+        CustomerDtos.CustomerUserWrite schedule =
+                new CustomerDtos.CustomerUserWrite(true, true, true, true);
+        schedule.setRevokeAt(expiry);
+        customerUsers.update(founder, customerId, owner.id(), schedule);
+
+        // 时钟停在收回时刻前 1 毫秒；分页返回后、授权投影前推过收回时刻。
+        // 旧实现在 count/分页/投影分别采样：客户已进入 rows 但 grants 为空，
+        // requireGrant 抛 IllegalStateException（500）；单次读取不受影响。
+        AtomicReference<Instant> sampled = new AtomicReference<>(expiry.minusMillis(1));
+        doAnswer(invocation -> sampled.get()).when(clock).instant();
+        try {
+            doAnswer(invocation -> {
+                Object result = customerRepositoryAnswer.answer(invocation);
+                sampled.set(expiry);
+                return result;
+            }).when(customerRepository).findTaskCustomers(anyLong(), anyLong(), any(), any());
+
+            PageResult<Map<String, Object>> boundary = customerTasks.customers(owner.id(),
+                    taskId, 0, 20);
+            assertEquals(1, boundary.total());
+            assertEquals(1, boundary.items().size());
+            assertEquals(customerId, ((Number) boundary.items().get(0).get("id")).longValue());
+            assertNotNull(boundary.items().get(0).get("contact"),
+                    "投影必须按同一时刻的授权快照携带资料，不得因采时差异丢失");
+
+            // now == revoke_at 即失权：同一集合读取即时为空，集合/total 一致且不报错。
+            sampled.set(expiry);
+            PageResult<Map<String, Object>> afterExpiry = customerTasks.customers(owner.id(),
+                    taskId, 0, 20);
+            assertEquals(0, afterExpiry.total());
+            assertTrue(afterExpiry.items().isEmpty());
+        } finally {
+            doAnswer(customerRepositoryAnswer).when(customerRepository)
+                    .findTaskCustomers(anyLong(), anyLong(), any(), any());
+            doCallRealMethod().when(clock).instant();
+        }
+    }
+
+    @Test
+    @Timeout(60)
     @DisplayName("绑定与撤销并发")
     void revocationCommittedFirstRejectsLateBind() throws Exception {
         PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
@@ -362,7 +419,7 @@ public class CustomerTaskMysqlTest {
                 assertTrue(releaseBind.await(10, TimeUnit.SECONDS), "等待撤销事务提交超时");
             }
             return result;
-        }).when(customerUserRepository).findActiveGrantSnapshot(anyLong(), anyLong());
+        }).when(customerUserRepository).findActiveGrantSnapshot(anyLong(), anyLong(), any());
 
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
@@ -379,10 +436,9 @@ public class CustomerTaskMysqlTest {
 
             // 撤销在绑定取得任何写锁之前提交；绑定随后必须按锁后当前事实拒绝。
             customerUsers.remove(founder, customerId, owner.id());
-            assertNotNull(jdbc.queryForObject(
-                    "select disabled_at from customer_user where customer_id=? and user_id=?",
-                    java.sql.Timestamp.class, customerId, owner.id()),
-                    "撤销必须在释放绑定线程前已提交");
+            assertEquals(0, count("select count(*) from customer_user "
+                    + "where customer_id=? and user_id=?", customerId, owner.id()),
+                    "人工收回必须在释放绑定线程前已物理删除关系行");
             releaseBind.countDown();
 
             Throwable failure = bind.get(20, TimeUnit.SECONDS);
@@ -391,9 +447,8 @@ public class CustomerTaskMysqlTest {
                     "失败应为稳定业务错误，实际为 " + failure.getClass().getName() + ": " + failure);
             assertEquals(403, ((BusinessException) failure).status());
             assertEquals(0, count("select count(*) from customer_task where task_id=?", taskId));
-            assertNotNull(jdbc.queryForObject(
-                    "select disabled_at from customer_user where customer_id=? and user_id=?",
-                    java.sql.Timestamp.class, customerId, owner.id()));
+            assertEquals(0, count("select count(*) from customer_user "
+                    + "where customer_id=? and user_id=?", customerId, owner.id()));
             assertEquals(1, count("select count(*) from business_audit_log where action_code="
                     + "'CUSTOMER_TASK_BIND' and success=false and actor_user_id=?"
                     + " and target_type='CUSTOMER' and target_id=? and related_type='TASK'"
@@ -534,7 +589,7 @@ public class CustomerTaskMysqlTest {
                 () -> customerTasks.candidates(owner.id(), taskId, "客".repeat(129), 0, 20));
         assertEquals(400, tooLong.status());
         assertTrue(tooLong.fields().containsKey("keyword"));
-        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any());
+        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any(), any());
 
         // 客户用户目录的稳定分页仍按 userId ASC,id ASC；同名展示名不影响 userId 顺序。
         PermissionEvaluator.UserFact sameNameFirst = user(Role.EMPLOYEE);
@@ -614,7 +669,7 @@ public class CustomerTaskMysqlTest {
                 () -> customerTasks.creationCandidates(owner.id(), "客".repeat(129), 0, 20));
         assertEquals(400, tooLong.status());
         assertTrue(tooLong.fields().containsKey("keyword"));
-        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any());
+        verify(customerRepository, never()).findAuthorizedCandidates(any(), anyLong(), any(), any());
     }
 
     @Test
@@ -699,7 +754,7 @@ public class CustomerTaskMysqlTest {
         }
         if (customerUserRepositoryAnswer != null) {
             doAnswer(customerUserRepositoryAnswer).when(customerUserRepository)
-                    .findActiveGrantSnapshot(anyLong(), anyLong());
+                    .findActiveGrantSnapshot(anyLong(), anyLong(), any());
         }
         if (customerTaskRepositoryAnswer != null) {
             doAnswer(customerTaskRepositoryAnswer).when(customerTaskRepository)
@@ -726,8 +781,17 @@ public class CustomerTaskMysqlTest {
 
     private void grantAll(PermissionEvaluator.UserFact founder, long customerId,
                           PermissionEvaluator.UserFact target) {
-        customerUsers.set(founder, customerId, target.id(), new CustomerDtos.CustomerUserWrite(
-                true, true, true, true));
+        try {
+            customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                    target.id(), true, true, true, true, null));
+        } catch (BusinessException conflict) {
+            if (conflict.status() != 409) {
+                throw conflict;
+            }
+            // 已有有效行：按编辑整单替换四项开关。
+            customerUsers.update(founder, customerId, target.id(),
+                    new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        }
     }
 
     private long ownerTask(PermissionEvaluator.UserFact owner,

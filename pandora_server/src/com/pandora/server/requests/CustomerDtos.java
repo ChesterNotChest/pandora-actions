@@ -233,18 +233,98 @@ public final class CustomerDtos {
             String content) {
     }
 
+    /**
+     * 编辑已存在客户授权的请求体（三态收回时间）。
+     *
+     * <p>四项 bool 缺省/NULL 都按 false 整单替换；{@code revokeAt} 用出现事实表达
+     * 三态：缺键=保持原值、显式 {@code null}=清空为长期有效、非空=设置。
+     * {@code revokeAtPresent} 只表示键是否出现，不进入契约。
+     */
     @Schema(name = "CustomerUserWriteRequest")
-    public record CustomerUserWrite(
+    public static final class CustomerUserWrite {
+        private Boolean canViewContact;
+        private Boolean canViewAddress;
+        private Boolean canViewNotes;
+        private Boolean canViewMembership;
+        private Instant revokeAt;
+        private boolean revokeAtPresent;
+
+        public CustomerUserWrite() {
+        }
+
+        /** 只设置四项开关、不出现 revokeAt 键的便利构造（缺键=保持）。 */
+        public CustomerUserWrite(Boolean canViewContact, Boolean canViewAddress,
+                                 Boolean canViewNotes, Boolean canViewMembership) {
+            this.canViewContact = canViewContact;
+            this.canViewAddress = canViewAddress;
+            this.canViewNotes = canViewNotes;
+            this.canViewMembership = canViewMembership;
+        }
+
+        @Schema(defaultValue = "false")
+        public boolean isCanViewContact() {
+            return Boolean.TRUE.equals(canViewContact);
+        }
+
+        @Schema(defaultValue = "false")
+        public boolean isCanViewAddress() {
+            return Boolean.TRUE.equals(canViewAddress);
+        }
+
+        @Schema(defaultValue = "false")
+        public boolean isCanViewNotes() {
+            return Boolean.TRUE.equals(canViewNotes);
+        }
+
+        @Schema(defaultValue = "false")
+        public boolean isCanViewMembership() {
+            return Boolean.TRUE.equals(canViewMembership);
+        }
+
+        @Schema(description = "收回时间；缺省保持原值，显式 null 清空为长期有效")
+        public Instant getRevokeAt() {
+            return revokeAt;
+        }
+
+        @Schema(hidden = true)
+        public boolean hasRevokeAt() {
+            return revokeAtPresent;
+        }
+
+        @JsonSetter("revokeAt")
+        public void setRevokeAt(Instant value) {
+            revokeAt = value;
+            revokeAtPresent = true;
+        }
+
+        @JsonSetter("canViewContact")
+        public void setCanViewContact(Boolean value) { canViewContact = value; }
+
+        @JsonSetter("canViewAddress")
+        public void setCanViewAddress(Boolean value) { canViewAddress = value; }
+
+        @JsonSetter("canViewNotes")
+        public void setCanViewNotes(Boolean value) { canViewNotes = value; }
+
+        @JsonSetter("canViewMembership")
+        public void setCanViewMembership(Boolean value) { canViewMembership = value; }
+    }
+
+    /** 创建新客户授权；userId 必填，四项 bool 缺省/NULL=false，收回时间缺省/NULL=长期有效。 */
+    @Schema(name = "CustomerUserCreateRequest")
+    public record CustomerUserCreateRequest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long userId,
             @Schema(defaultValue = "false") Boolean canViewContact,
             @Schema(defaultValue = "false") Boolean canViewAddress,
             @Schema(defaultValue = "false") Boolean canViewNotes,
-            @Schema(defaultValue = "false") Boolean canViewMembership) {
+            @Schema(defaultValue = "false") Boolean canViewMembership,
+            @Schema(description = "收回时间；缺省或显式 null 表示长期有效") Instant revokeAt) {
     }
 
     @Schema(name = "CustomerUserGrantView")
     public record CustomerUserView(long id, long userId, String name, boolean canViewContact,
                                    boolean canViewAddress, boolean canViewNotes,
-                                   boolean canViewMembership, long grantedBy, boolean active,
-                                   Instant createdAt, Instant updatedAt) {
+                                   boolean canViewMembership, long grantedBy,
+                                   Instant createdAt, Instant updatedAt, Instant revokeAt) {
     }
 }

@@ -150,7 +150,12 @@ public class OrganizationReadOnlyNoRepairMysqlTest {
     private static Seed seed(JdbcTemplate jdbc) {
         long base = 10_100_000_000L + (System.nanoTime() % 1_000_000);
         long founder = base;
-        long admin = base + 1;
+        Long existingAdmin = jdbc.query(
+                "select user_id from app_user where position_name='管理员' "
+                        + "and legacy_admin=false order by user_id limit 1",
+                rs -> rs.next() ? rs.getLong(1) : null);
+        boolean createdAdmin = existingAdmin == null;
+        long admin = createdAdmin ? base + 1 : existingAdmin;
         long head1 = base + 2;
         long head2 = base + 3;
         long lead1 = base + 4;
@@ -166,9 +171,11 @@ public class OrganizationReadOnlyNoRepairMysqlTest {
         jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,"
                         + "status,department_id,team_id) values(?,?,?,?,?,'ENABLED',?,?)",
                 founder, "ro_founder_" + base, "x", "创始人", "创始人", null, null);
-        jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,"
-                        + "status,department_id,team_id) values(?,?,?,?,?,'ENABLED',?,?)",
-                admin, "ro_admin_" + base, "x", "管理员", "管理员", null, null);
+        if (createdAdmin) {
+            jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,"
+                            + "status,department_id,team_id) values(?,?,?,?,?,'ENABLED',?,?)",
+                    admin, "ro_admin_" + base, "x", "管理员", "管理员", null, null);
+        }
         jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,"
                         + "status,department_id,team_id) values(?,?,?,?,?,'ENABLED',?,?)",
                 head1, "ro_head1_" + base, "x", "部门老总", "部门老总", dept1, null);
@@ -228,7 +235,7 @@ public class OrganizationReadOnlyNoRepairMysqlTest {
                 valid, head1, "部门老总", "a".repeat(64));
         return new Seed(valid, departedOwned, crossOwned, archivedOwned, head1, head2,
                 lead1, owner11, viewer12, departed, crossOwner, dept1, dept2, dept3, team1, team2,
-                notification, base);
+                notification, base, admin, createdAdmin);
     }
 
     private static long task(JdbcTemplate jdbc, long id, long owner, int department,
@@ -276,9 +283,12 @@ public class OrganizationReadOnlyNoRepairMysqlTest {
         jdbc.update("delete from team where team_id in (?,?)", seed.team1, seed.team2);
         jdbc.update("delete from department where dept_id in (?,?,?)",
                 seed.dept1, seed.dept2, seed.dept3);
-        jdbc.update("delete from app_user where user_id in (?,?,?,?,?,?,?,?,?)",
-                seed.founder, seed.admin(), seed.head1, seed.head2, seed.lead1, seed.owner11,
+        jdbc.update("delete from app_user where user_id in (?,?,?,?,?,?,?,?)",
+                seed.founder, seed.head1, seed.head2, seed.lead1, seed.owner11,
                 seed.viewer12, seed.departed, seed.crossOwner);
+        if (seed.createdAdmin) {
+            jdbc.update("delete from app_user where user_id=?", seed.admin);
+        }
     }
 
     private static String databaseUrl() {
@@ -313,8 +323,8 @@ public class OrganizationReadOnlyNoRepairMysqlTest {
     private record Seed(long valid, long departedOwned, long crossOwned, long archivedOwned,
                         long head1, long head2, long lead1, long owner11, long viewer12,
                         long departed, long crossOwner, int dept1, int dept2, int dept3,
-                        int team1, int team2, long notification, long founder) {
-        long admin() { return founder + 1; }
+                        int team1, int team2, long notification, long founder,
+                        long admin, boolean createdAdmin) {
         long base() { return founder; }
     }
 }

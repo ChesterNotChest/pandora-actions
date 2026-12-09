@@ -142,6 +142,10 @@ public class ModuleTestConfiguration {
             singleFounder = false;
         }
         public UserFact create(Role role) {
+            if (role == Role.ADMIN && jdbc != null) {
+                UserFact reused = reusableAdmin();
+                if (reused != null) return reused;
+            }
             if (singleFounder && role == Role.FOUNDER) {
                 Optional<UserFact> existing = facts.values().stream()
                         .filter(fact -> fact.role() == Role.FOUNDER).findFirst();
@@ -157,6 +161,47 @@ public class ModuleTestConfiguration {
             if (jdbc != null) persist(user, role);
             return user;
         }
+
+        /**
+         * 单管理员约束下测试库最多保留一个当前管理员。优先复用本夹具仍有效的
+         * 管理员，其次接管库中已有管理员；无法复用时返回 null，由 create() 插入。
+         * 接管时把外部夹具留下的姓名/状态归一为测试身份，避免跨用例核对面板漂移。
+         */
+        private UserFact reusableAdmin() {
+            UserFact cached = facts.values().stream()
+                    .filter(fact -> fact.role() == Role.ADMIN)
+                    .findFirst().orElse(null);
+            if (cached != null && adminRowExists(cached.id())) {
+                normalizeAdmin(cached.id(), false);
+                return cached;
+            }
+            if (cached != null) {
+                facts.remove(cached.id());
+            }
+            Long existing = jdbc.query(
+                    "select user_id from app_user where position_name='管理员' order by user_id limit 1",
+                    rs -> rs.next() ? rs.getLong(1) : null);
+            if (existing == null) return null;
+            UserFact adopted = new UserFact(existing, Role.ADMIN);
+            facts.put(existing, adopted);
+            normalizeAdmin(existing, true);
+            return adopted;
+        }
+
+        private boolean adminRowExists(long id) {
+            return jdbc.queryForObject(
+                    "select count(*) from app_user where user_id=? and position_name='管理员'",
+                    Integer.class, id) > 0;
+        }
+
+        private void normalizeAdmin(long id, boolean clearOrganization) {
+            jdbc.update("update app_user set username=?, real_name=?, position_name='管理员', "
+                            + "status='ENABLED'"
+                            + (clearOrganization ? ", department_id=null, team_id=null" : "")
+                            + " where user_id=?",
+                    "test-" + id, "测试用户" + id, id);
+        }
+
         public void role(long id, Role role) {
             facts.put(id,new UserFact(id,role));
             if (jdbc != null) updateDatabaseRole(id, role);

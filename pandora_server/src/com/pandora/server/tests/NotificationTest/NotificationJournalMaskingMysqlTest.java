@@ -13,6 +13,7 @@ import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.CommentService;
 import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TaskNotificationService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,11 +46,17 @@ public class NotificationJournalMaskingMysqlTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired BusinessDate dates;
 
+    @AfterEach
+    void cleanupDatabaseIdentities() {
+        users.cleanupDatabase();
+    }
+
     @Test
     void journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation() {
         var owner = users.create(Role.EMPLOYEE);
         var prior = users.create(Role.ADMIN);
-        var commenter = users.create(Role.ADMIN);
+        // 单管理员产品约束下第二参与者使用创始人身份；本用例只验证收件与脱敏。
+        var commenter = users.create(Role.FOUNDER);
         long journal = journals.save(owner, owner.id(), dates.today(), "journal body").id();
         comments.create(prior, new CommentWrite(TargetType.JOURNAL, journal, "prior participant"));
         var sensitive = comments.create(commenter,

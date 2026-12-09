@@ -563,13 +563,23 @@ public class TaskArchiveWriteSerializationMysqlTest {
 
     private static Seed seed(JdbcTemplate jdbc) {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-        long admin = 9_600_000_000L + SEQ.incrementAndGet();
-        long founder = admin + 1;
-        TestDatabaseFixtures.upsertUser(jdbc, admin, "arch_admin_" + suffix,
-                "归档并发管理员", "管理员");
+        Long existingAdmin = jdbc.query(
+                "select user_id from app_user where position_name='管理员' "
+                        + "and legacy_admin=false order by user_id limit 1",
+                rs -> rs.next() ? rs.getLong(1) : null);
+        boolean createdAdmin = existingAdmin == null;
+        long admin = createdAdmin ? 9_600_000_000L + SEQ.incrementAndGet() : existingAdmin;
+        long founder = 9_600_000_000L + SEQ.incrementAndGet();
+        if (createdAdmin) {
+            TestDatabaseFixtures.upsertUser(jdbc, admin, "arch_admin_" + suffix,
+                    "归档并发管理员", "管理员");
+        } else {
+            jdbc.update("update app_user set position_name='管理员', status='ENABLED' "
+                    + "where user_id=?", admin);
+        }
         TestDatabaseFixtures.upsertUser(jdbc, founder, "arch_founder_" + suffix,
                 "归档并发创始人", "创始人");
-        return new Seed(admin, founder);
+        return new Seed(admin, founder, createdAdmin);
     }
 
     private static int nextDept() {
@@ -729,7 +739,10 @@ public class TaskArchiveWriteSerializationMysqlTest {
         for (int dept : seed.deptIds) {
             jdbc.update("delete from department where dept_id=?", dept);
         }
-        jdbc.update("delete from app_user where user_id in (?,?)", seed.admin, seed.founder);
+        jdbc.update("delete from app_user where user_id=?", seed.founder);
+        if (seed.createdAdmin) {
+            jdbc.update("delete from app_user where user_id=?", seed.admin);
+        }
     }
 
     private static String databaseUrl() {
@@ -807,13 +820,15 @@ public class TaskArchiveWriteSerializationMysqlTest {
     private static final class Seed {
         final long admin;
         final long founder;
+        final boolean createdAdmin;
         final List<Long> taskIds = new ArrayList<>();
         final List<Integer> deptIds = new ArrayList<>();
         final List<Long> tagIds = new ArrayList<>();
 
-        Seed(long admin, long founder) {
+        Seed(long admin, long founder, boolean createdAdmin) {
             this.admin = admin;
             this.founder = founder;
+            this.createdAdmin = createdAdmin;
         }
     }
 }

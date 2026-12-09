@@ -40,6 +40,9 @@ class VersionedAssetsTest(unittest.TestCase):
         (root / 'version.json').write_text('{}', encoding='utf-8')
         (root / '.last_build_id').write_text('id', encoding='utf-8')
         (root / 'flutter_service_worker.js').write_text('sw', encoding='utf-8')
+        notification_worker = root / 'assets/packages/flutter_local_notifications_web/web/notifications_service_worker.js'
+        notification_worker.parent.mkdir(parents=True)
+        notification_worker.write_text('notification-sw', encoding='utf-8')
         (root / 'favicon.png').write_bytes(image)
         (root / 'icons').mkdir()
         (root / 'icons/Icon-192.png').write_bytes(image)
@@ -163,6 +166,7 @@ class VersionedAssetsTest(unittest.TestCase):
         excluded = {entry['path'] for entry in manifest['excluded']}
         self.assertFalse(set(assets) & excluded)
         for relative in ['main.dart.js.map', 'flutter_service_worker.js',
+                         'assets/packages/flutter_local_notifications_web/web/notifications_service_worker.js',
                          'flutter.js', 'assets/NOTICES',
                          'assets/AssetManifest.bin.json']:
             self.assertIn(relative, excluded)

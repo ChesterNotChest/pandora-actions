@@ -62,6 +62,7 @@ public class JournalUserDisableConcurrencyMysqlTest {
 
     private Long adminId;
     private Long ownerId;
+    private boolean adminCreated;
 
     @AfterEach
     void cleanup() {
@@ -74,15 +75,32 @@ public class JournalUserDisableConcurrencyMysqlTest {
             jdbc.update("delete from business_audit_log where actor_user_id in (?,?)",
                     adminId == null ? -1L : adminId, ownerId == null ? -1L : ownerId);
         }
-        if (adminId != null || ownerId != null) {
-            jdbc.update("delete from app_user where user_id in (?,?)",
-                    adminId == null ? -1L : adminId, ownerId == null ? -1L : ownerId);
+        if (ownerId != null) {
+            jdbc.update("delete from app_user where user_id=?", ownerId);
+        }
+        if (adminId != null && adminCreated) {
+            jdbc.update("delete from app_user where user_id=?", adminId);
         }
         adminId = null;
         ownerId = null;
+        adminCreated = false;
     }
 
     private long insertUser(String name, String position) {
+        if ("管理员".equals(position)) {
+            // 单管理员约束：接管既有管理员，避免为测试再插第二行。
+            Long existing = jdbc.query(
+                    "select user_id from app_user where position_name='管理员' "
+                            + "and legacy_admin=false order by user_id limit 1",
+                    rs -> rs.next() ? rs.getLong(1) : null);
+            if (existing != null) {
+                adminCreated = false;
+                jdbc.update("update app_user set position_name='管理员', status='ENABLED' "
+                        + "where user_id=?", existing);
+                return existing;
+            }
+            adminCreated = true;
+        }
         String username = "jrnl-lock-" + UUID.randomUUID().toString().substring(0, 12);
         jdbc.update("insert into app_user(username,password_hash,real_name,position_name) "
                 + "values (?,?,?,?)", username, "placeholder", name, position);

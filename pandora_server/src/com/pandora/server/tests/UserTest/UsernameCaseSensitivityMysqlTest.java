@@ -105,6 +105,7 @@ public class UsernameCaseSensitivityMysqlTest {
     private UserRepository users;
 
     private final Set<String> ownedUsernames = new LinkedHashSet<>();
+    private Long previousAdminId;
 
     @AfterEach
     void removeOwnedUsers() {
@@ -117,6 +118,11 @@ public class UsernameCaseSensitivityMysqlTest {
         jdbc.update("delete from auth_session where user_id in "
                 + "(select user_id from app_user where username in (" + placeholders + "))", names);
         jdbc.update("delete from app_user where username in (" + placeholders + ")", names);
+        if (previousAdminId != null) {
+            jdbc.update("update app_user set position_name='管理员' where user_id=?",
+                    previousAdminId);
+            previousAdminId = null;
+        }
     }
 
     @Test
@@ -216,6 +222,17 @@ public class UsernameCaseSensitivityMysqlTest {
     private String seedAdmin(String suffix) {
         String username = "q06_admin_" + suffix;
         ownedUsernames.add(username);
+        // 单管理员约束：先暂时降级既有管理员，再创建本用例需要登录的管理员；
+        // 清理时删除本用例管理员并恢复原管理员，任何时刻最多一个管理员。
+        List<Long> admins = jdbc.queryForList(
+                "select user_id from app_user where position_name='管理员' "
+                        + "and legacy_admin=false order by user_id limit 1",
+                Long.class);
+        if (!admins.isEmpty()) {
+            previousAdminId = admins.get(0);
+            jdbc.update("update app_user set position_name='员工' where user_id=?",
+                    previousAdminId);
+        }
         users.saveWithPassword(new User(username, "Q06管理员", Position.ADMIN), ADMIN_PASSWORD);
         return username;
     }

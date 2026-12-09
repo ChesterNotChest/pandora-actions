@@ -284,7 +284,8 @@ void main() {
           return jsonResponse({
             'items': [
               {
-                'deptId': page == '0' ? 1 : 2, 'restrictedBusiness': false,
+                'deptId': page == '0' ? 1 : 2,
+                'restrictedBusiness': false,
                 'deptName': page == '0' ? '研发部' : '市场部',
               },
             ],
@@ -388,7 +389,8 @@ void main() {
         case '/api/departments':
           return jsonResponse({
             'items': [
-              if (active) {'deptId': 1, 'deptName': '有效部门', 'restrictedBusiness': false},
+              if (active)
+                {'deptId': 1, 'deptName': '有效部门', 'restrictedBusiness': false},
             ],
             'last': true,
           });
@@ -571,5 +573,4 @@ void main() {
       () => {'deptId': 1, 'deptName': '研发部', 'restrictedBusiness': 'true'},
     );
   });
-
 }

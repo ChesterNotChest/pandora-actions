@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/errors/app_failure.dart';
+
 /// A present projection may itself contain empty or nullable values.
 final class CustomerProjection<T> {
   const CustomerProjection(this.value);
@@ -86,7 +88,41 @@ final class CustomerUserAccess {
   final bool canViewMembership;
 }
 
-typedef CustomerUser = ({int userId, String? name, CustomerUserAccess access});
+typedef CustomerUser = ({
+  int userId,
+  String? name,
+  CustomerUserAccess access,
+  DateTime createdAt,
+  DateTime? revokeAt,
+});
+
+/// 收回时间 picker 的最早可选分钟（本地时刻）：
+/// created_at 的秒或毫秒非零时向上取整到下一分钟，恰好整分钟取该分钟。
+DateTime earliestRevokeMinute(DateTime createdAt) {
+  final local = createdAt.toLocal();
+  final minute = DateTime(
+    local.year,
+    local.month,
+    local.day,
+    local.hour,
+    local.minute,
+  );
+  if (local.second == 0 && local.millisecond == 0 && local.microsecond == 0) {
+    return minute;
+  }
+  return minute.add(const Duration(minutes: 1));
+}
+
+/// 授权维护写失败的状态分流：404/409/400 各给出明确文案，其余返回 null。
+String? revokeWriteFailureMessage(Object failure) {
+  final status = failure is AppFailure ? failure.statusCode : null;
+  return switch (status) {
+    409 => '已有授权，请编辑现有记录',
+    404 => '授权已收回，请重新添加',
+    400 => '收回时间无效',
+    _ => null,
+  };
+}
 
 abstract final class CustomerFieldLimits {
   static const keyword = 128;

@@ -1357,6 +1357,41 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseCustomerUserGrantView>> _apiCustomersIdUsersPost({
+    String? authorization,
+    required int? id,
+    required CustomerUserCreateRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'createUser',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/${id}/users');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseCustomerUserGrantView,
+      ApiResponseCustomerUserGrantView
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseVoid>> _apiCustomersIdUsersUserIdDelete({
     String? authorization,
     required int? id,
@@ -1396,7 +1431,7 @@ final class _$Openapi extends Openapi {
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
-      operationId: 'setUser',
+      operationId: 'updateUser',
       consumes: [],
       produces: [],
       security: [],

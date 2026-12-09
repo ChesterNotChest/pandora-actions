@@ -289,7 +289,7 @@ public class TaskCreateCustomerTransactionMysqlTest {
                 assertTrue(releaseCreate.await(10, TimeUnit.SECONDS), "等待并发撤销超时");
             }
             return result;
-        }).when(customerUserRepository).findActiveGrantSnapshots(anyLong(), any());
+        }).when(customerUserRepository).findActiveGrantSnapshots(anyLong(), any(), any());
 
         ExecutorService pool = Executors.newSingleThreadExecutor();
         try {
@@ -305,9 +305,10 @@ public class TaskCreateCustomerTransactionMysqlTest {
             });
             assertTrue(prechecked.await(10, TimeUnit.SECONDS), "创建应已通过锁前授权预检");
             customerUsers.remove(f.founder(), revoked, f.owner().id());
-            assertNotNull(jdbc.queryForObject(
-                    "select disabled_at from customer_user where customer_id=? and user_id=?",
-                    java.sql.Timestamp.class, revoked, f.owner().id()));
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from customer_user where customer_id=? and user_id=?",
+                    Long.class, revoked, f.owner().id()),
+                    "人工收回必须物理删除关系行");
             releaseCreate.countDown();
 
             Throwable failure = pending.get(20, TimeUnit.SECONDS);
@@ -435,8 +436,17 @@ public class TaskCreateCustomerTransactionMysqlTest {
 
     private void grantAll(PermissionEvaluator.UserFact founder, long customerId,
                           PermissionEvaluator.UserFact target) {
-        customerUsers.set(founder, customerId, target.id(),
-                new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        try {
+            customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                    target.id(), true, true, true, true, null));
+        } catch (BusinessException conflict) {
+            if (conflict.status() != 409) {
+                throw conflict;
+            }
+            // 已有有效行：按编辑整单替换四项开关。
+            customerUsers.update(founder, customerId, target.id(),
+                    new CustomerDtos.CustomerUserWrite(true, true, true, true));
+        }
     }
 
     private long tag(PermissionEvaluator.UserFact founder, String name) {

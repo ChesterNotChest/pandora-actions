@@ -143,7 +143,8 @@ public class CustomerLiaisonMysqlTest {
 
         // 同页多作者、改名投影、离职作者和空名回退。
         PermissionEvaluator.UserFact renamed = users.create(Role.EMPLOYEE);
-        PermissionEvaluator.UserFact another = users.create(Role.ADMIN);
+        // 记录作者不需要管理员职位；单管理员约束下使用另一名普通作者验证投影。
+        PermissionEvaluator.UserFact another = users.create(Role.EMPLOYEE);
         PermissionEvaluator.UserFact departed = users.create(Role.EMPLOYEE);
         PermissionEvaluator.UserFact blank = users.create(Role.EMPLOYEE);
         insert(customerId, renamed.id(), liaisonAt.plusSeconds(1), "改名作者记录");

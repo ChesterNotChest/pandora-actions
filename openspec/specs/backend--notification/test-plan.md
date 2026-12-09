@@ -42,51 +42,58 @@ Spec: [spec.md](spec.md)
 #### Scenario: 部门老总与团队长共同收到请求
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/integration/OrganizationAccessEndToEndMysqlTest.java::notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership（投递段）
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
-- Assertion scope: 请求只投给当前唯一审核人（B 的 `TaskReviewerResolver` 只读解析）且通过目标查看的人；同部门其他负责人、历史创建人或仅有查看权的关联人不建立请求关系。
-- Coverage note: 唯一性的底层解析与顺延由 B 实现/测试；本变更只消费其只读结果，不重复实现，也不以通知层角色名单替代。
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationAccessEndToEndMysqlTest.java::notificationsFollowRealOrganizationScopeAndKeepHistoricalMembership
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
+- Assertion scope: 真实组织夹具中开放审核请求只有当前团队长一条收件关系，部门直属成员任务只有部门负责人一条；请求投递只取当前唯一审核人，不取更远负责人、历史创建人或仅有查看权者。单测另行断言保存的收件集合只含当前审核人。
+- Coverage note: 真实夹具直接统计了收件关系；未在同一用例逐项断言部门老总与历史创建人的通知行均为零。
 
 #### Scenario: 结果接收者去重
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
-- Assertion scope: 结果候选（当前 `responsible_user_id` ∪ 有效关联人）去重；失去查看权者不新增本次关系，既有历史行保留但不提供列表条目、详情或未读资格。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::historicalRelationPersistsButIneligibleRecipientsAreDenied
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata
+- Assertion scope: 结果候选为当前负责人与有效关联人的去重并集；失去查看权限者不再新增关系，详情读取返回 `FORBIDDEN`，真实 MySQL 列表中剔除该历史结果且不写已读。
+- Coverage note: 既有关系行保留未在同一用例直接查询；该行保留由数据模型/刷新测试另覆盖。
 
 #### Scenario: 没有合法处理人
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::emptyAuthoritativeCandidateCreatesNoRelationResultOrRound
-- Assertion scope: 不自动通过、不新建审核轮次，也不为无权人员制造通知。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NoEligibleProcessorNotificationMysqlTest.java::creationWithoutReviewerRejectsWithoutTaskOrNotificationWrites
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::emptyAuthoritativeCandidateCreatesNoRelationResultOrRound
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
+- Assertion scope: 无审核人时可继续按当前负责人/创始人兜底解析；没有有效创始人时解析结果为空；创建失败不写入任务、通知或收件关系；刷新空候选不产生关系、结果或新轮次，也不自动通过。
 
 #### Scenario: 创始人经部门锚点收到管理员任务的审核请求
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/TaskTest/TaskPermissionTest.java::personAndDepartmentAnchorUnion
-  - [x] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::teamDeptFounderFallback
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::requestRequiresActiveProcessingAndViewingRights
-- Assertion scope: 根用户经部门锚点查看、管理员任务由创始人审核，以及请求仅为当前可查看的唯一审核人建立关系分别有组件断言。
-- Coverage note: 这些组件检查共享该场景覆盖，尚未把管理员创建任务到创始人请求的全部步骤装配为一条独立数据库用例。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskPermissionTest.java::personAndDepartmentAnchorUnion
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::administratorCreatesWithoutReviewButEditRequiresFounder
+- Assertion scope: 创始人可经部门锚点查看管理员任务；管理员创建仍不产生 `TASK_REVIEW_REQUESTED` 或待处理收件关系，创建只留下管理员操作者的一条通过结果；后续编辑才产生创始人可处理的请求。
+- Coverage note: 未在该业务用例内直接断言创始人能查看管理员任务；查看锚点由 `TaskPermissionTest` 单独覆盖。
 
 #### Scenario: 负责人顺延后请求改投新审核人
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
-  - [x] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::poolInvalidationFallsBackToFounderWhenDepartmentLeaderVacant
-- Assertion scope: 人事命令触发真实顺延，当前唯一审核人取得开放请求关系，原收件关系保留但退出当前列表。
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::teamLeadDepartureKeepsEmployeeResponsibleAndNewLeadReviewsSameRequest
+  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
+- Assertion scope: 顺延或换组后沿用同一开放请求与通知轮次，新审核人取得当前收件资格并可处理，旧审核人失权；任务状态、负责人和轮次不被自动改写，既有历史关系行保留但不放行。
 
 #### Scenario: 历史创建人不是结果收件人
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
-- Assertion scope: 结果只取当前负责人及有效关联人；创建者身份本身不是候选依据。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::historicalCreatorWithoutCurrentRelationIsNotResultRecipient
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
+- Assertion scope: 当前负责人不同于创建人时，结果收件集合只含当前负责人与有效关联人，历史创建人即使无当前关系也被排除；创建人同时是负责人时仍以当前负责人身份收到一条。
+- Coverage note: 新用例用单测构造“创建人 5、负责人 9、关联人 6”的结果投递；未在真实 HTTP/MySQL 流程中重跑该身份组合。
 
 #### Scenario: 自审结果包含本人且不生成请求
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates
-- Assertion scope: 自审不生成请求；结果候选包含实际操作者本人（其当前负责人身份）与有效关联人，去重后各一条，结果不排除作者。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
+- Assertion scope: 自审不生成待处理请求；结果收件集合包含作为当前负责人的实际操作者本人与有效关联人并去重；结果详情 `NOT_REQUIRED`、不可处理、无请求关联。
 
 ### Requirement: 通知访问统一校验资源权限与本人有效收件关系
 
@@ -308,56 +315,67 @@ Spec: [spec.md](spec.md)
 #### Scenario: 免审创建即时通过
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
-- Assertion scope: 创建时实际操作者为当前审核人，保存初始关联后产生一次通过结果，不产生待处理请求。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptCreationApprovesAfterInitialAssigneesAreSaved
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::administratorCreatesWithoutReviewButEditRequiresFounder
+- Assertion scope: 创建进入 `IN_PROGRESS`，只产生一条 `TASK_REVIEW_APPROVED`，没有 `TASK_REVIEW_REQUESTED` 或 `TASK_CONTENT_UPDATED`；收件人为当前负责人与有效关联人；管理员创建时事件操作者为实际管理员；没有活动请求。
 
 #### Scenario: 免审实际编辑即时通过
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
-- Assertion scope: 内容、关联及标签的实际变更分别只产生一次通过结果，按当前负责人与有效关联人建立关系。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptContentAssigneeAndTagEditsEachApproveOnce
+- Assertion scope: 内容、关联人和标签每次实际变更各新增一条 `TASK_REVIEW_APPROVED`；不产生内容更新或审核请求；收件人按变更后的当前负责人与有效关联人计算；任务保持 `IN_PROGRESS`。
 
 #### Scenario: 无变化保存不通知
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
-- Assertion scope: 无变化的内容、关联及标签写入不新增通知。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptNoOpContentAssigneeAndTagEditsDoNotNotify
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewTest.java::unchangedContentDoesNotReopenReview
+- Assertion scope: 重复保存相同内容、关联集合和标签集合后，通过、分配、请求和内容更新事件计数均不变；任务仍为 `IN_PROGRESS`。
 
 #### Scenario: 免审重新提交隔离旧轮次
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
-- Assertion scope: 旧轮次保持结案且不再可处理，新自审产生通过结果；处理历史保留。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::exemptResubmissionApprovesWithoutReopeningOldRequest
+- Assertion scope: 已驳回任务由当前负责人重提后进入 `IN_PROGRESS`，只新增一条通过结果，旧请求仍为原处理结果且旧审核人读取被拒；`requireCurrentRequest` 对旧请求返回 `STATE_CONFLICT`，不制造新的待处理请求。
 
 #### Scenario: 即时通过通知失败回滚
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
-- Assertion scope: 创建、编辑或重新提交连同通知整体回滚，不留半成功记录。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::automaticApprovalRecipientFailureRollsBackMutation
+- Assertion scope: 注入收件关系写入失败后，创建、实际编辑和重新提交均整体回滚；不保留任务、通知、半条结果或通知轮次变化，重新提交失败后仍为 `REJECTED`。
+- Coverage note: 未对验收完成路径注入同样的收件失败。
 
 #### Scenario: 最高层本人验收即时完成
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/TaskTest/TaskCloseReviewTest.java::founderSelfClosesAndAdminRequiresFounderReview
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
-- Assertion scope: 创始人作为当前负责人自审完成，管理员作为当前负责人仍由创始人审核；自审结果不产生待处理请求。
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationInboxContractTest.java::completeImmediatelyPublishesClosedResultWithoutRequest
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskCloseReviewTest.java::founderSelfClosesAndAdminRequiresFounderReview
+- Assertion scope: 创始人作为当前负责人自审验收产生自动 `TASK_CLOSED`；结果无请求关联，既有开放验收请求被 `SUPERSEDED` 且活动请求标识清空；管理员作为负责人仍需创始人审核。
+- Coverage note: 未直接统计 `TASK_CLOSE_REQUESTED` 事件为零，也未逐项断言验收结果收件人集合或注入验收通知失败回滚。
 
 #### Scenario: 最高层实际编辑待审核任务即时通过
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskReviewNotificationMergeTest.java::selfReviewApprovesPendingTaskWithoutAnotherRequest
-- Assertion scope: 待审核任务由具备编辑资格且恰为当前审核人的操作者实际修改后即时通过，不另建请求。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewTest.java::pendingEditByCurrentSelfReviewerImmediatelyApproves
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskReviewNotificationMergeTest.java::selfReviewApprovesPendingTaskWithoutAnotherRequest
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationInboxContractTest.java::approveImmediatelySupersedesActiveRequestBoundary
+- Assertion scope: 待审核任务由当前审核人本人实际编辑后进入 `IN_PROGRESS`，内容确实更新；只调用一次即时通过，不新建请求；既有活动请求被取代并清空。
+- Coverage note: 覆盖创始人作为当前审核人；管理员在待审核任务上实际编辑的同类路径未单独覆盖。
 
 #### Scenario: 非负责人审核人不能编辑触发自审
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
-- Assertion scope: 无编辑权者返回 FORBIDDEN，内容、状态、轮次和通知均不改变。
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskReviewPolicyPartitionTest.java::oldReviewerAndGlobalRoleDenied
+- Assertion scope: 当前审核人不是任务负责人时 `canEdit` 为 false，审核身份不取得维护权，也不触发自审；审核判定不改变任务状态。
+- Coverage note: 这是权限层断言；未在服务层断言编辑请求返回 `FORBIDDEN` 且内容、状态、轮次与通知均未变化。
 
 #### Scenario: 顺延不产生自审结果
 
-- Coverage note: 顺延由 B 的 `TaskResponsibleSuccession` 实现并在 D8 端口内调用；本变更只在其后刷新收件资格，不产生结果事件。该“顺延不产生自审结果”的端到端组合由 B 的顺延测试与 C 的刷新测试共同覆盖，不单列为 C 方法。
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews
+  - [X] pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::rejectedTaskSuccessionDoesNotRebuildHistoricalResultOrCommentRecipients
+- Assertion scope: 离职顺延后任务保持待审核或已驳回，不自动通过/完成；活动请求、通知轮次、既有结果与评论收件集合不变，不追加新结果或为接任人重建历史关系。
+- Coverage note: 用例比较状态、请求、轮次和收件集合；未直接查询 `TASK_REVIEW_APPROVED` 事件数为零。
 
 ### Requirement: 通知采用请求式权限与收件关系模型
 

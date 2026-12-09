@@ -103,8 +103,7 @@ public class CustomerMembershipHttpTest {
         for (MembershipDtos.View definition : definitions) {
             customerMemberships.add(founder, customerId, definition.id());
         }
-        customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(false, false, false, true));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(employee.id(), false, false, false, true, null));
 
         JsonNode page = body(mvc.perform(get("/api/customers/" + customerId + "/memberships")
                         .header("Authorization", users.authorization(employee))
@@ -135,8 +134,7 @@ public class CustomerMembershipHttpTest {
         MembershipDtos.View definition = memberships.create(founder,
                 new MembershipDtos.Write("HTTP 无bool会员", "权益"));
         customerMemberships.add(founder, customerId, definition.id());
-        customerUsers.set(founder, customerId, employee.id(),
-                new CustomerDtos.CustomerUserWrite(true, false, false, false));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(employee.id(), true, false, false, false, null));
 
         JsonNode detail = body(mvc.perform(get("/api/customers/" + customerId)
                         .header("Authorization", users.authorization(employee)))

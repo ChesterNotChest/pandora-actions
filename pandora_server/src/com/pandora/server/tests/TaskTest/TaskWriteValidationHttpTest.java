@@ -169,8 +169,7 @@ public class TaskWriteValidationHttpTest {
                     .andExpect(jsonPath("$.data.task.departmentId").value(10))
                     .andExpect(jsonPath("$.data.task.creatorId").value(actor))
                     .andExpect(jsonPath("$.data.task.responsibleUserId").value(actor))
-                    .andExpect(jsonPath("$.data.task.status").value(
-                            actor == 1L ? "PENDING_REVIEW" : "IN_PROGRESS"));
+                    .andExpect(jsonPath("$.data.task.status").value("IN_PROGRESS"));
 
             var created = serviceFixture.repository.all().stream()
                     .filter(task -> name.equals(task.getName()))

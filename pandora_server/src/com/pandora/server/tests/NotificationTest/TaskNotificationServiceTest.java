@@ -162,6 +162,27 @@ public class TaskNotificationServiceTest {
         capture.getValue().forEach(r -> ids.add(r.getUserId()));
         assertEquals(List.of(5L,6L), ids);
     }
+    @Test void historicalCreatorWithoutCurrentRelationIsNotResultRecipient() {
+        Task t = task();
+        ReflectionTestUtils.setField(t, "responsibleUserId", 9L);
+        saveEvents();
+        when(associations.findByTaskIdAndDisabledFalseOrderByIdAsc(71L)).thenReturn(List.of(
+                TaskUser.create(71, 6)));
+        active(9); active(6); active(5);
+        when(targetAccess.canView(new UserFact(5,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
+        when(targetAccess.canView(new UserFact(9,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
+        when(targetAccess.canView(new UserFact(6,Role.TEAM_LEAD),TargetType.TASK,71)).thenReturn(true);
+
+        service.publishTaskEvent(t, NotificationEventType.TASK_REVIEW_APPROVED, 9, 101L);
+
+        ArgumentCaptor<Iterable<NotificationUser>> capture = ArgumentCaptor.forClass(Iterable.class);
+        verify(inbox).saveAll(capture.capture());
+        List<Long> ids = new ArrayList<>();
+        capture.getValue().forEach(r -> ids.add(r.getUserId()));
+        assertEquals(List.of(9L, 6L), ids);
+        assertFalse(ids.contains(5L), "历史创建人不是结果收件人");
+    }
+
     @Test void historicalRelationPersistsButIneligibleRecipientsAreDenied() {
         Task t = task(); Notification n = event(t, NotificationEventType.TASK_REVIEW_REQUESTED);
         n.resolve(NotificationResolution.APPROVED,1L,"sensitive handler",now,"approved");

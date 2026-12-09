@@ -60,32 +60,33 @@ class DirectoryFake implements PeopleLookupRepository {
         ),
       ];
     }
-    return detailRows ?? [
-      PeopleLookupRow.person(
-        const LookupPerson(
-          id: '1',
-          name: '张三',
-          username: 'zhangsan',
-          position: '员工',
-        ),
-      ),
-      PeopleLookupRow.person(
-        const LookupPerson(
-          id: '1',
-          name: '张三',
-          username: 'zhangsan',
-          position: '员工',
-        ),
-      ),
-      PeopleLookupRow.person(
-        const LookupPerson(
-          id: '2',
-          name: '李四',
-          username: 'lisi',
-          position: '员工',
-        ),
-      ),
-    ];
+    return detailRows ??
+        [
+          PeopleLookupRow.person(
+            const LookupPerson(
+              id: '1',
+              name: '张三',
+              username: 'zhangsan',
+              position: '员工',
+            ),
+          ),
+          PeopleLookupRow.person(
+            const LookupPerson(
+              id: '1',
+              name: '张三',
+              username: 'zhangsan',
+              position: '员工',
+            ),
+          ),
+          PeopleLookupRow.person(
+            const LookupPerson(
+              id: '2',
+              name: '李四',
+              username: 'lisi',
+              position: '员工',
+            ),
+          ),
+        ];
   }
 }
 
@@ -476,7 +477,9 @@ void main() {
     await pumpDirectory(tester, repo, onPersonTap: tapped.add);
 
     final Material material = tester.widget<Material>(
-      find.ancestor(of: find.text('受限部门'), matching: find.byType(Material)).first,
+      find
+          .ancestor(of: find.text('受限部门'), matching: find.byType(Material))
+          .first,
     );
     expect(material.color, const Color(0xFFF0F0F0));
     final Text title = tester.widget<Text>(find.text('受限部门'));
@@ -512,7 +515,9 @@ void main() {
     // 选人模式只收窄候选，不因部门业务提示禁用组行或灰度。
     await pumpDirectory(tester, repo, selectionMode: true);
     final Material selectedMaterial = tester.widget<Material>(
-      find.ancestor(of: find.text('受限部门'), matching: find.byType(Material)).first,
+      find
+          .ancestor(of: find.text('受限部门'), matching: find.byType(Material))
+          .first,
     );
     expect(selectedMaterial.color, isNot(const Color(0xFFF0F0F0)));
     final ListTile selectedGroup = tester.widget<ListTile>(
@@ -525,7 +530,6 @@ void main() {
     expect(repo.queries.length, beforeSelectionTap + 1);
     expect(repo.queries.last, 'department:d1/');
   });
-
 }
 
 class _GroupingDirectory extends DirectoryFake {
@@ -549,7 +553,4 @@ class _GroupingDirectory extends DirectoryFake {
         ),
       ),
   ];
-
-
-
 }

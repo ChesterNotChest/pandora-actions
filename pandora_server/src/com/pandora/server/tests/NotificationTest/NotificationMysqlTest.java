@@ -91,7 +91,8 @@ public class NotificationMysqlTest {
     }
 
     @Test void journalCommentPersistsOriginalTargetAndNeverNeedsProcessing() {
-        var owner=users.create(Role.ADMIN);
+        // 单管理员约束：日志作者用创始人，评论者用唯一管理员。
+        var owner=users.create(Role.FOUNDER);
         var commenter=users.create(Role.ADMIN);
         long journal=journals.save(owner,owner.id(),dates.today(),"journal body").id();
         var comment=comments.create(commenter,new com.pandora.server.requests.CommentWrite(TargetType.JOURNAL,journal,"journal comment"));

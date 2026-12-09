@@ -37,18 +37,20 @@ public interface CustomerRepository extends Repository<Customer, Long> {
     @Query("select c from Customer c where "
             + "(:pattern is null or c.name like :pattern escape '!') and "
             + "(:visibleUserId is null or exists (select cu.id from CustomerUser cu "
-            + "where cu.customerId=c.id and cu.userId=:visibleUserId and cu.disabledAt is null)) "
+            + "where cu.customerId=c.id and cu.userId=:visibleUserId and (cu.revokeAt is null or :now < cu.revokeAt))) "
             + "order by c.name asc, c.id asc")
     List<Customer> searchPage(@Param("pattern") String pattern,
                               @Param("visibleUserId") Long visibleUserId,
+                              @Param("now") java.time.Instant now,
                               Pageable pageable);
 
     @Query("select count(c) from Customer c where "
             + "(:pattern is null or c.name like :pattern escape '!') and "
             + "(:visibleUserId is null or exists (select cu.id from CustomerUser cu "
-            + "where cu.customerId=c.id and cu.userId=:visibleUserId and cu.disabledAt is null))")
+            + "where cu.customerId=c.id and cu.userId=:visibleUserId and (cu.revokeAt is null or :now < cu.revokeAt)))")
     long countSearch(@Param("pattern") String pattern,
-                     @Param("visibleUserId") Long visibleUserId);
+                     @Param("visibleUserId") Long visibleUserId,
+                     @Param("now") java.time.Instant now);
 
     /**
      * 任务候选：只以本人当前有效 customer_user 关系为入口，再按名称字面包含过滤。
@@ -57,18 +59,20 @@ public interface CustomerRepository extends Repository<Customer, Long> {
     @Query("select c from Customer c where "
             + "(:pattern is null or c.name like :pattern escape '!') and "
             + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
-            + " and cu.userId=:actorId and cu.disabledAt is null) "
+            + " and cu.userId=:actorId and (cu.revokeAt is null or :now < cu.revokeAt)) "
             + "order by c.name asc, c.id asc")
     List<Customer> findAuthorizedCandidates(@Param("pattern") String pattern,
                                             @Param("actorId") long actorId,
+                                            @Param("now") java.time.Instant now,
                                             Pageable pageable);
 
     @Query("select count(c) from Customer c where "
             + "(:pattern is null or c.name like :pattern escape '!') and "
             + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
-            + " and cu.userId=:actorId and cu.disabledAt is null)")
+            + " and cu.userId=:actorId and (cu.revokeAt is null or :now < cu.revokeAt))")
     long countAuthorizedCandidates(@Param("pattern") String pattern,
-                                   @Param("actorId") long actorId);
+                                   @Param("actorId") long actorId,
+                                   @Param("now") java.time.Instant now);
 
     /**
      * 任务内客户集合：有效 customer_task 与本人有效 customer_user 的交集。
@@ -78,16 +82,18 @@ public interface CustomerRepository extends Repository<Customer, Long> {
             + "exists (select ct.id from CustomerTask ct where ct.customerId=c.id"
             + " and ct.taskId=:taskId and ct.disabledAt is null) and "
             + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
-            + " and cu.userId=:actorId and cu.disabledAt is null) "
+            + " and cu.userId=:actorId and (cu.revokeAt is null or :now < cu.revokeAt)) "
             + "order by c.name asc, c.id asc")
     List<Customer> findTaskCustomers(@Param("taskId") long taskId,
                                      @Param("actorId") long actorId,
+                                     @Param("now") java.time.Instant now,
                                      Pageable pageable);
 
     @Query("select count(c) from Customer c where "
             + "exists (select ct.id from CustomerTask ct where ct.customerId=c.id"
             + " and ct.taskId=:taskId and ct.disabledAt is null) and "
             + "exists (select cu.id from CustomerUser cu where cu.customerId=c.id"
-            + " and cu.userId=:actorId and cu.disabledAt is null)")
-    long countTaskCustomers(@Param("taskId") long taskId, @Param("actorId") long actorId);
+            + " and cu.userId=:actorId and (cu.revokeAt is null or :now < cu.revokeAt))")
+    long countTaskCustomers(@Param("taskId") long taskId, @Param("actorId") long actorId,
+                            @Param("now") java.time.Instant now);
 }

@@ -93,46 +93,46 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/admin/shell/admin_long_text_test.dart::键盘焦点（可注入节点）到达时显示并可 Escape 关闭
 - Assertion scope: 浮层内文本与原文全等、可滚到末尾；浮层矩形落在工作区内且不与锚点重叠；Escape 可关闭。
 
-### Requirement: 管理端登录不按职位拦截
+### Requirement: 管理端仅允许当前在职管理员准入
 
 #### Scenario: 非管理员以有效凭据登录
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::employeeCanEnterAdminWorkspace
-  - [X] pandora_actions/test/admin/shell/admin_auth_adapter_test.dart::服务端 granted 不因职位名是员工而被前端拦下（事实优先）
-- Assertion scope: 员工职位会话进入工作区且显示真实职位，不出现「职位不足」文案，登录门不出现。
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::准入被拒时不进入工作区且不持久化
+  - [X] pandora_actions/test/admin/shell/admin_auth_adapter_test.dart::服务端 denied：职位名是管理员也不进入工作区
+- Assertion scope: 服务端拒绝准入时登录结果为失败、未登录且不写本机会话；准入被拒的会话不渲染工作区或导航，只显示无资格说明。
+- Coverage note: 控制器用例未直接断言登录页组件仍在；适配层用例断言不进入工作区。未真实提交非管理员凭据到后端。
 
 #### Scenario: 职位变更不触发登录资格拒绝
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::positionChangeDoesNotClearAdminSession
-  - [ ] 覆盖缺口：未在同一用例断言「资源操作按新职位权限矩阵重新判定」，只断言会话不被清除。
-- Assertion scope: 职位由团队长变为员工后工作区仍在、未清会话，身份行更新为新职位。
+  - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::服务端明确拒绝准入后清除管理端登录态并返回登录页
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::降级只清管理端键：员工端会话与存储保持不变
+- Assertion scope: 工作区收到服务端准入拒绝后清除管理端会话并回到登录页，员工端会话与存储保持不变；普通业务 `403` 不触发该清理。
+- Coverage note: 场景名保留旧锚点；实际断言按当前规格的“失权即清理 Web 会话”行为。
 
 #### Scenario: 凭据错误仍被拒绝
 
 - Test/check:
   - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::凭据错误时保持未登录并保留失败原因
-  - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::unknownWrongDisabled_showSameAuthFailure
-  - [ ] 覆盖缺口：没有界面级断言「停在登录页并渲染统一认证失败文案」。
-- Assertion scope: 失败映射为未登录、未准入，主体为空，提示不含职位信息。
+- Assertion scope: 凭据错误后控制器保持未登录、主体为空，失败原因保留且不归因职位。
+- Coverage note: 未直接断言界面停留在登录页并渲染统一文案；该 UI 断言仍为缺口。
 
 #### Scenario: 未知账号、错误密码与停用账号同一失败
 
 - Test/check:
   - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::unknownWrongDisabled_showSameAuthFailure
-  - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::后端未连接时报告不可用而不是成功
-  - [ ] 覆盖缺口：三种输入用同一失败构造模拟，未验证真实三次提交均不创建会话与界面停留。
-- Assertion scope: 三种情形状态与文案去重后只有一种，不含「职位/停用/不存在」；后端不可用另行提示。
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable
+- Assertion scope: 未知账号、错误密码、停用账号三种状态均映射为未登录，展示同一条认证失败，文案不含职位、停用或不存在；后端 HTTP 对三种输入返回同一 `401`，不签发会话。
+- Coverage note: 前端用例用同一失败构造模拟三种输入并检查文案/状态，未真实提交三次；后端 HTTP 用例覆盖真实三次提交。
 
 #### Scenario: 登录开放不扩大业务权限
 
 - Test/check:
   - [X] pandora_actions/test/admin/shell/admin_admission_test.dart::普通业务权限不足不触发退出管理端
-  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::普通业务权限不足不上报外壳，避免误退出管理端
   - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::无权限读取显示权限态，文案统一
-- Assertion scope: 业务 403 不被当成准入拒绝（不上报、不退登录），页面显示统一无权限文案。
-- Coverage note: 未覆盖服务端拒绝写操作后的具体提示。
+  - [X] pandora_actions/test/core/auth/auth_session_controller_test.dart::普通 403 只记录失败，不登出也不清存储
+- Assertion scope: 普通业务 `403` 只记录失败，不清管理端会话、不跳登录；页面显示统一无权限文案，不把业务拒绝解释为准入拒绝。
 
 ### Requirement: 管理端不提供任务管理入口、路由或页面
 
@@ -240,6 +240,34 @@ Spec: [spec.md](spec.md)
 - 任务管理移除未逐路由断言绑定为空；`/task-history` 非管理员深链缺端到端断言。
 - 手机端任务能力保留未断言接口与日历的职位权限判定未被改动。
 
+### Requirement: 首次打开管理端自动显示管理员注册
+
+#### Scenario: 待设置时自动显示
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/single_admin_web_test.dart::pending administrator setup opens registration automatically
+  - [X] pandora_actions/test/admin/shell/single_admin_web_test.dart::setup status failure retries to registration
+  - [X] pandora_actions/test/admin/shell/single_admin_web_test.dart::setup status failure retries to login
+- Assertion scope: 待设置时无需点击即显示注册页及登录名、姓名、密码、确认、邮箱、手机号、内部设置码字段，可返回既有登录；状态查询失败时显示错误与“重试”按钮。
+- Coverage note: 状态接口以 `pending=true/false` 表达待设置/完成；HTTP 用例断言该字段的 true/false，未单独断言响应无其他字段。两条重试用例断言实际再次查询、无 Flutter 异常，且按新状态分别进入注册页或登录页。
+
+#### Scenario: 注册表单提交
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/single_admin_web_test.dart::registration validates retries and goes to login
+- Assertion scope: 两次密码不一致时不发请求并提示；接口失败后显示错误、保留已输入用户名并允许直接重试；成功后回到登录；再次打开且状态完成时不再显示注册页。
+
+### Requirement: 管理员在 Web 修改本人密码
+
+#### Scenario: 管理员本人改密
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/single_admin_web_test.dart::管理员本人改密
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/FrontendCredentialFlowMysqlTest.java::realSessionsConnectBusinessFlowsAndAreRevokedAfterPasswordResetAndLogout
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
+- Assertion scope: 确认不一致不发送请求；匹配时调用本人改密接口，服务端拒绝时保留对话框并显示错误，成功后关闭对话框；真实 HTTP 流程确认旧会话撤销、旧密码被拒、新密码可登录；服务端本人改密撤销会话。
+- Coverage note: 表单用例只断言改密对话框关闭，未断言界面返回登录页；真实会话与登录跳转仍待浏览器审阅。
+
 
 ### Requirement: 管理端侧栏常驻明暗切换
 
@@ -267,11 +295,11 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::字体加载登录准备工作区同一明暗源
 - Assertion scope: 拟建断言字体加载、登录、准备门和工作区都由同一明暗 controller 驱动，使用现有 adminLight/dark 主题源，不出现中途闪回其他主题或第二套局部主题。
 
-#### Scenario: 非管理员也可见并可用
+#### Scenario: 已准入用户可见并可用
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_logout_test.dart::非管理员可见明暗切换
-- Assertion scope: 拟建断言团队长等已准入非管理员仍看到并使用明暗切换，不因职位隐藏，切换不改变权限。
+  - [ ] pandora_actions/test/admin/shell/admin_logout_test.dart::已准入管理员可见明暗切换
+- Assertion scope: 拟建断言已准入管理员看到并使用明暗切换，切换不改变权限。
 
 
 ### Requirement: 管理端全Web紧凑操作控件

@@ -195,18 +195,21 @@ public class EmployeeContractHttpTest {
                                 expired.token()))))
                 .andExpect(status().isBadRequest());
 
-        // 换操作者、换员工或任意对象字段都不能绕过签名绑定。
-        EmployeeContractAttachments otherActorSigner = new EmployeeContractAttachments(storage,
-                ossProperties, Clock.systemUTC(), SIGNING_KEY, Duration.ofHours(1));
-        EmployeeContractAttachments.Receipt otherActorReceipt = otherActorSigner.upload(
-                employee.id(), admin.id(),
-                new MockMultipartFile("file", "other-actor.pdf", "application/pdf", pdf(1)));
+        // 单管理员约束下不创建第二个管理员行；用同一管理员请求携带为另一
+        // 操作者签发的有效凭据，仍验证凭据的操作者绑定不可绕过。
+        long foreignActor = admin.id() + 1;
+        EmployeeContractAttachments foreignSigner = new EmployeeContractAttachments(
+                storage, ossProperties, Clock.systemUTC(), SIGNING_KEY, Duration.ofHours(1));
+        EmployeeContractAttachments.Receipt foreign = foreignSigner.upload(
+                foreignActor, admin.id(),
+                new MockMultipartFile("file", "foreign.pdf", "application/pdf", pdf(1)));
         mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(new EmployeeContractDtos.CreateRequest(
                                 "OTHER-ACTOR", "FIXED", LocalDate.of(2031, 1, 1),
-                                LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31), otherActorReceipt.token()))))
+                                LocalDate.of(2031, 1, 1), LocalDate.of(2031, 12, 31),
+                                foreign.token()))))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/users/%d/employee-contracts".formatted(employee.id()))
                         .header("Authorization", token)
