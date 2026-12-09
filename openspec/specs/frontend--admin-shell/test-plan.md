@@ -11,8 +11,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::进入任一页面都是左导航、右工作区
   - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::七条业务路由都渲染在同一个外壳里
-  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::窗口变窄仍保留左侧导航与可见文字标签
-- Assertion scope: 侧栏在工作区左侧且两栏上下对齐，页面矩形落在工作区内；逐条业务路由都在同一外壳内渲染；窄屏仍保留侧栏与文字标签。
+  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::窄窗口可展开完整文字导航并释放工作区宽度
+- Assertion scope: 侧栏在工作区左侧且两栏上下对齐，页面矩形落在工作区内；逐条业务路由都在同一外壳内渲染；720/800/1024/1440 宽度与 1.3/1.6 字级下，窄窗口不常驻侧栏而经入口展开完整文字导航，登出与明暗切换可到达，选择页面后导航收起且工作区宽度释放。
 
 ### Requirement: 导航按业务闭环组织
 
