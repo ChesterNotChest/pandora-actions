@@ -8,8 +8,8 @@
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::客户会员日期返利统计手工往返`
-- Assertion scope: 创始人通过正常 create/PATCH 写入日期、金额、次数并读回；空日期为 null，过期日期仍可读，无自动删除/通知；金额以字符串精确返回。
-- Coverage note: 计划测试尚未创建；不新增额外写入门槛。
+- Assertion scope: 创始人通过正常 create/PATCH 写入日期、金额、次数并读回；空日期为 null，过期日期仍可读，六项授权不因到期改变，无自动删除/通知；金额以字符串精确返回，覆盖非负、16位整数合法、17位整数/负数/超过2位小数拒绝且不写入，不新增独立会员身份字段。
+- Coverage note: 计划测试尚未创建；会员身份的日期派生边界由本计划 frontend--field-customer-detail 的固定业务日纯派生测试覆盖，后端只存/返回 DATE，不新增身份字段。
 
 ### Requirement: 客户范围与字段裁剪
 
@@ -24,7 +24,7 @@
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::逐组字段含会员日期返利与统计`
-- Assertion scope: 基础统计、联系人/电话、到期日/返利按 bool 可见；地址/备注/无权组不序列化；`membershipBenefits` 永不出现。
+- Assertion scope: 联系人/电话、到期日/返利及两个统计分别按对应 bool 可见；地址/备注/无权组不序列化；`membershipBenefits` 永不出现。
 - Coverage note: 计划测试尚未更新；删除旧关系列表断言。
 
 #### Scenario: 撤销后分页与详情一致
@@ -34,7 +34,67 @@
 - Assertion scope: 撤销后列表、total 排除客户，详情拒绝，旧缓存不恢复授权。
 - Coverage note: 计划测试沿用现有行为，仅确认新字段不扩权。
 
+#### Scenario: 两个统计分别按授权裁剪
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::两个统计独立授权的列表搜索详情投影`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::任务内客户六项权限裁剪`
+- Assertion scope: 固定客户关联，覆盖两个统计开关的 false/false、true/false、false/true、true/true；列表、搜索、详情及任务内客户读取仅序列化已授统计键，未授键不存在而非 0，total 保持；创始人始终看到两项。
+
 ## backend--customer-user
+
+### Requirement: 显式授权与字段查看范围
+
+#### Scenario: 默认只见基本信息
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserMysqlTest.java::defaultGrantSeesOnlyBasicFields
+- Assertion scope: 六项 false、有效授权仅可见客户基本信息且不能编辑。
+
+#### Scenario: 撤销重授和组织变化
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserMysqlTest.java::revokeDeletesRowAndRecreateUsesNewRow
+- Assertion scope: 人工收回行不存在，调动复职不补建，再次POST生成新id。
+
+#### Scenario: 普通人与管理员不能授权
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserMysqlTest.java::nonFoundersCannotAuthorize
+- Assertion scope: 管理员/员工不能创建、编辑、收回或修改收回时刻。
+
+#### Scenario: 受控名单姓名与访问边界
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserQueryCountTest.java::activeListUsesBatchJoinAcrossUsersAndRejectsNonFounders
+- Assertion scope: 只含有效授权行、姓名一次join，账号停用但授权仍有效时保留人员姓名，缺失引用为空；非创始人403。
+
+#### Scenario: 收回时间边界与即时失权
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMysqlTest.java::revokeAtBoundariesAndImmediateExpiry
+- Assertion scope: 创建前拒绝，前1ms有效、等于及之后失权，读取无写入。
+
+#### Scenario: 收回时间为空长期有效与显式清空
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserWriteSerializationTest.java::missingKeyIsAbsent
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserWriteSerializationTest.java::explicitNullIsPresentAndEmpty
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserWriteSerializationTest.java::nonEmptyTimeIsPresentAndOffsetParsed
+- Assertion scope: 创建省略/NULL长期，PUT三态；到期/缺失404，前后端真实请求体一致。
+
+#### Scenario: 人工收回立即删除
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMysqlTest.java::manualRevokeDeletesImmediatelyAndIsIdempotent
+- Assertion scope: 组合关系删除，不改其它实体，成功审计随事务，重复不记成功。
+
+#### Scenario: 新统计开关默认关闭且独立维护
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserAccessHttpTest.java::统计权限默认关闭与分别维护`
+- Assertion scope: 原有和新增关系的两项统计开关默认 false；创始人可分别更新，原四组及收回时刻不变；员工和管理员的写入被拒绝。
+
 
 ### Requirement: 共用有效授权谓词
 
@@ -97,14 +157,21 @@
 - Assertion scope: 迟到响应不覆盖新客户；失权关闭操作内容，返回来源筛选/位置保持。
 - Coverage note: 计划测试尚未更新。
 
-### Requirement: 四项授权由创始人维护
+### Requirement: 六项授权由创始人维护
 
-#### Scenario: 四项授权与姓名
+#### Scenario: 六项授权与姓名
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/customers/customer_user_access_test.dart::四项授权与真实姓名`
-- Assertion scope: 新增默认四项关闭；名单真实姓名，停用用户保留姓名，缺失引用“未知人员”；仍为四项 bool。
+  - [ ] `pandora_actions/test/field/customers/customer_user_access_test.dart::六项授权与真实姓名`
+- Assertion scope: 现有授权弹窗共六项且默认关闭，保留原四组、只增加两个统计开关；名单真实姓名，停用用户保留姓名，缺失引用“未知人员”；收回选择器和有效名单保持。
 - Coverage note: 计划测试沿用现有授权；移除会员关系维护。
+
+#### Scenario: 两个统计开关独立且不显示隐藏占位
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/customers/customer_user_access_test.dart::两个统计开关独立且默认关闭`
+  - [ ] `pandora_actions/test/field/customers/customer_detail_page_test.dart::两个统计分别按授权显隐`
+- Assertion scope: 原授权弹窗仅补两个统计开关；四种组合各只显示对应字段，隐藏项无标题/数值/占位，切换不改变其它开关，会员权益仍共同控制到期日与已返金额。
 
 ### Requirement: 会员日期与已返金额按 bool 可见
 
@@ -112,7 +179,8 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/customers/customer_detail_page_test.dart::有会员bool显示日期返利无关系列表`
-- Assertion scope: 只显示会员日期/返利，无关系列表、目录、合同/资格/权益正文；过期日期仍显示。
+  - [ ] `pandora_actions/test/field/customers/customer_detail_page_test.dart::会员身份只按固定业务日派生`
+- Assertion scope: 显示会员日期/返利，无关系列表、目录、合同/资格/权益正文；页面断言会员日期/返利按权限显示；同文件内固定 clock，使用统一 BusinessTime 得到业务日期并调用模型 isMemberOn，覆盖空日期、昨日、今日、明日，断言前两者非会员、后两者会员，不新增身份展示行；过期日期及返利仍显示，授权开关不变，不出现独立会员身份编辑开关。
 - Coverage note: 计划测试尚未更新。
 
 #### Scenario: 无会员权益 bool
@@ -130,7 +198,7 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/customers/customer_list_page_test.dart::创始人新建与管理员只读`
-- Assertion scope: 创始人列全量、有新建/资料维护，无会员目录、无导入；管理员仅关联客户、无写入口；total 服务端。
+- Assertion scope: 创始人列全量、有新建，点击客户行进入详情可原位维护，无会员目录、无导入；管理员仅关联客户、无写入口；total 服务端。
 - Coverage note: 计划测试尚未更新；A 不创建导入入口，B 再在同一测试上增加导入断言。
 
 #### Scenario: 列表失败分页与搜索
@@ -146,7 +214,7 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/customers/customer_forms_test.dart::客户资料含会员日期返利统计边界`
-- Assertion scope: 各字段合法/上限/超限、电话非法、负金额/超 2 位小数、负次数、非法日期即时提示且不发请求；失败/失权保留草稿。
+- Assertion scope: 各字段合法/上限/超限、电话非法、负金额/超 2 位小数、16位整数合法/17位拒绝、负次数、非法日期即时提示且不发请求；失败/失权保留草稿。
 - Coverage note: 计划测试尚未更新；删除会员目录字段。
 
 ## standard--backend-data-model-common

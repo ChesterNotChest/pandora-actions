@@ -4,18 +4,18 @@
 
 ### Requirement: 客户会员日期、权益返利与统计字段
 
-客户 SHALL 新增可空 `membershipExpiresOn`（DATE 日历日）、可空 `benefitsReturnedAmount`（最多 16 位整数和 2 位小数）、非负 `activityParticipationCount` 与 `noWinCount`（默认 0）。四项 SHALL 通过现有 `cust` 权限正常维护，不得增加额外写入门槛。金额不使用浮点，到期日不转成时刻；到期日过期只记录，不自动失效、删除、屏蔽或通知。
+客户 SHALL 新增可空 `membershipExpiresOn`（DATE 日历日）、可空 `benefitsReturnedAmount`（非负 JSON 十进制字符串，最多 16 位整数和 2 位小数）、非负 `activityParticipationCount` 与 `noWinCount`（默认 0）。四项 SHALL 通过现有 `cust` 权限正常维护，不得增加额外写入门槛。金额不使用浮点，到期日不转成时刻。会员身份 SHALL 仅由到期日派生：空日期或早于当前业务日期为非会员，当天及之后为会员；SHALL NOT 新增独立的会员身份数据库字段、接口字段或编辑开关。会员到期 SHALL NOT 改变六项授权 bool，亦不触发客户或授权失效、删除、屏蔽或通知。
 
 #### Scenario: 正常维护会员日期、返利与统计
 
 - **WHEN** 创始人通过客户新建/编辑写入到期日、权益已返金额和两个统计值，再读取
-- **THEN** 值按 DATE、精确十进制和整数返回；空到期日为 null，不表示永久会员；过期日期仍可读且无自动副作用
+- **THEN** 值按 DATE、精确十进制和整数返回；空到期日为 null，不表示永久会员；空日期、昨日为非会员，今日、明日为会员；负金额、17 位整数或超过 2 位小数的金额返回字段错误且不写入；过期日期仍可读，六项授权 bool 不变，不新增独立会员身份字段
 
 ## MODIFIED Requirements
 
 ### Requirement: 客户范围与字段裁剪
 
-客户查看/编辑 SHALL 使用 cust 矩阵。创始人 view/edit=mng，其余在职人员 view=slf、edit=stp。slf 仅依据本人有效 customer_user，不沿 hier 扩展。id、name、customerType、activityParticipationCount、noWinCount 为基本可见字段；contact/address/notes 仍按原三项 bool 投影；`membershipExpiresOn` 与 `benefitsReturnedAmount` 仅当 can_view_membership=true 时出现，无该 bool 时两个键均不存在。客户不再有 `membershipBenefits` 关系列表。列表、搜索、详情和 total SHALL 使用同一授权集合；不返回隐藏字段、隐藏关联计数或无权客户摘要。
+客户查看/编辑 SHALL 使用 cust 矩阵。创始人 view/edit=mng，其余在职人员 view=slf、edit=stp。slf 仅依据本人有效 customer_user，不沿 hier 扩展。id、name、customerType 为基本可见字段；`activityParticipationCount`、`noWinCount` 分别仅在 `can_view_activity_participation_count=true`、`can_view_no_win_count=true` 时出现，无对应授权时键不存在；创始人全量可见；contact/address/notes 仍按原三项 bool 投影；`membershipExpiresOn` 与 `benefitsReturnedAmount` 仅当 can_view_membership=true 时出现，无该 bool 时两个键均不存在。客户不再有 `membershipBenefits` 关系列表。任务内客户投影 SHALL 复用相同字段组与六项授权裁剪，保留既有任务查看及本人有效客户关系的双重前提，不扩大创始人或审核人的任务内客户范围。列表、搜索、详情和 total SHALL 使用同一授权集合；不返回隐藏字段、隐藏关联计数或无权客户摘要。
 
 #### Scenario: 创始人全量且普通关联只读
 
@@ -25,9 +25,14 @@
 #### Scenario: 逐组字段不泄露
 
 - **WHEN** 普通人员只有联系方式和会员权益为 true
-- **THEN** 仅基础统计、联系人/联系电话、会员到期日和权益已返金额可见；地址、备注及无权组不序列化；不出现 membershipBenefits 键
+- **THEN** 仅客户标识/名称/类型、联系人/联系电话、会员到期日和权益已返金额可见；地址、备注及未授权的两个统计键不序列化；不出现 membershipBenefits 键
 
 #### Scenario: 撤销后分页与详情一致
 
 - **WHEN** 创始人撤销关联后原用户搜索、翻页及使用旧详情地址
 - **THEN** 列表和 total 排除该客户，单项读取拒绝；原缓存响应不能恢复授权
+
+#### Scenario: 两个统计分别按授权裁剪
+
+- **WHEN** 普通关联用户的两个统计开关分别为全关、仅活动参与次数开、仅未中奖次数开、全开
+- **THEN** 列表、搜索、详情及任务内客户集合各只返回对应已授权的统计键，未授权键不存在；不以 0 冒充隐藏值，total 与客户关联范围不因统计开关改变，创始人仍读取全部统计

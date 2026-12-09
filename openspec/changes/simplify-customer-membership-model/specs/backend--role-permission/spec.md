@@ -9,7 +9,7 @@
 
 ### Requirement: 客户权限矩阵增量
 
-本规格 SHALL 只登记 cust（客户）。创始人 cust view/edit=mng；管理员、部门老总、团队长、员工 cust view=slf、edit=stp。`memb` 资源及对应权限行 SHALL 随会员目录退役，不新增会员资源。客户授权维护沿用创始人 cust edit；slf 只认有效 customer_user。既有其它矩阵格保持。
+本客户权限矩阵增量 SHALL 只登记 cust（客户）。创始人 cust view/edit=mng；管理员、部门老总、团队长、员工 cust view=slf、edit=stp。`memb` 资源及对应权限行 SHALL 随会员目录退役，不新增会员资源。客户授权维护沿用创始人 cust edit；slf 只认有效 customer_user。既有其它矩阵格保持。
 
 #### Scenario: 五职位矩阵与组织层级隔离
 

@@ -1,6 +1,57 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: 显式授权与四项查看范围`
+- TO: `### Requirement: 显式授权与字段查看范围`
+
 ## MODIFIED Requirements
+
+### Requirement: 显式授权与字段查看范围
+
+customer_user SHALL 保存 id、customer_id、user_id、六项 bool、granted_by、created_at、updated_at 和可空 revoke_at；六项 bool 非空且默认 false：原联系方式、地址、备注、会员权益保持，新增 `can_view_activity_participation_count` 与 `can_view_no_win_count`，对应接口字段 `canViewActivityParticipationCount`、`canViewNoWinCount`，分别控制两个统计字段可见性；已有关系两项新增值默认为 false。MUST NOT 保留 disabled_at 或人工撤销历史状态。NULL 表示长期有效；创建省略/NULL 保存 NULL；编辑省略保持、显式 NULL 清空。非空收回时刻不得早于创建时刻，可早于编辑时刻；到期立即失权。人工收回 SHALL 删除关系，定时收回 SHALL 在到期后后台删除。所有读取只认存在且未到收回时刻的关系，查询 MUST NOT 写库。每 customer+user 唯一；仅创始人可以维护授权及读取按客户限定的名单；禁止按用户列举或跨客户读取。姓名 SHALL 一次批量投影真实姓名，停用用户也保留姓名，缺失引用 name 为空。
+
+#### Scenario: 默认只见基本信息
+
+- **WHEN** 创始人新增一条六项均 false 的有效授权
+- **THEN** 目标用户仅可见客户基本信息且不能编辑客户，名单返回本人关系
+
+#### Scenario: 撤销重授和组织变化
+
+- **WHEN** 创始人收回授权后发生组织调动或复职，再次给同一人授权
+- **THEN** 收回已物理删除旧关系，组织变化不补建；再次授权通过创建生成新关系，不复用旧行、不提供重授端点
+
+#### Scenario: 普通人与管理员不能授权
+
+- **WHEN** 管理员或关联员工尝试建立授权、修改六项范围或收回时刻、收回他人授权
+- **THEN** 按矩阵拒绝且不写入或删除关系
+
+#### Scenario: 受控名单姓名与访问边界
+
+- **WHEN** 创始人读取含停用人员及缺失姓名引用的客户授权名单，普通员工请求同一名单
+- **THEN** 创始人只得到该客户当前有效关系及批量真实姓名，缺失姓名为空；员工被拒绝，不返回失效名单或其它客户授权
+
+#### Scenario: 收回时间边界与即时失权
+
+- **WHEN** 收回时刻设置为创建时刻之前、合法过去或未来时刻，并在收回前1毫秒、到期时及之后读取
+- **THEN** 早于创建时刻返回 VALIDATION_FAILED(revokeAt)；合法过去时刻即时失权；到期前仍有效，到期及之后所有读取立即排除且不写库，不等待后台清理
+
+#### Scenario: 收回时间为空长期有效与显式清空
+
+- **WHEN** 创建省略/NULL，或编辑有效行时省略/显式NULL/非空收回时刻
+- **THEN** 创建省略/NULL为长期有效；编辑省略保持、NULL清空、非空设置；缺失或已到期行编辑返回404，不因清空恢复已经收回的授权
+
+#### Scenario: 人工收回立即删除
+
+- **WHEN** 创始人收回现存授权或重复收回缺失授权
+- **THEN** 现存关系物理删除，客户和其它关系保持；重复请求幂等成功，不新增成功审计；再次授权走新建
+
+#### Scenario: 新统计开关默认关闭且独立维护
+
+- **WHEN** 创始人新增授权、读取原有授权或单独更新两个统计开关，普通员工或管理员尝试同样更新
+- **THEN** 新增和原有授权的两个统计开关均默认 false；创始人可分别更新，原四组权限及收回时刻保持；其他职位被拒绝，不改变任何授权
+
+
 
 ### Requirement: 共用有效授权谓词
 
