@@ -269,7 +269,7 @@ void main() {
     }
 
     final row = find.byKey(const ValueKey<String>('audit-row-1'));
-    final target = find.descendant(of: row, matching: find.text('目标：人员 #42'));
+    final target = find.descendant(of: row, matching: find.text('目标：人员'));
     final trigger = find.byKey(const ValueKey<String>('audit-trigger-chip-1'));
     expect(
       find.descendant(of: row, matching: find.text('管理员甲（管理员）')),
@@ -302,8 +302,13 @@ void main() {
   testWidgets('triggerTagsShareColumnAcrossDifferentTargetLengths', (
     tester,
   ) async {
-    final entries = [
-      for (final id in ['1', '12345'])
+    // 目标只显示中文类型名，长度差异来自目标类型（人员 / 客户关联人员），
+    // 而不是数据库标识。
+    final entries = <AuditEntry>[
+      for (final (String id, AuditTargetType targetType) in <(
+        String,
+        AuditTargetType,
+      )>[('1', AuditTargetType.user), ('12345', AuditTargetType.customerUser)])
         AuditEntry(
           id: id,
           occurredAt: DateTime.utc(2026, 10, 25, 2, 15),
@@ -311,7 +316,7 @@ void main() {
           actorName: '管理员甲',
           actorPosition: '管理员',
           actionCode: AuditAction.ownPasswordChange.code,
-          targetTypeCode: AuditTargetType.user.code,
+          targetTypeCode: targetType.code,
           targetId: id,
         ),
     ];
@@ -335,14 +340,18 @@ void main() {
         find.byKey(const ValueKey<String>('audit-trigger-chip-12345')),
       );
       expect(first.left, closeTo(second.left, 0.5));
-      for (final id in ['1', '12345']) {
-        final target = tester.getRect(find.text('目标：人员 #$id'));
+      for (final (String id, String label) in <(String, String)>[
+        ('1', '目标：人员'),
+        ('12345', '目标：客户关联人员'),
+      ]) {
+        final target = tester.getRect(find.text(label));
         final tag = tester.getRect(
           find.byKey(ValueKey<String>('audit-trigger-chip-$id')),
         );
         expect(tag.left, greaterThan(target.right));
         expect(tag.center.dy, closeTo(target.center.dy, 1));
       }
+      expect(find.textContaining('#'), findsNothing);
       expectNoLayoutException(tester, '标记列对齐且保留完整目标，不应有溢出');
     }
   });
@@ -447,7 +456,7 @@ void main() {
     // 堆叠卡片不隐藏操作者、动作、目标与结果文字。
     expect(find.text('管理员甲（管理员）'), findsWidgets);
     expect(find.text('重置人员密码'), findsWidgets);
-    expect(find.text('目标：人员 #42'), findsWidgets);
+    expect(find.text('目标：人员'), findsWidgets);
     expect(find.text(AuditTexts.successLabel), findsWidgets);
     expect(find.text(AuditTexts.failureLabel), findsWidgets);
   });

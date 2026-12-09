@@ -93,10 +93,11 @@ void main() {
     addTearDown(repository.close);
     await pumpAuditPage(tester, repository: repository);
 
-    // 只呈现操作者、动作、目标人员 id 与时刻。
+    // 只呈现操作者、动作、目标人员类型与时刻；目标不显示数据库标识。
     expect(find.text('管理员甲（管理员）'), findsOneWidget);
     expect(find.text('重置人员密码'), findsOneWidget);
-    expect(find.text('目标：人员 #42'), findsOneWidget);
+    expect(find.text('目标：人员'), findsOneWidget);
+    expect(find.textContaining('#42'), findsNothing);
     expect(
       find.text(
         AppDate.dateTime(
@@ -287,7 +288,9 @@ void main() {
       find.byKey(const ValueKey<String>('audit-detail-toggle-22')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('VALIDATION_FAILED'), findsOneWidget);
+    // 详情给出安全失败原因，不显示内部错误码。
+    expect(find.text(AuditTexts.detailErrorReason), findsOneWidget);
     expect(find.text('提交内容未通过校验'), findsOneWidget);
+    expect(find.text('VALIDATION_FAILED'), findsNothing);
   });
 }

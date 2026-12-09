@@ -70,16 +70,27 @@ void main() {
       }
     });
 
-    testWidgets('窗口变窄仍保留左侧导航与可见文字标签', (tester) async {
+    testWidgets('窄窗口可展开完整文字导航并释放工作区宽度', (tester) async {
       tester.view.physicalSize = const Size(720, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
       await pumpAdminApp(tester, session: admittedSession());
 
-      expect(find.byType(AdminNavRail), findsOneWidget);
+      // 窄窗口不常驻侧栏，工作区占满可用宽度。
+      expect(find.byType(AdminNavRail), findsNothing);
       expect(find.byType(AdminWorkArea), findsOneWidget);
-      // 重要导航不因窄屏改成纯图标（按条目自身断言，避免与分组名同字相互干扰）。
+      final Rect workBefore = rectOf(tester, find.byType(AdminWorkArea));
+
+      final Finder openNav = find.byKey(
+        const ValueKey<String>('admin-open-navigation'),
+      );
+      expect(openNav, findsOneWidget);
+      await tester.tap(openNav);
+      await tester.pumpAndSettle();
+
+      // 打开后是可读的完整导航，文字标签齐全，退出仍可到达。
+      expect(find.byType(AdminNavRail), findsOneWidget);
       for (final item in AdminNav.items) {
         expect(
           find.descendant(
@@ -87,12 +98,24 @@ void main() {
             matching: find.text(item.label),
           ),
           findsOneWidget,
-          reason: '窄屏缺少导航文字标签 ${item.label}',
+          reason: '窄屏导航缺少文字标签 ${item.label}',
         );
       }
-      final rail = rectOf(tester, find.byType(AdminNavRail));
-      final work = rectOf(tester, find.byType(AdminWorkArea));
-      expect(rail.left, lessThan(work.left));
+      expect(
+        find.byKey(AdminSessionFooter.logoutButtonKey),
+        findsOneWidget,
+        reason: '窄屏导航须提供退出入口',
+      );
+
+      // 选择页面后导航收起，业务工作区继续使用可用宽度。
+      await tester.tap(
+        find.byKey(ValueKey<String>('admin-nav-${AdminNav.personnel.id}')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AdminNavRail), findsNothing);
+      expect(find.text('测试页面：人员'), findsOneWidget);
+      final Rect workAfter = rectOf(tester, find.byType(AdminWorkArea));
+      expect(workAfter.width, moreOrLessEquals(workBefore.width, epsilon: 0.1));
       expect(tester.takeException(), isNull);
     });
 
