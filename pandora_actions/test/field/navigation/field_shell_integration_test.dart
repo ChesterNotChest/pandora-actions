@@ -482,8 +482,7 @@ void main() {
   });
 
   group('详情压在外壳之上（根 Navigator）', () {
-
-    testWidgets('首页头像与本人 ID 进入我的栏', (tester) async {
+    testWidgets('首页头像进入我的栏', (tester) async {
       await pumpFieldApp(tester);
       expect(shell(tester).activeBranch, FieldBranch.home);
 
@@ -496,9 +495,7 @@ void main() {
       await pumpFrames(tester);
       expect(shell(tester).activeBranch, FieldBranch.profile);
       expect(
-        tester
-            .widget<NavigationBar>(find.byType(NavigationBar))
-            .destinations,
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).destinations,
         hasLength(5),
       );
 
@@ -506,7 +503,7 @@ void main() {
       await pumpFrames(tester);
       expect(find.textContaining('张三，'), findsOneWidget);
       await tester.tap(
-        find.byKey(HomeGreetingHeader.idKey, skipOffstage: false),
+        find.byKey(HomeGreetingHeader.profileEntryKey, skipOffstage: false),
       );
       await pumpFrames(tester);
       expect(shell(tester).activeBranch, FieldBranch.profile);

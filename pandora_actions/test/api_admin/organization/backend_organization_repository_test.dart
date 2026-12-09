@@ -94,7 +94,12 @@ void main() {
         case '/api/departments':
           return ok(
             page([
-              {'deptId': 10, 'deptName': '研发部', 'leaderId': 4, 'restrictedBusiness': false},
+              {
+                'deptId': 10,
+                'deptName': '研发部',
+                'leaderId': 4,
+                'restrictedBusiness': false,
+              },
             ]),
           );
         case '/api/teams':
@@ -377,7 +382,12 @@ void main() {
         case '/api/departments':
           return ok(
             page([
-              {'deptId': 10, 'deptName': '研发部', 'leaderId': 1, 'restrictedBusiness': true},
+              {
+                'deptId': 10,
+                'deptName': '研发部',
+                'leaderId': 1,
+                'restrictedBusiness': true,
+              },
             ]),
           );
         case '/api/teams':
@@ -391,5 +401,4 @@ void main() {
     expect(overview.snapshot.departments.single.id, '10');
     expect(overview.snapshot.departments.single.name, '研发部');
   });
-
 }

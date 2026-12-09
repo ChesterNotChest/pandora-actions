@@ -129,6 +129,8 @@ public class TaskRelationConcurrencyMysqlTest {
 
     private long admin;
 
+    private boolean ownsAdmin;
+
     private long employee;
 
     private long teamLead;
@@ -142,7 +144,9 @@ public class TaskRelationConcurrencyMysqlTest {
         jdbc.update("delete from task_user where task_id in "
                 + "(select id from task where name like ?)", "并发关系-" + suffix + "%");
         jdbc.update("delete from task where name like ?", "并发关系-" + suffix + "%");
-        for (long id : new long[]{admin, employee, teamLead}) {
+        long[] ownedUsers = ownsAdmin ? new long[]{admin, employee, teamLead}
+                : new long[]{employee, teamLead};
+        for (long id : ownedUsers) {
             if (id > 0) {
                 jdbc.update("delete from auth_session where user_id = ?", id);
                 jdbc.update("delete from app_user where user_id = ?", id);
@@ -371,7 +375,10 @@ public class TaskRelationConcurrencyMysqlTest {
     private void seedUsers() {
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         identities.create(Role.FOUNDER);
+        List<Long> existingAdmins = jdbc.queryForList(
+                "select user_id from app_user where position_name='管理员'", Long.class);
         admin = identities.create(Role.ADMIN).id();
+        ownsAdmin = !existingAdmins.contains(admin);
         employee = identities.create(Role.EMPLOYEE).id();
         teamLead = identities.create(Role.TEAM_LEAD).id();
         identities.manage(new UserFact(teamLead, Role.TEAM_LEAD), new UserFact(employee, Role.EMPLOYEE));

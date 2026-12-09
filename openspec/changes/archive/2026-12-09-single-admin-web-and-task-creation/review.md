@@ -112,3 +112,12 @@ VERDICT: APPROVE
 - Jenkins #140 已完整结束：后端 2153 项，5 failures、115 errors、4 skipped；主要为旧管理员夹具、管理员创建即时通过的旧断言及遗漏的 liaison 清单。已按本节修正，等待下一轮真实 MySQL 验证。
 - Flutter 镜像的 gzip 响应返回过期插件索引；仓库 Jenkinsfile、现有 dev Jenkins 及锁文件统一使用官方 pub.dev。锁文件只替换 133 项源地址，依赖版本与散列均保持原提交值。官方源已实际下载 flutter_local_notifications 23.0.4，未降低插件版本。
 - 按已提交依赖版本构建 dev APK 成功，实际 APK 的 7 个原生插件注册校验通过；大小 77318914 字节，SHA-256 为 91725533827f3809acf704af6c079ee942175e6c70115729aeba0d6928b3cd0c。
+
+## 集中对接验证（2026-12-09）
+
+- Jenkins #142 完整执行后，后端 2247 项剩余 2 failures、6 errors：标签投影夹具复用了管理员的同日日志；并发测试清理时误删非本例拥有的管理员；失败审计测试仍向旧 TaskUserService 门面注入故障，实际写入已移到 TaskUserOperations。分别修正独立日志作者、用户清理归属和实际故障注入对象，产品行为及约束保持不变。
+- 在现有 Jenkins 容器和真实隔离 MySQL 上定向预跑 AnnotationMysqlTest、AuditFailureMysqlTest、TaskRelationConcurrencyMysqlTest：58/58 通过，无跳过。
+- 前端完整本地预跑为 3801 项通过、2 项失败；一项测试响应遗漏当前生成契约必填的 restrictedBusiness，已补齐并与时间选择器合计复测 39/39 通过。首页新增的用户 ID 展示已按用户要求删除；头像进入「我的」保留，主规格与测试映射同步修正，恢复无 ID 的截图基线。测试失败诊断图片加入忽略规则。
+- 现有 Dart 格式器检出的 12 个文件仅统一排版；时间选择器使用等价空值调用表达式消除分析提示，边界选择行为由既有测试验证。静态分析无问题，845 个 Dart 文件格式校验通过。
+
+VERDICT: APPROVE

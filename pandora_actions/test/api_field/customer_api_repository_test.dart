@@ -267,7 +267,10 @@ void main() {
           expect(request.body, isEmpty);
           return jsonResponse(null);
         case 'GET /api/customers/9/users':
-          expect(request.url.queryParameters.containsKey('includeInactive'), isFalse);
+          expect(
+            request.url.queryParameters.containsKey('includeInactive'),
+            isFalse,
+          );
           return jsonResponse(_page([_grant()]));
         case 'PUT /api/customers/9/users/42':
           expect(jsonDecode(request.body), {
@@ -447,10 +450,11 @@ void main() {
       access,
       revokeAt: DateTime.utc(2026, 12, 31, 8, 30),
     );
-    expect(jsonDecode(harness.requests[1].body), containsPair(
-      'revokeAt',
-      '2026-12-31T08:30:00.000Z',
-    ), reason: '非空收回时间按 UTC 提交');
+    expect(
+      jsonDecode(harness.requests[1].body),
+      containsPair('revokeAt', '2026-12-31T08:30:00.000Z'),
+      reason: '非空收回时间按 UTC 提交',
+    );
   });
 
   test('编辑走 PUT：缺键保持、显式 null 清空、非空 UTC 设置', () async {
@@ -480,10 +484,16 @@ void main() {
       'canViewNotes': false,
       'canViewMembership': false,
     });
-    expect((bodies[0] as Map).containsKey('revokeAt'), isFalse,
-        reason: '缺键保持：不得出现 revokeAt 键');
-    expect(bodies[1], containsPair('revokeAt', null),
-        reason: '清空收回时间 = 显式 null');
+    expect(
+      (bodies[0] as Map).containsKey('revokeAt'),
+      isFalse,
+      reason: '缺键保持：不得出现 revokeAt 键',
+    );
+    expect(
+      bodies[1],
+      containsPair('revokeAt', null),
+      reason: '清空收回时间 = 显式 null',
+    );
     expect(bodies[2], containsPair('revokeAt', '2027-01-02T03:04:00.000Z'));
   });
 }

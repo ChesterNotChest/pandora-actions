@@ -280,14 +280,14 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_greeting_test.dart::安全区下问候与下拉刷新`
-- Assertion scope: 断言无 `PageHeader`、问候头部高 84、安全区偏移与下拉刷新仍生效；新增 ID/入口不得改变该结构。
+- Assertion scope: 断言无 `PageHeader`、问候头部高 84、安全区偏移与下拉刷新仍生效；头像入口不得改变该结构。
 
 #### Scenario: 共享任务加号不出现
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_page_test.dart::首页不再提供新建任务入口`
-  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
-- Assertion scope: 首页没有「新建任务」tooltip 与加号；点击头像或本人 ID 只触发资料入口回调，任务创建回调计数保持 0。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像进入我的，铃铛不触发`
+- Assertion scope: 首页没有「新建任务」tooltip 与加号；点击头像只触发资料入口回调，任务创建回调计数保持 0。
 
 #### Scenario: 每日事项入口可实际使用
 
@@ -301,14 +301,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 真实姓名与头像或首字降级
 
 - Test/check:
-  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
-- Assertion scope: 显示「顾言，早上好」、`ID user-a`，头像不存在时显示「顾」首字；`ID` 文本 left16/top64，头像圆心 `(39,39)`/直径 46，姓名 left77/基线46、23/600；不显示示例姓名或伪造头像。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名与头像首字，不显示用户 ID`
+- Assertion scope: 显示「顾言，早上好」，不显示用户 ID，头像不存在时显示「顾」首字；头像圆心 `(39,39)`/直径 46，姓名 left77/基线46、23/600；不显示示例姓名或伪造头像。
 
 #### Scenario: 切换用户不显示上一用户头像
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_greeting_test.dart::A到B头像pending不显示A图片或姓名`
-- Assertion scope: A 的姓名、`ID user-a` 与图片在切到 B 后立即消失；B 的姓名、`ID user-b` 与「李」首字显示；B 头像完成后只显示 B 图片，A 仍未回到界面。
+- Assertion scope: A 的姓名与图片在切到 B 后立即消失；B 的姓名与「李」首字显示；B 头像完成后只显示 B 图片，A 仍未回到界面。
 
 #### Scenario: 业务时段边界
 
@@ -326,7 +326,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_greeting_test.dart::无会话只显示你好且不渲染假头像`
-- Assertion scope: 只显示「你好」，不渲染 `UserAvatar`，不存在 `idKey`/`profileEntryKey`，不出现用户 ID 或示例姓名。
+- Assertion scope: 只显示「你好」，不渲染 `UserAvatar` 或 `profileEntryKey`，不出现示例姓名。
 
 ### Requirement: 首页参考图几何、颜色与真实渲染
 
@@ -442,41 +442,33 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/shared/user_avatar_test.dart::未接线端口回退姓名首字且不报错
 - Assertion scope: 端口为未接线的显式回退实现时，首页构建问候头部不报错，头像回退姓名首字。
 
-### Requirement: 首页头像与本人 ID 进入我的
+### Requirement: 首页头像进入我的
 
 #### Scenario: 点击头像进入我的
 
 - Test/check:
-  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
-  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::首页头像与本人 ID 进入我的栏`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像进入我的，铃铛不触发`
+  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::首页头像进入我的栏`
   - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::journalSubroutesDoNotAddSixthTab`
 - Assertion scope: 点击头像后资料回调只触发一次，通知与任务创建回调不触发；真实外壳中点击身份入口后 `activeBranch=profile` 且底部仍为 5 栏，返回首页仍显示「张三，」姓名问候。
-
-#### Scenario: 点击本人 ID 进入我的
-
-- Test/check:
-  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
-  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
-  - [X] `pandora_actions/test/field/navigation/field_shell_integration_test.dart::首页头像与本人 ID 进入我的栏`
-- Assertion scope: 点击 `idKey` 只触发一次资料回调，通知与任务创建回调不触发；真实外壳返回首页后点击本人 ID 仍进入 `profile`；ID 文本显示当前会话值 `ID user-a`。
 
 #### Scenario: 铃铛与身份命中区分离
 
 - Test/check:
   - [X] `flutter test test/field/home/home_notification_badge_test.dart`
-  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像或本人 ID 进入我的，铃铛不触发`
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::点击头像进入我的，铃铛不触发`
   - [X] `pandora_actions/test/field/home/home_page_test.dart::通知动作可用时点击铃铛调用回调`
-- Assertion scope: 铃铛为 48×48 且位于问候头部、不遮挡摘要、各未读数显示完整；身份命中区宽 60、与铃铛矩形不相交；点头像/ID 不触发通知，点铃铛只触发通知回调、不触发资料入口。
+- Assertion scope: 铃铛为 48×48 且位于问候头部、不遮挡摘要、各未读数显示完整；身份命中区宽 60、与铃铛矩形不相交；点头像不触发通知，点铃铛只触发通知回调、不触发资料入口。
 
 #### Scenario: 无会话不伪造入口
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_greeting_test.dart::无会话只显示你好且不渲染假头像`
-- Assertion scope: 无会话时没有头像、ID、身份命中区或点击回调，仅「你好」。
+- Assertion scope: 无会话时没有头像、身份命中区或点击回调，仅「你好」。
 
 #### Scenario: 身份入口不改变问候几何
 
 - Test/check:
   - [X] `pandora_actions/test/field/home/home_greeting_test.dart::安全区下问候与下拉刷新`
-  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名、头像首字与本人 ID`
-- Assertion scope: 390×844、1.0 字号下问候高 84、头像圆心 `(39,39)`/直径 46、姓名 left77/基线46、ID left16/top64；身份命中区底部不超过摘要顶部 108，不覆盖摘要。
+  - [X] `pandora_actions/test/field/home/home_greeting_test.dart::问候使用会话真实姓名与头像首字，不显示用户 ID`
+- Assertion scope: 390×844、1.0 字号下问候高 84、头像圆心 `(39,39)`/直径 46、姓名 left77/基线46；身份命中区底部不超过摘要顶部 108，不覆盖摘要。

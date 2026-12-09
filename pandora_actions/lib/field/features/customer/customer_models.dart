@@ -100,8 +100,13 @@ typedef CustomerUser = ({
 /// created_at 的秒或毫秒非零时向上取整到下一分钟，恰好整分钟取该分钟。
 DateTime earliestRevokeMinute(DateTime createdAt) {
   final local = createdAt.toLocal();
-  final minute =
-      DateTime(local.year, local.month, local.day, local.hour, local.minute);
+  final minute = DateTime(
+    local.year,
+    local.month,
+    local.day,
+    local.hour,
+    local.minute,
+  );
   if (local.second == 0 && local.millisecond == 0 && local.microsecond == 0) {
     return minute;
   }

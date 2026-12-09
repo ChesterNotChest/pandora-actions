@@ -74,17 +74,15 @@ Future<DateTime?> showPaperDateTimePicker({
   DateTime? lastDate,
   DateTime? minimumDateTime,
 }) {
-  final minimum = minimumDateTime == null
-      ? null
-      : minimumDateTime
-            .add(const Duration(minutes: 1))
-            .subtract(
-              Duration(
-                seconds: minimumDateTime.second,
-                milliseconds: minimumDateTime.millisecond,
-                microseconds: minimumDateTime.microsecond,
-              ),
-            );
+  final minimum = minimumDateTime
+      ?.add(const Duration(minutes: 1))
+      .subtract(
+        Duration(
+          seconds: minimumDateTime.second,
+          milliseconds: minimumDateTime.millisecond,
+          microseconds: minimumDateTime.microsecond,
+        ),
+      );
   final lower =
       minimumDateTime != null &&
           minimumDateTime.second == 0 &&

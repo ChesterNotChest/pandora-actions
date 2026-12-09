@@ -402,7 +402,8 @@ class _PeopleLookupPageState extends State<PeopleLookupPage> {
                       color:
                           !widget.selectionMode &&
                               (row.person?.canViewBusiness == false ||
-                                  (row.person == null && row.restrictedBusiness))
+                                  (row.person == null &&
+                                      row.restrictedBusiness))
                           ? Theme.of(context).brightness == Brightness.dark
                                 ? const Color(0xFF343434)
                                 : const Color(0xFFF0F0F0)

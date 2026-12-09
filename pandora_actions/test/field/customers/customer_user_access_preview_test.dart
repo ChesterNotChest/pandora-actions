@@ -56,12 +56,8 @@ class _Repository implements CustomerRepository {
     int id, {
     required int page,
     required int size,
-  }) async => CustomerPage(
-    items: users,
-    page: page,
-    size: size,
-    total: users.length,
-  );
+  }) async =>
+      CustomerPage(items: users, page: page, size: size, total: users.length);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

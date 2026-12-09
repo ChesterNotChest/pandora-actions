@@ -457,7 +457,8 @@ public class AnnotationMysqlTest {
                 .andExpect(status().isNotFound());
     }
     @Test void targetResponsesIncludeFreshOrderedTags() {
-        var founder = users.create(Role.FOUNDER); var owner = users.create(Role.ADMIN);
+        // 使用独立日志作者，避免唯一管理员的同日日志复用其它用例的标签。
+        var founder = users.create(Role.FOUNDER); var owner = users.create(Role.EMPLOYEE);
         var a = tag(founder, "投影A"); var b = tag(founder, "投影B");
         long journal = journal(owner);
         tags.mark(owner, TargetType.JOURNAL, journal, b.tagId(), true);

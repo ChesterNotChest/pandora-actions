@@ -23,7 +23,7 @@ import com.pandora.server.services.DepartmentService;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TaskService;
-import com.pandora.server.services.TaskUserService;
+import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.UserService;
@@ -97,7 +97,7 @@ public class AuditFailureMysqlTest {
     @MockitoSpyBean JournalRepository journalRepository;
     @MockitoSpyBean AuditAppender auditAppender;
     @MockitoSpyBean AuditFailureService failureWriter;
-    @MockitoSpyBean TaskUserService taskUserServiceSpy;
+    @MockitoSpyBean TaskUserOperations taskUserServiceSpy;
 
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
 

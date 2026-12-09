@@ -230,8 +230,7 @@ void main() {
   });
 
   testWidgets('名单只展示有效关系且按钮统一为收回', (tester) async {
-    final repository = _Repository()
-      ..users = [_user(userId: 1, name: '有效员工')];
+    final repository = _Repository()..users = [_user(userId: 1, name: '有效员工')];
     await _open(tester, repository);
     expect(find.text('人工撤销'), findsNothing);
     expect(find.text('已到期待清理'), findsNothing);
@@ -258,8 +257,7 @@ void main() {
   });
 
   testWidgets('到期后刷新名单即时消失且不阻挡再次授权', (tester) async {
-    final repository = _Repository()
-      ..users = [_user(userId: 8, name: '到期员工')];
+    final repository = _Repository()..users = [_user(userId: 8, name: '到期员工')];
     await _open(tester, repository);
     expect(find.text('到期员工'), findsOneWidget);
 
@@ -396,10 +394,7 @@ void main() {
 
   testWidgets('本人失权时沿 handleFailure 清草稿并标记 accessLost', (tester) async {
     final repository = _Repository()
-      ..listFailure = const AppFailure(
-        FailureKind.forbidden,
-        statusCode: 403,
-      );
+      ..listFailure = const AppFailure(FailureKind.forbidden, statusCode: 403);
     final customer = await _open(tester, repository, denied: true);
     expect(customer.accessLost, isTrue);
     expect(customer.view, isNull);
