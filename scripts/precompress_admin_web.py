@@ -221,7 +221,10 @@ def _runtime_manifest(root: Path, engine: dict, code: dict) -> dict:
             reason = 'compressed duplicate; variants are tracked separately'
         elif suffix in {'.symbols', '.map'}:
             reason = 'diagnostic artifact'
-        elif relative == 'flutter_service_worker.js':
+        elif relative in {
+            'flutter_service_worker.js',
+            'assets/packages/flutter_local_notifications_web/web/notifications_service_worker.js',
+        }:
             reason = 'service worker is not registered'
         elif relative in {
             'flutter.js', 'version.json', '.last_build_id',

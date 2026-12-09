@@ -467,6 +467,12 @@ public class OrganizationAccessEndToEndMysqlTest {
     }
 
     private long insertJournal(long creator) {
+        if (creator == admin) {
+            List<Long> existing = jdbc.queryForList(
+                    "select id from journal where creator_id=? and business_date=?",
+                    Long.class, creator, java.sql.Date.valueOf(today));
+            if (!existing.isEmpty()) return existing.get(0);
+        }
         jdbc.update("insert into journal(content, creator_id, business_date, disabled) "
                         + "values(?,?,?,false)",
                 "J-" + suffix + "-" + creator,

@@ -246,11 +246,11 @@ public class AnnotationMysqlTest {
         assertEquals("原文不变", jdbc.queryForObject("select content from journal where id=?", String.class, id));
     }
     @Test void identicalNumericTaskAndJournalIdsHaveSeparateCommentThreads() {
-        var owner = users.create(Role.ADMIN);
+        var owner = users.create(Role.FOUNDER);
         // 当前任务模型不再有独立 disabled；同号目标用真实任务行 + 有效部门，
         // 仍只验证 task/journal 两个目标线程按 TargetType 隔离。
         TestDatabaseFixtures.upsertUser(jdbc, owner.id(),
-                "annotation-same-id-" + owner.id(), "同号管理员", "管理员");
+                "annotation-same-id-" + owner.id(), "同号创建人", "创始人");
         long id = Math.max(
                 jdbc.queryForObject("select coalesce(max(id), 0) from journal", Long.class),
                 jdbc.queryForObject("select coalesce(max(id), 0) from task", Long.class)) + 1;
@@ -274,7 +274,7 @@ public class AnnotationMysqlTest {
         assertEquals(List.of("日志讨论"),comments.page(owner,TargetType.JOURNAL,id,0,20).items().stream().map(CommentView::comment).toList());
     }
     @Test void historicalAndClosedTargetsAllowCommentsButNotTags() {
-        var owner = users.create(Role.ADMIN);
+        var owner = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);
         long id = journal(owner);
         // 历史行连创建时刻一起前移：日志可编辑窗口按「新建后 24 小时」判定，
@@ -363,7 +363,7 @@ public class AnnotationMysqlTest {
     }
 
     @Test void journalTagEligibilityUsesCreationWindow() {
-        var owner = users.create(Role.ADMIN);
+        var owner = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);
         long id = journal(owner);
         var tag = tag(founder, "窗口一致");
