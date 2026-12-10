@@ -320,6 +320,7 @@ class LoadCoordinator extends ChangeNotifier {
       }
 
       if (error == null && data is LoadNoChange && entry.data != null) {
+        final bool phaseChanged = entry.phase != LoadPhase.ready;
         entry.phase = LoadPhase.ready;
         entry.error = null;
         if (identical(entry.inFlight, pending)) {
@@ -333,6 +334,7 @@ class LoadCoordinator extends ChangeNotifier {
             notModified: true,
           ),
         );
+        if (phaseChanged) _notifyKey(request.key);
         return;
       }
 

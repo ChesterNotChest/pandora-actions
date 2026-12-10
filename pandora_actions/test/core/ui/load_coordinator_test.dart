@@ -63,6 +63,32 @@ void main() {
     expect(notifications, 0);
   });
 
+  test('非静默失败后的304通知恢复，但不替换原数据', () async {
+    final value = Object();
+    await coordinator.read(LoadRequest(key: 'month', load: () async => value));
+    await coordinator.read(
+      LoadRequest(
+        key: 'month',
+        intent: LoadReadIntent.conditionalPoll,
+        load: () async => throw StateError('server'),
+      ),
+    );
+    expect(coordinator.phaseOf('month'), LoadPhase.failed);
+    var notifications = 0;
+    coordinator.addListener(() => notifications++);
+    final result = await coordinator.read(
+      LoadRequest(
+        key: 'month',
+        intent: LoadReadIntent.conditionalPoll,
+        load: () async => const LoadNoChange(),
+      ),
+    );
+    expect(result.notModified, isTrue);
+    expect(identical(result.data, value), isTrue);
+    expect(coordinator.phaseOf('month'), LoadPhase.ready);
+    expect(notifications, 1);
+  });
+
   test('主动完整刷新不被在途条件轮询合并', () async {
     final gate = Completer<Object?>();
     await coordinator.read(LoadRequest(key: 'month', load: () async => 'old'));
