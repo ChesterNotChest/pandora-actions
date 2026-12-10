@@ -2,6 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/api/conditional_read_cache.dart';
 
 void main() {
+  test('查询分页键隔离', () {
+    final cache = ConditionalReadCache(capacity: 2);
+    final first = cache.beginRequest('account-a:tasks:page-0');
+    cache.write('account-a:tasks:page-0', first, '"p0"', [0]);
+    final second = cache.beginRequest('account-a:tasks:page-1');
+    cache.write('account-a:tasks:page-1', second, '"p1"', [1]);
+    expect(cache.read('account-a:tasks:page-0', first)?.data, [0]);
+    final otherAccount = cache.beginRequest('account-b:tasks:page-0');
+    expect(cache.read('account-b:tasks:page-0', otherAccount), isNull);
+    cache.write('account-b:tasks:page-0', otherAccount, '"other"', [2]);
+    expect(cache.read('account-a:tasks:page-1', second), isNull);
+    expect(cache.read('account-a:tasks:page-0', first)?.etag, '"p0"');
+    expect(cache.read('account-b:tasks:page-0', otherAccount)?.data, [2]);
+  });
+
   test('淘汰表示不使在途请求失效，可以识别当前请求缺失缓存', () {
     final cache = ConditionalReadCache(capacity: 1);
     final seed = cache.beginRequest('a');

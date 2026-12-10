@@ -69,7 +69,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::相同正文允许相同ETag
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::不同表示不误用跨查询ETag
-  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::查询分页键隔离
+  - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::查询分页键隔离
 - Assertion scope: 不同查询/分页分别计算完整表示；若正文完全相同，允许相同 ETag，不制造“查询不同必须哈希不同”的伪断言；若表示不同，用旧查询的 ETag 请求不得返回 304；客户端缓存键仍按查询/分页隔离，不跨键复用数据。
 
 ### Requirement: 客户端只在实际轮询且有缓存时发送条件请求
