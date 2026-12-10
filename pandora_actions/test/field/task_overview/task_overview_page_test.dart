@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 import 'package:pandora_actions/field/features/annotations/annotation_repository.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -138,7 +139,7 @@ Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
         await (key.currentContext!.findRenderObject() as RenderRepaintBoundary)
             .toImage();
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    final file = File('../.ci-artifacts/$name.png');
+    final file = File('../.cache/ui-review/$name.png');
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes!.buffer.asUint8List());
     image.dispose();
@@ -301,6 +302,7 @@ void main() {
     bool allowScopeChange = false,
     Future<void> Function(String)? open,
     double textScale = 1,
+    PeopleLookupRepository? peopleDirectory,
   }) => RepaintBoundary(
     key: boundary,
     child: MaterialApp(
@@ -310,6 +312,7 @@ void main() {
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
         child: TaskOverviewPage(
           repository: repo,
+          peopleDirectory: peopleDirectory,
           initialStatuses: initialStatuses,
           initialScope: initialScope,
           allowScopeChange: allowScopeChange,
@@ -551,6 +554,100 @@ void main() {
     expect(find.text('本月'), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('人物筛选复用下拉外观且保留选择、清空与请求', (tester) async {
+    final semantics = tester.ensureSemantics();
+    viewport(tester, const Size(1200, 900));
+    final repo = Repo()
+      ..read = (_) async =>
+          OverviewPage(items: [item('1')], total: 1, last: true);
+    final directory = FakeAssigneeDirectory()
+      ..people = const [TaskPerson(id: '5', name: '历史创建人')];
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      host(repo, boundary: key, peopleDirectory: directory),
+    );
+    await tester.pumpAndSettle();
+
+    final creator = find.byKey(const ValueKey('creator-filter'));
+    final responsible = find.byKey(const ValueKey('responsible-filter'));
+    final status = find.byKey(const ValueKey('status-dropdown'));
+    expect(creator, findsOneWidget);
+    expect(responsible, findsOneWidget);
+    expect(status, findsOneWidget);
+    for (final filter in [creator, responsible]) {
+      expect(
+        find.descendant(
+          of: filter,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ButtonStyleButton || widget is PaperButton,
+          ),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: filter, matching: find.byType(PaperIcon)),
+        findsOneWidget,
+      );
+    }
+
+    final creatorLabel = find.text('创建人 · 不限');
+    final responsibleLabel = find.text('负责人 · 不限');
+    final statusLabel = find.text('状态 · 全部状态');
+    expect(creatorLabel, findsOneWidget);
+    expect(responsibleLabel, findsOneWidget);
+    expect(statusLabel, findsOneWidget);
+    expect(
+      tester.widget<Text>(creatorLabel).style,
+      tester.widget<Text>(statusLabel).style,
+    );
+    expect(
+      tester.widget<Text>(responsibleLabel).style,
+      tester.widget<Text>(statusLabel).style,
+    );
+
+    final creatorBox = find.byKey(const ValueKey('creator-filter-label'));
+    final statusBox = find
+        .ancestor(of: statusLabel, matching: find.byType(Container))
+        .first;
+    expect(tester.getSize(creatorBox).height, tester.getSize(statusBox).height);
+    expect(tester.getSize(creatorBox).height, 48);
+    expect(
+      tester.widget<Container>(creatorBox).decoration,
+      tester.widget<Container>(statusBox).decoration,
+    );
+    final creatorArrow = tester.widget<PaperIcon>(
+      find.descendant(of: creator, matching: find.byType(PaperIcon)),
+    );
+    expect(creatorArrow.glyph, PaperGlyph.chevronDown);
+    expect(creatorArrow.size, 16);
+
+    final semanticsData = tester
+        .getSemantics(find.bySemanticsLabel('创建人筛选，当前 不限'))
+        .getSemanticsData();
+    expect(semanticsData.flagsCollection.isButton, isTrue);
+    expect(semanticsData.hasAction(ui.SemanticsAction.tap), isTrue);
+
+    await tester.ensureVisible(creator);
+    await tester.tap(creator);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('历史创建人'));
+    await tester.pump();
+    await tester.tap(find.text('确认'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('创建人 · 历史创建人'), findsOneWidget);
+    expect(repo.creatorCalls.last, 5);
+    await capture(tester, key, 'task-overview-person-filter');
+
+    await tester.tap(find.byKey(const ValueKey('creator-filter-clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('创建人 · 不限'), findsOneWidget);
+    expect(repo.creatorCalls.last, isNull);
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 
   testWidgets('状态菜单连续切换保持展开，完成与点外部才收起', (tester) async {

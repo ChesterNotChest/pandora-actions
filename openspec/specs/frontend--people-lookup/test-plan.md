@@ -174,10 +174,11 @@ Mapping only. Each concrete test/check locator has its own nested checkbox: `[X]
 #### Scenario: 点击部门路径
 
 - Test/check:
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::人员路径为纯文字链接并保留选择与焦点语义
   - [X] pandora_actions/test/shared/people_lookup_page_test.dart::逐级进入返回、限定候选去重、最底层点击人员不执行操作
   - [X] pandora_actions/test/shared/people_lookup_page_test.dart::迟到搜索响应不能覆盖新查询，失败不冒充空结果并可重试
-- Assertion scope: 逐级进入后通过返回按钮回到团队/部门，限定候选去重；同层旧搜索结果不覆盖新搜索，失败可重试。
-- Coverage note: 未点击部门 breadcrumb，未带已选人员跨层返回，也未断言旧团队请求对部门结果的隔离或恢复搜索/滚动位置。
+- Assertion scope: 路径项无 Material/Paper 按钮和装饰表面，祖先为按钮语义且可用键盘返回，当前层级保持选中且不可点击；聚焦祖先显示文字下划线，Enter 回到部门并移除团队路径，已选标签与人员选择保持，目录请求回到部门层。既有用例另覆盖逐级进入/返回、限定候选去重和旧搜索响应隔离。
+- Coverage note: 键盘用例实际激活部门祖先路径；尚未用指针点击部门路径，也未断言返回后恢复该层搜索词与滚动 offset 的像素级位置，或构造旧团队请求迟到覆盖部门结果。
 
 ### Requirement: 部门节点业务提示灰度但保持可进入
 

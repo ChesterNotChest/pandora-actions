@@ -16,16 +16,20 @@ import '../home/home_audit_support.dart';
 import '../task_detail/fakes.dart';
 
 class _PreviewRepository implements CustomerRepository {
-  static const enterprise = CustomerView(
+  static final enterprise = CustomerView(
     id: 1,
     name: '星河科技',
     type: CustomerType.enterprise,
-    contact: CustomerProjection((
+    contact: const CustomerProjection((
       contactName: '林晓',
       contactPhone: '13800000000',
     )),
-    address: CustomerProjection('上海市浦东新区'),
-    notes: CustomerProjection('优先联系活动负责人'),
+    address: const CustomerProjection('上海市浦东新区'),
+    notes: const CustomerProjection('优先联系活动负责人'),
+    membershipExpiresOn: CustomerProjection(DateTime.utc(2027, 1, 31)),
+    benefitsReturnedAmount: const CustomerProjection('88.50'),
+    activityParticipationCount: const CustomerProjection(4),
+    noWinCount: const CustomerProjection(1),
   );
   static const individual = CustomerView(
     id: 2,
@@ -58,44 +62,14 @@ class _PreviewRepository implements CustomerRepository {
         id: 2,
         name: individual.name,
         type: individual.type,
-        membershipBenefits: CustomerPage(
-          items: [
-            (
-              relationId: 1,
-              membershipId: 11,
-              name: '年度会员',
-              benefitsContent: '可参加会员专属活动',
-              updatedAt: DateTime(2026, 1, 1),
-            ),
-          ],
-          page: 0,
-          size: 20,
-          total: 1,
-        ),
+        membershipExpiresOn: CustomerProjection(DateTime.utc(2027, 1, 31)),
+        benefitsReturnedAmount: const CustomerProjection('88.50'),
+        activityParticipationCount: const CustomerProjection(4),
+        noWinCount: const CustomerProjection(1),
       );
     }
     return CustomerView(id: 3, name: enterprise.name, type: enterprise.type);
   }
-
-  @override
-  Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
-    int customerId, {
-    required int page,
-    required int size,
-  }) async => CustomerPage(
-    items: [
-      (
-        relationId: 1,
-        membershipId: 11,
-        name: '年度会员',
-        benefitsContent: '可参加会员专属活动',
-        updatedAt: DateTime(2026, 1, 1),
-      ),
-    ],
-    page: page,
-    size: size,
-    total: 1,
-  );
 
   @override
   Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
@@ -191,7 +165,7 @@ void main() {
     final list = CustomerPagedController<CustomerView>(
       (_, page, size) async =>
           CustomerPage(items: [], page: page, size: size, total: 0),
-      initialPage: const CustomerPage(
+      initialPage: CustomerPage(
         items: [_PreviewRepository.enterprise, _PreviewRepository.individual],
         page: 0,
         size: 20,
@@ -204,7 +178,6 @@ void main() {
         controller: list,
         onOpenCustomer: (_) {},
         onCreateCustomer: () {},
-        onManageMemberships: () {},
       ),
     );
     await capture('01-founder-list');
@@ -256,7 +229,6 @@ void main() {
         controller: list,
         onOpenCustomer: (_) {},
         onCreateCustomer: () {},
-        onManageMemberships: () {},
       ),
       cheerful: true,
     );

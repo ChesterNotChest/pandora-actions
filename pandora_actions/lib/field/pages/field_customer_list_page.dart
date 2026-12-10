@@ -16,13 +16,11 @@ class FieldCustomerListPage extends StatelessWidget {
     required this.controller,
     required this.onOpenCustomer,
     this.onCreateCustomer,
-    this.onManageMemberships,
   });
 
   final CustomerPagedController<CustomerView> controller;
   final ValueChanged<int> onOpenCustomer;
   final VoidCallback? onCreateCustomer;
-  final VoidCallback? onManageMemberships;
 
   @override
   Widget build(BuildContext context) {
@@ -34,14 +32,6 @@ class FieldCustomerListPage extends StatelessWidget {
           contextLabel: '客户',
           showBack: Navigator.of(context).canPop(),
           actions: [
-            if (onManageMemberships != null)
-              HeaderAction(
-                glyph: PaperGlyph.person,
-                semanticLabel: '会员',
-                tooltip: '会员目录',
-                onPressed: onManageMemberships,
-                label: '会员',
-              ),
             if (onCreateCustomer != null)
               HeaderAction(
                 glyph: PaperGlyph.plus,

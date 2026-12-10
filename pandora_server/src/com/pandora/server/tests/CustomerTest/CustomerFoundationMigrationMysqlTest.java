@@ -181,6 +181,119 @@ public class CustomerFoundationMigrationMysqlTest {
         }
     }
 
+    @Test
+    @DisplayName("V64→V65：会员表退役且客户、授权、任务、对接与历史审计保留")
+    void retireMembershipTablesKeepsCustomerRelations() throws Exception {
+        Config config = Config.require();
+        try {
+            recreateSchema(config);
+            migrateTo(config, "48");
+            runOrganizationPreflight(config);
+            migrateTo(config, "64");
+            try (Connection connection = connect(config)) {
+                seedV64MembershipState(connection);
+            }
+
+            migrateTo(config, "65");
+            try (Connection connection = connect(config)) {
+                assertEquals(0, tableCount(connection, "membership"));
+                assertEquals(0, tableCount(connection, "customer_membership"));
+                assertEquals(1, tableCount(connection, "customer"));
+                assertEquals(1, tableCount(connection, "customer_user"));
+                assertEquals(1, tableCount(connection, "customer_task"));
+                assertEquals(1, tableCount(connection, "liaison"));
+                assertEquals(1, queryInt(connection,
+                        "select count(*) from customer where id=830001101"));
+                assertEquals(1, queryInt(connection,
+                        "select count(*) from customer_user where customer_id=830001101"));
+                assertEquals(1, queryInt(connection,
+                        "select count(*) from customer_task where customer_id=830001101"));
+                assertEquals(1, queryInt(connection,
+                        "select count(*) from liaison where customer_id=830001101"));
+                assertEquals(1, queryInt(connection,
+                        "select count(*) from business_audit_log where action_code="
+                                + "'CUSTOMER_MEMBERSHIP_ADD' and target_id=830001101"));
+
+                assertEquals(List.of("membership_expires_on|date|YES",
+                                "benefits_returned_amount|decimal(18,2)|YES",
+                                "activity_participation_count|int|NO",
+                                "no_win_count|int|NO"),
+                        columns(connection, SCHEMA, "customer").stream()
+                                .filter(column -> column.startsWith("membership_expires_on|")
+                                        || column.startsWith("benefits_returned_amount|")
+                                        || column.startsWith("activity_participation_count|")
+                                        || column.startsWith("no_win_count|"))
+                                .toList());
+                assertNull(queryString(connection,
+                        "select column_default from information_schema.columns "
+                                + "where table_schema=? and table_name='customer' "
+                                + "and column_name='membership_expires_on'", SCHEMA));
+                assertEquals("0", queryString(connection,
+                        "select column_default from information_schema.columns "
+                                + "where table_schema=? and table_name='customer' "
+                                + "and column_name='activity_participation_count'", SCHEMA));
+                assertEquals("0", queryString(connection,
+                        "select column_default from information_schema.columns "
+                                + "where table_schema=? and table_name='customer' "
+                                + "and column_name='no_win_count'", SCHEMA));
+                assertEquals(0, queryInt(connection,
+                        "select count(*) from information_schema.columns where table_schema=? "
+                                + "and table_name='customer' and column_name='source_order_at'",
+                        SCHEMA));
+
+                assertEquals(List.of("can_view_activity_participation_count|tinyint(1)|NO|0",
+                                "can_view_no_win_count|tinyint(1)|NO|0"),
+                        columnFacts(connection, "customer_user",
+                                "can_view_activity_participation_count",
+                                "can_view_no_win_count"));
+                assertEquals(0, queryInt(connection,
+                        "select count(*) from role_permission where resource_name='memb'"));
+                assertEquals(6, queryInt(connection,
+                        "select count(*) from role_permission where resource_name='cust' "
+                                + "and disabled=false"));
+                assertEquals(91, queryInt(connection,
+                        "select count(*) from role_permission where disabled=false"));
+            }
+        } finally {
+            dropSchema(config);
+        }
+    }
+
+    private static void seedV64MembershipState(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("insert into app_user(user_id,username,password_hash,real_name,"
+                    + "position_name,status,created_at,updated_at) values "
+                    + "(830003101,'v65-user','x','V65用户','员工','ENABLED',"
+                    + "current_timestamp(3),current_timestamp(3))");
+            statement.execute("insert into customer(id,name,customer_type) values "
+                    + "(830001101,'V65客户','ENTERPRISE')");
+            statement.execute("insert into membership(id,name,benefits_content) values "
+                    + "(830002101,'V65会员','V65权益')");
+            statement.execute("insert into customer_membership(customer_id,membership_id) values "
+                    + "(830001101,830002101)");
+            statement.execute("insert into customer_user(customer_id,user_id,can_view_contact,"
+                    + "can_view_address,can_view_notes,can_view_membership,granted_by) values "
+                    + "(830001101,830003101,true,true,true,true,830003101)");
+            statement.execute("insert into department(dept_id,dept_name,leader_id,status,"
+                    + "created_at,updated_at) values "
+                    + "(830000921,'V65测试部',null,'ENABLED',current_timestamp(3),current_timestamp(3))");
+            statement.execute("insert into task(id,name,detail,creator_id,department_id,"
+                    + "responsible_user_id,start_time,end_time,effective_end_time,status,all_day,"
+                    + "created_time) values (830000911,'V65任务',null,830003101,830000921,"
+                    + "830003101,'2026-06-01 00:00:00.000','2026-06-02 00:00:00.000',"
+                    + "'2026-06-02 00:00:00.000','IN_PROGRESS',false,'2026-06-01 00:00:00.000')");
+            statement.execute("insert into customer_task(customer_id,task_id,bound_by,bound_at) "
+                    + "values (830001101,830000911,830003101,current_timestamp(3))");
+            statement.execute("insert into liaison(customer_id,author_user_id,liaison_at,content) "
+                    + "values (830001101,830003101,current_timestamp(3),'V65对接记录')");
+            statement.execute("insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
+                    + "actor_position,action_code,target_type,target_id,before_json,after_json,"
+                    + "before_truncated,after_truncated,success) values "
+                    + "(current_timestamp(3),830003101,'V65用户','员工',"
+                    + "'CUSTOMER_MEMBERSHIP_ADD','CUSTOMER',830001101,'{}','{}',false,false,true)");
+        }
+    }
+
     private static void assertLegacyContractSchema(Connection connection) throws SQLException {
         assertEquals(List.of("id", "customer_id", "membership_id", "contract_no", "signed_on",
                         "starts_on", "ends_on", "created_at", "updated_at"),
@@ -321,6 +434,29 @@ public class CustomerFoundationMigrationMysqlTest {
             }
         }
         return columns;
+    }
+
+    private static List<String> columnFacts(Connection connection, String table, String... names)
+            throws SQLException {
+        List<String> facts = new ArrayList<>();
+        String placeholders = String.join(",", java.util.Collections.nCopies(names.length, "?"));
+        Object[] args = new Object[names.length + 1];
+        args[0] = SCHEMA;
+        System.arraycopy(names, 0, args, 1, names.length);
+        try (PreparedStatement statement = connection.prepareStatement(
+                "select column_name,column_type,is_nullable,column_default "
+                        + "from information_schema.columns where table_schema=? and table_name='"
+                        + table + "' and column_name in (" + placeholders + ") "
+                        + "order by ordinal_position")) {
+            bind(statement, args);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    facts.add(result.getString(1) + "|" + result.getString(2)
+                            + "|" + result.getString(3) + "|" + result.getString(4));
+                }
+            }
+        }
+        return facts;
     }
 
     private static List<String> indexColumns(Connection connection, String table, String index)

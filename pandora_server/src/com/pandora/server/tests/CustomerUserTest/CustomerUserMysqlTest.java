@@ -37,7 +37,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doReturn;
 
 /**
- * 客户授权：默认四项全 false、创建与编辑与收回分离、人工收回物理删除且重复
+ * 客户授权：默认六项全 false、创建与编辑与收回分离、人工收回物理删除且重复
  * 幂等、创始人专属维护、有效名单分页批量返回真实姓名（停用用户也保留姓名）。
  */
 @SpringBootTest
@@ -60,7 +60,7 @@ public class CustomerUserMysqlTest {
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         long customerId = createCustomer(founder, "默认授权客户");
 
-        // 四项开关与收回时间全部缺省：false + 长期有效。
+        // 六项开关与收回时间全部缺省：false + 长期有效。
         CustomerDtos.CustomerUserView granted = customerUsers.create(founder, customerId,
                 new CustomerDtos.CustomerUserCreateRequest(
                         employee.id(), null, null, null, null, null));
@@ -68,6 +68,8 @@ public class CustomerUserMysqlTest {
         assertFalse(granted.canViewAddress());
         assertFalse(granted.canViewNotes());
         assertFalse(granted.canViewMembership());
+        assertFalse(granted.canViewActivityParticipationCount());
+        assertFalse(granted.canViewNoWinCount());
         assertNull(granted.revokeAt());
         assertEquals("测试用户" + employee.id(), granted.name());
 

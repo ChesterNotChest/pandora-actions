@@ -27,6 +27,18 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
   late final phone = TextEditingController(text: widget.initial.contactPhone);
   late final address = TextEditingController(text: widget.initial.address);
   late final notes = TextEditingController(text: widget.initial.notes);
+  late final membershipExpiresOn = TextEditingController(
+    text: CustomerFieldLimits.dateText(widget.initial.membershipExpiresOn),
+  );
+  late final benefitsReturnedAmount = TextEditingController(
+    text: widget.initial.benefitsReturnedAmount,
+  );
+  late final activityParticipationCount = TextEditingController(
+    text: '${widget.initial.activityParticipationCount}',
+  );
+  late final noWinCount = TextEditingController(
+    text: '${widget.initial.noWinCount}',
+  );
   late CustomerType type = widget.initial.customerType;
   bool _phoneTouched = false;
 
@@ -38,12 +50,21 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
     contactPhone: _phoneTouched ? phone.text.trim() : null,
     address: address.text.trim(),
     notes: notes.text.trim(),
+    membershipExpiresOn: CustomerFieldLimits.parseDate(
+      membershipExpiresOn.text,
+    ),
+    benefitsReturnedAmount: benefitsReturnedAmount.text.trim(),
+    activityParticipationCount: CustomerFieldLimits.parseCount(
+      activityParticipationCount.text,
+    ),
+    noWinCount: CustomerFieldLimits.parseCount(noWinCount.text),
   ));
 
   Widget _field(
     String label,
     TextEditingController controller,
     int limit, {
+    Key? fieldKey,
     bool required = false,
     int lines = 1,
     String? Function(String value)? extraValidator,
@@ -54,6 +75,7 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
     child: ValueListenableBuilder(
       valueListenable: controller,
       builder: (context, value, _) => PaperTextField(
+        key: fieldKey,
         label: label,
         controller: controller,
         enabled: widget.enabled,
@@ -109,13 +131,51 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
         ),
         _field('地址', address, CustomerFieldLimits.address),
         _field('备注', notes, CustomerFieldLimits.notes, lines: 3),
+        _field(
+          '会员到期日',
+          membershipExpiresOn,
+          10,
+          fieldKey: const Key('customer-membership-expires-on'),
+          extraValidator: CustomerFieldLimits.dateError,
+        ),
+        _field(
+          '权益已返金额',
+          benefitsReturnedAmount,
+          19,
+          fieldKey: const Key('customer-benefits-returned-amount'),
+          extraValidator: CustomerFieldLimits.amountError,
+        ),
+        _field(
+          '活动参与次数',
+          activityParticipationCount,
+          10,
+          fieldKey: const Key('customer-activity-participation-count'),
+          extraValidator: CustomerFieldLimits.countError,
+        ),
+        _field(
+          '未中奖次数',
+          noWinCount,
+          10,
+          fieldKey: const Key('customer-no-win-count'),
+          extraValidator: CustomerFieldLimits.countError,
+        ),
       ],
     ),
   );
 
   @override
   void dispose() {
-    for (final controller in [name, contact, phone, address, notes]) {
+    for (final controller in [
+      name,
+      contact,
+      phone,
+      address,
+      notes,
+      membershipExpiresOn,
+      benefitsReturnedAmount,
+      activityParticipationCount,
+      noWinCount,
+    ]) {
       controller.dispose();
     }
     super.dispose();

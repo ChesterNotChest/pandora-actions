@@ -10,16 +10,16 @@ import tools.jackson.databind.ValueSerializer;
 import tools.jackson.databind.annotation.JsonSerialize;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
- * 客户、客户会员关系与客户授权的请求/响应形状。
+ * 客户资料与客户授权的请求/响应形状。
  *
- * <p>客户详情刻意用 Map 组装：四个可见组是“键存在/不存在”的权限事实，
- * 不能用 null 占位代替隐藏。组内字段若有权但未填写，仍保留 null。
+ * <p>客户详情刻意用 Map 组装：六个可见组是“键存在/不存在”的权限事实，
+ * 不能用 null 或 0 占位代替隐藏。组内字段若有权但未填写，仍保留 null。
  *
  * <p>每个新 DTO 都用 {@link Schema#name()} 固定契约名，避免与既有 UserDtos 等
  * 同名 schema 合并；不重命名旧模块来给新模块让路。
@@ -44,7 +44,25 @@ public final class CustomerDtos {
                     description = "trim 后可空；非空必须为 11 位中国大陆手机号")
             String contactPhone,
             @Schema(maxLength = 512) String address,
-            @Schema(maxLength = 2000) String notes) {
+            @Schema(maxLength = 2000) String notes,
+            @Schema(nullable = true, description = "会员到期日；DATE 日历日，null 表示非会员")
+            LocalDate membershipExpiresOn,
+            @Schema(nullable = true, pattern = "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$",
+                    description = "权益已返金额；非负十进制字符串，最多 16 位整数和 2 位小数")
+            String benefitsReturnedAmount,
+            @Schema(minimum = "0", nullable = true,
+                    description = "活动参与次数；缺省为 0")
+            Integer activityParticipationCount,
+            @Schema(minimum = "0", nullable = true,
+                    description = "未中奖次数；缺省为 0")
+            Integer noWinCount) {
+
+        /** 兼容仅维护基础资料的原调用方；新字段按缺省值创建。 */
+        public CreateRequest(String name, String customerType, String contactName,
+                             String contactPhone, String address, String notes) {
+            this(name, customerType, contactName, contactPhone, address, notes,
+                    null, null, null, null);
+        }
     }
 
     /**
@@ -59,12 +77,20 @@ public final class CustomerDtos {
         private String contactPhone;
         private String address;
         private String notes;
+        private LocalDate membershipExpiresOn;
+        private String benefitsReturnedAmount;
+        private Integer activityParticipationCount;
+        private Integer noWinCount;
         private boolean namePresent;
         private boolean customerTypePresent;
         private boolean contactNamePresent;
         private boolean contactPhonePresent;
         private boolean addressPresent;
         private boolean notesPresent;
+        private boolean membershipExpiresOnPresent;
+        private boolean benefitsReturnedAmountPresent;
+        private boolean activityParticipationCountPresent;
+        private boolean noWinCountPresent;
 
         @Schema(maxLength = 128, description = "缺省保持；显式 null 拒绝")
         public String getName() { return name; }
@@ -86,6 +112,19 @@ public final class CustomerDtos {
         @Schema(maxLength = 2000, description = "缺省保持；空白文本清空为 null")
         public String getNotes() { return notes; }
 
+        @Schema(nullable = true, description = "缺省保持；显式 null 清空为无到期日")
+        public LocalDate getMembershipExpiresOn() { return membershipExpiresOn; }
+
+        @Schema(nullable = true, pattern = "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$",
+                description = "缺省保持；显式 null 清空；非负十进制字符串")
+        public String getBenefitsReturnedAmount() { return benefitsReturnedAmount; }
+
+        @Schema(minimum = "0", nullable = true, description = "缺省保持；不得为负")
+        public Integer getActivityParticipationCount() { return activityParticipationCount; }
+
+        @Schema(minimum = "0", nullable = true, description = "缺省保持；不得为负")
+        public Integer getNoWinCount() { return noWinCount; }
+
         @Schema(hidden = true)
         public boolean hasName() { return namePresent; }
 
@@ -104,6 +143,20 @@ public final class CustomerDtos {
         @Schema(hidden = true)
         public boolean hasNotes() { return notesPresent; }
 
+        @Schema(hidden = true)
+        public boolean hasMembershipExpiresOn() { return membershipExpiresOnPresent; }
+
+        @Schema(hidden = true)
+        public boolean hasBenefitsReturnedAmount() { return benefitsReturnedAmountPresent; }
+
+        @Schema(hidden = true)
+        public boolean hasActivityParticipationCount() {
+            return activityParticipationCountPresent;
+        }
+
+        @Schema(hidden = true)
+        public boolean hasNoWinCount() { return noWinCountPresent; }
+
         @JsonSetter("name")
         public void setName(String value) { name = value; namePresent = true; }
 
@@ -121,6 +174,30 @@ public final class CustomerDtos {
 
         @JsonSetter("notes")
         public void setNotes(String value) { notes = value; notesPresent = true; }
+
+        @JsonSetter("membershipExpiresOn")
+        public void setMembershipExpiresOn(LocalDate value) {
+            membershipExpiresOn = value;
+            membershipExpiresOnPresent = true;
+        }
+
+        @JsonSetter("benefitsReturnedAmount")
+        public void setBenefitsReturnedAmount(String value) {
+            benefitsReturnedAmount = value;
+            benefitsReturnedAmountPresent = true;
+        }
+
+        @JsonSetter("activityParticipationCount")
+        public void setActivityParticipationCount(Integer value) {
+            activityParticipationCount = value;
+            activityParticipationCountPresent = true;
+        }
+
+        @JsonSetter("noWinCount")
+        public void setNoWinCount(Integer value) {
+            noWinCount = value;
+            noWinCountPresent = true;
+        }
     }
 
     @Schema(name = "CustomerSummary")
@@ -178,9 +255,26 @@ public final class CustomerDtos {
             return (String) values.get("notes");
         }
 
-        @Schema(nullable = true, description = "无关系或未授权时整个键不存在")
-        public BenefitsGroup getMembershipBenefits() {
-            return (BenefitsGroup) values.get("membershipBenefits");
+        @Schema(nullable = true, description = "无 canViewMembership 时整个键不存在")
+        public LocalDate getMembershipExpiresOn() {
+            return (LocalDate) values.get("membershipExpiresOn");
+        }
+
+        @Schema(nullable = true, type = "string",
+                description = "无 canViewMembership 时整个键不存在；否则为十进制字符串或 null")
+        public String getBenefitsReturnedAmount() {
+            return (String) values.get("benefitsReturnedAmount");
+        }
+
+        @Schema(nullable = true,
+                description = "无 canViewActivityParticipationCount 时整个键不存在")
+        public Integer getActivityParticipationCount() {
+            return (Integer) values.get("activityParticipationCount");
+        }
+
+        @Schema(nullable = true, description = "无 canViewNoWinCount 时整个键不存在")
+        public Integer getNoWinCount() {
+            return (Integer) values.get("noWinCount");
         }
 
         /** 只写调用方实际放入的键；值为 null 的已授权字段照常写出。 */
@@ -201,15 +295,6 @@ public final class CustomerDtos {
     public record Contact(@Schema(maxLength = 64) String contactName,
                           @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$")
                           String contactPhone) {
-    }
-
-    @Schema(name = "CustomerMembershipBenefitsGroup")
-    public record BenefitsGroup(List<BenefitsItem> items, int page, int size, long total) {
-    }
-
-    @Schema(name = "CustomerMembershipBenefitsItem")
-    public record BenefitsItem(long relationId, long membershipId, String name,
-                               String benefitsContent, Instant updatedAt) {
     }
 
     /** 对接记录响应六字段；authorName 是读取时投影，不是持久化快照。 */
@@ -236,7 +321,7 @@ public final class CustomerDtos {
     /**
      * 编辑已存在客户授权的请求体（三态收回时间）。
      *
-     * <p>四项 bool 缺省/NULL 都按 false 整单替换；{@code revokeAt} 用出现事实表达
+     * <p>六项 bool 缺省/NULL 都按 false 整单替换；{@code revokeAt} 用出现事实表达
      * 三态：缺键=保持原值、显式 {@code null}=清空为长期有效、非空=设置。
      * {@code revokeAtPresent} 只表示键是否出现，不进入契约。
      */
@@ -246,19 +331,32 @@ public final class CustomerDtos {
         private Boolean canViewAddress;
         private Boolean canViewNotes;
         private Boolean canViewMembership;
+        private Boolean canViewActivityParticipationCount;
+        private Boolean canViewNoWinCount;
         private Instant revokeAt;
         private boolean revokeAtPresent;
 
         public CustomerUserWrite() {
         }
 
-        /** 只设置四项开关、不出现 revokeAt 键的便利构造（缺键=保持）。 */
+        /** 只设置原四项开关、不出现 revokeAt 键的兼容构造（缺键=保持）。 */
         public CustomerUserWrite(Boolean canViewContact, Boolean canViewAddress,
                                  Boolean canViewNotes, Boolean canViewMembership) {
+            this(canViewContact, canViewAddress, canViewNotes, canViewMembership,
+                    false, false);
+        }
+
+        /** 设置六项开关、不出现 revokeAt 键的便利构造（缺键=保持）。 */
+        public CustomerUserWrite(Boolean canViewContact, Boolean canViewAddress,
+                                 Boolean canViewNotes, Boolean canViewMembership,
+                                 Boolean canViewActivityParticipationCount,
+                                 Boolean canViewNoWinCount) {
             this.canViewContact = canViewContact;
             this.canViewAddress = canViewAddress;
             this.canViewNotes = canViewNotes;
             this.canViewMembership = canViewMembership;
+            this.canViewActivityParticipationCount = canViewActivityParticipationCount;
+            this.canViewNoWinCount = canViewNoWinCount;
         }
 
         @Schema(defaultValue = "false")
@@ -279,6 +377,16 @@ public final class CustomerDtos {
         @Schema(defaultValue = "false")
         public boolean isCanViewMembership() {
             return Boolean.TRUE.equals(canViewMembership);
+        }
+
+        @Schema(defaultValue = "false")
+        public boolean isCanViewActivityParticipationCount() {
+            return Boolean.TRUE.equals(canViewActivityParticipationCount);
+        }
+
+        @Schema(defaultValue = "false")
+        public boolean isCanViewNoWinCount() {
+            return Boolean.TRUE.equals(canViewNoWinCount);
         }
 
         @Schema(description = "收回时间；缺省保持原值，显式 null 清空为长期有效")
@@ -308,9 +416,17 @@ public final class CustomerDtos {
 
         @JsonSetter("canViewMembership")
         public void setCanViewMembership(Boolean value) { canViewMembership = value; }
+
+        @JsonSetter("canViewActivityParticipationCount")
+        public void setCanViewActivityParticipationCount(Boolean value) {
+            canViewActivityParticipationCount = value;
+        }
+
+        @JsonSetter("canViewNoWinCount")
+        public void setCanViewNoWinCount(Boolean value) { canViewNoWinCount = value; }
     }
 
-    /** 创建新客户授权；userId 必填，四项 bool 缺省/NULL=false，收回时间缺省/NULL=长期有效。 */
+    /** 创建新客户授权；userId 必填，六项 bool 缺省/NULL=false，收回时间缺省/NULL=长期有效。 */
     @Schema(name = "CustomerUserCreateRequest")
     public record CustomerUserCreateRequest(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long userId,
@@ -318,13 +434,25 @@ public final class CustomerDtos {
             @Schema(defaultValue = "false") Boolean canViewAddress,
             @Schema(defaultValue = "false") Boolean canViewNotes,
             @Schema(defaultValue = "false") Boolean canViewMembership,
+            @Schema(defaultValue = "false") Boolean canViewActivityParticipationCount,
+            @Schema(defaultValue = "false") Boolean canViewNoWinCount,
             @Schema(description = "收回时间；缺省或显式 null 表示长期有效") Instant revokeAt) {
+
+        /** 兼容最初四项授权调用；新增两项按默认 false。 */
+        public CustomerUserCreateRequest(Long userId, Boolean canViewContact,
+                                         Boolean canViewAddress, Boolean canViewNotes,
+                                         Boolean canViewMembership, Instant revokeAt) {
+            this(userId, canViewContact, canViewAddress, canViewNotes, canViewMembership,
+                    false, false, revokeAt);
+        }
     }
 
     @Schema(name = "CustomerUserGrantView")
     public record CustomerUserView(long id, long userId, String name, boolean canViewContact,
                                    boolean canViewAddress, boolean canViewNotes,
-                                   boolean canViewMembership, long grantedBy,
+                                   boolean canViewMembership,
+                                   boolean canViewActivityParticipationCount,
+                                   boolean canViewNoWinCount, long grantedBy,
                                    Instant createdAt, Instant updatedAt, Instant revokeAt) {
     }
 }

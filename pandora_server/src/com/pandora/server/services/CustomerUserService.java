@@ -130,7 +130,9 @@ public class CustomerUserService {
                     Boolean.TRUE.equals(request.canViewContact()),
                     Boolean.TRUE.equals(request.canViewAddress()),
                     Boolean.TRUE.equals(request.canViewNotes()),
-                    Boolean.TRUE.equals(request.canViewMembership()));
+                    Boolean.TRUE.equals(request.canViewMembership()),
+                    Boolean.TRUE.equals(request.canViewActivityParticipationCount()),
+                    Boolean.TRUE.equals(request.canViewNoWinCount()));
             // 新行的创建时刻即本次写入时刻；非空收回时间不得早于它。
             validateRevokeAt(revokeAt, now);
             relation.updateRevokeAt(revokeAt);
@@ -147,7 +149,7 @@ public class CustomerUserService {
     }
 
     /**
-     * 编辑有效现存关系：四项 bool 整单替换，收回时间按三态（缺键保持、显式 NULL
+     * 编辑有效现存关系：六项 bool 整单替换，收回时间按三态（缺键保持、显式 NULL
      * 清空、非空设置）。缺失或已到期统一 404，不插入、不恢复。
      */
     public CustomerDtos.CustomerUserView update(PermissionEvaluator.UserFact actor,
@@ -184,7 +186,9 @@ public class CustomerUserService {
                 relation.updateRevokeAt(requested);
             }
             relation.applyGrants(request.isCanViewContact(), request.isCanViewAddress(),
-                    request.isCanViewNotes(), request.isCanViewMembership());
+                    request.isCanViewNotes(), request.isCanViewMembership(),
+                    request.isCanViewActivityParticipationCount(),
+                    request.isCanViewNoWinCount());
             CustomerUser saved = customerUsers.save(relation);
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_USER_SET,
                     saved.getId(), AuditRelatedType.USER, userId, before,
@@ -255,7 +259,8 @@ public class CustomerUserService {
         return new CustomerDtos.CustomerUserView(relation.getId(), relation.getUserId(), name,
                 relation.isCanViewContact(), relation.isCanViewAddress(),
                 relation.isCanViewNotes(), relation.isCanViewMembership(),
-                relation.getGrantedBy(),
+                relation.isCanViewActivityParticipationCount(),
+                relation.isCanViewNoWinCount(), relation.getGrantedBy(),
                 relation.getCreatedAt(), relation.getUpdatedAt(), relation.getRevokeAt());
     }
 }

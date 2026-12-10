@@ -454,7 +454,7 @@ public class TaskSchemaContractTest {
     }
 
     @Test
-    @DisplayName("32 张目标当前表各有唯一实体/仓储文件，旧 UserDepartment*/UserTeam* 退役")
+    @DisplayName("30 张目标当前表各有唯一实体/仓储文件，会员表与旧 UserDepartment*/UserTeam* 退役")
     void activeTablesHaveEntityAndRepository() throws Exception {
         Map<String, List<String>> target = new LinkedHashMap<>();
         target.put("department", List.of("schema/Department.java",
@@ -504,10 +504,6 @@ public class TaskSchemaContractTest {
                 "repositories/TaskRepository/TaskHandoverRepository.java"));
         target.put("customer", List.of("schema/Customer.java",
                 "repositories/CustomerRepository/CustomerRepository.java"));
-        target.put("membership", List.of("schema/Membership.java",
-                "repositories/MembershipRepository/MembershipRepository.java"));
-        target.put("customer_membership", List.of("schema/CustomerMembership.java",
-                "repositories/CustomerMembershipRepository/CustomerMembershipRepository.java"));
         target.put("customer_user", List.of("schema/CustomerUser.java",
                 "repositories/CustomerUserRepository/CustomerUserRepository.java"));
         target.put("customer_task", List.of("schema/CustomerTask.java",
@@ -516,8 +512,8 @@ public class TaskSchemaContractTest {
                 "repositories/EmployeeContractRepository/EmployeeContractRepository.java"));
         target.put("liaison", List.of("schema/Liaison.java",
                 "repositories/CustomerLiaisonRepository/CustomerLiaisonRepository.java"));
-        assertEquals(32, target.size(), "全目标当前表清单必须恰好 32 张");
-        assertEquals(32, target.values().stream().map(files -> files.get(1)).distinct().count(),
+        assertEquals(30, target.size(), "全目标当前表清单必须恰好 30 张");
+        assertEquals(30, target.values().stream().map(files -> files.get(1)).distinct().count(),
                 "每张目标表必须对应唯一仓储文件");
 
         for (Map.Entry<String, List<String>> entry : target.entrySet()) {
@@ -555,6 +551,10 @@ public class TaskSchemaContractTest {
         assertFalse(target.containsKey("user_team"), "旧归属表不属于目标当前表");
 
         List<String> retired = List.of(
+                "schema/Membership.java",
+                "schema/CustomerMembership.java",
+                "repositories/MembershipRepository/MembershipRepository.java",
+                "repositories/CustomerMembershipRepository/CustomerMembershipRepository.java",
                 "schema/UserDepartment.java",
                 "schema/UserTeam.java",
                 "repositories/UserDepartmentRepository.java",

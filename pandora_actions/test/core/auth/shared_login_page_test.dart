@@ -118,8 +118,9 @@ void main() {
       final size = DefaultTextStyle.of(element).style
           .merge(text.style)
           .fontSize;
-      if (size != null)
+      if (size != null) {
         expect(size, lessThanOrEqualTo(titleSize), reason: text.data);
+      }
     }
   });
 

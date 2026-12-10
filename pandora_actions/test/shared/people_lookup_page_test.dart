@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui show ImageByteFormat, SemanticsAction, Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/avatar/user_avatar.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../support/avatar_test_support.dart';
 
@@ -203,7 +208,29 @@ Future<void> openPersonLevel(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
+  await tester.runAsync(() async {
+    final image =
+        await (key.currentContext!.findRenderObject() as RenderRepaintBoundary)
+            .toImage();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('../.cache/ui-review/$name.png');
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  });
+}
+
 void main() {
+  setUpAll(() async {
+    final font = FontLoader('NotoSansSC')
+      ..addFont(rootBundle.load('assets/fonts/NotoSansSC-VF.ttf'));
+    await font.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
+  });
+
   testWidgets('分组行不伪造头像', (tester) async {
     final avatars = FakeAvatarRepository();
     await tester.pumpWidget(
@@ -323,6 +350,132 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('研发部'), findsOneWidget);
   });
+
+  testWidgets('人员路径为纯文字链接并保留选择与焦点语义', (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final repo = DirectoryFake();
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: PeopleLookupPage(
+            repository: repo,
+            selectionMode: true,
+            initialSelected: const [
+              LookupPerson(
+                id: '1',
+                name: '张三',
+                username: 'zhangsan',
+                position: '员工',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openPersonLevel(tester);
+
+    final rootPath = find.byKey(const ValueKey('people-path-0'));
+    final departmentPath = find.byKey(const ValueKey('people-path-1'));
+    final teamPath = find.byKey(const ValueKey('people-path-2'));
+    expect(rootPath, findsOneWidget);
+    expect(departmentPath, findsOneWidget);
+    expect(teamPath, findsOneWidget);
+    expect(find.text('已选 1 人'), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-1')), findsOneWidget);
+
+    // 路径项本身不得再套用任何 Material/Paper 按钮或表面装饰。
+    for (final path in [rootPath, departmentPath, teamPath]) {
+      expect(
+        find.descendant(
+          of: path,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ButtonStyleButton || widget is PaperButton,
+          ),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: path, matching: find.byType(Material)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: path, matching: find.byType(DecoratedBox)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: path,
+          matching: find.byType(FocusableActionDetector),
+        ),
+        findsOneWidget,
+      );
+    }
+    final rootLabel = tester.widget<Text>(
+      find.descendant(of: rootPath, matching: find.text('人员查找')),
+    );
+    expect(rootLabel.style?.backgroundColor, isNull);
+    expect(rootLabel.style?.shadows ?? const <Shadow>[], isEmpty);
+
+    final ancestorSemantics = tester
+        .getSemantics(find.bySemanticsLabel('返回研发部'))
+        .getSemanticsData();
+    expect(ancestorSemantics.flagsCollection.isButton, isTrue);
+    expect(ancestorSemantics.hasAction(ui.SemanticsAction.tap), isTrue);
+    final currentSemantics = tester
+        .getSemantics(find.bySemanticsLabel('研发组，当前层级'))
+        .getSemanticsData();
+    expect(currentSemantics.flagsCollection.isSelected, ui.Tristate.isTrue);
+    expect(currentSemantics.flagsCollection.isButton, isFalse);
+    expect(currentSemantics.hasAction(ui.SemanticsAction.tap), isFalse);
+
+    await capture(tester, key, 'people-lookup-breadcrumb');
+
+    final departmentFocus = Focus.of(
+      tester.element(
+        find.descendant(of: departmentPath, matching: find.text('研发部')),
+      ),
+    );
+    departmentFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(departmentFocus.hasFocus, isTrue);
+    final focusedSemantics = tester
+        .getSemantics(find.bySemanticsLabel('返回研发部'))
+        .getSemanticsData();
+    expect(focusedSemantics.flagsCollection.isFocused, ui.Tristate.isTrue);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(of: departmentPath, matching: find.text('研发部')),
+          )
+          .style
+          ?.decoration,
+      TextDecoration.underline,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('people-path-2')), findsNothing);
+    expect(find.byKey(const ValueKey('people-path-1')), findsOneWidget);
+    expect(find.text('已选 1 人'), findsOneWidget);
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('研发部，当前层级'))
+          .getSemanticsData()
+          .flagsCollection
+          .isSelected,
+      ui.Tristate.isTrue,
+    );
+    expect(repo.queries.last, 'department:d1/');
+    semantics.dispose();
+  });
+
   testWidgets('withoutOnPersonTapPersonRowsRemainReadOnlyNoFakeSemantics', (
     tester,
   ) async {

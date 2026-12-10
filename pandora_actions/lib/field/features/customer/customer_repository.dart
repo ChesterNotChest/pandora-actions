@@ -18,24 +18,6 @@ abstract interface class CustomerRepository {
     required int size,
   });
 
-  Future<CustomerPage<MembershipDefinition>> listMemberships({
-    required int page,
-    required int size,
-  });
-  Future<void> saveMembership({
-    int? id,
-    required String name,
-    required String benefitsContent,
-  });
-
-  Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
-    int customerId, {
-    required int page,
-    required int size,
-  });
-  Future<void> addCustomerMembership(int customerId, int membershipId);
-  Future<void> removeCustomerMembership(int customerId, int membershipId);
-
   /// 授权名单：只返回当前有效关系。
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int customerId, {

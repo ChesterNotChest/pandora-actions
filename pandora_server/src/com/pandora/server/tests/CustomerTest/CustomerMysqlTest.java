@@ -1,13 +1,10 @@
 package com.pandora.server.tests.CustomerTest;
 
 import com.pandora.server.requests.CustomerDtos;
-import com.pandora.server.requests.MembershipDtos;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.CustomerMembershipService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
-import com.pandora.server.services.MembershipService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessException;
@@ -50,10 +47,6 @@ public class CustomerMysqlTest {
     @Autowired
     CustomerUserService customerUsers;
     @Autowired
-    MembershipService memberships;
-    @Autowired
-    CustomerMembershipService customerMemberships;
-    @Autowired
     JdbcTemplate jdbc;
     @Autowired
     ModuleTestConfiguration.TestUsers users;
@@ -75,17 +68,17 @@ public class CustomerMysqlTest {
             customerUsers.create(founder, id, new CustomerDtos.CustomerUserCreateRequest(employee.id(), false, false, false, false, null));
         }
 
-        PageResult<CustomerDtos.Summary> employeePage = customers.page(employee, null, 0, 2);
+        PageResult<Map<String, Object>> employeePage = customers.page(employee, null, 0, 2);
         assertEquals(4, employeePage.total());
         assertEquals(2, employeePage.items().size());
 
-        PageResult<CustomerDtos.Summary> percent = customers.page(employee, "%", 0, 20);
+        PageResult<Map<String, Object>> percent = customers.page(employee, "%", 0, 20);
         assertEquals(1, percent.total());
-        assertEquals(first, percent.items().get(0).id());
+        assertEquals(first, ((Number) percent.items().get(0).get("id")).longValue());
 
-        PageResult<CustomerDtos.Summary> underscore = customers.page(employee, "_", 0, 20);
+        PageResult<Map<String, Object>> underscore = customers.page(employee, "_", 0, 20);
         assertEquals(1, underscore.total());
-        assertEquals(underline, underscore.items().get(0).id());
+        assertEquals(underline, ((Number) underscore.items().get(0).get("id")).longValue());
 
         assertEquals(4, customers.page(employee, "  ", 0, 20).total());
         BusinessException tooLong = assertThrows(BusinessException.class,
@@ -101,14 +94,14 @@ public class CustomerMysqlTest {
         long lower = id(create(founder, "同序客户"));
         long upper = id(create(founder, "同序客户"));
 
-        PageResult<CustomerDtos.Summary> page0 = customers.page(founder, "同序客户", 0, 1);
-        PageResult<CustomerDtos.Summary> page1 = customers.page(founder, "同序客户", 1, 1);
+        PageResult<Map<String, Object>> page0 = customers.page(founder, "同序客户", 0, 1);
+        PageResult<Map<String, Object>> page1 = customers.page(founder, "同序客户", 1, 1);
         assertEquals(2, page0.total());
-        assertEquals(lower, page0.items().get(0).id());
-        assertEquals(upper, page1.items().get(0).id());
+        assertEquals(lower, ((Number) page0.items().get(0).get("id")).longValue());
+        assertEquals(upper, ((Number) page1.items().get(0).get("id")).longValue());
         Set<Long> ids = new HashSet<>();
-        ids.add(page0.items().get(0).id());
-        ids.add(page1.items().get(0).id());
+        ids.add(((Number) page0.items().get(0).get("id")).longValue());
+        ids.add(((Number) page1.items().get(0).get("id")).longValue());
         assertEquals(2, ids.size());
 
         ApiException negative = assertThrows(ApiException.class,
@@ -122,7 +115,7 @@ public class CustomerMysqlTest {
     }
 
     @Test
-    @DisplayName("客户/会员/当前关系/授权成功审计同事务且不写敏感正文")
+    @DisplayName("客户/授权成功审计同事务且不写敏感正文")
     void successAuditsUseFixedActionsAndSafeSnapshots() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
@@ -137,23 +130,6 @@ public class CustomerMysqlTest {
         update.setNotes("新的敏感备注");
         customers.patch(founder, customerId, update);
         assertAudit("CUSTOMER_UPDATE", "CUSTOMER", customerId, null, "新的敏感备注");
-
-        MembershipDtos.View membership = memberships.create(founder,
-                new MembershipDtos.Write("审计会员", "机密权益正文"));
-        assertAudit("MEMBERSHIP_CREATE", "MEMBERSHIP", membership.id(), "{}", "机密权益正文");
-        memberships.update(founder, membership.id(),
-                new MembershipDtos.Write("审计会员二", "新的机密权益正文"));
-        assertAudit("MEMBERSHIP_UPDATE", "MEMBERSHIP", membership.id(), null,
-                "新的机密权益正文");
-
-        customerMemberships.add(founder, customerId, membership.id());
-        assertAudit("CUSTOMER_MEMBERSHIP_ADD", "CUSTOMER", customerId, "{}",
-                "机密权益正文", "新的机密权益正文", "contractNo", "signedOn",
-                "startsOn", "endsOn");
-        customerMemberships.remove(founder, customerId, membership.id());
-        assertAudit("CUSTOMER_MEMBERSHIP_REMOVE", "CUSTOMER", customerId, null,
-                "机密权益正文", "新的机密权益正文", "contractNo", "signedOn",
-                "startsOn", "endsOn");
 
         CustomerDtos.CustomerUserView grant = customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(employee.id(), true, false, false, true, null));
         assertAudit("CUSTOMER_USER_SET", "CUSTOMER_USER", grant.id(), "{}");

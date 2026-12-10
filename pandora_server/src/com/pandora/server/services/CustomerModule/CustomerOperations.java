@@ -1,17 +1,13 @@
 package com.pandora.server.services.CustomerModule;
 
-import com.pandora.server.repositories.CustomerMembershipRepository.CustomerMembershipRepository;
 import com.pandora.server.repositories.CustomerRepository.CustomerRepository;
 import com.pandora.server.repositories.CustomerUserRepository.CustomerUserRepository;
-import com.pandora.server.repositories.MembershipRepository.MembershipRepository;
 import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.CustomerUserGrantSnapshot;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.Customer;
-import com.pandora.server.schema.CustomerMembership;
 import com.pandora.server.schema.CustomerType;
 import com.pandora.server.schema.CustomerUser;
-import com.pandora.server.schema.Membership;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
@@ -26,12 +22,13 @@ import com.pandora.server.services.shared.Paging;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 /**
  * 客户域的范围、字段投影与基础资料实现都集中在这里。
@@ -44,27 +41,22 @@ import java.util.stream.Collectors;
 @Component
 public class CustomerOperations {
 
-    private static final int EMBEDDED_MEMBERSHIP_LIMIT = 20;
+    private static final Pattern AMOUNT_PATTERN =
+            Pattern.compile("^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$");
 
     private final CustomerRepository customers;
     private final CustomerUserRepository customerUsers;
-    private final CustomerMembershipRepository customerMemberships;
-    private final MembershipRepository memberships;
     private final PermissionService permissions;
     private final AdminAuditRecorder audit;
     private final java.time.Clock clock;
 
     public CustomerOperations(CustomerRepository customers,
                               CustomerUserRepository customerUsers,
-                              CustomerMembershipRepository customerMemberships,
-                              MembershipRepository memberships,
                               PermissionService permissions,
                               AdminAuditRecorder audit,
                               java.time.Clock clock) {
         this.customers = customers;
         this.customerUsers = customerUsers;
-        this.customerMemberships = customerMemberships;
-        this.memberships = memberships;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
@@ -78,7 +70,7 @@ public class CustomerOperations {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.cust, self(actor));
     }
 
-    /** 客户目录、当前会员关系与授权维护只允许 edit=mng；不按职位硬编码。 */
+    /** 客户资料与授权维护只允许 edit=mng；不按职位硬编码。 */
     public void requireManagement(PermissionEvaluator.UserFact actor) {
         requireEdit(actor);
         if (criterion(actor, PermissionOperation.edit) != PermissionCriterion.mng) {
@@ -95,19 +87,39 @@ public class CustomerOperations {
         return permissions.can(actor, PermissionOperation.edit, PermissionResource.cust, self(actor));
     }
 
-    public PageResult<CustomerDtos.Summary> page(PermissionEvaluator.UserFact actor,
-                                                 String keyword, int page, int size) {
+    public PageResult<Map<String, Object>> page(PermissionEvaluator.UserFact actor,
+                                                String keyword, int page, int size) {
         requireView(actor);
         Paging.requireValid(page, size);
         String pattern = likePattern(keyword);
-        Long visibleUser = viewAll(actor) ? null : actor.id();
+        boolean full = viewAll(actor);
+        Long visibleUser = full ? null : actor.id();
         java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         long total = customers.countSearch(pattern, visibleUser, now);
         List<Customer> rows = (long) page * size >= total
                 ? List.of()
                 : customers.searchPage(pattern, visibleUser, now, PageRequest.of(page, size));
-        return PageResult.of(rows.stream().map(CustomerOperations::summary).toList(),
-                page, size, total);
+        if (rows.isEmpty()) {
+            return PageResult.of(List.of(), page, size, total);
+        }
+        List<Map<String, Object>> items;
+        if (full) {
+            items = rows.stream().map(customer -> detail(customer, null, true)).toList();
+        } else {
+            List<Long> ids = rows.stream().map(Customer::getId).toList();
+            Map<Long, CustomerUserGrantSnapshot> grants = customerUsers
+                    .findActiveGrantSnapshots(actor.id(), ids, now).stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                            CustomerUserGrantSnapshot::customerId, grant -> grant));
+            items = rows.stream().map(customer -> {
+                CustomerUserGrantSnapshot grant = grants.get(customer.getId());
+                if (grant == null) {
+                    throw new IllegalStateException("客户列表与本人授权集合不一致");
+                }
+                return project(customer, grant);
+            }).toList();
+        }
+        return PageResult.of(items, page, size, total);
     }
 
     public Map<String, Object> get(PermissionEvaluator.UserFact actor, long id) {
@@ -156,9 +168,16 @@ public class CustomerOperations {
             String contactPhone = optionalPhone(request.contactPhone());
             String address = optionalText(request.address(), "address", 512);
             String notes = optionalText(request.notes(), "notes", 2000);
+            LocalDate membershipExpiresOn = request.membershipExpiresOn();
+            BigDecimal benefitsReturnedAmount =
+                    amount(request.benefitsReturnedAmount(), "benefitsReturnedAmount");
+            int activityParticipationCount =
+                    count(request.activityParticipationCount(), "activityParticipationCount", 0);
+            int noWinCount = count(request.noWinCount(), "noWinCount", 0);
             requireEdit(actor);
             Customer saved = customers.save(new Customer(name, type, contactName,
-                    contactPhone, address, notes));
+                    contactPhone, address, notes, membershipExpiresOn, benefitsReturnedAmount,
+                    activityParticipationCount, noWinCount));
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_CREATE,
                     saved.getId(), AuditSnapshot.empty(), AuditSnapshots.customer(saved));
             return detail(saved, null, true);
@@ -188,6 +207,15 @@ public class CustomerOperations {
                     ? optionalText(request.getAddress(), "address", 512) : null;
             String notes = request.hasNotes()
                     ? optionalText(request.getNotes(), "notes", 2000) : null;
+            LocalDate membershipExpiresOn = request.hasMembershipExpiresOn()
+                    ? request.getMembershipExpiresOn() : null;
+            BigDecimal benefitsReturnedAmount = request.hasBenefitsReturnedAmount()
+                    ? amount(request.getBenefitsReturnedAmount(), "benefitsReturnedAmount") : null;
+            Integer activityParticipationCount = request.hasActivityParticipationCount()
+                    ? count(request.getActivityParticipationCount(),
+                            "activityParticipationCount") : null;
+            Integer noWinCount = request.hasNoWinCount()
+                    ? count(request.getNoWinCount(), "noWinCount") : null;
 
             requireManagement(actor);
             Customer customer = customers.lockById(id).orElseThrow(BusinessException::notFound);
@@ -200,7 +228,14 @@ public class CustomerOperations {
                     request.hasContactName() ? contactName : customer.getContactName(),
                     request.hasContactPhone() ? contactPhone : customer.getContactPhone(),
                     request.hasAddress() ? address : customer.getAddress(),
-                    request.hasNotes() ? notes : customer.getNotes());
+                    request.hasNotes() ? notes : customer.getNotes(),
+                    request.hasMembershipExpiresOn()
+                            ? membershipExpiresOn : customer.getMembershipExpiresOn(),
+                    request.hasBenefitsReturnedAmount()
+                            ? benefitsReturnedAmount : customer.getBenefitsReturnedAmount(),
+                    activityParticipationCount != null
+                            ? activityParticipationCount : customer.getActivityParticipationCount(),
+                    noWinCount != null ? noWinCount : customer.getNoWinCount());
             audit.record(actor.id(), com.pandora.server.schema.AuditAction.CUSTOMER_UPDATE,
                     id, before, AuditSnapshots.customer(customer));
             return detail(customer, null, true);
@@ -218,19 +253,24 @@ public class CustomerOperations {
      */
     public Map<String, Object> project(Customer customer, CustomerUserGrantSnapshot grant) {
         return detail(customer, grant.canViewContact(), grant.canViewAddress(),
-                grant.canViewNotes(), grant.canViewMembership());
+                grant.canViewNotes(), grant.canViewMembership(),
+                grant.canViewActivityParticipationCount(), grant.canViewNoWinCount());
     }
 
     private Map<String, Object> detail(Customer customer, CustomerUser relation, boolean full) {
         return detail(customer, full || relation.isCanViewContact(),
                 full || relation.isCanViewAddress(),
                 full || relation.isCanViewNotes(),
-                full || relation.isCanViewMembership());
+                full || relation.isCanViewMembership(),
+                full || relation.isCanViewActivityParticipationCount(),
+                full || relation.isCanViewNoWinCount());
     }
 
     private Map<String, Object> detail(Customer customer, boolean contactVisible,
                                        boolean addressVisible, boolean notesVisible,
-                                       boolean benefitsVisible) {
+                                       boolean membershipVisible,
+                                       boolean activityCountVisible,
+                                       boolean noWinCountVisible) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", customer.getId());
         view.put("name", customer.getName());
@@ -246,48 +286,17 @@ public class CustomerOperations {
         if (notesVisible) {
             view.put("notes", customer.getNotes());
         }
-        if (benefitsVisible) {
-            view.put("membershipBenefits", benefits(customer.getId()));
+        if (membershipVisible) {
+            view.put("membershipExpiresOn", customer.getMembershipExpiresOn());
+            view.put("benefitsReturnedAmount", amountText(customer.getBenefitsReturnedAmount()));
+        }
+        if (activityCountVisible) {
+            view.put("activityParticipationCount", customer.getActivityParticipationCount());
+        }
+        if (noWinCountVisible) {
+            view.put("noWinCount", customer.getNoWinCount());
         }
         return view;
-    }
-
-    private CustomerDtos.BenefitsGroup benefits(long customerId) {
-        long total = customerMemberships.countByCustomerId(customerId);
-        List<CustomerMembership> rows = total == 0
-                ? List.of()
-                : customerMemberships.findByCustomerIdOrderByUpdatedAtDescIdDesc(
-                        customerId, PageRequest.of(0, EMBEDDED_MEMBERSHIP_LIMIT));
-        Map<Long, Membership> definitions = definitions(rows);
-        List<CustomerDtos.BenefitsItem> items = new ArrayList<>(rows.size());
-        for (CustomerMembership row : rows) {
-            Membership membership = requireDefinition(definitions, row.getMembershipId());
-            items.add(new CustomerDtos.BenefitsItem(row.getId(), row.getMembershipId(),
-                    membership.getName(), membership.getBenefitsContent(), row.getUpdatedAt()));
-        }
-        return new CustomerDtos.BenefitsGroup(items, 0, EMBEDDED_MEMBERSHIP_LIMIT, total);
-    }
-
-    private Map<Long, Membership> definitions(List<CustomerMembership> rows) {
-        if (rows.isEmpty()) {
-            return Map.of();
-        }
-        return memberships.findAllById(rows.stream().map(CustomerMembership::getMembershipId)
-                        .distinct().toList())
-                .stream().collect(Collectors.toMap(Membership::getId, Function.identity()));
-    }
-
-    private static Membership requireDefinition(Map<Long, Membership> definitions, long id) {
-        Membership membership = definitions.get(id);
-        if (membership == null) {
-            throw new IllegalStateException("客户会员引用的定义不存在");
-        }
-        return membership;
-    }
-
-    private static CustomerDtos.Summary summary(Customer customer) {
-        return new CustomerDtos.Summary(customer.getId(), customer.getName(),
-                customer.getCustomerType());
     }
 
     /** 客户目录与任务候选共用的关键词口径：trim、空白不限制、128 码点上限。 */
@@ -349,6 +358,39 @@ public class CustomerOperations {
             throw BusinessException.invalid(field, "最多 " + max + " 个字符");
         }
         return trimmed;
+    }
+
+    /** 金额只接受非负、最多 16 位整数和 2 位小数的十进制字符串。 */
+    private static BigDecimal amount(String value, String field) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.strip();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (!AMOUNT_PATTERN.matcher(trimmed).matches()) {
+            throw BusinessException.invalid(field, "金额必须非负，最多 16 位整数和 2 位小数");
+        }
+        return new BigDecimal(trimmed).setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    private static int count(Integer value, String field, int defaultValue) {
+        return value == null ? defaultValue : count(value, field);
+    }
+
+    private static int count(Integer value, String field) {
+        if (value == null) {
+            throw BusinessException.invalid(field, "次数不能为空");
+        }
+        if (value < 0) {
+            throw BusinessException.invalid(field, "次数必须为非负整数");
+        }
+        return value;
+    }
+
+    private static String amountText(BigDecimal value) {
+        return value == null ? null : value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
     private static CustomerType customerType(String value) {

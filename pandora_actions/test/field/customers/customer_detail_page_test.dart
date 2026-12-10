@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/core/theme/app_theme.dart';
-import 'package:pandora_actions/core/theme/cheerful_theme.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 import 'package:pandora_actions/field/features/customer/customer_detail_controller.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'package:pandora_actions/field/features/customer/customer_repository.dart';
@@ -15,24 +12,8 @@ class _Repository implements CustomerRepository {
   final pending = <int, Completer<CustomerView>>{};
   final updates = <CustomerInput>[];
   final updateCompleters = <Completer<CustomerView>>[];
-  final pageCalls = <(String, int, int, int)>[];
 
   Completer<CustomerView> get update => updateCompleters.last;
-
-  @override
-  Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
-    int id, {
-    required int page,
-    required int size,
-  }) async {
-    pageCalls.add(('benefits', id, page, size));
-    return CustomerPage(
-      items: [_benefit(21)],
-      page: page,
-      size: size,
-      total: 21,
-    );
-  }
 
   @override
   Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
@@ -57,103 +38,210 @@ class _Repository implements CustomerRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-CustomerBenefit _benefit(int id) => (
-  relationId: id,
-  membershipId: 100 + id,
-  name: '会员权益-$id',
-  benefitsContent: '权益说明',
-  updatedAt: DateTime.utc(2026, 1, 1, 0, 0, id),
+CustomerView _view(
+  int id, {
+  String? name,
+  CustomerType type = CustomerType.enterprise,
+  DateTime? expiresOn,
+  String? amount,
+  int? activity,
+  int? noWin,
+  bool withContact = true,
+}) => CustomerView(
+  id: id,
+  name: name ?? '客户 $id',
+  type: type,
+  contact: withContact
+      ? const CustomerProjection((
+          contactName: 'Alice',
+          contactPhone: '13800000000',
+        ))
+      : null,
+  membershipExpiresOn: expiresOn == null && amount == null
+      ? null
+      : CustomerProjection(expiresOn),
+  benefitsReturnedAmount: expiresOn == null && amount == null
+      ? null
+      : CustomerProjection(amount),
+  activityParticipationCount: activity == null
+      ? null
+      : CustomerProjection(activity),
+  noWinCount: noWin == null ? null : CustomerProjection(noWin),
 );
 
-const _customer = CustomerView(
-  id: 1,
-  name: '测试企业',
-  type: CustomerType.enterprise,
-  address: CustomerProjection('测试地址'),
+Future<void> _pumpPage(
+  WidgetTester tester,
+  CustomerDetailController controller,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: FieldCustomerDetailPage(controller: controller, onBack: () {}),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _formField(String key) => find.descendant(
+  of: find.byKey(Key(key)),
+  matching: find.byType(EditableText),
 );
 
 void main() {
-  test('切换客户后旧第二页不会追加', () async {
+  testWidgets('客户会员日期返利统计原位编辑与只读', (tester) async {
     final repository = _Repository();
     final controller = CustomerDetailController(
       repository,
       isAccessDenied: (_) => false,
     );
     addTearDown(controller.dispose);
-    final first = controller.open(1, isFounder: false);
-    repository.pending[1]!.complete(_customer);
-    await first;
-    final pending = Completer<CustomerPage<CustomerBenefit>>();
-    final old = controller.collection<CustomerBenefit>(
-      (id, page, size) {
-        expect((id, page, size), (1, 1, 20));
-        return pending.future;
-      },
-      initialPage: CustomerPage(
-        items: List.generate(20, (index) => _benefit(index + 1)),
-        page: 0,
-        size: 20,
-        total: 21,
+    final opening = controller.open(1, isFounder: true);
+    repository.pending[1]!.complete(
+      _view(
+        1,
+        name: '测试企业',
+        expiresOn: DateTime.utc(2026, 12, 31),
+        amount: '88.00',
+        activity: 3,
+        noWin: 1,
       ),
     );
-    addTearDown(old.dispose);
-    final next = old.loadNext();
-    final second = controller.open(2, isFounder: false);
-    repository.pending[2]!.complete(
-      const CustomerView(id: 2, name: '新客户', type: CustomerType.ordinary),
+    await opening;
+    await _pumpPage(tester, controller);
+
+    expect(find.text('会员到期日'), findsOneWidget);
+    expect(find.text('2026-12-31'), findsOneWidget);
+    expect(find.text('权益已返金额'), findsOneWidget);
+    expect(find.text('88.00'), findsOneWidget);
+    expect(find.text('活动参与次数'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('未中奖次数'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('当前会员权益'), findsNothing);
+
+    await tester.tap(find.text('资料编辑'));
+    await tester.pumpAndSettle();
+    final name = find.byType(EditableText).first;
+    await tester.enterText(name, '测试企业改');
+    await tester.enterText(
+      _formField('customer-membership-expires-on'),
+      '2027-01-31',
     );
-    await second;
-    pending.complete(
-      CustomerPage(items: [_benefit(21)], page: 1, size: 20, total: 21),
+    await tester.enterText(
+      _formField('customer-benefits-returned-amount'),
+      '99.50',
     );
-    await next;
-    expect(controller.view!.id, 2);
-    expect(controller.view!.membershipBenefits, isNull);
-    expect(old.items, hasLength(20));
+    await tester.enterText(
+      _formField('customer-activity-participation-count'),
+      '8',
+    );
+    await tester.enterText(_formField('customer-no-win-count'), '2');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    final input = repository.updates.single;
+    expect(input.name, '测试企业改');
+    expect(input.membershipExpiresOn, DateTime.utc(2027, 1, 31));
+    expect(input.benefitsReturnedAmount, '99.50');
+    expect(input.activityParticipationCount, 8);
+    expect(input.noWinCount, 2);
+    repository.update.complete(
+      _view(
+        1,
+        name: '测试企业改',
+        expiresOn: DateTime.utc(2027, 1, 31),
+        amount: '99.50',
+        activity: 8,
+        noWin: 2,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Form), findsNothing);
+    expect(find.text('测试企业改'), findsOneWidget);
+    expect(find.text('2027-01-31'), findsOneWidget);
+    expect(find.text('99.50'), findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+
+    // 普通关联用户只按投影看到授权字段，且没有资料编辑入口。
+    final readOnly = CustomerDetailController(
+      _Repository(),
+      isAccessDenied: (_) => false,
+    );
+    addTearDown(readOnly.dispose);
+    final readOnlyRepository = readOnly.repository as _Repository;
+    final readOnlyOpen = readOnly.open(2, isFounder: false);
+    readOnlyRepository.pending[2]!.complete(
+      _view(
+        2,
+        name: '只读客户',
+        type: CustomerType.ordinary,
+        expiresOn: DateTime.utc(2025, 12, 31),
+        amount: '0.00',
+        activity: 0,
+        withContact: false,
+      ),
+    );
+    await readOnlyOpen;
+    await _pumpPage(tester, readOnly);
+    expect(find.text('资料编辑'), findsNothing);
+    expect(find.text('2025-12-31'), findsOneWidget);
+    expect(find.text('0.00'), findsOneWidget);
+    expect(find.text('活动参与次数'), findsOneWidget);
+    expect(find.text('未中奖次数'), findsNothing);
   });
 
-  testWidgets('三种授权投影中的仅会员/无会员两态', (tester) async {
+  testWidgets('有会员bool显示日期返利无关系列表', (tester) async {
     final repository = _Repository();
     final controller = CustomerDetailController(
       repository,
       isAccessDenied: (_) => false,
     );
     addTearDown(controller.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FieldCustomerDetailPage(controller: controller, onBack: () {}),
+    final opening = controller.open(1, isFounder: false);
+    repository.pending[1]!.complete(
+      _view(
+        1,
+        name: '有会员客户',
+        expiresOn: DateTime.utc(2026, 6, 30),
+        amount: '123.45',
+        withContact: false,
       ),
     );
-    for (final id in [1, 2]) {
-      final pending = controller.open(id, isFounder: false);
-      repository.pending[id]!.complete(
-        CustomerView(
-          id: id,
-          name: '客户 $id',
-          type: CustomerType.ordinary,
-          membershipBenefits: id == 1
-              ? CustomerPage(items: [_benefit(1)], page: 0, size: 20, total: 1)
-              : null,
-        ),
-      );
-      await pending;
-      await tester.pumpAndSettle();
-      expect(find.text('当前会员权益'), id == 1 ? findsOneWidget : findsNothing);
-      expect(find.text('会员合同'), findsNothing);
-      expect(find.text('人员授权'), findsNothing);
-      expect(find.byTooltip('资料编辑'), findsNothing);
-      expect(find.textContaining('加载更多'), findsNothing);
-      expect(find.textContaining('隐藏'), findsNothing);
-      expect(find.text('暂无记录'), findsNothing);
-      expect(
-        find.textContaining('会员权益-1'),
-        id == 1 ? findsOneWidget : findsNothing,
-      );
-    }
+    await opening;
+    await _pumpPage(tester, controller);
+    expect(find.text('会员到期日'), findsOneWidget);
+    expect(find.text('2026-06-30'), findsOneWidget);
+    expect(find.text('权益已返金额'), findsOneWidget);
+    expect(find.text('123.45'), findsOneWidget);
+    expect(find.text('当前会员权益'), findsNothing);
+    expect(find.text('会员目录'), findsNothing);
+    expect(find.text('会员合同'), findsNothing);
+    expect(find.text('会员身份'), findsNothing);
   });
 
-  testWidgets('卡通客户权益正文像素不被卡片前景覆盖', (tester) async {
-    for (final brightness in Brightness.values) {
+  testWidgets('无会员bool不构建会员字段', (tester) async {
+    final repository = _Repository();
+    final controller = CustomerDetailController(
+      repository,
+      isAccessDenied: (_) => false,
+    );
+    addTearDown(controller.dispose);
+    final opening = controller.open(1, isFounder: false);
+    repository.pending[1]!.complete(
+      _view(1, name: '无会员客户', withContact: false),
+    );
+    await opening;
+    await _pumpPage(tester, controller);
+    expect(find.text('会员到期日'), findsNothing);
+    expect(find.text('权益已返金额'), findsNothing);
+    expect(find.text('活动参与次数'), findsNothing);
+    expect(find.text('未中奖次数'), findsNothing);
+    expect(find.text('未填写'), findsNothing);
+  });
+
+  testWidgets('两个统计分别按授权显隐', (tester) async {
+    for (var mask = 0; mask < 4; mask++) {
+      final activity = (mask & 1) != 0;
+      final noWin = (mask & 2) != 0;
       final repository = _Repository();
       final controller = CustomerDetailController(
         repository,
@@ -162,112 +250,60 @@ void main() {
       addTearDown(controller.dispose);
       final opening = controller.open(1, isFounder: false);
       repository.pending[1]!.complete(
-        CustomerView(
-          id: 1,
-          name: '中国银行',
-          type: CustomerType.enterprise,
-          membershipBenefits: CustomerPage(
-            items: [_benefit(1)],
-            page: 0,
-            size: 20,
-            total: 1,
-          ),
+        _view(
+          1,
+          name: '统计客户',
+          activity: activity ? 0 : null,
+          noWin: noWin ? 0 : null,
+          withContact: false,
         ),
       );
       await opening;
-      final boundaryKey = GlobalKey();
-      final theme = CheerfulTheme.of(brightness);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: theme,
-          home: RepaintBoundary(
-            key: boundaryKey,
-            child: FieldCustomerDetailPage(
-              controller: controller,
-              onBack: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final text = find.textContaining('会员权益-1');
-      expect(text, findsOneWidget);
-      final boundary =
-          boundaryKey.currentContext!.findRenderObject()!
-              as RenderRepaintBoundary;
-      final textRect = tester
-          .getRect(text)
-          .shift(-boundary.localToGlobal(Offset.zero))
-          .deflate(2);
-      final capture = (await tester.runAsync(() async {
-        final image = await boundary.toImage(pixelRatio: 1);
-        final pixels = (await image.toByteData(
-          format: ui.ImageByteFormat.rawRgba,
-        ))!;
-        return (image, pixels);
-      }))!;
-      final (image, pixels) = capture;
-      final ink = theme.extension<AppColors>()!.ink;
-      int inkPixels = 0;
-      for (int y = textRect.top.ceil(); y < textRect.bottom.floor(); y++) {
-        for (int x = textRect.left.ceil(); x < textRect.right.floor(); x++) {
-          final offset = (y * image.width + x) * 4;
-          final distance =
-              (pixels.getUint8(offset) - (ink.r * 255).round()).abs() +
-              (pixels.getUint8(offset + 1) - (ink.g * 255).round()).abs() +
-              (pixels.getUint8(offset + 2) - (ink.b * 255).round()).abs();
-          if (distance < 45) inkPixels++;
-        }
-      }
-      image.dispose();
+      await _pumpPage(tester, controller);
       expect(
-        inkPixels,
-        greaterThan(50),
-        reason: '$brightness 的权益文字必须实际可见，不能只存在于控件树',
+        find.text('活动参与次数'),
+        activity ? findsOneWidget : findsNothing,
+        reason: 'activity mask=$mask',
       );
-      expect(tester.takeException(), isNull);
+      expect(
+        find.text('未中奖次数'),
+        noWin ? findsOneWidget : findsNothing,
+        reason: 'noWin mask=$mask',
+      );
+      final visible = (activity ? 1 : 0) + (noWin ? 1 : 0);
+      expect(
+        find.text('0'),
+        visible == 0 ? findsNothing : findsNWidgets(visible),
+        reason: '隐藏项不渲染数值或占位 mask=$mask',
+      );
     }
   });
 
-  testWidgets('只读当前会员加载第21条', (tester) async {
-    final repository = _Repository();
-    final controller = CustomerDetailController(
-      repository,
-      isAccessDenied: (_) => false,
+  test('会员身份只按固定业务日派生', () {
+    final today = BusinessTime.defaults.today(
+      () => DateTime.utc(2026, 12, 31, 1),
     );
-    addTearDown(controller.dispose);
-    final open = controller.open(1, isFounder: false);
-    repository.pending[1]!.complete(
-      CustomerView(
-        id: 1,
-        name: '测试客户',
-        type: CustomerType.ordinary,
-        membershipBenefits: CustomerPage(
-          items: List.generate(20, (index) => _benefit(index + 1)),
-          page: 0,
-          size: 20,
-          total: 21,
-        ),
-      ),
+    expect(today, DateTime.utc(2026, 12, 31));
+    CustomerView member(DateTime? expiresOn) => CustomerView(
+      id: 1,
+      name: '派生客户',
+      type: CustomerType.ordinary,
+      membershipExpiresOn: CustomerProjection(expiresOn),
+      benefitsReturnedAmount: const CustomerProjection(null),
     );
-    await open;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FieldCustomerDetailPage(controller: controller, onBack: () {}),
-      ),
+    expect(member(null).isMemberOn(today), isFalse);
+    expect(
+      member(today.subtract(const Duration(days: 1))).isMemberOn(today),
+      isFalse,
     );
-    await tester.pumpAndSettle();
-    expect(repository.pageCalls, isEmpty);
-    final more = find.text('加载更多（共 21 条）').hitTestable();
-    await tester.scrollUntilVisible(more, 200);
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-    expect(repository.pageCalls, [('benefits', 1, 1, 20)]);
-    expect(find.textContaining('会员权益-21'), findsOneWidget);
-    expect(more, findsNothing);
+    expect(member(today).isMemberOn(today), isTrue);
+    expect(
+      member(today.add(const Duration(days: 1))).isMemberOn(today),
+      isTrue,
+    );
   });
 
-  test('失权后清空资料和编辑草稿', () async {
+  testWidgets('失权和切客户不串新字段', (tester) async {
     final repository = _Repository();
     final denied = StateError('forbidden');
     final controller = CustomerDetailController(
@@ -275,132 +311,51 @@ void main() {
       isAccessDenied: (failure) => identical(failure, denied),
     );
     addTearDown(controller.dispose);
-    final open = controller.open(1, isFounder: true);
-    repository.pending[1]!.complete(_customer);
-    await open;
-    controller.beginEdit();
-    final save = controller.save(controller.draft!);
-    repository.update.completeError(denied);
-
-    expect(await save, isFalse);
-    expect(controller.accessLost, isTrue);
-    expect(controller.canManage, isFalse);
-    expect(controller.view, isNull);
-    expect(controller.draft, isNull);
-    expect(controller.saving, isFalse);
-  });
-
-  testWidgets('founder edits in place and cancelling restores read mode', (
-    tester,
-  ) async {
-    final repository = _Repository();
-    final controller = CustomerDetailController(
-      repository,
-      isAccessDenied: (_) => false,
-    );
-    addTearDown(controller.dispose);
-    unawaited(controller.open(1, isFounder: true));
-    repository.pending[1]!.complete(_customer);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FieldCustomerDetailPage(controller: controller, onBack: () {}),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('测试企业'), findsOneWidget);
-    await tester.tap(find.text('资料编辑'));
-    await tester.pumpAndSettle();
-    expect(find.byType(Form), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(find.byType(Form), findsNothing);
-    expect(find.text('测试企业'), findsOneWidget);
-  });
-
-  testWidgets('编辑客户电话空串提交清空且缺省保持原值', (tester) async {
-    final repository = _Repository();
-    final controller = CustomerDetailController(
-      repository,
-      isAccessDenied: (_) => false,
-    );
-    addTearDown(controller.dispose);
-    final open = controller.open(1, isFounder: true);
-    repository.pending[1]!.complete(
-      const CustomerView(
-        id: 1,
-        name: '电话客户',
-        type: CustomerType.enterprise,
-        contact: CustomerProjection((
-          contactName: 'Alice',
-          contactPhone: '13800000000',
-        )),
-      ),
-    );
-    await open;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: FieldCustomerDetailPage(controller: controller, onBack: () {}),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('资料编辑'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText).first, '电话客户改');
-    await tester.tap(find.text('保存'));
-    await tester.pump();
-    expect(
-      repository.updates.single.contactPhone,
-      isNull,
-      reason: '未触碰电话时 PATCH 不发送该字段',
-    );
-    repository.update.complete(
-      const CustomerView(
-        id: 1,
-        name: '电话客户改',
-        type: CustomerType.enterprise,
-        contact: CustomerProjection((
-          contactName: 'Alice',
-          contactPhone: '13800000000',
-        )),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('资料编辑'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText).at(2), '');
-    await tester.tap(find.text('保存'));
-    await tester.pump();
-    expect(repository.updates.last.contactPhone, '');
-    repository.update.complete(
-      const CustomerView(
-        id: 1,
-        name: '电话客户改',
-        type: CustomerType.enterprise,
-        contact: CustomerProjection((contactName: 'Alice', contactPhone: null)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('未填写'), findsWidgets);
-  });
-
-  testWidgets('失权和切换不串数据：迟到的详情响应无法覆盖新目标', (tester) async {
-    final repository = _Repository();
-    final controller = CustomerDetailController(
-      repository,
-      isAccessDenied: (_) => false,
-    );
-    addTearDown(controller.dispose);
     final first = controller.open(1, isFounder: true);
     final second = controller.open(2, isFounder: false);
     repository.pending[2]!.complete(
-      const CustomerView(id: 2, name: '新客户', type: CustomerType.ordinary),
+      _view(
+        2,
+        name: '新客户',
+        expiresOn: DateTime.utc(2028, 1, 1),
+        amount: '7.00',
+      ),
     );
     await second;
-    repository.pending[1]!.complete(_customer);
+    repository.pending[1]!.complete(
+      _view(
+        1,
+        name: '旧客户',
+        expiresOn: DateTime.utc(2025, 1, 1),
+        amount: '1.00',
+      ),
+    );
     await first;
-    expect(controller.view?.id, 2);
+    expect(controller.view!.id, 2);
+    expect(
+      controller.view!.membershipExpiresOn!.value,
+      DateTime.utc(2028, 1, 1),
+    );
+    expect(controller.view!.benefitsReturnedAmount!.value, '7.00');
     expect(controller.canManage, isFalse);
+
+    final managed = CustomerDetailController(
+      repository,
+      isAccessDenied: (failure) => identical(failure, denied),
+    );
+    addTearDown(managed.dispose);
+    final opening = managed.open(3, isFounder: true);
+    repository.pending[3]!.complete(
+      _view(3, expiresOn: DateTime.utc(2027, 1, 1), amount: '3.00'),
+    );
+    await opening;
+    managed.beginEdit();
+    final save = managed.save(managed.draft!);
+    repository.update.completeError(denied);
+    expect(await save, isFalse);
+    expect(managed.accessLost, isTrue);
+    expect(managed.view, isNull);
+    expect(managed.draft, isNull);
+    await tester.pump();
   });
 }

@@ -4,7 +4,6 @@ import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.services.CustomerLiaisonService;
-import com.pandora.server.services.CustomerMembershipService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
 import com.pandora.server.services.PermissionService;
@@ -28,26 +27,27 @@ public class CustomerController {
     private final PermissionService permissions;
     private final CustomerService customers;
     private final CustomerLiaisonService liaisons;
-    private final CustomerMembershipService memberships;
     private final CustomerUserService users;
 
     public CustomerController(PermissionService permissions, CustomerService customers,
-                              CustomerLiaisonService liaisons,
-                              CustomerMembershipService memberships, CustomerUserService users) {
+                              CustomerLiaisonService liaisons, CustomerUserService users) {
         this.permissions = permissions;
         this.customers = customers;
         this.liaisons = liaisons;
-        this.memberships = memberships;
         this.users = users;
     }
 
     @GetMapping
-    public ApiResponse<PageResult<CustomerDtos.Summary>> page(
+    public ApiResponse<PageResult<CustomerDtos.Detail>> page(
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(customers.page(permissions.currentActor(token), keyword, page, size));
+        PageResult<java.util.Map<String, Object>> result =
+                customers.page(permissions.currentActor(token), keyword, page, size);
+        return ApiResponse.ok(PageResult.of(
+                result.items().stream().map(CustomerDtos.Detail::of).toList(),
+                result.page(), result.size(), result.total()));
     }
 
     @PostMapping
@@ -82,30 +82,6 @@ public class CustomerController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(liaisons.page(permissions.currentActor(token), id, page, size));
-    }
-
-    @GetMapping("/{id}/memberships")
-    public ApiResponse<PageResult<CustomerDtos.BenefitsItem>> membershipPage(
-            @RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable long id,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(memberships.list(permissions.currentActor(token), id, page, size));
-    }
-
-    @PutMapping("/{id}/memberships/{membershipId}")
-    public ApiResponse<CustomerDtos.BenefitsItem> addMembership(
-            @RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable long id, @PathVariable long membershipId) {
-        return ApiResponse.ok(memberships.add(permissions.currentActor(token), id, membershipId));
-    }
-
-    @DeleteMapping("/{id}/memberships/{membershipId}")
-    public ApiResponse<Void> removeMembership(
-            @RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable long id, @PathVariable long membershipId) {
-        memberships.remove(permissions.currentActor(token), id, membershipId);
-        return ApiResponse.ok(null);
     }
 
     @GetMapping("/{id}/users")

@@ -8,7 +8,7 @@ import 'package:pandora_actions/core/api/generated/openapi.enums.swagger.dart'
     as enums;
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as api;
 
-/// 客户 B 的生成客户端契约对接：列表/详情/当前会员关系/四项授权/任务客户。
+/// 客户端契约对接：客户会员字段、六项授权与任务客户。
 ///
 /// 请求走真实 Chopper/HTTP 传输边界；响应 JSON 与后端 HTTP 测试断言同形状。
 void main() {
@@ -41,7 +41,7 @@ void main() {
     )).body!.data!;
     expect(page.items, hasLength(1));
     expect(page.items!.first.id, 7);
-    expect(page.items!.first.customerType?.value, 'ENTERPRISE');
+    expect(page.items!.first.customerType.value, 'ENTERPRISE');
 
     final fetched = (await client.apiCustomersIdGet(
       authorization: 'Bearer test-token',
@@ -50,11 +50,10 @@ void main() {
     expect(fetched.id, 7);
     expect(fetched.contact?.contactName, 'Alice');
     expect(fetched.address, isNull);
-    final benefit = fetched.membershipBenefits!.items!.single;
-    expect(benefit.relationId, 11);
-    expect(benefit.membershipId, 3);
-    expect(benefit.name, '金卡');
-    expect(benefit.updatedAt?.millisecond, 123);
+    expect(fetched.membershipExpiresOn, DateTime(2027, 1, 31));
+    expect(fetched.benefitsReturnedAmount, '12.30');
+    expect(fetched.activityParticipationCount, 3);
+    expect(fetched.noWinCount, 1);
 
     await client.apiCustomersPost(
       authorization: 'Bearer test-token',
@@ -62,10 +61,16 @@ void main() {
         name: '客户A',
         customerType: enums.CustomerCreateRequestCustomerType.enterprise,
         contactName: 'Alice',
+        membershipExpiresOn: DateTime.utc(2027, 1, 31),
+        benefitsReturnedAmount: '12.30',
+        activityParticipationCount: 3,
+        noWinCount: 1,
       ),
     );
     expect(createdBody?['name'], '客户A');
     expect(createdBody?['customerType'], 'ENTERPRISE');
+    expect(createdBody?['membershipExpiresOn'], '2027-01-31');
+    expect(createdBody?['benefitsReturnedAmount'], '12.30');
 
     await client.apiCustomersIdPatch(
       authorization: 'Bearer test-token',
@@ -88,64 +93,6 @@ void main() {
     expect(patchedBody!.containsKey('address'), isTrue);
     expect(patchedBody!['address'], isNull, reason: '显式清空必须发送 null');
     expect(patchedBody!.containsKey('contactName'), isFalse);
-  });
-
-  test('当前会员关系分页与 PUT/DELETE 无请求体全路径', () async {
-    var puts = 0;
-    var deletes = 0;
-    final client = _client((request) async {
-      final key = '${request.method} ${request.url.path}';
-      switch (key) {
-        case 'GET /api/customers/7/memberships':
-          expect(request.url.queryParameters['page'], '1');
-          expect(request.url.queryParameters['size'], '20');
-          expect(
-            request.url.queryParameters.containsKey('projection'),
-            isFalse,
-          );
-          return _ok(_page(<Object>[_benefitJson()], page: 1));
-        case 'PUT /api/customers/7/memberships/3':
-          puts++;
-          expect(request.body, isEmpty);
-          return _ok(_benefitJson());
-        case 'DELETE /api/customers/7/memberships/3':
-          deletes++;
-          expect(request.body, isEmpty);
-          return _ok(null);
-        default:
-          return _notFound(key);
-      }
-    });
-
-    final page = (await client.apiCustomersIdMembershipsGet(
-      authorization: 'Bearer test-token',
-      id: 7,
-      page: 1,
-      size: 20,
-    )).body!.data!;
-    expect(page.page, 1);
-    expect(page.total, 1);
-    expect(page.items!.single.name, '金卡');
-    expect(page.items!.single.benefitsContent, '权益正文');
-    expect(page.items!.single.updatedAt?.year, 2026);
-
-    final created = (await client.apiCustomersIdMembershipsMembershipIdPut(
-      authorization: 'Bearer test-token',
-      id: 7,
-      membershipId: 3,
-    )).body!.data!;
-    expect(created.relationId, 11);
-    expect(created.membershipId, 3);
-    expect(puts, 1);
-
-    final removed = await client.apiCustomersIdMembershipsMembershipIdDelete(
-      authorization: 'Bearer test-token',
-      id: 7,
-      membershipId: 3,
-    );
-    expect(removed.body?.success, isTrue);
-    expect(removed.body?.data, isNull);
-    expect(deletes, 1);
   });
 
   test('候选、任务客户集合与 bind/unbind 无请求体全路径', () async {
@@ -189,7 +136,11 @@ void main() {
       taskId: 9,
     )).body!.data!;
     expect(taskCustomers.items, hasLength(1));
-    expect(taskCustomers.items!.first.membershipBenefits?.total, 1);
+    expect(
+      taskCustomers.items!.first.membershipExpiresOn,
+      DateTime(2027, 1, 31),
+    );
+    expect(taskCustomers.items!.first.activityParticipationCount, 3);
 
     await client.apiTasksTaskIdCustomersCustomerIdPut(
       authorization: 'Bearer test-token',
@@ -205,9 +156,8 @@ void main() {
     expect(unbindSeen, isTrue);
   });
 
-  test('四项授权、真实姓名与会员目录生成模型', () async {
+  test('六项授权与真实姓名生成模型', () async {
     Map<String, dynamic>? grantBody;
-    Map<String, dynamic>? membershipBody;
     final client = _client((request) async {
       final key = '${request.method} ${request.url.path}';
       switch (key) {
@@ -218,12 +168,6 @@ void main() {
           return _ok(_grantJson());
         case 'DELETE /api/customers/7/users/5':
           return _ok(null);
-        case 'GET /api/memberships':
-          return _ok(_page(<Object>[_membershipJson()]));
-        case 'POST /api/memberships':
-        case 'PATCH /api/memberships/3':
-          membershipBody = _json(request);
-          return _ok(_membershipJson());
         default:
           return _notFound(key);
       }
@@ -237,6 +181,8 @@ void main() {
     expect(grants.items!.first.name, '授权员工');
     expect(grants.items!.first.canViewContact, isTrue);
     expect(grants.items!.first.canViewMembership, isTrue);
+    expect(grants.items!.first.canViewActivityParticipationCount, isTrue);
+    expect(grants.items!.first.canViewNoWinCount, isFalse);
 
     final grant = (await client.apiCustomersIdUsersUserIdPut(
       authorization: 'Bearer test-token',
@@ -247,10 +193,15 @@ void main() {
         canViewAddress: false,
         canViewNotes: false,
         canViewMembership: true,
+        canViewActivityParticipationCount: true,
+        canViewNoWinCount: false,
       ),
     )).body!.data!;
     expect(grant.canViewContact, isTrue);
+    expect(grant.canViewActivityParticipationCount, isTrue);
     expect(grantBody?['canViewContact'], isTrue);
+    expect(grantBody?['canViewActivityParticipationCount'], isTrue);
+    expect(grantBody?['canViewNoWinCount'], isFalse);
     expect(grantBody?['canViewContract'], isNull);
 
     await client.apiCustomersIdUsersUserIdDelete(
@@ -258,26 +209,6 @@ void main() {
       id: 7,
       userId: 5,
     );
-
-    final directory = (await client.apiMembershipsGet(
-      authorization: 'Bearer test-token',
-    )).body!.data!;
-    expect(directory.items!.first.name, '金卡');
-    expect(directory.items!.first.benefitsContent, '权益正文');
-
-    await client.apiMembershipsPost(
-      authorization: 'Bearer test-token',
-      body: api.MembershipWriteRequest(name: '金卡', benefitsContent: '权益正文'),
-    );
-    expect(membershipBody?['name'], '金卡');
-    expect(membershipBody?['benefitsContent'], '权益正文');
-
-    await client.apiMembershipsIdPatch(
-      authorization: 'Bearer test-token',
-      id: 3,
-      body: api.MembershipWriteRequest(name: '金卡二期', benefitsContent: '新权益'),
-    );
-    expect(membershipBody?['name'], '金卡二期');
   });
 
   test('生成客户端保留 400 字段错误与 403 错误体，并传 page/size', () async {
@@ -333,20 +264,10 @@ Map<String, dynamic> _detailJson() => <String, dynamic>{
   'contact': <String, dynamic>{'contactName': 'Alice'},
   'address': null,
   'notes': '备注',
-  'membershipBenefits': <String, dynamic>{
-    'items': <Object>[_benefitJson()],
-    'page': 0,
-    'size': 20,
-    'total': 1,
-  },
-};
-
-Map<String, dynamic> _benefitJson() => <String, dynamic>{
-  'relationId': 11,
-  'membershipId': 3,
-  'name': '金卡',
-  'benefitsContent': '权益正文',
-  'updatedAt': '2026-01-01T00:00:00.123Z',
+  'membershipExpiresOn': '2027-01-31',
+  'benefitsReturnedAmount': '12.30',
+  'activityParticipationCount': 3,
+  'noWinCount': 1,
 };
 
 Map<String, dynamic> _grantJson() => <String, dynamic>{
@@ -357,15 +278,9 @@ Map<String, dynamic> _grantJson() => <String, dynamic>{
   'canViewAddress': false,
   'canViewNotes': false,
   'canViewMembership': true,
+  'canViewActivityParticipationCount': true,
+  'canViewNoWinCount': false,
   'grantedBy': 1,
-  'createdAt': '2026-01-01T00:00:00Z',
-  'updatedAt': '2026-01-01T00:00:00Z',
-};
-
-Map<String, dynamic> _membershipJson() => <String, dynamic>{
-  'id': 3,
-  'name': '金卡',
-  'benefitsContent': '权益正文',
   'createdAt': '2026-01-01T00:00:00Z',
   'updatedAt': '2026-01-01T00:00:00Z',
 };

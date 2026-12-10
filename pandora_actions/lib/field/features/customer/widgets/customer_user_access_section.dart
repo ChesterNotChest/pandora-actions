@@ -217,8 +217,10 @@ class _AccessDialogState extends State<_AccessDialog> {
     widget.user.access.canViewAddress,
     widget.user.access.canViewNotes,
     widget.user.access.canViewMembership,
+    widget.user.access.canViewActivityParticipationCount,
+    widget.user.access.canViewNoWinCount,
   ];
-  static const _labels = ['联系方式', '地址', '备注', '会员权益'];
+  static const _labels = ['联系方式', '地址', '备注', '会员权益', '活动参与次数', '未中奖次数'];
   DateTime? _revokeAt;
   bool _revokeTouched = false;
   bool _saving = false;
@@ -292,6 +294,8 @@ class _AccessDialogState extends State<_AccessDialog> {
       canViewAddress: _enabled[1],
       canViewNotes: _enabled[2],
       canViewMembership: _enabled[3],
+      canViewActivityParticipationCount: _enabled[4],
+      canViewNoWinCount: _enabled[5],
     );
     final repository = widget.customer.repository;
     try {

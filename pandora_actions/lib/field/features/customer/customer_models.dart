@@ -1,4 +1,5 @@
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/time/business_time.dart';
 
 /// A present projection may itself contain empty or nullable values.
 final class CustomerProjection<T> {
@@ -26,14 +27,6 @@ final class CustomerPage<T> {
 enum CustomerType { enterprise, ordinary }
 
 typedef CustomerContact = ({String? contactName, String? contactPhone});
-typedef CustomerBenefit = ({
-  int relationId,
-  int membershipId,
-  String name,
-  String benefitsContent,
-  DateTime updatedAt,
-});
-typedef MembershipDefinition = ({int id, String name, String benefitsContent});
 
 /// 客户对接记录：服务端返回完整正文与作者投影，折叠只是本地展示状态。
 typedef CustomerLiaison = ({
@@ -53,7 +46,10 @@ final class CustomerView {
     this.contact,
     this.address,
     this.notes,
-    this.membershipBenefits,
+    this.membershipExpiresOn,
+    this.benefitsReturnedAmount,
+    this.activityParticipationCount,
+    this.noWinCount,
   });
 
   final int id;
@@ -62,7 +58,23 @@ final class CustomerView {
   final CustomerProjection<CustomerContact?>? contact;
   final CustomerProjection<String?>? address;
   final CustomerProjection<String?>? notes;
-  final CustomerPage<CustomerBenefit>? membershipBenefits;
+
+  /// 会员到期日与已返金额共用 `canViewMembership`；键不存在时投影为 null。
+  final CustomerProjection<DateTime?>? membershipExpiresOn;
+  final CustomerProjection<String?>? benefitsReturnedAmount;
+
+  /// 两个统计各有独立查看授权；未授权时投影为 null，界面上不构建字段。
+  final CustomerProjection<int>? activityParticipationCount;
+  final CustomerProjection<int>? noWinCount;
+
+  /// 会员身份只由到期日和传入的业务日期派生，当前页面不单独展示身份行。
+  bool isMemberOn(DateTime businessDate) {
+    final DateTime? expiresOn = membershipExpiresOn?.value;
+    if (expiresOn == null) return false;
+    final DateTime day = BusinessTime.dateOnly(businessDate);
+    final DateTime expiry = BusinessTime.dateOnly(expiresOn);
+    return !expiry.isBefore(day);
+  }
 }
 
 typedef CustomerInput = ({
@@ -72,6 +84,10 @@ typedef CustomerInput = ({
   String? contactPhone,
   String? address,
   String? notes,
+  DateTime? membershipExpiresOn,
+  String? benefitsReturnedAmount,
+  int activityParticipationCount,
+  int noWinCount,
 });
 
 final class CustomerUserAccess {
@@ -80,12 +96,34 @@ final class CustomerUserAccess {
     this.canViewAddress = false,
     this.canViewNotes = false,
     this.canViewMembership = false,
+    this.canViewActivityParticipationCount = false,
+    this.canViewNoWinCount = false,
   });
 
   final bool canViewContact;
   final bool canViewAddress;
   final bool canViewNotes;
   final bool canViewMembership;
+  final bool canViewActivityParticipationCount;
+  final bool canViewNoWinCount;
+
+  CustomerUserAccess copyWith({
+    bool? canViewContact,
+    bool? canViewAddress,
+    bool? canViewNotes,
+    bool? canViewMembership,
+    bool? canViewActivityParticipationCount,
+    bool? canViewNoWinCount,
+  }) => CustomerUserAccess(
+    canViewContact: canViewContact ?? this.canViewContact,
+    canViewAddress: canViewAddress ?? this.canViewAddress,
+    canViewNotes: canViewNotes ?? this.canViewNotes,
+    canViewMembership: canViewMembership ?? this.canViewMembership,
+    canViewActivityParticipationCount:
+        canViewActivityParticipationCount ??
+        this.canViewActivityParticipationCount,
+    canViewNoWinCount: canViewNoWinCount ?? this.canViewNoWinCount,
+  );
 }
 
 typedef CustomerUser = ({
@@ -131,10 +169,16 @@ abstract final class CustomerFieldLimits {
   static const contactPhone = 11;
   static const address = 512;
   static const notes = 2000;
-  static const membershipName = 64;
-  static const benefitsContent = 4000;
+  static const amountIntegerDigits = 16;
+  static const amountFractionDigits = 2;
+  static const maxCount = 2147483647;
 
   static final RegExp phonePattern = RegExp(r'^1[3-9][0-9]{9}$');
+  static final RegExp amountPattern = RegExp(
+    r'^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$',
+  );
+  static final RegExp countPattern = RegExp(r'^[0-9]+$');
+  static final RegExp datePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 
   static String? validationError(
     String value,
@@ -160,5 +204,64 @@ abstract final class CustomerFieldLimits {
     final trimmed = value.trim();
     if (trimmed.runes.length > contactPhone) return '最多输入 11 个字符';
     return phoneError(trimmed);
+  }
+
+  /// 金额允许空；非空必须非负、最多 16 位整数和 2 位小数。
+  static String? amountError(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    if (!amountPattern.hasMatch(trimmed)) {
+      return '金额必须非负，最多 16 位整数和 2 位小数';
+    }
+    return null;
+  }
+
+  /// 次数允许空（提交按 0）；非空必须是十进制非负整数。
+  static String? countError(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    if (!countPattern.hasMatch(trimmed)) return '次数必须为非负整数';
+    final parsed = int.tryParse(trimmed);
+    if (parsed == null || parsed > maxCount) return '次数超出范围';
+    return null;
+  }
+
+  /// 到期日允许空；非空必须是严格 `YYYY-MM-DD` 的合法日历日。
+  static String? dateError(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final match = datePattern.firstMatch(trimmed);
+    if (match == null) return '日期格式应为 YYYY-MM-DD';
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+    final parsed = DateTime.utc(year, month, day);
+    if (parsed.year != year || parsed.month != month || parsed.day != day) {
+      return '请输入合法日期';
+    }
+    return null;
+  }
+
+  static DateTime? parseDate(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || dateError(trimmed) != null) return null;
+    final match = datePattern.firstMatch(trimmed)!;
+    return DateTime.utc(
+      int.parse(match.group(1)!),
+      int.parse(match.group(2)!),
+      int.parse(match.group(3)!),
+    );
+  }
+
+  static String dateText(DateTime? value) {
+    if (value == null) return '';
+    String two(int part) => part.toString().padLeft(2, '0');
+    return '${value.year.toString().padLeft(4, '0')}-${two(value.month)}-${two(value.day)}';
+  }
+
+  static int parseCount(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return 0;
+    return int.tryParse(trimmed) ?? 0;
   }
 }

@@ -1,17 +1,14 @@
 package com.pandora.server.tests.CustomerTest;
 
 import com.pandora.server.requests.CustomerDtos;
-import com.pandora.server.requests.MembershipDtos;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.CustomerType;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
 import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.CustomerMembershipService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
-import com.pandora.server.services.MembershipService;
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.RolePermissionModule.PermissionRule;
@@ -33,16 +30,15 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * cust / memb 权限矩阵增量与既有八类资源后缀回归。
+ * cust 权限矩阵增量与既有资源后缀回归。
  *
- * <p>真实读取 V56/V59 之后的 {@code role_permission}：既有 75 格保持不变，
- * cust/memb 8 格，ectr 五职位 view/edit 10 格；共 93 格。
+ * <p>真实读取 V65 之后的 {@code role_permission}：既有 75 格保持不变，
+ * cust 6 格，ectr 五职位 view/edit 10 格；共 91 格。
  * slf 的客户范围只认显式 customer_user，不沿组织层级继承。
  */
 @SpringBootTest
@@ -61,21 +57,17 @@ public class CustomerPermissionMysqlTest {
     @Autowired
     CustomerUserService customerUsers;
     @Autowired
-    CustomerMembershipService customerMemberships;
-    @Autowired
-    MembershipService memberships;
-    @Autowired
     ModuleTestConfiguration.TestUsers users;
 
     @Test
-    @DisplayName("后缀取值：既有八类保留，cust/memb/ectr 已登记且 audt 仍只读")
+    @DisplayName("后缀取值：既有八类保留，cust/ectr 已登记，memb 退役且 audt 仍只读")
     void resourceSuffixesIncludeNewBusinessResources() {
         assertEquals(Set.of("user", "task", "dept", "team", "jrnl", "airp", "goal", "audt",
-                        "cust", "memb", "ectr"),
+                        "cust", "ectr"),
                 java.util.Arrays.stream(PermissionResource.values())
                         .map(Enum::name).collect(java.util.stream.Collectors.toSet()));
         assertEquals(PermissionResource.cust, PermissionRule.parse("mng:view:cust").resource());
-        assertEquals(PermissionResource.memb, PermissionRule.parse("mng:edit:memb").resource());
+        assertThrows(IllegalArgumentException.class, () -> PermissionRule.parse("mng:edit:memb"));
         assertEquals(PermissionResource.ectr, PermissionRule.parse("mng:view:ectr").resource());
         assertEquals(PermissionCriterion.mng, PermissionRule.parse("mng:view:ectr").criterion());
         assertEquals(PermissionResource.audt, PermissionRule.parse("mng:view:audt").resource());
@@ -84,7 +76,7 @@ public class CustomerPermissionMysqlTest {
     }
 
     @Test
-    @DisplayName("既有后缀含义不变：task / jrnl 等原语义不因新增 cust、memb 改变")
+    @DisplayName("既有后缀含义不变：task / jrnl 等原语义不因新增 cust 改变")
     void existingSuffixMeaningsRemainUnchanged() {
         assertRule("hie:edit:task", PermissionCriterion.hie, PermissionOperation.edit, PermissionResource.task);
         assertRule("slf:edit:jrnl", PermissionCriterion.slf, PermissionOperation.edit, PermissionResource.jrnl);
@@ -114,18 +106,20 @@ public class CustomerPermissionMysqlTest {
     }
 
     @Test
-    @DisplayName("五职位矩阵与组织层级隔离：cust/memb/ectr 精确增量且上级/管理员不继承客户关联")
+    @DisplayName("五职位矩阵与组织层级隔离：cust/ectr 精确增量且上级/管理员不继承客户关联")
     void fivePositionMatrixAndOrganizationIsolation() {
-        // 既有 75 格未被覆盖，V56 新增 cust/memb 8 格，V59 新增 ectr 10 格。
+        // 既有 75 格未被覆盖，V65 保留 cust 6 格、新增 ectr 10 格。
         assertEquals(85, jdbc.queryForObject(
                 "select count(*) from role_permission where disabled=false "
-                        + "and resource_name not in ('cust','memb')", Integer.class));
-        assertEquals(8, jdbc.queryForObject(
+                        + "and resource_name<>'cust'", Integer.class));
+        assertEquals(6, jdbc.queryForObject(
                 "select count(*) from role_permission where disabled=false "
-                        + "and resource_name in ('cust','memb')", Integer.class));
+                        + "and resource_name='cust'", Integer.class));
         assertEquals(10, jdbc.queryForObject(
                 "select count(*) from role_permission where disabled=false "
                         + "and resource_name='ectr'", Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from role_permission where resource_name='memb'", Integer.class));
 
         assertCell(Role.ADMIN, PermissionResource.ectr, "mng", "mng");
         assertCell(Role.FOUNDER, PermissionResource.ectr, "stp", "stp");
@@ -138,12 +132,6 @@ public class CustomerPermissionMysqlTest {
         assertCell(Role.DEPARTMENT_HEAD, PermissionResource.cust, "slf", "stp");
         assertCell(Role.TEAM_LEAD, PermissionResource.cust, "slf", "stp");
         assertCell(Role.EMPLOYEE, PermissionResource.cust, "slf", "stp");
-
-        assertCell(Role.FOUNDER, PermissionResource.memb, "mng", "mng");
-        assertCell(Role.ADMIN, PermissionResource.memb, "stp", "stp");
-        assertCell(Role.DEPARTMENT_HEAD, PermissionResource.memb, "stp", "stp");
-        assertCell(Role.TEAM_LEAD, PermissionResource.memb, "stp", "stp");
-        assertCell(Role.EMPLOYEE, PermissionResource.memb, "stp", "stp");
 
         PermissionEvaluator.UserFact employee =
                 new PermissionEvaluator.UserFact(830000101L, Role.EMPLOYEE);
@@ -196,6 +184,10 @@ public class CustomerPermissionMysqlTest {
         assertFalse(read.containsKey("currentMembershipId"));
         assertFalse(read.containsKey("isMember"));
         assertFalse(read.containsKey("qualificationStatus"));
+        assertNull(read.get("membershipExpiresOn"));
+        assertNull(read.get("benefitsReturnedAmount"));
+        assertEquals(0, read.get("activityParticipationCount"));
+        assertEquals(0, read.get("noWinCount"));
 
         Map<String, Object> ordinary = customers.create(founder, new CustomerDtos.CreateRequest(
                 " 普通客户 ", "ORDINARY", "  ", " ", null, "   "));
@@ -207,8 +199,12 @@ public class CustomerPermissionMysqlTest {
         assertNull(ordinary.get("address"));
         assertTrue(ordinary.containsKey("notes"));
         assertNull(ordinary.get("notes"));
-        assertEquals(0L, ((CustomerDtos.BenefitsGroup) ordinary.get("membershipBenefits")).total());
-        assertFalse(ordinary.containsKey("membershipContracts"));
+        assertTrue(ordinary.containsKey("membershipExpiresOn"));
+        assertNull(ordinary.get("membershipExpiresOn"));
+        assertTrue(ordinary.containsKey("benefitsReturnedAmount"));
+        assertNull(ordinary.get("benefitsReturnedAmount"));
+        assertTrue(ordinary.containsKey("activityParticipationCount"));
+        assertTrue(ordinary.containsKey("noWinCount"));
         assertNull(((CustomerDtos.Contact) ordinary.get("contact")).contactPhone());
     }
 
@@ -292,11 +288,11 @@ public class CustomerPermissionMysqlTest {
         long secondId = ((Number) second.get("id")).longValue();
         customerUsers.create(founder, firstId, new CustomerDtos.CustomerUserCreateRequest(admin.id(), false, false, false, false, null));
 
-        PageResult<CustomerDtos.Summary> adminPage = customers.page(admin, null, 0, 20);
+        PageResult<Map<String, Object>> adminPage = customers.page(admin, null, 0, 20);
         assertEquals(1, adminPage.total());
-        assertEquals(firstId, adminPage.items().get(0).id());
+        assertEquals(firstId, ((Number) adminPage.items().get(0).get("id")).longValue());
 
-        PageResult<CustomerDtos.Summary> founderPage = customers.page(founder, null, 0, 20);
+        PageResult<Map<String, Object>> founderPage = customers.page(founder, null, 0, 20);
         assertEquals(customerCount(), founderPage.total());
 
         Map<String, Object> adminDetail = customers.get(admin, firstId);
@@ -315,41 +311,42 @@ public class CustomerPermissionMysqlTest {
     @DisplayName("逐组字段不泄露")
     void groupsAreProjectedByTheirOwnBooleans() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
-        Map<String, Object> customer = create(founder, "投影客户", "ENTERPRISE",
-                "Alice", "13800000000", "Road 1", "内部备注");
+        Map<String, Object> customer = customers.create(founder, new CustomerDtos.CreateRequest(
+                "投影客户", "ENTERPRISE", "Alice", "13800000000", "Road 1", "内部备注",
+                java.time.LocalDate.parse("2026-12-31"), "1234567890123456.78", 7, 3));
         long customerId = ((Number) customer.get("id")).longValue();
-        MembershipDtos.View membership = memberships.create(founder,
-                new MembershipDtos.Write("金卡", "权益正文"));
-        customerMemberships.add(founder, customerId, membership.id());
 
         PermissionEvaluator.UserFact contactOnly = users.create(Role.EMPLOYEE);
-        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(contactOnly.id(), true, false, false, false, null));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                contactOnly.id(), true, false, false, false, null));
         Map<String, Object> contactView = customers.get(contactOnly, customerId);
         assertTrue(contactView.containsKey("contact"));
         assertFalse(contactView.containsKey("address"));
         assertFalse(contactView.containsKey("notes"));
+        assertFalse(contactView.containsKey("membershipExpiresOn"));
+        assertFalse(contactView.containsKey("benefitsReturnedAmount"));
+        assertFalse(contactView.containsKey("activityParticipationCount"));
+        assertFalse(contactView.containsKey("noWinCount"));
         assertFalse(contactView.containsKey("membershipBenefits"));
-        assertFalse(contactView.containsKey("membershipContracts"));
 
         PermissionEvaluator.UserFact benefitOnly = users.create(Role.EMPLOYEE);
-        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(benefitOnly.id(), false, false, false, true, null));
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                benefitOnly.id(), false, false, false, true, null));
         Map<String, Object> benefitView = customers.get(benefitOnly, customerId);
         assertFalse(benefitView.containsKey("contact"));
         assertFalse(benefitView.containsKey("address"));
         assertFalse(benefitView.containsKey("notes"));
-        assertFalse(benefitView.containsKey("membershipContracts"));
-        CustomerDtos.BenefitsItem benefit =
-                ((CustomerDtos.BenefitsGroup) benefitView.get("membershipBenefits"))
-                        .items().get(0);
-        assertEquals("金卡", benefit.name());
-        assertEquals("权益正文", benefit.benefitsContent());
-        assertEquals(membership.id(), benefit.membershipId());
-        assertNotNull(benefit.updatedAt());
+        assertEquals(java.time.LocalDate.parse("2026-12-31"),
+                benefitView.get("membershipExpiresOn"));
+        assertEquals("1234567890123456.78", benefitView.get("benefitsReturnedAmount"));
+        assertFalse(benefitView.containsKey("activityParticipationCount"));
+        assertFalse(benefitView.containsKey("noWinCount"));
+        assertFalse(benefitView.containsKey("membershipBenefits"));
     }
 
     @Test
     @DisplayName("撤销后分页与详情一致")
-    void revocationUpdatesListAndDetail() {
+    void 撤销后分页与详情一致() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
         long customerId = ((Number) create(founder, "撤销客户", "ENTERPRISE",
@@ -389,15 +386,13 @@ public class CustomerPermissionMysqlTest {
     }
 
     @Test
-    @DisplayName("五职位与四项 bool 16 种组合")
-    void everyRoleAndBooleanCombinationKeepsListAndDetailSame() {
+    @DisplayName("五职位与四项原授权 16 种组合")
+    void everyRoleAndBaseBooleanCombinationKeepsListAndDetailSame() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
-        Map<String, Object> customer = create(founder, "组合客户", "ENTERPRISE",
-                "Alice", "13800000000", "Road", "Note");
+        Map<String, Object> customer = customers.create(founder, new CustomerDtos.CreateRequest(
+                "组合客户", "ENTERPRISE", "Alice", "13800000000", "Road", "Note",
+                java.time.LocalDate.parse("2027-01-01"), "10.00", 2, 1));
         long customerId = ((Number) customer.get("id")).longValue();
-        MembershipDtos.View membership = memberships.create(founder,
-                new MembershipDtos.Write("组合会员", "组合权益"));
-        customerMemberships.add(founder, customerId, membership.id());
 
         for (Role role : List.of(Role.ADMIN, Role.DEPARTMENT_HEAD, Role.TEAM_LEAD,
                 Role.EMPLOYEE)) {
@@ -420,12 +415,19 @@ public class CustomerPermissionMysqlTest {
                 assertEquals(contact, detail.containsKey("contact"), role + " contact " + mask);
                 assertEquals(address, detail.containsKey("address"), role + " address " + mask);
                 assertEquals(notes, detail.containsKey("notes"), role + " notes " + mask);
-                assertEquals(benefits, detail.containsKey("membershipBenefits"),
-                        role + " benefits " + mask);
-                assertFalse(detail.containsKey("membershipContracts"));
-                PageResult<CustomerDtos.Summary> page = customers.page(actor, "组合客户", 0, 20);
+                assertEquals(benefits, detail.containsKey("membershipExpiresOn"),
+                        role + " membership date " + mask);
+                assertEquals(benefits, detail.containsKey("benefitsReturnedAmount"),
+                        role + " amount " + mask);
+                assertFalse(detail.containsKey("activityParticipationCount"));
+                assertFalse(detail.containsKey("noWinCount"));
+                assertFalse(detail.containsKey("membershipBenefits"));
+                PageResult<Map<String, Object>> page =
+                        customers.page(actor, "组合客户", 0, 20);
                 assertEquals(1, page.total(), role + " total " + mask);
-                assertEquals(customerId, page.items().get(0).id(), role + " id " + mask);
+                assertEquals(customerId,
+                        ((Number) page.items().get(0).get("id")).longValue(),
+                        role + " id " + mask);
             }
         }
 
@@ -433,8 +435,11 @@ public class CustomerPermissionMysqlTest {
         assertTrue(founderDetail.containsKey("contact"));
         assertTrue(founderDetail.containsKey("address"));
         assertTrue(founderDetail.containsKey("notes"));
-        assertTrue(founderDetail.containsKey("membershipBenefits"));
-        assertFalse(founderDetail.containsKey("membershipContracts"));
+        assertTrue(founderDetail.containsKey("membershipExpiresOn"));
+        assertTrue(founderDetail.containsKey("benefitsReturnedAmount"));
+        assertTrue(founderDetail.containsKey("activityParticipationCount"));
+        assertTrue(founderDetail.containsKey("noWinCount"));
+        assertFalse(founderDetail.containsKey("membershipBenefits"));
         assertEquals(customerCount(), customers.page(founder, null, 0, 20).total());
     }
 

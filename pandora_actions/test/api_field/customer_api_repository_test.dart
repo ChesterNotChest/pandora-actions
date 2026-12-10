@@ -9,13 +9,17 @@ import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'support.dart';
 
 const _base = {'id': 9, 'name': '客户', 'customerType': 'ORDINARY'};
-const _input = (
+final _input = (
   name: '客户',
   customerType: CustomerType.ordinary,
   contactName: null,
   contactPhone: null,
   address: '',
   notes: null,
+  membershipExpiresOn: DateTime.utc(2027, 1, 31),
+  benefitsReturnedAmount: '12.30',
+  activityParticipationCount: 3,
+  noWinCount: 1,
 );
 
 Map<String, Object> _page(List<Object> items, {int page = 0}) => {
@@ -23,14 +27,6 @@ Map<String, Object> _page(List<Object> items, {int page = 0}) => {
   'page': page,
   'size': 20,
   'total': items.length,
-};
-
-Map<String, Object> _benefit() => {
-  'relationId': 3,
-  'membershipId': 7,
-  'name': '年卡',
-  'benefitsContent': '权益',
-  'updatedAt': '2026-01-01T00:00:00.123Z',
 };
 
 Map<String, Object?> _grant() => {
@@ -41,6 +37,8 @@ Map<String, Object?> _grant() => {
   'canViewAddress': false,
   'canViewNotes': false,
   'canViewMembership': true,
+  'canViewActivityParticipationCount': true,
+  'canViewNoWinCount': false,
   'grantedBy': 1,
   'createdAt': '2026-01-01T00:00:00.123Z',
   'revokeAt': null,
@@ -60,12 +58,19 @@ void main() {
             return jsonResponse({
               ..._base,
               'address': null,
-              'membershipBenefits': _page([_benefit()]),
+              'membershipExpiresOn': '2027-01-31',
+              'benefitsReturnedAmount': '12.30',
+              'activityParticipationCount': 3,
+              'noWinCount': 1,
             });
           case 'POST /api/customers':
             expect(
               jsonDecode(request.body),
               containsPair('customerType', 'ORDINARY'),
+            );
+            expect(
+              jsonDecode(request.body),
+              containsPair('membershipExpiresOn', '2027-01-31'),
             );
             return jsonResponse(_base);
           case 'PATCH /api/customers/9':
@@ -73,6 +78,10 @@ void main() {
             expect(body, containsPair('address', null));
             expect(body.containsKey('contactName'), isFalse);
             expect(body.containsKey('contactPhone'), isFalse);
+            expect(body, containsPair('membershipExpiresOn', '2027-01-31'));
+            expect(body, containsPair('benefitsReturnedAmount', '12.30'));
+            expect(body, containsPair('activityParticipationCount', 3));
+            expect(body, containsPair('noWinCount', 1));
             return jsonResponse(_base);
           default:
             fail('Unexpected request: ${request.method} $path');
@@ -93,10 +102,12 @@ void main() {
       expect(detail.contact, isNull);
       expect(detail.address, isNotNull);
       expect(detail.address!.value, isNull);
-      final benefit = detail.membershipBenefits!.items.single;
-      expect(benefit.membershipId, 7);
-      expect(benefit.name, '年卡');
-      expect(benefit.updatedAt.toUtc().millisecond, 123);
+      expect(detail.membershipExpiresOn!.value, DateTime.utc(2027, 1, 31));
+      expect(detail.benefitsReturnedAmount!.value, '12.30');
+      expect(detail.activityParticipationCount!.value, 3);
+      expect(detail.noWinCount!.value, 1);
+      expect(detail.isMemberOn(DateTime.utc(2027, 1, 30)), isTrue);
+      expect(detail.isMemberOn(DateTime.utc(2027, 2, 1)), isFalse);
       expect((await repository.createCustomer(_input)).id, 9);
       expect((await repository.updateCustomer(9, _input)).id, 9);
       expect(
@@ -239,33 +250,9 @@ void main() {
     expect(page.hasMore, isFalse);
   });
 
-  test('generated transport covers current memberships, four-bool access and tasks', () async {
-    final member = {'id': 7, 'name': '年卡', 'benefitsContent': '权益'};
-    final benefit = _benefit();
+  test('generated transport covers six-bool access and tasks', () async {
     final harness = FieldApiTestHarness((request) async {
       switch ('${request.method} ${request.url.path}') {
-        case 'GET /api/memberships':
-          return jsonResponse(_page([member]));
-        case 'POST /api/memberships':
-        case 'PATCH /api/memberships/7':
-          expect(
-            jsonDecode(request.body),
-            containsPair('benefitsContent', '权益'),
-          );
-          return jsonResponse(member);
-        case 'GET /api/customers/9/memberships':
-          expect(request.url.queryParameters, containsPair('page', '1'));
-          expect(
-            request.url.queryParameters.containsKey('projection'),
-            isFalse,
-          );
-          return jsonResponse(_page([benefit], page: 1));
-        case 'PUT /api/customers/9/memberships/7':
-          expect(request.body, isEmpty);
-          return jsonResponse(benefit);
-        case 'DELETE /api/customers/9/memberships/7':
-          expect(request.body, isEmpty);
-          return jsonResponse(null);
         case 'GET /api/customers/9/users':
           expect(
             request.url.queryParameters.containsKey('includeInactive'),
@@ -278,6 +265,8 @@ void main() {
             'canViewAddress': false,
             'canViewNotes': false,
             'canViewMembership': true,
+            'canViewActivityParticipationCount': true,
+            'canViewNoWinCount': false,
           }, reason: '缺键保持：编辑未动收回时间时不得出现 revokeAt 键');
           return jsonResponse(_grant());
         case 'DELETE /api/customers/9/users/42':
@@ -297,24 +286,11 @@ void main() {
     addTearDown(harness.dispose);
     final repository = FieldDataSources.fromApi(await harness.build())
         .customerRepository!;
-    expect(
-      (await repository.listMemberships(page: 0, size: 20)).items.single.id,
-      7,
-    );
-    await repository.saveMembership(name: '年卡', benefitsContent: '权益');
-    await repository.saveMembership(id: 7, name: '年卡', benefitsContent: '权益');
-    final benefits = await repository.listCustomerBenefits(
-      9,
-      page: 1,
-      size: 20,
-    );
-    expect(benefits.items.single.membershipId, 7);
-    expect(benefits.items.single.name, '年卡');
-    await repository.addCustomerMembership(9, 7);
-    await repository.removeCustomerMembership(9, 7);
     final users = await repository.listCustomerUsers(9, page: 0, size: 20);
     expect(users.items.single.name, '授权员工');
     expect(users.items.single.access.canViewMembership, isTrue);
+    expect(users.items.single.access.canViewActivityParticipationCount, isTrue);
+    expect(users.items.single.access.canViewNoWinCount, isFalse);
     expect(users.items.single.createdAt.toUtc().millisecond, 123);
     expect(users.items.single.revokeAt, isNull);
     await repository.setCustomerUser(
@@ -343,7 +319,7 @@ void main() {
     );
     await repository.bindTaskCustomer(6, 9);
     await repository.unbindTaskCustomer(6, 9);
-    expect(harness.requests, hasLength(13));
+    expect(harness.requests, hasLength(7));
   });
 
   test('forbidden and invalid projections become typed failures', () async {
@@ -374,39 +350,37 @@ void main() {
     );
   });
 
-  test(
-    'absent customer groups remain absent; current benefits stay separate',
-    () {
-      final view = CustomerProjectionCodec.customer({
-        ..._base,
-        'address': null,
-        'membershipBenefits': {
-          'items': [_benefit()],
-          'page': 0,
-          'size': 20,
-          'total': 21,
-        },
-      });
-      expect(view.type, CustomerType.ordinary);
-      expect(view.contact, isNull);
-      expect(view.address, isNotNull);
-      expect(view.address!.value, isNull);
-      expect(view.membershipBenefits!.items.single.name, '年卡');
-      expect(view.membershipBenefits!.hasMore, isTrue);
-    },
-  );
-
-  test('benefits-only response does not manufacture other groups', () {
+  test('absent customer groups remain absent; member fields stay separate', () {
     final view = CustomerProjectionCodec.customer({
       ..._base,
-      'membershipBenefits': {
-        'items': [_benefit()],
-        'page': 0,
-        'size': 20,
-        'total': 1,
-      },
+      'address': null,
+      'membershipExpiresOn': '2026-04-01',
+      'benefitsReturnedAmount': null,
+      'activityParticipationCount': 0,
+      'noWinCount': 2,
     });
-    expect(view.membershipBenefits!.items, hasLength(1));
+    expect(view.type, CustomerType.ordinary);
+    expect(view.contact, isNull);
+    expect(view.address, isNotNull);
+    expect(view.address!.value, isNull);
+    expect(view.notes, isNull);
+    expect(view.membershipExpiresOn!.value, DateTime.utc(2026, 4, 1));
+    expect(view.benefitsReturnedAmount, isNotNull);
+    expect(view.benefitsReturnedAmount!.value, isNull);
+    expect(view.activityParticipationCount!.value, 0);
+    expect(view.noWinCount!.value, 2);
+  });
+
+  test('membership response does not manufacture stats', () {
+    final view = CustomerProjectionCodec.customer({
+      ..._base,
+      'membershipExpiresOn': '2026-04-01',
+      'benefitsReturnedAmount': '8.00',
+    });
+    expect(view.membershipExpiresOn!.value, DateTime.utc(2026, 4, 1));
+    expect(view.benefitsReturnedAmount!.value, '8.00');
+    expect(view.activityParticipationCount, isNull);
+    expect(view.noWinCount, isNull);
     expect(view.contact, isNull);
     expect(view.address, isNull);
     expect(view.notes, isNull);
@@ -434,6 +408,8 @@ void main() {
       canViewAddress: false,
       canViewNotes: true,
       canViewMembership: false,
+      canViewActivityParticipationCount: true,
+      canViewNoWinCount: false,
     );
     await repository.createCustomerUser(9, 42, access);
     expect(jsonDecode(harness.requests[0].body), {
@@ -442,6 +418,8 @@ void main() {
       'canViewAddress': false,
       'canViewNotes': true,
       'canViewMembership': false,
+      'canViewActivityParticipationCount': true,
+      'canViewNoWinCount': false,
       'revokeAt': null,
     }, reason: '新增未设置收回时间 = 显式 null（长期有效）');
     await repository.createCustomerUser(
@@ -483,6 +461,8 @@ void main() {
       'canViewAddress': false,
       'canViewNotes': false,
       'canViewMembership': false,
+      'canViewActivityParticipationCount': false,
+      'canViewNoWinCount': false,
     });
     expect(
       (bodies[0] as Map).containsKey('revokeAt'),

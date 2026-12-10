@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/field/features/customer/customer_list_controller.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'package:pandora_actions/field/features/customer/customer_repository.dart';
 import 'package:pandora_actions/field/features/customer/customer_route_pages.dart';
+import 'package:pandora_actions/field/pages/field_customer_list_page.dart';
 
 class _Directory implements CustomerRepository {
   _Directory(this.visible);
@@ -10,26 +12,6 @@ class _Directory implements CustomerRepository {
   final List<CustomerView> visible;
   final requests = <(String, int)>[];
   bool failNextPage = false;
-  final membershipPages = <int>[];
-
-  @override
-  Future<CustomerPage<MembershipDefinition>> listMemberships({
-    required int page,
-    required int size,
-  }) async {
-    membershipPages.add(page);
-    final members = List.generate(
-      21,
-      (index) =>
-          (id: index + 1, name: '会员 ${index + 1}', benefitsContent: '权益'),
-    );
-    return CustomerPage(
-      items: members.skip(page * size).take(size).toList(),
-      page: page,
-      size: size,
-      total: members.length,
-    );
-  }
 
   @override
   Future<CustomerPage<CustomerView>> listCustomers({
@@ -78,30 +60,7 @@ Widget _directory(_Directory repository, {required bool founder}) =>
     );
 
 void main() {
-  testWidgets('会员目录第二页及total', (tester) async {
-    final repository = _Directory([_enterprise]);
-    await tester.pumpWidget(_directory(repository, founder: true));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('会员目录'));
-    await tester.pumpAndSettle();
-    final dialog = find.byType(AlertDialog);
-    final list = find.descendant(of: dialog, matching: find.byType(Scrollable));
-    final more = find.text('加载更多（共 21 项）');
-    await tester.scrollUntilVisible(more.hitTestable(), 220, scrollable: list);
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-    expect(repository.membershipPages, [0, 1]);
-    expect(find.text('会员 20'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('会员 21').hitTestable(),
-      160,
-      scrollable: list,
-    );
-    expect(find.text('会员 21'), findsOneWidget);
-    expect(more, findsNothing);
-  });
-
-  testWidgets('创始人与管理员看到不同集合', (tester) async {
+  testWidgets('创始人新建与管理员只读', (tester) async {
     const founderOnly = CustomerView(
       id: 3,
       name: '仅创始人可见',
@@ -113,7 +72,9 @@ void main() {
     expect(find.text('企业'), findsNWidgets(2));
     expect(find.text('普通'), findsOneWidget);
     expect(find.byTooltip('新建客户'), findsOneWidget);
-    expect(find.text('会员'), findsOneWidget);
+    expect(find.text('会员'), findsNothing);
+    expect(find.text('导入'), findsNothing);
+    expect(find.byTooltip('会员目录'), findsNothing);
 
     final admin = _Directory([_enterprise, _ordinary]);
     await tester.pumpWidget(_directory(admin, founder: false));
@@ -125,6 +86,35 @@ void main() {
     expect(find.text(founderOnly.name), findsNothing);
     expect(find.byTooltip('新建客户'), findsNothing);
     expect(find.text('会员'), findsNothing);
+    expect(find.text('导入'), findsNothing);
+
+    int? opened;
+    final controller = CustomerPagedController<CustomerView>(
+      (_, page, size) async => CustomerPage(
+        items: const [_enterprise],
+        page: page,
+        size: size,
+        total: 1,
+      ),
+      initialPage: const CustomerPage(
+        items: [_enterprise],
+        page: 0,
+        size: 20,
+        total: 1,
+      ),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FieldCustomerListPage(
+          controller: controller,
+          onOpenCustomer: (id) => opened = id,
+          onCreateCustomer: () {},
+        ),
+      ),
+    );
+    await tester.tap(find.text(_enterprise.name));
+    expect(opened, _enterprise.id, reason: '点击客户行进入详情后原位维护');
   });
 
   testWidgets('列表失败分页与搜索', (tester) async {

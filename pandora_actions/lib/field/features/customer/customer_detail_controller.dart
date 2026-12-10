@@ -61,6 +61,11 @@ final class CustomerDetailController extends ChangeNotifier {
       contactPhone: customer.contact?.value?.contactPhone,
       address: customer.address?.value,
       notes: customer.notes?.value,
+      membershipExpiresOn: customer.membershipExpiresOn?.value,
+      benefitsReturnedAmount: customer.benefitsReturnedAmount?.value,
+      activityParticipationCount:
+          customer.activityParticipationCount?.value ?? 0,
+      noWinCount: customer.noWinCount?.value ?? 0,
     );
     notifyListeners();
   }

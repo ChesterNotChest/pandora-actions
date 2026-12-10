@@ -316,6 +316,12 @@ Spec: [spec.md](spec.md)
 
 ### Requirement: 创建人与当前负责人分别筛选
 
+#### Scenario: 人物筛选入口与其它下拉一致
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_overview/task_overview_page_test.dart::人物筛选复用下拉外观且保留选择、清空与请求
+- Assertion scope: 创建人与负责人入口不包含 TextButton/PaperButton，均显示标签、当前值和向下箭头；文字样式、48dp 高度和表面装饰与状态下拉一致，语义为可点击按钮；点击仍打开人员选择器，选择后发送 creatorId，清空后恢复「不限」并以空条件重查。
+
 #### Scenario: 两种人物条件组合及分页
 
 - Test/check:

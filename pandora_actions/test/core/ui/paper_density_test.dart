@@ -16,8 +16,9 @@ void main() {
         label: '任务名称或编号',
         prefixIcon: Icon(Icons.search),
       );
-      if (dense)
+      if (dense) {
         field = PaperDensityScope(density: const PaperDensity(), child: field);
+      }
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
@@ -63,10 +64,10 @@ void main() {
       final fields = tester
           .widgetList<InputDecorator>(find.byType(InputDecorator))
           .toList();
-      expect(fields.first.decoration!.isDense, dense);
-      expect(fields.first.decoration!.labelText, '邮箱');
-      expect(fields.first.decoration!.helperText, '用于联系');
-      expect(fields.last.decoration!.errorText, '姓名必填');
+      expect(fields.first.decoration.isDense, dense);
+      expect(fields.first.decoration.labelText, '邮箱');
+      expect(fields.first.decoration.helperText, '用于联系');
+      expect(fields.last.decoration.errorText, '姓名必填');
       expect(find.text('邮箱'), findsOneWidget);
       expect(find.text('用于联系'), findsOneWidget);
       expect(find.text('姓名必填'), findsOneWidget);

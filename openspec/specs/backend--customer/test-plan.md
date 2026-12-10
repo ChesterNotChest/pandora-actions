@@ -26,21 +26,36 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创始人全量且普通关联只读
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::创始人全量且普通关联只读
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::创始人全量且普通关联只读的HTTP状态与键裁剪
-- Assertion scope: 创始人读写全量；管理员仅看本人有效关联客户，所有客户写请求 403；列表/详情/total 使用同一授权集合。
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::创始人全量且普通关联只读的HTTP状态与键裁剪`
+- Assertion scope: 创始人全量读写；管理员仅本人有效关联；客户写请求 403；列表与详情同授权集合。
+- Coverage note: 覆盖四个客户会员/统计字段可见性。
 
 #### Scenario: 逐组字段不泄露
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::逐组字段不泄露
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::逐组字段不泄露的HTTP状态与键裁剪
-- Assertion scope: 仅联系方式与会员权益 bool 时，联系人/电话与当前会员名称/权益/更新时间可见；地址、备注、`membershipContracts`、合同/日期/资格字段的键不存在或值为空；total 不泄露无权组。
-- Coverage note: 需新增 `membershipBenefits` 多会员条目断言，并删除 `membershipContracts` 断言。
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::逐组字段含会员日期返利与统计`
+- Assertion scope: 联系人/电话、到期日/返利及两个统计分别按对应 bool 可见；地址/备注/无权组不序列化；`membershipBenefits` 永不出现。
+- Coverage note: 客户字段裁剪替代旧关系列表断言。
 
 #### Scenario: 撤销后分页与详情一致
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::撤销后分页与详情一致
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::撤销后分页与详情一致的HTTP状态与键裁剪
-- Assertion scope: 撤销后列表/total 排除该客户，单项读取拒绝；旧缓存/迟到响应不恢复授权。
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::撤销后分页与详情一致`
+- Assertion scope: 撤销后列表、total 排除客户，详情拒绝，旧缓存不恢复授权。
+- Coverage note: 计划测试沿用现有行为，仅确认新字段不扩权。
+
+#### Scenario: 两个统计分别按授权裁剪
+
+- Test/check:
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::两个统计独立授权的列表搜索详情投影`
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTaskTest/CustomerTaskMysqlTest.java::任务内客户六项权限裁剪`
+- Assertion scope: 固定客户关联，覆盖两个统计开关的 false/false、true/false、false/true、true/true；列表、搜索、详情及任务内客户读取仅序列化已授统计键，未授键不存在而非 0，total 保持；创始人始终看到两项。
+
+### Requirement: 客户会员日期、权益返利与统计字段
+
+#### Scenario: 正常维护会员日期、返利与统计
+
+- Test/check:
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::客户会员日期返利统计手工往返`
+- Assertion scope: 创始人通过正常 create/PATCH 写入日期、金额、次数并读回；空日期为 null，过期日期仍可读，六项授权不因到期改变，无自动删除/通知；金额以字符串精确返回，覆盖非负、16位整数合法、17位整数/负数/超过2位小数拒绝且不写入，不新增独立会员身份字段。
+- Coverage note: 会员身份的日期派生边界由本计划 frontend--field-customer-detail 的固定业务日纯派生测试覆盖，后端只存/返回 DATE，不新增身份字段。

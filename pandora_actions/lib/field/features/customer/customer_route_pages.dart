@@ -17,7 +17,6 @@ import 'customer_list_controller.dart';
 import 'customer_models.dart';
 import 'customer_repository.dart';
 import 'widgets/customer_form_fields.dart';
-import 'widgets/customer_membership_section.dart';
 import 'widgets/customer_user_access_section.dart';
 
 bool isCustomerAccessDenied(Object error) =>
@@ -119,18 +118,6 @@ class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
     controller: _controller,
     onOpenCustomer: (id) => context.push(FieldRoutes.customerDetailPath(id)),
     onCreateCustomer: widget.isFounder ? _createCustomer : null,
-    onManageMemberships: widget.isFounder
-        ? () => showDialog<void>(
-            context: context,
-            builder: (_) => _founderOnly(
-              CustomerMembershipCatalog(
-                repository: widget.repository,
-                isAccessDenied: isCustomerAccessDenied,
-                wrapEditor: _founderOnly,
-              ),
-            ),
-          )
-        : null,
   );
 
   Future<void> _createCustomer() async {
@@ -170,6 +157,10 @@ class _CreateCustomerDialogState extends State<_CreateCustomerDialog> {
     contactPhone: null,
     address: null,
     notes: null,
+    membershipExpiresOn: null,
+    benefitsReturnedAmount: null,
+    activityParticipationCount: 0,
+    noWinCount: 0,
   );
   CustomerInput _input = _initial;
   bool _saving = false;
@@ -270,16 +261,6 @@ class _CustomerDetailRouteState extends State<CustomerDetailRoute> {
     buildManagement: (controller) => Column(
       key: ValueKey(controller.customerId),
       children: [
-        const SizedBox(height: 12),
-        CheerfulPanel(
-          style: CheerfulPanelStyle.taskTime,
-          child: PaperCard(
-            child: Material(
-              type: MaterialType.transparency,
-              child: CustomerMembershipSection(customer: controller),
-            ),
-          ),
-        ),
         const SizedBox(height: 12),
         CheerfulPanel(
           style: CheerfulPanelStyle.aiPortrait,
