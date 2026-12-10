@@ -53,6 +53,88 @@ Future<dynamic> full(BackendApi api) => api.invokeFull(
 );
 
 void main() {
+  test('换账号后迟到响应被拒且新账号不发送旧ETag', () async {
+    final delayed = Completer<http.Response>();
+    final headers = <String?>[];
+    var account = 'a';
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      switch (headers.length) {
+        case 1:
+          return page(1, '"a"');
+        case 2:
+          return delayed.future;
+        case 3:
+          return page(2, '"b"');
+        default:
+          return http.Response('', 304);
+      }
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => account,
+      httpClient: client,
+    );
+    addTearDown(() {
+      api.close();
+      client.close();
+    });
+    await full(api);
+    final old = poll(api);
+    final rejected = expectLater(
+      old,
+      throwsA(
+        isA<AppFailure>().having((f) => f.kind, 'kind', FailureKind.cancelled),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    account = 'b';
+    expect((await poll(api)).data['total'], 2);
+    delayed.complete(http.Response('', 304));
+    await rejected;
+    expect((await poll(api)).data['total'], 2);
+    expect(headers, [null, '"a"', null, '"b"']);
+  });
+  test('主动完整读取后迟到304不重试或回放旧缓存', () async {
+    final delayed = Completer<http.Response>();
+    final headers = <String?>[];
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      switch (headers.length) {
+        case 1:
+          return page(1, '"old"');
+        case 2:
+          return delayed.future;
+        case 3:
+          return page(2, '"new"');
+        default:
+          return http.Response('', 304);
+      }
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+    );
+    addTearDown(() {
+      api.close();
+      client.close();
+    });
+    await full(api);
+    final old = poll(api);
+    final rejected = expectLater(
+      old,
+      throwsA(
+        isA<AppFailure>().having((f) => f.kind, 'kind', FailureKind.cancelled),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await full(api);
+    delayed.complete(http.Response('', 304));
+    await rejected;
+    expect((await poll(api)).data['total'], 2);
+    expect(headers, [null, '"old"', null, '"new"']);
+  });
   test('200完整替换不合并旧items', () async {
     var calls = 0;
     final headers = <String?>[];
