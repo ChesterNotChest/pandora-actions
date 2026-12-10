@@ -2,8 +2,9 @@
 
 ## 1. 服务端条件读取
 
-- [ ] 1.1 实现 `ConditionalGetFilter`：仅处理 `GET /api/tasks`、`GET /api/notifications` 的 2xx 响应；在既有鉴权、权限、过滤、排序、`total`、分页完成后按完整正文 SHA-256 生成强 ETag，设置 `Cache-Control: private, no-cache`、`Vary: Authorization`；`If-None-Match` 命中返回 304 无正文；401/403/5xx 不生成 ETag/304。验证：新增 `ConditionalGetFilterTest`，覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 鉴权失败不返回 304、未变化返回 304 且无正文、影响完整授权表示的变化返回 200、无关变化但完整表示相同可 304、不同查询或分页缓存键隔离`。
+- [ ] 1.1 按 design D1 实现共享修订元数据及实际写入接线：`tasks`、`notifications`、`authorization` 三个 scope 与相关业务写入同事务递增，覆盖任务、关联人/标签、人员调动/离复职、负责人任命、组织/权限、通知收件关系/读态/个人删除及定时清理；同事务同 scope 合并递增，回滚不发布变更。验证：新增或扩展 `TaskConditionalGetMysqlTest`、`NotificationConditionalGetMysqlTest`，覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 相关写入与权限变化使旧表示失效`；人员权限变化不改任务 `updatedAt` 也能使表示失效。
 - [ ] 1.2 为 `TaskController.list`、`NotificationController.page` 增加 `If-None-Match` 请求头契约与 304 响应注解；重新导出 `openapi.json` 并重新生成客户端，确认 `apiTasksGet`/`apiNotificationsGet` 接受可选 `ifNoneMatch`。验证：生成物与契约差异可审查，服务端契约测试通过；对应 `standard--conditional-read / 客户端只在实际轮询且有缓存时发送条件请求 / 无缓存发送普通 GET` 的请求形状。
+- [ ] 1.3 复用现有通知条件响应能力，接入两个列表端点的提前判定及有界表示索引：当前认证/必要权限和修订向量命中后直接 304；首次、失效、无条件头或时间边界到达时才完整查询并生成 ETag；前后修订不同不登记索引。验证：`ConditionalGetFilterTest` 明确断言稳定命中不调用列表查询、关联组装、排序分页或 JSON 序列化，401/403 不走 304；覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 无变化提前返回且跳过完整读取、无服务端表示或时间资格到期时重新计算、未变化返回 304 且无正文、无关变化但完整表示相同可 304、不同查询或分页缓存键隔离`。
 
 ## 2. 客户端条件缓存与传输
 
@@ -19,5 +20,5 @@
 
 ## 4. 契约与回归验证
 
-- [ ] 4.1 新增通知与任务的服务端条件读取 MySQL 测试：覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 影响完整授权表示的变化返回 200、无关变化但完整表示相同可 304`，以及通知 `readAt`/删除/失权/归档/`total`/排序变化。验证：`NotificationConditionalGetMysqlTest`、`TaskConditionalGetMysqlTest` 在真实 MySQL 测试配置下通过。
+- [ ] 4.1 新增通知与任务的服务端条件读取 MySQL 测试：覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 影响完整授权表示的变化返回 200、无关变化但完整表示相同可 304、无变化提前返回且跳过完整读取、相关写入与权限变化使旧表示失效、无服务端表示或时间资格到期时重新计算`；验证通知 `readAt`/删除/失权/归档/`total`/排序、事务回滚、另一实例写入及并发读取的修订一致性。验证：`NotificationConditionalGetMysqlTest`、`TaskConditionalGetMysqlTest` 在真实 MySQL 测试配置下通过；记录实际列表查询调用，稳定命中不重复查完整列表，不仅断言 HTTP 状态。
 - [ ] 4.2 生成并核对 OpenAPI/客户端；运行条件读取、日历、通知与既有月视图轮询回归测试；确认 `openspec validate optimize-app-polling-conditional-get --strict` 通过。验证：无未更新生成物、`conditional` 只出现在实际轮询路径、主动刷新不带 `If-None-Match`、既有普通 GET 行为不变。

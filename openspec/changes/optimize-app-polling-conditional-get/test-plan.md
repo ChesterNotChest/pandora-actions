@@ -23,6 +23,32 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::任务页未变返回304
 - Assertion scope: 首次 200 返回完整 JSON、`ETag`、`Cache-Control: private, no-cache`；同一账号/查询/分页携带该 ETag 再请求返回 304、相同 ETag、无正文、无正文 Content-Length；列表与 total 未改变。
 
+#### Scenario: 无变化提前返回且跳过完整读取
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::提前304不执行完整读取
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::任务页未变不重复查询
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::通知页未变不重复查询
+- Assertion scope: 首次完整读取建立表示后，同一账号/查询/分页在依赖未变化时携带匹配 ETag，认证、必要的当前权限检查及轻量修订读取仍执行；返回 304 且列表仓储查询、关联数据组装、排序分页和 JSON 序列化调用次数不增加。通过真实入口的查询调用记录及组件调用断言验证提前结束，不仅检查响应状态。
+- Coverage note: 新的提前返回路径及相关测试尚待实现。
+
+#### Scenario: 相关写入与权限变化使旧表示失效
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::任务人员组织权限写入使表示失效
+  - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::收件读态删除变化使表示失效
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::事务回滚不发布修订与跨实例写入可见
+- Assertion scope: 分别经真实业务写入改变任务字段/删除、关联人/标签、负责人、人员部门/团队、离职/复职、任命、组织及角色权限，或通知事件/收件关系/读态/个人删除/定时清理，验证对应 scope 的已提交修订变化；影响当前表示后旧 ETag 不能提前 304，重新读取并返回 200、新正文及新 ETag。权限与通知变化不依赖更新任务 updatedAt。业务回滚时修订号也回滚；两个独立表示索引共享数据库修订，另一实例写入同样使旧表示失效。
+- Coverage note: 写入接线及事务/跨实例行为尚待新增测试。
+
+#### Scenario: 无服务端表示或时间资格到期时重新计算
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::无索引或时间边界到达重新计算
+  - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::并发写入不登记旧结果为新修订
+- Assertion scope: 服务端索引首次为空、LRU 淘汰或进程重建后，即使请求携带旧 ETag 也先完整读取；用受控时钟推进至真实资格变化边界，验证修订号未变也重新计算当前授权结果。表示不变可 304、变化则 200。控制完整读取期间的另一事务提交，前后修订不同则不登记索引，下次请求重新计算，旧结果不被标记为新修订有效表示。
+- Coverage note: 服务端索引、时间依赖和并发登记测试尚待实现。
+
 #### Scenario: 影响完整授权表示的变化返回 200
 
 - Test/check:
@@ -36,7 +62,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::无关变化相同表示仍304
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::无关字段变化仍304
-- Assertion scope: 数据库或其他事实变化但完整授权响应的字段、集合、计数、顺序与操作资格完全不变时，携带同一 ETag 返回 304 与相同 ETag；不因无关变化强制 200，也不新增 `maxUpdated` 比较。
+- Assertion scope: 数据库或其他事实变化但完整授权响应的字段、集合、计数、顺序与操作资格完全不变时，携带同一 ETag 返回 304 与相同 ETag；不因无关变化强制 200。粗粒度修订变化可使索引失效并重新计算正文，计算后正文相同仍为 304；不将任务 updatedAt 当作全部依赖的变更依据。
 
 #### Scenario: 不同查询或分页缓存键隔离
 

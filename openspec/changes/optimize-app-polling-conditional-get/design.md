@@ -4,20 +4,20 @@
 
 当前员工端唯一真实的周期网络读取是 `field_calendar_page.dart` 的月视图 15 秒 `Timer.periodic`，它调用 `CalendarController.refresh()`，最终由 `CalendarApiRepository.readTasks()` 对 `GET /api/tasks` 做多页读取。进入/返回、下拉刷新和重试也复用同一 `refresh()`，因此不能把 `refresh()` 整体改成条件请求。通知铃铛 `NotificationBell` 只在可见性、恢复前台和返回时刷新，不是轮询；新增的后台通知轮询（另一变更）也必须复用本设计，而不是另建 HTTP 栈。
 
-服务端现有 JSON 接口没有 ETag；只有头像和 `AdminWebConfig` 的静态资源使用条件请求。`BackendApi` 通过生成的 Chopper 客户端调用端点，`invoke()` 会解包 `ApiResponse.data`，并区分 401（触发会话失效）与 403（不清会话）；网络/TLS/超时只映射失败。Flutter 3.47.5 的 targetSdk 为 36，但本变更的客户端条件读取不依赖 Android 专有 API，只限制在员工端原生 APP 的实际轮询路径。Web 继续使用普通 GET。
+服务端已存在 `NotificationConditionalGetFilter`，它在通知列表完整响应生成后计算 ETag；本次需复用并调整这条路径，使稳定轮询可以提前结束，同时覆盖任务列表。`BackendApi` 通过生成的 Chopper 客户端调用端点，`invoke()` 会解包 `ApiResponse.data`，并区分 401（触发会话失效）与 403（不清会话）；网络/TLS/超时只映射失败。本变更的客户端条件读取不依赖 Android 专有 API，只限制在员工端原生 APP 的实际轮询路径。Web 继续使用普通 GET。
 
-本设计不改数据库表/列、通知收件关系、任务权限事实或推送模型；服务端只在既有完整响应之上增加表示校验。**本方案主要节省响应正文传输和客户端解析；服务端仍会执行原查询与完整序列化，后置哈希不会减少这些成本。**
+本设计保持通知收件关系、任务权限业务规则和推送模型；服务端在完整读取之前增加可靠的变更判定。**无变化的条件轮询在认证、必要的当前权限校验和轻量修订检查后直接返回 304，跳过列表查询、关联组装、排序分页和 JSON 序列化；首次读取或相关变化后才计算完整结果。**
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- 服务端对 `GET /api/tasks` 与 `GET /api/notifications` 在鉴权、权限、过滤、排序、`total`、分页完成后返回强 ETag；相同表示的条件请求返回 304 无正文。
+- 服务端对 `GET /api/tasks` 与 `GET /api/notifications` 先认证及校验当前访问资格，再检查授权查询的修订依赖；有效表示命中时提前返回 304，首次读取或相关变化后才执行完整查询并生成强 ETag。
 - 客户端缓存按账号/会话/端点/查询/分页隔离；只有实际轮询且有缓存时发送 `If-None-Match`，304 复用缓存，200 完整替换。
 - 月视图 15 秒定时器使用条件读取；进入/返回、下拉刷新、重试、首次读取仍为普通 GET，但完整读取必须用同代次更新同一查询缓存，防止旧 304 回放。
 - 同一查询的定时轮询与主动刷新同时发生时，保留主动刷新意图，不因合并吞掉完整读取。
 - 后台通知轮询复用同一 `BackendApi`、TLS 信任、条件缓存与 401/403 语义；身份刷新所有权不由本变更决定。
-- 无数据库派生字段、无 `maxUpdated`、无 FCM/WebSocket/投递表、无历史补投。
+- 使用最小的事务性修订元数据覆盖数据与权限变化，不以任务 `updatedAt` 判定全部变化；无 FCM/WebSocket/投递表、无历史补投。
 
 **Non-Goals:**
 
@@ -28,15 +28,36 @@
 
 ## Decisions
 
-### D1：服务端用响应后置过滤器计算完整表示 ETag
+### D1：服务端先校验修订依赖，未变化提前返回 304
 
-新增 `pandora_server/src/com/pandora/server/controller/ConditionalGetFilter.java`，实现 `OncePerRequestFilter` 并注册为 Spring Bean。它只处理：
+条件读取仅接入以下两个列表端点，复用既有通知条件响应能力并扩展到任务，不并存两套通知过滤器：
 
 - 方法为 `GET`；
 - 路径精确为 `/api/tasks` 或 `/api/notifications`（不含 `/api/notifications/unread-count`，该端点不是轮询路径）；
-- 控制器返回状态为 2xx。
+- 成功读取；401/403/5xx 不生成可复用 ETag，也不返回 304。
 
-过滤器用 `ContentCachingResponseWrapper` 包住响应，在 `chain.doFilter` 返回后读取**完整响应正文**，按 UTF-8 字节计算 SHA-256，生成带引号的强 ETag `"<hex>"`。ETag 输入已经是鉴权、权限、事件细筛、有效收件关系、排序、`total` 与分页后的最终 JSON，因此覆盖权限、离职、归档、个人删除、`readAt`、`total` 和顺序；不读取或新增 `maxUpdated`/数据库派生字段。**只有变化改变完整授权表示的字段、集合、计数、顺序或操作资格时才产生新 ETag/200；无关数据库事实变化但完整表示完全相同，仍按相同 ETag 返回 304。两个不同查询如果恰好返回完全相同正文，允许相同 ETag；客户端仍按查询/分页键隔离，不把“查询不同”强制成“哈希不同”。**
+**变更判定与写入接线：**
+
+- 使用最小的共享修订表，按 `tasks`、`notifications`、`authorization` 三个 scope 保存单调递增的修订号。相关实际写入与对应修订号递增必须在同一数据库事务内完成；事务回滚一起回滚。迁移只初始化修订元数据，不迁移或兼容旧业务数据，不引入额外缓存服务。
+- 任务表示依赖 `tasks + authorization`；通知表示依赖 `notifications + tasks + authorization`。这是允许较粗失效的依赖集合：不漏掉影响结果的变化；粗失效后计算出相同正文仍返回原 ETag/304。
+- `tasks` 覆盖任务创建、编辑、审核、验收、完成、删除、负责人顺延/交接、任务关联人、标签以及列表返回的其他关联字段变化。`notifications` 覆盖事件与收件关系增删改、标读、个人删除及到期清理。`authorization` 覆盖人员部门/团队移动、离职/复职、负责人任命、组织增删改和角色权限变化；部门删除的派生归档也通过它失效。
+- 实现时逐项接入实际仓储写入及既有定时清理入口；同一业务事务内发生多次同 scope 写入可合并为一次递增。不得只在 APP 控制器入口、某次任务编辑或通知创建处更新修订号，也不得依赖逐任务修改 `updatedAt` 来传播人员权限变化。
+
+**服务端表示索引：**
+
+- 每个进程维护最多 1024 项的 LRU，仅保存 `(修订向量, ETag, 时间有效边界)`，不保存完整任务/通知结果或正文。键为当前认证主体及会话、端点、经校验规范化的完整过滤/排序/分页参数；不同账号、会话和查询不复用索引项。
+- 每次请求仍通过既有身份有效性及端点/人员范围权限入口。不得靠旧索引替代当前认证，也不得为走捷径增加管理员旁路。逐任务可见性和通知细筛的旧计算结果只在 `authorization` 等依赖仍有效时才能复用。
+- 对现有查询和资格规则中依赖当前时间的条件，登记最近一个可能改变结果的时间边界；到达边界即失效并重新计算。无此依赖时不设边界；不得用任意 TTL 延迟权限或资格变化。
+
+**请求路径：**
+
+1. 完成认证、必要的当前权限检查及查询参数校验，读取对应 scope 的修订向量。
+2. 请求带条件头，索引项的修订向量仍一致、未到时间边界，且 `If-None-Match` 匹配该 ETag 时，直接写 304 和必要响应头，停止后续列表查询与响应生成。此路径不调用任务/通知列表查询、关联组装、排序分页或 JSON 序列化。
+3. 首次读取、无索引、依赖变化、时间边界到达或无条件头时，执行既有完整授权查询、过滤、排序、`total` 与分页，按最终响应 UTF-8 字节 SHA-256 生成强 ETag `"<hex>"`。只有这条路径才缓冲/序列化完整正文。
+4. 在完整查询的只读事务开始前捕获修订向量，结果生成后从当前已提交视图再次读取修订号，不复用该查询事务的旧快照；前后相同且时间边界仍有效时才登记索引。若期间有并发写入，不把本次结果登记为新修订的有效表示；正常返回本次读取结果，下次请求重新计算，不增加循环重试。
+5. 完整计算后的表示改变时返回 200 与新正文、新 ETag；表示相同仍可返回 304。不同查询恰好具有相同正文时允许 ETag 相同，但索引与客户端缓存仍分别隔离。
+
+服务端重启或 LRU 淘汰后按索引未命中执行完整读取。多个实例读取同一数据库中的已提交修订号，各自维护表示索引；某实例发生写入后，其他实例下次轮询也会失效。
 
 200 响应设置：
 
@@ -46,9 +67,9 @@ Cache-Control: private, no-cache
 Vary: Authorization
 ```
 
-若请求的 `If-None-Match` 与当前 ETag 匹配（支持 `*`、`W/` 弱前缀和逗号列表，按弱比较），设置 304、保留相同 ETag 与 Cache-Control，**不写正文**、不设置正文 Content-Length；否则把缓存正文写回 200。401/403/5xx 不生成 ETag、不返回 304，原错误正文和状态不变。
+若请求的 `If-None-Match` 与当前 ETag 匹配（支持 `*`、`W/` 弱前缀和逗号列表，按弱比较），设置 304、保留相同 ETag 与 Cache-Control，**不写正文**、不设置正文 Content-Length；否则返回 200 完整正文。提前命中路径使用已验证有效的表示索引，完整计算路径使用本次生成的表示。401/403/5xx 的原错误正文和状态不变。
 
-输入边界：空/纯空白 `If-None-Match` 视为未提供；超过 8 KiB 的头不解析、按普通 GET 处理；非法 token 不匹配；`*` 仅在当前 2xx 表示存在时匹配。过滤器不解析查询参数、不打开事务、不访问数据库；控制器/服务的既有只读事务边界不变，ETag 计算发生在响应提交前，不产生写入。
+输入边界：空/纯空白 `If-None-Match` 视为未提供；超过 8 KiB 的头不解析、按普通 GET 处理；非法 token 不匹配；`*` 仅在当前成功表示存在时匹配。条件入口复用现有参数解析和权限服务，轻量读取修订元数据，既有完整读取仍在只读事务中执行；GET 不写修订元数据，不补通知关系。
 
 契约改动：`TaskController.list` 与 `NotificationController.page` 增加 `@RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch`（仅用于 OpenAPI 文档，过滤器直接读请求头），并加 304 响应注解。重新导出 `openapi.json` 与生成客户端，使 `apiTasksGet`、`apiNotificationsGet` 接受可选 `ifNoneMatch`。不手写端点。
 
@@ -195,8 +216,11 @@ Future<ConditionalReadResult> invokeConditional({
 
 | Spec scenario | 设计落点 | 计划测试 |
 | --- | --- | --- |
-| 鉴权失败不返回 304 | D1 过滤器 2xx-only + 鉴权前置于控制器 | `ConditionalGetFilterTest::认证失败不生成ETag`、`NotificationConditionalGetMysqlTest::未认证与无权不返回304` |
-| 未变化 304 无正文 | D1 200 响应哈希 + 弱匹配 | `ConditionalGetFilterTest::同表示返回304无正文`、`TaskConditionalGetMysqlTest::任务页未变304` |
+| 鉴权失败不返回 304 | D1 当前认证和必要权限检查先于提前命中 | `ConditionalGetFilterTest::认证失败不生成ETag`、`NotificationConditionalGetMysqlTest::未认证与无权不返回304` |
+| 未变化 304 无正文 | D1 有效表示索引 + 弱匹配 | `ConditionalGetFilterTest::同表示返回304无正文`、`TaskConditionalGetMysqlTest::任务页未变304` |
+| 无变化提前返回且跳过完整读取 | D1 修订一致的提前命中路径 | `ConditionalGetFilterTest::提前304不执行完整读取`、`TaskConditionalGetMysqlTest::任务页未变不重复查询` |
+| 相关写入与权限变化使旧表示失效 | D1 同事务递增修订号与依赖表 | `TaskConditionalGetMysqlTest::任务人员组织权限写入使表示失效`、`NotificationConditionalGetMysqlTest::收件读态删除变化使表示失效` |
+| 无服务端表示或时间资格到期时重新计算 | D1 索引未命中、时间边界与前后修订复核 | `ConditionalGetFilterTest::无索引或时间边界到达重新计算`、`TaskConditionalGetMysqlTest::并发写入不登记旧结果为新修订` |
 | 影响完整授权表示的变化返回 200 | D1 完整正文哈希 | `NotificationConditionalGetMysqlTest::读态删除失权变化返回200`、`TaskConditionalGetMysqlTest::权限与分页变化返回200` |
 | 无关变化但完整表示相同可 304 | D1 只比较完整表示 | `ConditionalGetFilterTest::无关变化相同表示仍304`、`NotificationConditionalGetMysqlTest::无关字段变化仍304` |
 | 不同查询或分页缓存键隔离 | D1 正文哈希；D2 key 含查询/分页 | `ConditionalGetFilterTest::相同正文允许相同ETag`、`conditional_read_cache_test::查询分页键隔离` |
@@ -223,7 +247,9 @@ Future<ConditionalReadResult> invokeConditional({
 
 ## Risks / Trade-offs
 
-- **响应缓冲成本**：过滤器缓存完整 JSON 正文；当前单页上限 100，风险可控；大响应会占用内存，故只允许两个列表端点。完整查询和序列化仍执行，本方案只节省正文传输/客户端解析。
+- **完整读取成本**：首次读取、主动刷新及失效后仍执行完整查询和序列化；稳定的条件轮询只做当前认证、必要权限校验与修订读取，跳过完整读取。表示索引有界且不保存完整 JSON。
+- **失效覆盖**：业务写入需同事务更新修订号；人员调动、组织删除、通知读态/收件关系和定时清理都必须接线。跨实例使用数据库共享修订号，时间资格按真实边界失效。
+- **写入成本**：相关业务事务增加小型修订行更新；同事务同 scope 合并递增。先采用三个 scope，粗失效后允许重新计算，不扩展成逐用户订阅或推送系统。
 - **304 转换器**：Chopper 对 304 空正文的转换在 `backend_api.dart` 内的小型私有转换器中短路；必须用真实 MockClient 验证，避免 304 被误判为错误。
 - **ETag 噪声**：通知 `readAt`/`total` 变化会产生新 200；这是正确的表示变化，不以时间戳掩盖。后台轮询需按通知 id 去重，不能把读态变化当新通知。
 - **多页部分命中**：某页 304、另一页 200 时仍要组成完整范围；不使用单页 ETag 代表整月。全 304 通过 `notModified` 标记走静默路径。
