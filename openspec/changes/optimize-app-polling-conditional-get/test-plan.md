@@ -155,9 +155,9 @@
 #### Scenario: 缓存读写复核会话与查询代次
 
 - Test/check:
-  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token读写均被拒绝
+  - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token读写均被拒绝
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token304直接丢弃不重试
-  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::主动完整读取后旧轮询304被拒
+  - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::主动完整读取后旧轮询304被拒
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::旧代次200不覆盖新缓存
 - Assertion scope: `beginRequest` 捕获的会话/查询代次在缓存 `read`/`write` 时复核；主动完整读取或换会话后旧 token 的 200/304 均不能读回或写入；过期 token 的 304 直接丢弃且不重试，不能只在 UI 层忽略。
 

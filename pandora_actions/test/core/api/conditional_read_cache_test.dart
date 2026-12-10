@@ -2,6 +2,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/api/conditional_read_cache.dart';
 
 void main() {
+  test('过期token读写均被拒绝', () {
+    final cache = ConditionalReadCache();
+    final old = cache.beginRequest('tasks');
+    cache.write('tasks', old, '"old"', [1]);
+    final current = cache.beginRequest('tasks');
+    cache.write('tasks', current, '"new"', [2]);
+    expect(cache.read('tasks', old), isNull);
+    expect(cache.write('tasks', old, '"late"', [3]), isFalse);
+    expect(cache.read('tasks', current)?.data, [2]);
+    cache.clear();
+    expect(cache.read('tasks', current), isNull);
+    expect(cache.write('tasks', current, '"late"', [3]), isFalse);
+  });
+
+  test('主动完整读取后旧轮询304被拒', () {
+    final cache = ConditionalReadCache();
+    final seed = cache.beginRequest('tasks');
+    cache.write('tasks', seed, '"old"', [1]);
+    final poll = cache.beginRequest('tasks');
+    expect(cache.read('tasks', poll)?.etag, '"old"');
+    final refresh = cache.beginRequest('tasks');
+    cache.write('tasks', refresh, '"new"', [2]);
+    expect(cache.read('tasks', poll), isNull);
+    expect(cache.write('tasks', poll, '"old"', [1]), isFalse);
+    expect(cache.read('tasks', refresh)?.etag, '"new"');
+    expect(cache.read('tasks', refresh)?.data, [2]);
+  });
   test('查询分页键隔离', () {
     final cache = ConditionalReadCache(capacity: 2);
     final first = cache.beginRequest('account-a:tasks:page-0');
