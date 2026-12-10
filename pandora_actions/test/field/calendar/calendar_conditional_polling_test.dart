@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/ui/field_page_frame.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 
@@ -124,9 +127,23 @@ void main() {
     await tester.pump(const Duration(seconds: 54));
     await settle(tester);
     expect(repository.calls, count);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    expect(repository.calls, greaterThan(count));
+    count = repository.calls;
+    await tester.pump(const Duration(seconds: 110));
+    await settle(tester);
+    expect(repository.calls, count);
+    await tester.pump(const Duration(seconds: 10));
+    await settle(tester);
+    expect(repository.calls, greaterThan(count));
+    count = repository.calls;
+    await tester.pump(const Duration(seconds: 110));
+    await settle(tester);
+    expect(repository.calls, count);
     repository.failure = null;
     repository.unchanged = true;
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 10));
     await settle(tester);
     expect(repository.calls, greaterThan(count));
     expect(find.textContaining('原任务'), findsWidgets);
@@ -152,6 +169,58 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await settle(tester);
     expect(find.textContaining('缓存的新任务'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('耗时成功后从完成时刻重新计时', (tester) async {
+    final repository = _PollingRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    final gate = Completer<void>();
+    repository.gate = gate;
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    final during = repository.calls;
+    await tester.pump(const Duration(seconds: 5));
+    expect(repository.calls, during);
+    repository.gate = null;
+    gate.complete();
+    await settle(tester);
+    final completed = repository.calls;
+    await tester.pump(const Duration(seconds: 13));
+    await settle(tester);
+    expect(repository.calls, completed);
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(repository.calls, greaterThan(completed));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('退避期间主动完整刷新不受阻且成功后重置计时', (tester) async {
+    final repository = _PollingRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    repository.failure = const CalendarFailure(
+      CalendarFailureKind.network,
+      'offline',
+    );
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    repository.failure = null;
+    repository.intents.clear();
+    await tester
+        .widget<FieldPageFrame>(find.byType(FieldPageFrame))
+        .onRefresh!();
+    await settle(tester);
+    expect(repository.intents, isNotEmpty);
+    expect(repository.intents.every((conditional) => !conditional), isTrue);
+    final count = repository.calls;
+    await tester.pump(const Duration(seconds: 13));
+    await settle(tester);
+    expect(repository.calls, count);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(repository.calls, greaterThan(count));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
