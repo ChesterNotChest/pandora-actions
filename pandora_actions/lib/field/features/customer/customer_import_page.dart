@@ -203,8 +203,9 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
               final row = int.tryParse(parts[1]);
               if (row != null) {
                 _rejected[row] = field.value;
-                if (failure.code == 'IMPORT_PREVIEW_STALE')
+                if (failure.code == 'IMPORT_PREVIEW_STALE') {
                   _matches.remove(row);
+                }
               }
             }
           }

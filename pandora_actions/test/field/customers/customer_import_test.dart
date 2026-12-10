@@ -180,8 +180,11 @@ Future<void> _openDraft(
   await tester.pumpWidget(
     MaterialApp(
       home: CustomerImportPage(
-        pickFile: () async =>
-            XFile.fromData(_workbook(_headers, _row), name: 'fixture.xlsx'),
+        pickFile: () async => XFile.fromData(
+          _workbook(_headers, _row),
+          name: 'fixture.xlsx',
+          path: 'fixture.xlsx',
+        ),
         parseFile: (_) async => rows,
         gateway: gateway,
       ),
