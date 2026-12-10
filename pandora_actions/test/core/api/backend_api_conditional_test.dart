@@ -242,12 +242,13 @@ void main() {
       var unauthorized = 0;
       final client = MockClient((request) async {
         headers.add(request.headers['If-None-Match']);
-        if (headers.length == 2)
+        if (headers.length == 2) {
           return http.Response(
             '{}',
             status,
             headers: {'content-type': 'application/json'},
           );
+        }
         return page(headers.length, '"tag"');
       });
       final api = BackendApi(
