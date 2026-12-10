@@ -2,17 +2,17 @@
 
 ## Purpose
 
-客户用户关系是普通人员查看客户的唯一自身关联来源，四项布尔权限决定联系方式、地址、备注和当前会员权益的可见范围；授权维护归创始人，按客户受控读取名单并显示真实人员姓名。
+客户用户关系是普通人员查看客户的唯一自身关联来源，原联系方式、地址、备注、会员权益四组及新增活动参与次数、未中奖次数两项布尔权限决定字段可见范围；授权维护归创始人，按客户受控读取名单并显示真实人员姓名。
 
 ## Requirements
 
-### Requirement: 显式授权与四项查看范围
+### Requirement: 显式授权与字段查看范围
 
-customer_user SHALL 保存 id、customer_id、user_id、四项 bool、granted_by、created_at、updated_at 和可空 revoke_at；四项 bool 非空且默认 false。MUST NOT 保留 disabled_at 或人工撤销历史状态。NULL 表示长期有效；创建省略/NULL 保存 NULL；编辑省略保持、显式 NULL 清空。非空收回时刻不得早于创建时刻，可早于编辑时刻；到期立即失权。人工收回 SHALL 删除关系，定时收回 SHALL 在到期后后台删除。所有读取只认存在且未到收回时刻的关系，查询 MUST NOT 写库。每 customer+user 唯一；仅创始人可以维护授权及读取按客户限定的名单；禁止按用户列举或跨客户读取。姓名 SHALL 一次批量投影真实姓名，停用用户也保留姓名，缺失引用 name 为空。
+customer_user SHALL 保存 id、customer_id、user_id、六项 bool、granted_by、created_at、updated_at 和可空 revoke_at；六项 bool 非空且默认 false：原联系方式、地址、备注、会员权益保持，新增 `can_view_activity_participation_count` 与 `can_view_no_win_count`，对应接口字段 `canViewActivityParticipationCount`、`canViewNoWinCount`，分别控制两个统计字段可见性；已有关系两项新增值默认为 false。MUST NOT 保留 disabled_at 或人工撤销历史状态。NULL 表示长期有效；创建省略/NULL 保存 NULL；编辑省略保持、显式 NULL 清空。非空收回时刻不得早于创建时刻，可早于编辑时刻；到期立即失权。人工收回 SHALL 删除关系，定时收回 SHALL 在到期后后台删除。所有读取只认存在且未到收回时刻的关系，查询 MUST NOT 写库。每 customer+user 唯一；仅创始人可以维护授权及读取按客户限定的名单；禁止按用户列举或跨客户读取。姓名 SHALL 一次批量投影真实姓名，停用用户也保留姓名，缺失引用 name 为空。
 
 #### Scenario: 默认只见基本信息
 
-- **WHEN** 创始人新增一条四项均 false 的有效授权
+- **WHEN** 创始人新增一条六项均 false 的有效授权
 - **THEN** 目标用户仅可见客户基本信息且不能编辑客户，名单返回本人关系
 
 #### Scenario: 撤销重授和组织变化
@@ -22,7 +22,7 @@ customer_user SHALL 保存 id、customer_id、user_id、四项 bool、granted_by
 
 #### Scenario: 普通人与管理员不能授权
 
-- **WHEN** 管理员或关联员工尝试建立授权、修改四项范围或收回时刻、收回他人授权
+- **WHEN** 管理员或关联员工尝试建立授权、修改六项范围或收回时刻、收回他人授权
 - **THEN** 按矩阵拒绝且不写入或删除关系
 
 #### Scenario: 受控名单姓名与访问边界
@@ -45,9 +45,14 @@ customer_user SHALL 保存 id、customer_id、user_id、四项 bool、granted_by
 - **WHEN** 创始人收回现存授权或重复收回缺失授权
 - **THEN** 现存关系物理删除，客户和其它关系保持；重复请求幂等成功，不新增成功审计；再次授权走新建
 
+#### Scenario: 新统计开关默认关闭且独立维护
+
+- **WHEN** 创始人新增授权、读取原有授权或单独更新两个统计开关，普通员工或管理员尝试同样更新
+- **THEN** 新增和原有授权的两个统计开关均默认 false；创始人可分别更新，原四组权限及收回时刻保持；其他职位被拒绝，不改变任何授权
+
 ### Requirement: 自动到期清理的窄删除
 
-系统 SHALL 按有界批量、逐行独立事务和锁后到期条件删除 customer_user；单行失败不阻塞同轮后续行，游标持续推进并绕回重试。物理删除范围 MUST NOT 扩至客户、任务关联、会员或通知。
+系统 SHALL 按有界批量、逐行独立事务和锁后到期条件删除 customer_user；单行失败不阻塞同轮后续行，游标持续推进并绕回重试。物理删除范围 MUST NOT 扩至客户、任务关联、客户会员字段或通知。
 
 #### Scenario: 到期行后台删除
 
@@ -85,7 +90,7 @@ customer_user SHALL 保存 id、customer_id、user_id、四项 bool、granted_by
 
 ### Requirement: 共用有效授权谓词
 
-客户目录、详情、任务客户候选/绑定/创建和会员读取 SHALL 使用关系存在且未到期的同一谓词。集合、total和投影复用同一次采时，不因内部采时差异失配。
+客户目录、详情、任务客户候选/绑定/创建和客户会员字段读取 SHALL 使用关系存在且未到期的同一谓词。集合、total和投影复用同一次采时，不因内部采时差异失配。
 
 #### Scenario: 客户目录与详情即时收束
 
@@ -99,5 +104,5 @@ customer_user SHALL 保存 id、customer_id、user_id、四项 bool、granted_by
 
 #### Scenario: 会员读取与过期授权
 
-- **WHEN** 仅被授予会员权益查看的员工在授权收回后请求会员列表
-- **THEN** 按无授权拒绝，不返回会员名称、权益或total；不等待清理任务
+- **WHEN** 仅被授予会员权益查看的员工在授权收回后请求客户会员字段
+- **THEN** 按无授权拒绝，不返回客户会员到期日、已返金额或客户摘要；不等待清理任务

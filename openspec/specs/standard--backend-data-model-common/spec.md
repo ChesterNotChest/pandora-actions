@@ -8,7 +8,7 @@
 
 ### Requirement: 实体与关系只做逻辑删除并保留历史
 
-业务实体与关系 SHALL 只逻辑删除，MUST NOT 物理删除；物理删除仅限两类窄例外：customer_membership 当前关系按客户+会员直接删除；customer_user 人工收回时按客户+用户组合物理删除，定时收回到期后按条件删除（包括再次创建前清除同组合到期旧行）。此例外只结束授权关系；customer_task、task_user 或其它实体 MUST NOT 物理删除。旧 user_department/user_team 按既有一次性退役例外；任务逻辑删除等同完成且保留负责人、关联和顺序；评论禁删；数据访问层不得提供其它通用、批量或全表物理删除。
+业务实体与关系 SHALL 只逻辑删除，MUST NOT 物理删除；运行时物理删除仅限 customer_user 人工收回时按客户+用户组合删除，以及定时到期后按条件删除（包括再次创建前清除同组合到期旧行）。此例外只结束授权关系；customer_task、task_user 或其它实体 MUST NOT 物理删除。旧 user_department/user_team 按既有一次性退役例外；membership/customer_membership 按本轮一次性退役删除表，不迁移旧会员数据、不备份、不保留兼容读取。任务逻辑删除等同完成且保留负责人、关联和顺序；评论禁删；数据访问层不得提供其它通用、批量或全表物理删除。
 
 #### Scenario: 删除即标记
 
@@ -18,7 +18,7 @@
 #### Scenario: 数据访问层仅保留窄删除
 
 - **WHEN** 检查数据访问层暴露的接口
-- **THEN** 不存在针对业务实体表或 `task_user` 的通用物理删除方法；显式移除也只置失效；客户当前会员关系只按客户+会员组合物理删除；customer_user 只提供按客户+用户组合的人工收回窄删除及带 `revoke_at IS NOT NULL AND revoke_at <= now` 条件的到期删除，不提供其它通用或批量删除
+- **THEN** 不存在针对业务实体表或 `task_user` 的通用物理删除方法；显式移除也只置失效；customer_user 只提供按客户+用户组合的人工收回窄删除及带 `revoke_at IS NOT NULL AND revoke_at <= now` 条件的到期删除；已退役的会员表不再提供运行时删除接口
 
 #### Scenario: 显式手动关系行物理移除
 
@@ -27,8 +27,8 @@
 
 #### Scenario: 客户当前会员关系物理删除
 
-- **WHEN** 创始人按客户与会员定义移除一条当前会员关系
-- **THEN** 该 `customer_membership` 行按唯一组合物理删除，不写停用标记、合同或历史；同一客户的其他会员关系、客户与会员定义不变
+- **WHEN** 前向迁移完成后请求原客户会员关系的物理删除接口
+- **THEN** 原接口不存在且返回 404；customer_membership、membership 两表已退役，无旧数据迁移、备份或运行时兼容；既有审计只读保留，customer、customer_user、customer_task、liaison 不被删除
 
 #### Scenario: 自动失效不是物理删除
 

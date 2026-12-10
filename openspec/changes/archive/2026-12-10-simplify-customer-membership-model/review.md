@@ -109,3 +109,47 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+
+## 实现走审（父代理，2026-12-10）
+
+### Review Record
+
+- 对象：`feat/simplify-customer-membership-model` 当前工作区；基线 `origin/dev` 为 `afc8bd83`。实现由 DSH 完成，父代理核对源码、迁移、契约、测试、渲染及完成状态。
+- 范围：本 change 全部九份 delta、design、tasks 和 test-plan；12 项 ADDED/MODIFIED requirement、8 项 REMOVED requirement，以及两项随 MODIFIED 一并核对的重命名。
+- 用户于 2026-12-10 确认界面截图通过并要求提交、推送和开 PR；按仓库约定同步主规格并归档本 change，交付 PR 待审。
+
+### 核对结果
+
+| 维度 | 结果 |
+| --- | --- |
+| 完整性 | 17/17 实施任务、46/46 映射已完成；新字段、六项授权、旧能力退役、契约及 APP 接入齐备。 |
+| 正确性 | 日期按 DATE 往返，金额用精确十进制字符串；统计默认 0、授权默认 false；列表、搜索、详情和任务内投影按相同六项授权裁剪，隐藏键不序列化。 |
+| 一致性 | V65 前向退役两表及 memb，无旧库兼容或备份；无导入入口/sourceOrderAt；保留有效授权谓词、人工/到期物理收回、收回时间选择器、对接时间轴及历史审计读取。 |
+
+- 已检查 `CustomerOperations`、三处 `CustomerUserGrantSnapshot` 仓储查询及任务客户测试，确认创始人的目录管理权限没有绕过任务内本人有效客户关系。
+- APP 沿用授权弹窗，保留原四组并增加两个独立统计开关；未实现已经取消的逐字段选人方案。会员身份使用 `isMemberOn(业务日期)` 派生，不新增身份字段或展示行。
+- 表单覆盖金额 16/17 位、非负/小数精度、合法日期、次数 2147483647/2147483648 和原资料边界；失败保留草稿。原会员目录、关系列表及对应 API/客户端已移除，历史审计动作及标签保留。
+- 本轮另有四个既有测试文件的九处静态分析修正，仅去掉无效空断言或补大括号，测试条件和断言保持。
+- test-plan 只记录映射；已清退“尚未创建/更新”等过时进度说明，保留原断言范围和跨端覆盖说明。
+
+### 实际验证
+
+- 后端完整执行：`mvnw.cmd -B -ntp test`，启用真实 MySQL，2225 项、0 failures、1 error、4 skipped。唯一 error 为临时测试账号缺少独立 schema 建库权限；补齐临时环境权限后，`TargetSchemaContractTest,CustomerHttpTest,CustomerUserMysqlTest` 共 25 项复跑通过，未改产品行为或放宽测试。日志：`.cache/backend-full-test.log`、`.cache/backend-retest-failures.log`。
+- 四项专用环境测试未启用：真实 AI 模型一项、旧组织迁移专用环境两项、空库管理员注册 HTTP 一项；对应开关为 `AI_REAL_MODEL_TEST`、`ORGANIZATION_MIGRATION_TEST`、`ADMIN_SETUP_HTTP_TEST_DB`。
+- 客户 Flutter 43 项通过：`.cache/flutter-customer-tests-final3.log`；API/任务客户 Flutter 30 项通过：`.cache/flutter-customer-api-task-tests-final2.log`。
+- 全项目 `flutter analyze` 为 0 issues：`.cache/flutter-analyze-final-zero.log`。
+- 实际启动后端导出 OpenAPI 并重新生成客户端；两份契约无旧会员路径，新字段及六项授权一致。
+- 父代理复核 `openspec validate simplify-customer-membership-model --type change --strict --no-interactive` 与 `git diff --check`，退出码均为 0。CI、部署配置及主客户规格无本轮修改。
+- 实际 Flutter 渲染位于 `.cache/ui-audit/customer-b-preview/` 和 `.cache/ui-audit/add-customer-authorization-expiry/`；临时 MySQL 容器和本地 18080 服务已移除/停止。
+
+### Findings
+
+未发现待修正的实现偏差。代码走审通过；新增客户字段及六项授权界面已获用户截图确认。
+
+### 交付整理
+
+- 已按批准的 delta 同步七份主规格及其映射，退役两份会员主规格和 sidecar；未受影响的要求、场景、映射及 CodeArts 指引保留。两处 Purpose 与客户授权清理的旧会员文案按 tasks 的既定同步要求更新。
+- `openspec validate --specs --no-interactive` 为 75/75 通过；客户范围与客户授权两条 requirement 各有一项超过 500 字符的长度警告，保留已批准的行为原文。严格模式将这两项警告记为失败；本 change 的严格校验通过。
+- 用户要求提交、推送并开面向 dev 的 PR，保留既有提交，按后端、APP 和规格归档分组交付。
+
+VERDICT: APPROVE

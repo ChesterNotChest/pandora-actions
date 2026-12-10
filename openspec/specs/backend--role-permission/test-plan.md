@@ -81,23 +81,23 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionMatrixSeedTest.java::auditSuffixParsesAndSeedsAdminOnly
 - Assertion scope: 输入：解析 `mng:view:audt`。断言：得到完全放行、查看、操作审计三段语义，并仅用于只读审计读取。
 
-### Requirement: 客户与会员权限矩阵增量
+### Requirement: 客户权限矩阵增量
 
 #### Scenario: 五职位矩阵与组织层级隔离
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::五职位矩阵与组织层级隔离：cust/memb/ectr 精确增量且上级/管理员不继承客户关联
-- Assertion scope: cust/memb 四操作逐职位结果不变；客户当前会员关系与授权维护仍仅创始人 cust edit；slf 只认有效 customer_user；上级/管理员/审核身份不继承；ectr 矩阵不被误改。
+  - [x] `pandora_server/src/com/pandora/server/tests/RolePermissionTest/RolePermissionMysqlTest.java::cust矩阵保留memb退役且组织层级隔离`
+- Assertion scope: 创始人 cust mng；其他职位 cust slf/stp；`memb` 不再解析/授权；上级/管理员/审核身份不继承客户关联；未认证拒绝。
+- Coverage note: 覆盖 V65 删除 memb 行。
 
 ### Requirement: 劳动合同权限矩阵增量
 
 #### Scenario: 劳动合同五职位矩阵
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::roleMatrix
-  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::nonAdminRejected
-- Assertion scope: 输入：逐职位请求合同读取、上传、新增、下载、停用及提醒。断言：仅管理员允许；创始人不因客户管理能力取得劳动合同权，其它职位本人合同也拒绝。
-- Coverage note: `roleMatrix` 逐职位覆盖七类入口并验证合同归属错配 404；`nonAdminRejected` 补充员工/创始人详情、附件下载与提醒拒绝且不泄露合同编号。
+  - [x] `pandora_server/src/com/pandora/server/tests/RolePermissionTest/RolePermissionMysqlTest.java::laborContractMatrixUnaffectedByMembershipRetirement`
+- Assertion scope: memb 退役后 ectr 五职位读取/新增/停用矩阵不变，仍只有管理员允许；客户关联和 Web 登录不扩大劳动合同权限。
+- Coverage note: 在既有权限测试中补退役后的矩阵回归，不增加劳动合同能力。
 
 ### Requirement: 无下级时「自己或下级」退化为「自己」
 

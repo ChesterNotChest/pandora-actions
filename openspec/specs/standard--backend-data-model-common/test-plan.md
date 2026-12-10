@@ -9,72 +9,68 @@ Spec: [spec.md](spec.md)
 #### Scenario: 删除即标记
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
-  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
-  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureRestorePoolTeamDisableAndCompletedBoundary
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskDeletionTest.java::completionPreservesTaskAndAssociations
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskClosedLifecycleTest.java::closedTaskRejectsAllLifecycleMutations
-- Assertion scope: 完成操作保留负责人、关联、完成状态与完成时间；已完成任务拒绝编辑等生命周期变更；结构检查确认无独立删除能力；组织变动测试确认已完成任务不追加顺延版本。
-- Coverage note: 所列方法未直接断言完成时个人顺序保持和负责人顺延拒绝的全部条件；这些既有行为继续由主规格约束，本次只增加客户当前会员关系的窄删除例外，不扩展任务实现或新建任务测试组。
+  - [x] `pandora_server/src/com/pandora/server/tests/TaskTest/TaskDeletionTest.java::completionPreservesTaskAndAssociations`
+- Assertion scope: 完成操作保留任务、负责人和关联；会员表退役不改变任务完成及个人顺序规则。
+- Coverage note: 复用既有业务测试，本轮不新增任务生命周期测试组；个人顺序沿用主规格既有映射。
 
 #### Scenario: 数据访问层仅保留窄删除
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipMysqlTest.java::仓储仅暴露deleteByCustomerIdAndMembershipId且无通用delete
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::removingAssigneeClearsItsDisplayOrder
-- Assertion scope: 业务实体/关系仓储不提供通用物理删除；客户当前会员关系仅暴露 `deleteByCustomerIdAndMembershipId(customerId,membershipId)`；客户授权只允许按客户+人员组合人工收回、按关系 id 和到期条件窄删除；不存在通用 `delete`/全表删除；`task_user` 显式移除仍置失效保留行。
+  - [x] `pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints`
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserExpiryCleanupMysqlTest.java::expiredRowsDestroyedNarrowlyWithoutAudit`
+- Assertion scope: 清退旧会员仓储引用及其结构断言；其余仓储仍无通用物理删除，客户授权到期仅按条件窄删除。
+- Coverage note: 更新既有源码结构断言并复用真实客户授权行为测试，不创建针对 SPEC 文档的检查器。
 
 #### Scenario: 显式手动关系行物理移除
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::removingAssigneeClearsItsDisplayOrder
-- Assertion scope: 手动移除 `task_user` 只置失效并保留行，用户与任务实体保留；不存在业务实体物理删除路径。
+  - [x] `pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::removingAssigneeClearsItsDisplayOrder`
+- Assertion scope: 手动移除任务关联仍只置失效并清顺序，关系行与任务保留。
+- Coverage note: 复用既有任务关联测试，不修改该业务。
 
 #### Scenario: 客户当前会员关系物理删除
 
 - Test/check:
-  - [x] pandora_server/src/com/pandora/server/tests/CustomerMembershipTest/CustomerMembershipMysqlTest.java::移除关系物理删除且无停用历史
-- Assertion scope: 创始人按客户+会员组合移除时 `customer_membership` 行物理不存在；不写停用、合同或历史；同客户其他会员关系、客户和会员定义不变。
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerFoundationMigrationMysqlTest.java::retireMembershipTablesKeepsCustomerRelations`
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::retiredMembershipRoutesReturnNotFound`
+- Assertion scope: 新库及升级库无两张会员表，旧关系删除接口返回 404；客户新字段存在，customer_user/customer_task/liaison 和既有审计保留；无备份、旧会员数据搬迁或运行时兼容读取。
+- Coverage note: 复用既有迁移/客户 HTTP 测试类覆盖表退役和旧路由 404，删除被退役能力的运行时测试。
 
 #### Scenario: 自动失效不是物理删除
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
-  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departureCrossDepartmentSuccessionUsesDepartmentLeader
-  - [X] pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::retainedAssociationRegainsEligibilityWithoutReassignment
-  - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
-- Assertion scope: 离职、团队停用、部门归档或组织移动触发行失效时，任务关联、通知收件关系和历史行保留；任务负责人顺延不新增/删除普通关联；归档只清本部门顺序。
-
-#### Scenario: 旧归属表退役是模型退役例外
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
-  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationMigrationMysqlTest.java::exportAllRowsOnceAndUnresolvedBlocks
-- Assertion scope: 两张旧表允许导出审计后 `DROP`，其历史保留在 `business_audit_log`；业务实体、任务关联、通知和任务版本不被物理删除。
-
-#### Scenario: 评论无逻辑删除回退
-
-- Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskSchemaContractTest.java::logicalDeleteOnlyConstraints
-  - [X] pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::oldDeleteRouteDoesNotExistOrReachBusinessMethods
-  - [X] pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::controllerServiceRepositoryAndEntityDoNotExposeDeletionOrRestoreCapabilities
-- Assertion scope: 评论接口/客户端/服务/仓储不提供删除、停用或恢复；旧 disabled 只作不可写历史过滤；本例外不新增评论删除能力。
-- Coverage note: 除“客户当前会员关系物理删除”这一新例外行外，其余场景复用主 test-plan 的已存在真实定位；不新建无关测试组。
+  - [x] `pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh`
+  - [x] `pandora_server/src/com/pandora/server/tests/TaskUserTest/TaskUserServiceTest.java::retainedAssociationRegainsEligibilityWithoutReassignment`
+- Assertion scope: 归档只清个人顺序，任务关联和通知历史保留；组织变动不因会员退役引入物理删除。
+- Coverage note: 复用既有集成测试；顺延及其它失效场景沿用主规格映射。
 
 #### Scenario: 客户授权自动到期物理删除
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserExpiryCleanupMysqlTest.java::expiredRowsDestroyedNarrowlyWithoutAudit
-- Assertion scope: 自动到期清理按行物理删除该 customer_user；不删除客户、任务关联、通知或其它实体
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserExpiryCleanupMysqlTest.java::expiredRowsDestroyedNarrowlyWithoutAudit`
+- Assertion scope: 客户授权到期条件窄删除保持，不删除客户、任务关联或通知。
+- Coverage note: 复用已存在的授权收回测试，不扩展收回能力。
 
 #### Scenario: 客户授权人工收回物理删除
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMysqlTest.java::manualRevokeDeletesImmediatelyAndIsIdempotent
-  - [X] pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMigrationMysqlTest.java::upgradeDestroysRevokedRowsAndKeepsValidOnes
-- Assertion scope: 该customer_user关系物理不存在，不保留disabled_at；重复操作幂等，客户与其它关系不变；查询不写库，不触发物理清理
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerUserTest/CustomerUserRevokeAtMysqlTest.java::manualRevokeDeletesImmediatelyAndIsIdempotent`
+- Assertion scope: 人工收回物理删除关系且幂等，查询不清理，其它关系不变。
+- Coverage note: 复用已存在的授权收回测试。
+
+#### Scenario: 旧归属表退役是模型退役例外
+
+- Test/check:
+  - [x] `pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationMigrationMysqlTest.java::exportAllRowsOnceAndUnresolvedBlocks`
+- Assertion scope: 旧归属表既有迁移行为保持，本轮会员表退役不改动已执行的归属迁移。
+- Coverage note: 复用既有迁移测试，旧归属表的历史方案不作为本轮会员数据迁移要求。
+
+#### Scenario: 评论无逻辑删除回退
+
+- Test/check:
+  - [x] `pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::oldDeleteRouteDoesNotExistOrReachBusinessMethods`
+- Assertion scope: 评论不新增删除、停用或恢复接口，会员退役不扩大评论权限。
+- Coverage note: 复用既有测试，不新增评论测试组。
 
 ### Requirement: 瞬时统一以 UTC 存储并保留毫秒精度
 
