@@ -33,6 +33,36 @@ void main() {
     expect(notifications, 0);
   });
 
+  test('后台网络失败保留已发布状态，后续304不留下错误', () async {
+    final value = Object();
+    await coordinator.read(LoadRequest(key: 'month', load: () async => value));
+    var notifications = 0;
+    coordinator.addListener(() => notifications++);
+    final failed = await coordinator.read(
+      LoadRequest(
+        key: 'month',
+        intent: LoadReadIntent.conditionalPoll,
+        silentFailure: (_) => true,
+        load: () async => throw StateError('network'),
+      ),
+    );
+    expect(failed.phase, LoadPhase.failed);
+    expect(failed.error, isA<StateError>());
+    expect(coordinator.phaseOf('month'), LoadPhase.ready);
+    expect(coordinator.errorOf('month'), isNull);
+    expect(identical(coordinator.dataOf('month'), value), isTrue);
+    final unchanged = await coordinator.read(
+      LoadRequest(
+        key: 'month',
+        intent: LoadReadIntent.conditionalPoll,
+        load: () async => const LoadNoChange(),
+      ),
+    );
+    expect(unchanged.notModified, isTrue);
+    expect(coordinator.phaseOf('month'), LoadPhase.ready);
+    expect(notifications, 0);
+  });
+
   test('主动完整刷新不被在途条件轮询合并', () async {
     final gate = Completer<Object?>();
     await coordinator.read(LoadRequest(key: 'month', load: () async => 'old'));
@@ -232,11 +262,17 @@ void main() {
   group('超时按失败处理', () {
     test('达到超时即失败，随后响应不改写页面', () async {
       final Completer<String> late = Completer<String>();
+      late bool Function() cancelled;
+      var timeoutCount = 0;
       final LoadResult<Object?> result = await coordinator.read(
         LoadRequest(
           key: 'k',
           timeout: const Duration(milliseconds: 20),
-          load: () => late.future,
+          onTimeout: () => timeoutCount++,
+          load: () {
+            cancelled = coordinator.cancellationCheck('k');
+            return late.future;
+          },
         ),
       );
 
@@ -247,6 +283,8 @@ void main() {
         const Duration(milliseconds: 20),
       );
       expect(coordinator.isInFlight('k'), isFalse);
+      expect(cancelled(), isTrue);
+      expect(timeoutCount, 1);
 
       late.complete('迟到的正文');
       await Future<void>.delayed(Duration.zero);

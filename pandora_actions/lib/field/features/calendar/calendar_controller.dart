@@ -102,6 +102,7 @@ class CalendarController extends ChangeNotifier {
   Set<DateTime> _activeContinuousMonths = <DateTime>{};
   int _continuousInFlight = 0;
   int _nextRangeRequestOrder = 0;
+  final Set<Object> _rangeNeedsPublication = <Object>{};
   DateTime? _continuousVisibleStart;
   DateTime? _continuousVisibleEnd;
 
@@ -604,9 +605,17 @@ class CalendarController extends ChangeNotifier {
         (conditional ? _coordinator.read : _coordinator.refresh)(
           LoadRequest(
             key: _monthLoadKey(month),
+            onTimeout: () => _rangeNeedsPublication.add(_monthLoadKey(month)),
             intent: conditional
                 ? LoadReadIntent.conditionalPoll
                 : LoadReadIntent.fullRefresh,
+            silentFailure: conditional
+                ? (error) =>
+                      error is LoadTimeout ||
+                      (error is CalendarFailure &&
+                          (error.kind == CalendarFailureKind.network ||
+                              error.kind == CalendarFailureKind.timeout))
+                : null,
             load: () => _readRange(
               _monthLoadQuery(month),
               key: _monthLoadKey(month),
@@ -838,6 +847,7 @@ class CalendarController extends ChangeNotifier {
       _continuousInFlight += 1;
       final LoadRequest request = LoadRequest(
         key: key,
+        onTimeout: () => _rangeNeedsPublication.add(key),
         load: () => _readRange(_monthLoadQuery(month), key: key),
       );
       unawaited(
@@ -865,6 +875,7 @@ class CalendarController extends ChangeNotifier {
       _continuousQueuedMonths.remove(month);
       _continuousLoadQueue.remove(month);
       _coordinator.reset(_monthLoadKey(month));
+      _rangeNeedsPublication.remove(_monthLoadKey(month));
     }
   }
 
@@ -883,6 +894,7 @@ class CalendarController extends ChangeNotifier {
 
   LoadRequest _rangeRequest(Object key, CalendarQuery query) => LoadRequest(
     key: key,
+    onTimeout: () => _rangeNeedsPublication.add(key),
     load: () => _readRange(query, key: key),
   );
 
@@ -895,6 +907,21 @@ class CalendarController extends ChangeNotifier {
     CalendarQuery query, {
     required Object key,
     bool conditional = false,
+  }) async {
+    try {
+      return await _readRangePages(query, key: key, conditional: conditional);
+    } catch (_) {
+      // A completed page may already have replaced its HTTP cache even when a
+      // later page failed. The next complete range must publish cached pages.
+      _rangeNeedsPublication.add(key);
+      rethrow;
+    }
+  }
+
+  Future<Object> _readRangePages(
+    CalendarQuery query, {
+    required Object key,
+    required bool conditional,
   }) async {
     final int requestOrder = ++_nextRangeRequestOrder;
     final bool Function() isCancelled = _coordinator.cancellationCheck(key);
@@ -915,7 +942,10 @@ class CalendarController extends ChangeNotifier {
         throw const LoadCancelled('本轮范围读取已随页面不可见取消');
       }
       if (!result.hasMore) {
-        if (allNotModified) return const LoadNoChange();
+        if (allNotModified && !_rangeNeedsPublication.contains(key)) {
+          return const LoadNoChange();
+        }
+        _rangeNeedsPublication.remove(key);
         return CalendarRangeData(
           tasks: CalendarTaskLayout.sortTasks(collected),
           requestOrder: requestOrder,
@@ -924,7 +954,10 @@ class CalendarController extends ChangeNotifier {
       current = current.nextPage();
     }
     // 仍未到末页：如实标记未全部载入，不假装完整。
-    if (allNotModified) return const LoadNoChange();
+    if (allNotModified && !_rangeNeedsPublication.contains(key)) {
+      return const LoadNoChange();
+    }
+    _rangeNeedsPublication.remove(key);
     return CalendarRangeData(
       tasks: CalendarTaskLayout.sortTasks(collected),
       truncated: true,

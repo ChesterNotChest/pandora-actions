@@ -41,6 +41,8 @@ class LoadRequest {
     this.timeout = LoadCoordinator.defaultTimeout,
     this.localDraft,
     this.intent = LoadReadIntent.normal,
+    this.silentFailure,
+    this.onTimeout,
   });
 
   final Object key;
@@ -54,12 +56,18 @@ class LoadRequest {
   final Object? localDraft;
   final LoadReadIntent intent;
 
+  /// 后台读取失败时仍让调用方收到失败，同时保留已发布的页面状态。
+  final bool Function(Object error)? silentFailure;
+  final void Function()? onTimeout;
+
   LoadRequest copyWith({
     Object? key,
     Future<Object?> Function()? load,
     Duration? timeout,
     Object? localDraft,
     LoadReadIntent? intent,
+    bool Function(Object error)? silentFailure,
+    void Function()? onTimeout,
   }) {
     return LoadRequest(
       key: key ?? this.key,
@@ -67,6 +75,8 @@ class LoadRequest {
       timeout: timeout ?? this.timeout,
       localDraft: localDraft ?? this.localDraft,
       intent: intent ?? this.intent,
+      silentFailure: silentFailure ?? this.silentFailure,
+      onTimeout: onTimeout ?? this.onTimeout,
     );
   }
 }
@@ -272,6 +282,7 @@ class LoadCoordinator extends ChangeNotifier {
       Object? error;
       Object? data;
       bool timedOut = false;
+      bool invalidatedByTimeout = false;
 
       try {
         data = await request.load().timeout(limit);
@@ -282,11 +293,19 @@ class LoadCoordinator extends ChangeNotifier {
       } on TimeoutException {
         timedOut = true;
         error = LoadTimeout(limit);
+        if (entry.epoch == epoch && !entry.cancelled) {
+          entry.epoch++;
+          invalidatedByTimeout = true;
+          request.onTimeout?.call();
+        }
       } catch (e) {
         error = e;
       }
 
-      final bool superseded = entry.epoch != epoch || entry.cancelled;
+      final bool superseded =
+          entry.cancelled ||
+          (entry.epoch != epoch &&
+              !(invalidatedByTimeout && entry.epoch == epoch + 1));
       if (superseded) {
         // 迟到响应 / 已离开页面：不写回，也不留下常驻加载态。
         if (identical(entry.inFlight, pending)) entry.inFlight = null;
@@ -319,6 +338,25 @@ class LoadCoordinator extends ChangeNotifier {
 
       if (error == null && data is LoadNoChange) {
         error = StateError('条件读取没有可复用的数据');
+      }
+
+      if (error != null &&
+          entry.data != null &&
+          request.silentFailure?.call(error) == true) {
+        entry.phase = LoadPhase.ready;
+        entry.error = null;
+        if (identical(entry.inFlight, pending)) {
+          entry.inFlight = null;
+          entry.inFlightIntent = null;
+        }
+        completer.complete(
+          LoadResult<Object?>(
+            phase: LoadPhase.failed,
+            data: entry.data,
+            error: error,
+          ),
+        );
+        return;
       }
 
       if (error != null) {

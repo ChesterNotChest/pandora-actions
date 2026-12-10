@@ -27,6 +27,40 @@ class _PollingRepository extends FakeCalendarRepository {
   }
 }
 
+class _PartialFailureRepository implements FieldCalendarRepository {
+  bool failSecondPage = false;
+  bool cachedNewPage = false;
+
+  @override
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async {
+    if (query.offset == 0) {
+      if (conditional && failSecondPage) cachedNewPage = true;
+      return CalendarTaskPage(
+        tasks: [
+          calendarTask(
+            '1',
+            cachedNewPage ? '缓存的新任务' : '原任务',
+            defaultBusinessToday,
+          ),
+        ],
+        hasMore: true,
+        notModified: conditional && !failSecondPage,
+      );
+    }
+    if (conditional && failSecondPage) {
+      throw const CalendarFailure(CalendarFailureKind.timeout, 'timeout');
+    }
+    return CalendarTaskPage(
+      tasks: const [],
+      hasMore: false,
+      notModified: conditional,
+    );
+  }
+}
+
 void main() {
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
@@ -78,6 +112,8 @@ void main() {
     await tester.pump(const Duration(seconds: 16));
     await settle(tester);
     var count = repository.calls;
+    expect(find.textContaining('原任务'), findsWidgets);
+    expect(find.text('读取超时，请重试'), findsNothing);
     await tester.pump(const Duration(seconds: 27));
     await settle(tester);
     expect(repository.calls, count);
@@ -89,13 +125,33 @@ void main() {
     await settle(tester);
     expect(repository.calls, count);
     repository.failure = null;
+    repository.unchanged = true;
     await tester.pump(const Duration(seconds: 6));
     await settle(tester);
     expect(repository.calls, greaterThan(count));
+    expect(find.textContaining('原任务'), findsWidgets);
+    expect(find.text('读取超时，请重试'), findsNothing);
     count = repository.calls;
     await tester.pump(const Duration(seconds: 16));
     await settle(tester);
     expect(repository.calls, greaterThan(count));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('部分分页已更新但后页失败，随后全304仍发布完整范围', (tester) async {
+    final repository = _PartialFailureRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    expect(find.textContaining('原任务'), findsWidgets);
+    repository.failSecondPage = true;
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(find.textContaining('原任务'), findsWidgets);
+    expect(find.textContaining('缓存的新任务'), findsNothing);
+    repository.failSecondPage = false;
+    await tester.pump(const Duration(seconds: 31));
+    await settle(tester);
+    expect(find.textContaining('缓存的新任务'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

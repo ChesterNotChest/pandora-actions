@@ -8,6 +8,7 @@
 library;
 
 import 'calendar_models.dart';
+import '../../../core/ui/load_coordinator.dart' show LoadTimeout;
 
 /// 失败类别。页面据此给出不同文字：不可用、无权限、超时、其他失败。
 enum CalendarFailureKind {
@@ -19,6 +20,9 @@ enum CalendarFailureKind {
 
   /// 读取达到共用请求层的有限超时。
   timeout,
+
+  /// 网络或 TLS 连接失败。
+  network,
 
   /// 其他读取失败（服务端错误、网络错误等）。
   unknown,
@@ -70,6 +74,8 @@ class CalendarFailure implements Exception {
         return '没有访问权限，无法查看这段时间的任务';
       case CalendarFailureKind.timeout:
         return '读取超时，请重试';
+      case CalendarFailureKind.network:
+        return '网络连接失败，请重试';
       case CalendarFailureKind.unknown:
         return '读取失败，请重试';
     }
@@ -78,6 +84,9 @@ class CalendarFailure implements Exception {
   /// 把任意异常归一成可呈现的失败，避免页面各处自行 `catch` 出不同文案。
   static CalendarFailure from(Object error) {
     if (error is CalendarFailure) return error;
+    if (error is LoadTimeout) {
+      return CalendarFailure(CalendarFailureKind.timeout, error.toString());
+    }
     if (error is CalendarUnavailable) {
       return CalendarFailure(
         CalendarFailureKind.unavailable,

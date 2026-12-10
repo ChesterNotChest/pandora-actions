@@ -388,6 +388,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
       FailureKind.forbidden => CalendarFailureKind.denied,
       FailureKind.unauthorized => CalendarFailureKind.denied,
       FailureKind.timeout => CalendarFailureKind.timeout,
+      FailureKind.network => CalendarFailureKind.network,
       _ => CalendarFailureKind.unknown,
     };
     return CalendarFailure(kind, failure.fieldUserMessage, code: failure.code);
