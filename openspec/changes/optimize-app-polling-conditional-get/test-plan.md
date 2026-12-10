@@ -141,7 +141,8 @@
   - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
   - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
-- Assertion scope: TLS/连接/超时映射既有失败类别，不清会话、不清有效缓存；不把失败当 304，不返回旧数据冒充新结果；月视图保留已有任务与滚动位置。
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
+- Assertion scope: TLS/连接/超时映射既有失败类别，不清会话、不清有效缓存；不把失败当 304，不返回旧数据冒充新结果；月视图保留已有任务与滚动位置。虚拟时钟验证连续失败后间隔依次 30、60、120 秒并封顶，无并行计时或重叠请求；200/304 或主动刷新成功后恢复 15 秒，不可见时取消并在恢复时重新计时。
 
 #### Scenario: 退出或换号拒绝迟到响应
 
@@ -217,7 +218,8 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS超时保留内容与会话
-- Assertion scope: TLS/超时失败保留任务与滚动位置，不弹额外提示、不登出；不把失败当 304/空数据；后续主动或定时刷新可恢复。
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
+- Assertion scope: TLS/超时失败保留任务与滚动位置，不弹额外提示、不登出；不把失败当 304/空数据；连续失败间隔 30、60、120 秒并封顶，主动刷新不受阻，成功后恢复 15 秒。
 
 #### Scenario: 计时与停启规则不变
 
@@ -227,5 +229,6 @@
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::页面不可见时不启动轮询
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::被详情遮挡时切后台再恢复，不重启月视图轮询
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::应用在后台时首次构建不发起读取
-- Assertion scope: 既有用例断言月视图可见时 15 秒触发一次仓库读取、切周视图/不可见/后台/被详情遮挡时停止计时、恢复月视图后重新计时；不涉及 HTTP 头或缓存。
+  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::耗时成功后从完成时刻重新计时
+- Assertion scope: 既有用例断言月视图可见时 15 秒触发一次仓库读取、切周视图/不可见/后台/被详情遮挡时停止计时、恢复月视图后重新计时；不涉及 HTTP 头或缓存。新增测试以受控耗时请求及虚拟时钟断言成功完成前不重叠，完成后未满 15 秒不读取、满 15 秒读取；网络失败退避测试覆盖失败例外和恢复。
 - Coverage note: 这些是计时与可见性回归；条件请求头、304/200、缓存代次和主动刷新竞态由本变更拟建日历/客户端用例覆盖。

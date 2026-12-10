@@ -16,7 +16,7 @@
 
 - [ ] 3.1 更新 `FieldCalendarRepository.readTasks(CalendarQuery, {bool conditional=false})` 及实现/调用：`CalendarApiRepository` 逐页在条件模式用 `FieldApi.invokeConditional`、普通模式用 `FieldApi.invokeFull` 播种同一 key；`CalendarTaskPage` 增加 `notModified`；同步 `UnavailableCalendarRepository` 和 `FakeCalendarRepository`、`_GatedPagingRepository`、`_DeferredPersonCalendarRepository`、`_OverlappingRangeRepository` 及构造/调用点。验证：编译 `flutter analyze`/相关测试通过；对应 `frontend--field-calendar / 月视图 15 秒轮询使用条件读取 / 定时轮询 304 保持现有内容、定时轮询 200 替换完整范围、进入返回与主动刷新仍为普通 GET`。
 - [ ] 3.2 实现 `CalendarController._readRange` 全 304 返回 `const LoadNoChange()`、混合 200/304 组成完整 `CalendarRangeData`；`LoadCoordinator` 增加 `LoadReadIntent`、`LoadResult.notModified`、`LoadNoChange`，收到 `LoadNoChange` 不写 `entry.data`、保留原对象与 ready 相位、清 inFlight、不通知重建；定时轮询走 `read(conditionalPoll)`，主动刷新走 `refresh(fullRefresh)` 且不被在途轮询吞掉。验证：`load_coordinator_test` 与 `calendar_conditional_polling_test` 覆盖 `frontend--field-calendar / 月视图 15 秒轮询使用条件读取 / 全部 304 与混合 200/304 分页、同一查询主动刷新不被轮询合并吞掉、主动完整读取播种缓存且旧 304 不回放`。
-- [ ] 3.3 更新 `FieldCalendarPage`：15 秒定时器调用条件读取并受 `pollingStopped` 控制；401/403 经 `CalendarFailure(kind: denied)` 停止计时并清缓存，TLS/网络失败保留内容与会话；全 304 不显示 loading/refreshing，清 `_monthRefreshing` 与局部 pending。验证：`calendar_conditional_polling_test` 覆盖 `... / 401 或 403 停止定时器、TLS 或网络失败保留内容`；既有 `calendar_month_polling_test` 的计时/可见性测试仍通过。
+- [ ] 3.3 更新 `FieldCalendarPage`：15 秒定时器调用条件读取并受 `pollingStopped` 控制；401/403 经 `CalendarFailure(kind: denied)` 停止计时并清缓存，TLS/网络失败保留内容与会话，并按 design 退避和恢复；全 304 不显示 loading/refreshing，清 `_monthRefreshing` 与局部 pending。验证：`calendar_conditional_polling_test` 覆盖 `... / 401 或 403 停止定时器、TLS 或网络失败保留内容` 及退避时序与恢复；既有 `calendar_month_polling_test` 的计时/可见性测试仍通过。
 
 ## 4. 契约与回归验证
 
