@@ -3,6 +3,7 @@ package com.pandora.server.tests.NotificationTest;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.TaskService;
+import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import org.junit.jupiter.api.AfterEach;
@@ -49,6 +50,7 @@ public class NotificationConditionalHttpMysqlTest {
 
     @Autowired MockMvc http;
     @Autowired TaskService tasks;
+    @Autowired OrganizationPersonnelService personnel;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
 
@@ -88,6 +90,20 @@ public class NotificationConditionalHttpMysqlTest {
         http.perform(put("/api/notifications/" + notification + "/read").header("Authorization", auth))
                 .andExpect(status().isOk());
         assertEquals(afterRead, revision("notifications"));
+    }
+
+    @Test
+    @DisplayName("人员状态变化递增授权修订，重复操作不递增")
+    void personnelChangesAdvanceAuthorizationRevision() {
+        var admin = users.create(Role.ADMIN);
+        var employee = users.create(Role.EMPLOYEE);
+        long before = revision("authorization");
+        personnel.disable(admin, employee.id());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.disable(admin, employee.id());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.restore(admin, employee.id());
+        assertEquals(before + 2, revision("authorization"));
     }
 
     private MvcResult page(String authorization, String ifNoneMatch) throws Exception {
