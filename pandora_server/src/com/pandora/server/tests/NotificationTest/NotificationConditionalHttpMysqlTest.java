@@ -19,6 +19,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 
 import java.util.UUID;
 
@@ -53,6 +56,7 @@ public class NotificationConditionalHttpMysqlTest {
     @Autowired OrganizationPersonnelService personnel;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManagerFactory entityManagerFactory;
 
     @BeforeEach void enableDatabaseIdentities() { users.enableDatabaseIdentities(jdbc); }
     @AfterEach void cleanupDatabaseIdentities() { users.cleanupDatabase(); }
@@ -143,6 +147,9 @@ public class NotificationConditionalHttpMysqlTest {
         long notification = request(task(owner.id()));
         String auth = users.authorization(reviewer);
 
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
         MvcResult first = page(auth, null);
         assertEquals(200, first.getResponse().getStatus());
         assertEquals(1, first.getResponse().getContentAsString().split("\"id\":" + notification).length - 1,
@@ -151,9 +158,14 @@ public class NotificationConditionalHttpMysqlTest {
         assertTrue(first.getResponse().getHeader("Cache-Control").contains("no-cache"));
         assertVary(first);
         String etag = etag(first);
+        assertTrue(statistics.getQueryStatistics(NotificationRepository.INBOX_COUNT).getExecutionCount() > 0,
+                "首次读取必须记录通知列表查询");
+        statistics.clear();
 
         MvcResult exact = page(auth, etag);
         assertRevalidated(exact, etag);
+        assertEquals(0, statistics.getQueryStatistics(NotificationRepository.INBOX_COUNT).getExecutionCount(),
+                "稳定命中不得再次执行完整通知列表查询");
 
         MvcResult weakList = page(auth, "\"not-current\", W/" + etag);
         assertRevalidated(weakList, etag);
@@ -220,6 +232,7 @@ public class NotificationConditionalHttpMysqlTest {
     void visibilityChangeReturns200WithNewRepresentation() throws Exception {
         var owner = users.create(Role.EMPLOYEE);
         var reviewer = users.create(Role.FOUNDER);
+        var admin = users.create(Role.ADMIN);
         long task = task(owner.id());
         tasks.review(reviewer.id(), task, ReviewDecision.ACCEPT);
         String auth = users.authorization(owner);
@@ -229,8 +242,8 @@ public class NotificationConditionalHttpMysqlTest {
         assertTrue(first.getResponse().getContentAsString().contains("\"total\":1"));
         String beforeEtag = etag(first);
 
-        jdbc.update("update department set status='DISABLED' "
-                + "where dept_id=(select department_id from task where id=?)", task);
+        Integer department = jdbc.queryForObject("select department_id from task where id=?", Integer.class, task);
+        personnel.archiveDepartment(admin, department);
         try {
             MvcResult changed = page(auth, beforeEtag);
             assertEquals(200, changed.getResponse().getStatus());
