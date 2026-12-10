@@ -24,6 +24,11 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
 
 @Service
 public class TeamService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+    private void invalidateAuthorization() {
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.AUTHORIZATION);
+    }
     private final TeamRepository teams;
     private final DepartmentService departments;
     private final UserFacts users;
@@ -49,6 +54,7 @@ public class TeamService {
     public TeamDetail readTeam(Integer id){view();return detail(enabled(id).orElseThrow(BusinessException::notFound));}
     @Transactional
     public TeamDetail createTeam(CreateTeamRequest request){
+        invalidateAuthorization();
         var auditActor=current.currentOperator();
         var failure=AuditEvent.failure(auditActor.id(),AuditAction.TEAM_CREATE,null,AuditSnapshot.empty());
         try {
@@ -64,6 +70,7 @@ public class TeamService {
     }
     @Transactional
     public TeamDetail updateTeam(Integer id,UpdateTeamRequest request){
+        invalidateAuthorization();
         var auditActor=current.currentOperator();
         var failure=AuditEvent.failure(auditActor.id(),AuditAction.TEAM_UPDATE,id==null?null:id.longValue(),AuditSnapshot.empty());
         try {

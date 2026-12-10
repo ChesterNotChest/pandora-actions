@@ -60,6 +60,11 @@ import java.time.ZoneId;
  */
 @Service
 public class UserService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+    private void invalidateAuthorization() {
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.AUTHORIZATION);
+    }
 
     private final UserOperations operations;
 
@@ -159,6 +164,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.InitialPasswordDelivered create(UserFact actor, UserDtos.CreateRequest request) {
+        invalidateAuthorization();
         return operations.create(actor, request);
     }
 
@@ -172,6 +178,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail update(UserFact actor, Long userId, UserDtos.UpdateRequest request) {
+        invalidateAuthorization();
         return operations.update(actor, userId, request);
     }
 
@@ -184,6 +191,7 @@ public class UserService {
      */
     @Transactional
     public UserDtos.Detail updateSelf(UserFact actor, UserDtos.SelfUpdateRequest request) {
+        invalidateAuthorization();
         return operations.updateSelf(actor, request);
     }
 
