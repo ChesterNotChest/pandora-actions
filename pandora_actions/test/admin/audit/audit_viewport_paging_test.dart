@@ -109,8 +109,8 @@ void main() {
     final decorator = tester.widget<InputDecorator>(
       find.descendant(of: input, matching: find.byType(InputDecorator)),
     );
-    expect(decorator.decoration!.isDense, isTrue);
-    expect(decorator.decoration!.labelText, startsWith('页码（1–'));
+    expect(decorator.decoration.isDense, isTrue);
+    expect(decorator.decoration.labelText, startsWith('页码（1–'));
     final calls = repo.callCount;
     for (final value in ['0', '9999', '1.5', 'abc']) {
       await tester.enterText(input, value);

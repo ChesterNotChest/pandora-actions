@@ -155,8 +155,11 @@ Future<CustomerDetailController> _open(
   );
   addTearDown(customer.dispose);
   await customer.open(4, isFounder: true);
-  Widget section() =>
-      CustomerUserAccessSection(customer: customer, directory: _People());
+  Widget section() => CustomerUserAccessSection(
+    key: ObjectKey(customer),
+    customer: customer,
+    directory: _People(),
+  );
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -200,7 +203,7 @@ void main() {
     expect(more, findsNothing);
   });
 
-  testWidgets('新增授权默认四项关闭，单独授权会员权益并可收回', (tester) async {
+  testWidgets('六项授权与真实姓名', (tester) async {
     final repository = _Repository();
     await _open(tester, repository);
     await tester.tap(find.byTooltip('添加授权人员'));
@@ -211,9 +214,11 @@ void main() {
     final switches = tester.widgetList<SwitchListTile>(
       find.byType(SwitchListTile),
     );
-    expect(switches.map((tile) => tile.value), List.filled(4, false));
+    expect(switches.map((tile) => tile.value), List.filled(6, false));
     expect(find.text('合同信息'), findsNothing);
     expect(find.text('新增授权'), findsOneWidget);
+    expect(find.text('活动参与次数'), findsOneWidget);
+    expect(find.text('未中奖次数'), findsOneWidget);
     await tester.tap(find.widgetWithText(SwitchListTile, '会员权益'));
     await tester.pump();
     await tester.tap(find.text('保存'));
@@ -221,12 +226,60 @@ void main() {
 
     expect(repository.calls, ['create'], reason: '新增必须走创建，不得调用更新');
     expect(repository.users.single.userId, 8);
+    expect(repository.users.single.name, '授权测试员工');
     expect(repository.users.single.access.canViewMembership, isTrue);
+    expect(
+      repository.users.single.access.canViewActivityParticipationCount,
+      isFalse,
+    );
+    expect(repository.users.single.access.canViewNoWinCount, isFalse);
     expect(find.textContaining('长期有效'), findsWidgets);
     await tester.tap(find.text('收回'));
     await tester.pumpAndSettle();
     expect(repository.calls, ['create', 'remove']);
     expect(find.text('授权测试员工'), findsNothing);
+
+    final unknown = _Repository()..users = [_user(userId: 8, name: null)];
+    await _open(tester, unknown);
+    expect(find.text('未知人员'), findsOneWidget);
+    expect(find.text('员工 8'), findsNothing);
+  });
+
+  testWidgets('两个统计开关独立且默认关闭', (tester) async {
+    final repository = _Repository();
+    await _open(tester, repository);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('授权测试员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SwitchListTile), findsNWidgets(6));
+    expect(
+      tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .map((tile) => tile.value),
+      List.filled(6, false),
+    );
+    await tester.tap(find.widgetWithText(SwitchListTile, '活动参与次数'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    var access = repository.users.single.access;
+    expect(access.canViewActivityParticipationCount, isTrue);
+    expect(access.canViewNoWinCount, isFalse);
+
+    await tester.tap(find.text('授权测试员工'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, '活动参与次数'));
+    await tester.tap(find.widgetWithText(SwitchListTile, '未中奖次数'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    access = repository.users.single.access;
+    expect(access.canViewActivityParticipationCount, isFalse);
+    expect(access.canViewNoWinCount, isTrue);
+    expect(access.canViewContact, isFalse);
+    expect(access.canViewMembership, isFalse);
   });
 
   testWidgets('名单只展示有效关系且按钮统一为收回', (tester) async {

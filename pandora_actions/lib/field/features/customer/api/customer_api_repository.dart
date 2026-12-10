@@ -59,33 +59,6 @@ final class CustomerApiRepository implements CustomerRepository {
   );
 
   @override
-  Future<CustomerPage<MembershipDefinition>> listMemberships({
-    required int page,
-    required int size,
-  }) => _decode(
-    (client, auth) =>
-        client.apiMembershipsGet(authorization: auth, page: page, size: size),
-    (data) =>
-        CustomerProjectionCodec.page(data, CustomerProjectionCodec.membership),
-  );
-
-  @override
-  Future<CustomerPage<CustomerBenefit>> listCustomerBenefits(
-    int id, {
-    required int page,
-    required int size,
-  }) => _decode(
-    (client, auth) => client.apiCustomersIdMembershipsGet(
-      authorization: auth,
-      id: id,
-      page: page,
-      size: size,
-    ),
-    (data) =>
-        CustomerProjectionCodec.page(data, CustomerProjectionCodec.benefit),
-  );
-
-  @override
   Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
     int id, {
     required int page,
@@ -100,28 +73,6 @@ final class CustomerApiRepository implements CustomerRepository {
     (data) =>
         CustomerProjectionCodec.page(data, CustomerProjectionCodec.liaison),
   );
-
-  @override
-  Future<void> addCustomerMembership(int id, int membershipId) async {
-    await _api.invoke(
-      (client, auth) => client.apiCustomersIdMembershipsMembershipIdPut(
-        authorization: auth,
-        id: id,
-        membershipId: membershipId,
-      ),
-    );
-  }
-
-  @override
-  Future<void> removeCustomerMembership(int id, int membershipId) async {
-    await _api.invoke(
-      (client, auth) => client.apiCustomersIdMembershipsMembershipIdDelete(
-        authorization: auth,
-        id: id,
-        membershipId: membershipId,
-      ),
-    );
-  }
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
@@ -213,6 +164,10 @@ final class CustomerApiRepository implements CustomerRepository {
         contactPhone: _optional(input.contactPhone),
         address: _optional(input.address),
         notes: _optional(input.notes),
+        membershipExpiresOn: input.membershipExpiresOn,
+        benefitsReturnedAmount: _optional(input.benefitsReturnedAmount),
+        activityParticipationCount: input.activityParticipationCount,
+        noWinCount: input.noWinCount,
       ),
     ),
     CustomerProjectionCodec.customer,
@@ -235,37 +190,24 @@ final class CustomerApiRepository implements CustomerRepository {
         contactPhone: _optional(input.contactPhone),
         address: _optional(input.address),
         notes: _optional(input.notes),
+        membershipExpiresOn: input.membershipExpiresOn,
+        benefitsReturnedAmount: _optional(input.benefitsReturnedAmount),
+        activityParticipationCount: input.activityParticipationCount,
+        noWinCount: input.noWinCount,
         clearContactName:
             input.contactName != null && _optional(input.contactName) == null,
         clearContactPhone:
             input.contactPhone != null && _optional(input.contactPhone) == null,
         clearAddress: input.address != null && _optional(input.address) == null,
         clearNotes: input.notes != null && _optional(input.notes) == null,
+        clearMembershipExpiresOn: input.membershipExpiresOn == null,
+        clearBenefitsReturnedAmount:
+            input.benefitsReturnedAmount == null ||
+            _optional(input.benefitsReturnedAmount) == null,
       ),
     ),
     CustomerProjectionCodec.customer,
   );
-
-  @override
-  Future<void> saveMembership({
-    int? id,
-    required String name,
-    required String benefitsContent,
-  }) async {
-    final body = api.MembershipWriteRequest(
-      name: name,
-      benefitsContent: benefitsContent,
-    );
-    await _api.invoke(
-      (client, auth) => id == null
-          ? client.apiMembershipsPost(authorization: auth, body: body)
-          : client.apiMembershipsIdPatch(
-              authorization: auth,
-              id: id,
-              body: body,
-            ),
-    );
-  }
 
   @override
   Future<void> createCustomerUser(
@@ -284,6 +226,9 @@ final class CustomerApiRepository implements CustomerRepository {
           canViewAddress: access.canViewAddress,
           canViewNotes: access.canViewNotes,
           canViewMembership: access.canViewMembership,
+          canViewActivityParticipationCount:
+              access.canViewActivityParticipationCount,
+          canViewNoWinCount: access.canViewNoWinCount,
           revokeAt: revokeAt,
         ),
       ),
@@ -308,6 +253,9 @@ final class CustomerApiRepository implements CustomerRepository {
           canViewAddress: access.canViewAddress,
           canViewNotes: access.canViewNotes,
           canViewMembership: access.canViewMembership,
+          canViewActivityParticipationCount:
+              access.canViewActivityParticipationCount,
+          canViewNoWinCount: access.canViewNoWinCount,
           keepRevokeAt: keepRevokeAt,
           revokeAt: revokeAt,
         ),

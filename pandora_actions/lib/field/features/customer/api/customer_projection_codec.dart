@@ -35,20 +35,18 @@ abstract final class CustomerProjectionCodec {
           : null,
       address: _optionalTextProjection(data, 'address'),
       notes: _optionalTextProjection(data, 'notes'),
-      membershipBenefits: data.containsKey('membershipBenefits')
-          ? page(data['membershipBenefits'], benefit)
+      membershipExpiresOn: data.containsKey('membershipExpiresOn')
+          ? CustomerProjection(_optionalDate(data, 'membershipExpiresOn'))
           : null,
-    );
-  }
-
-  static CustomerBenefit benefit(Object? payload) {
-    final data = _object(payload);
-    return (
-      relationId: _int(data, 'relationId'),
-      membershipId: _int(data, 'membershipId'),
-      name: _string(data, 'name'),
-      benefitsContent: _string(data, 'benefitsContent'),
-      updatedAt: _instant(data, 'updatedAt'),
+      benefitsReturnedAmount: data.containsKey('benefitsReturnedAmount')
+          ? CustomerProjection(_optionalString(data, 'benefitsReturnedAmount'))
+          : null,
+      activityParticipationCount: data.containsKey('activityParticipationCount')
+          ? CustomerProjection(_int(data, 'activityParticipationCount'))
+          : null,
+      noWinCount: data.containsKey('noWinCount')
+          ? CustomerProjection(_int(data, 'noWinCount'))
+          : null,
     );
   }
 
@@ -64,15 +62,6 @@ abstract final class CustomerProjectionCodec {
     );
   }
 
-  static MembershipDefinition membership(Object? payload) {
-    final data = _object(payload);
-    return (
-      id: _int(data, 'id'),
-      name: _string(data, 'name'),
-      benefitsContent: _string(data, 'benefitsContent'),
-    );
-  }
-
   static CustomerUser user(Object? payload) {
     final data = _object(payload);
     return (
@@ -83,6 +72,11 @@ abstract final class CustomerProjectionCodec {
         canViewAddress: _flag(data, 'canViewAddress'),
         canViewNotes: _flag(data, 'canViewNotes'),
         canViewMembership: _flag(data, 'canViewMembership'),
+        canViewActivityParticipationCount: _flag(
+          data,
+          'canViewActivityParticipationCount',
+        ),
+        canViewNoWinCount: _flag(data, 'canViewNoWinCount'),
       ),
       createdAt: _instant(data, 'createdAt'),
       revokeAt: _optionalInstant(data, 'revokeAt'),
@@ -130,6 +124,21 @@ abstract final class CustomerProjectionCodec {
     final value = data[field];
     if (value == null || value is String) return value as String?;
     throw FormatException('Invalid customer field: $field');
+  }
+
+  static DateTime? _optionalDate(Map<String, Object?> data, String field) {
+    final value = _optionalString(data, field);
+    if (value == null) return null;
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value.trim());
+    if (match == null) throw FormatException('Expected a date: $field');
+    final year = int.parse(match.group(1)!);
+    final month = int.parse(match.group(2)!);
+    final day = int.parse(match.group(3)!);
+    final date = DateTime.utc(year, month, day);
+    if (date.year != year || date.month != month || date.day != day) {
+      throw FormatException('Expected a date: $field');
+    }
+    return date;
   }
 
   static DateTime _instant(Map<String, Object?> data, String field) {

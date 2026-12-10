@@ -95,7 +95,7 @@ Future<void> _runCaptureSet(WidgetTester tester, String suffix) async {
     body: CustomerUserAccessSection(customer: customer, directory: _People()),
   );
 
-  // 新增授权：紧凑表单与四项开关。
+  // 新增授权：紧凑表单与六项开关。
   final createRepository = _Repository()..users = [];
   final createCustomer = CustomerDetailController(
     createRepository,

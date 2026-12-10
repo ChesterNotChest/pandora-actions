@@ -115,28 +115,9 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                       ),
                     if (editing && controller.error != null)
                       const Text('保存失败，请检查资料后重试'),
-                    if (!editing && controller.canManage) ...[
+                    if (!editing && controller.canManage)
                       if (widget.buildManagement case final build?)
                         build(controller),
-                    ] else if (!editing) ...[
-                      if (view.membershipBenefits case final page?)
-                        _ProjectionSection<CustomerBenefit>(
-                          key: ObjectKey(page),
-                          title: '当前会员权益',
-                          createController: () => controller.collection(
-                            (id, page, size) =>
-                                controller.repository.listCustomerBenefits(
-                                  id,
-                                  page: page,
-                                  size: size,
-                                ),
-                            initialPage: page,
-                          ),
-                          itemLabel: (item) =>
-                              '${item.name}\n${item.benefitsContent}\n'
-                              '更新 ${_time(item.updatedAt)}',
-                        ),
-                    ],
                     if (!editing)
                       _LiaisonSection(
                         key: ObjectKey(view),
@@ -149,8 +130,6 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
     );
   }
 }
-
-String _time(DateTime instant) => instant.toIso8601String().split('.').first;
 
 String _liaisonDateText(DateTime instant) {
   final local = instant.toLocal();
@@ -192,6 +171,24 @@ class _CustomerFacts extends StatelessWidget {
         ListTile(title: const Text('地址'), subtitle: Text(group.value ?? '未填写')),
       if (view.notes case final group?)
         ListTile(title: const Text('备注'), subtitle: Text(group.value ?? '未填写')),
+      if (view.membershipExpiresOn case final group?)
+        ListTile(
+          title: const Text('会员到期日'),
+          subtitle: Text(
+            CustomerFieldLimits.dateText(group.value) == ''
+                ? '未填写'
+                : CustomerFieldLimits.dateText(group.value),
+          ),
+        ),
+      if (view.benefitsReturnedAmount case final group?)
+        ListTile(
+          title: const Text('权益已返金额'),
+          subtitle: Text(group.value ?? '未填写'),
+        ),
+      if (view.activityParticipationCount case final group?)
+        ListTile(title: const Text('活动参与次数'), subtitle: Text('${group.value}')),
+      if (view.noWinCount case final group?)
+        ListTile(title: const Text('未中奖次数'), subtitle: Text('${group.value}')),
     ];
     final divider = Divider(
       height: 1,
@@ -475,53 +472,5 @@ class _LiaisonRow extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _ProjectionSection<T> extends StatefulWidget {
-  const _ProjectionSection({
-    super.key,
-    required this.title,
-    required this.createController,
-    required this.itemLabel,
-  });
-
-  final String title;
-  final CustomerPagedController<T> Function() createController;
-  final String Function(T) itemLabel;
-
-  @override
-  State<_ProjectionSection<T>> createState() => _ProjectionSectionState<T>();
-}
-
-class _ProjectionSectionState<T> extends State<_ProjectionSection<T>> {
-  late final controller = widget.createController();
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
-        for (final item in controller.items)
-          Card(child: ListTile(title: Text(widget.itemLabel(item)))),
-        if (controller.items.isEmpty && controller.error == null)
-          const Text('暂无记录'),
-        if (controller.error != null || controller.hasMore)
-          TextButton(
-            onPressed: controller.busy ? null : controller.loadNext,
-            child: Text(
-              controller.error != null ? '重试' : '加载更多（共 ${controller.total} 条）',
-            ),
-          ),
-      ],
-    ),
-  );
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
   }
 }

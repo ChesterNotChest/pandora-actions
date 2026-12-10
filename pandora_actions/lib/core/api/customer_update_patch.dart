@@ -19,16 +19,31 @@ class CustomerUpdatePatch extends api.CustomerUpdateRequest {
     super.contactPhone,
     super.address,
     super.notes,
+    super.membershipExpiresOn,
+    super.benefitsReturnedAmount,
+    super.activityParticipationCount,
+    super.noWinCount,
     this.clearContactName = false,
     this.clearContactPhone = false,
     this.clearAddress = false,
     this.clearNotes = false,
+    this.clearMembershipExpiresOn = false,
+    this.clearBenefitsReturnedAmount = false,
   });
 
   final bool clearContactName;
   final bool clearContactPhone;
   final bool clearAddress;
   final bool clearNotes;
+  final bool clearMembershipExpiresOn;
+  final bool clearBenefitsReturnedAmount;
+
+  static String? _date(DateTime? value) {
+    if (value == null) return null;
+    String two(int part) => part.toString().padLeft(2, '0');
+    return '${value.year.toString().padLeft(4, '0')}-'
+        '${two(value.month)}-${two(value.day)}';
+  }
 
   @override
   Map<String, dynamic> toJson() {
@@ -43,6 +58,18 @@ class CustomerUpdatePatch extends api.CustomerUpdateRequest {
     if (clearAddress) json['address'] = null;
     if (notes != null) json['notes'] = notes;
     if (clearNotes) json['notes'] = null;
+    if (membershipExpiresOn != null) {
+      json['membershipExpiresOn'] = _date(membershipExpiresOn);
+    }
+    if (clearMembershipExpiresOn) json['membershipExpiresOn'] = null;
+    if (benefitsReturnedAmount != null) {
+      json['benefitsReturnedAmount'] = benefitsReturnedAmount;
+    }
+    if (clearBenefitsReturnedAmount) json['benefitsReturnedAmount'] = null;
+    if (activityParticipationCount != null) {
+      json['activityParticipationCount'] = activityParticipationCount;
+    }
+    if (noWinCount != null) json['noWinCount'] = noWinCount;
     return json;
   }
 }

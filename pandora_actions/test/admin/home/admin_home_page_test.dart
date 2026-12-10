@@ -334,8 +334,9 @@ void main() {
           expect(text.style?.fontSize, 13);
           expect(text.style?.height, 1.0);
           final rect = tester.getRect(label);
-          if (previousRight != null)
+          if (previousRight != null) {
             expect(rect.left, greaterThanOrEqualTo(previousRight));
+          }
           previousRight = rect.right;
         }
         expect(find.text('统计范围'), findsNothing);

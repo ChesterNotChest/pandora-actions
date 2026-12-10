@@ -16,6 +16,8 @@ class CustomerUserWritePatch extends api.CustomerUserWriteRequest {
     super.canViewAddress,
     super.canViewNotes,
     super.canViewMembership,
+    super.canViewActivityParticipationCount,
+    super.canViewNoWinCount,
     required this.keepRevokeAt,
     super.revokeAt,
   });
@@ -29,6 +31,8 @@ class CustomerUserWritePatch extends api.CustomerUserWriteRequest {
       'canViewAddress': canViewAddress,
       'canViewNotes': canViewNotes,
       'canViewMembership': canViewMembership,
+      'canViewActivityParticipationCount': canViewActivityParticipationCount,
+      'canViewNoWinCount': canViewNoWinCount,
     };
     if (!keepRevokeAt) {
       json['revokeAt'] = revokeAt?.toUtc().toIso8601String();
