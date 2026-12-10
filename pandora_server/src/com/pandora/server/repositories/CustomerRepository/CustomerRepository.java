@@ -25,6 +25,12 @@ public interface CustomerRepository extends Repository<Customer, Long> {
 
     boolean existsById(Long id);
 
+    @Query(value = "select * from customer where binary trim(name) = binary :name order by id", nativeQuery = true)
+    List<Customer> findImportMatches(@Param("name") String name);
+
+    @Query(value = "select * from customer where binary trim(name) = binary :name order by id for update", nativeQuery = true)
+    List<Customer> lockImportMatches(@Param("name") String name);
+
     /** 客户资料、合同、授权写入统一先锁客户行，避免同一客户的写事实交错。 */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Customer c where c.id=:id")

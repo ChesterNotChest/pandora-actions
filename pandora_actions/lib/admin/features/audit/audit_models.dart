@@ -16,6 +16,7 @@ enum AuditAction {
   userRestore('USER_RESTORE', '复职人员'),
   customerCreate('CUSTOMER_CREATE', '新增客户'),
   customerUpdate('CUSTOMER_UPDATE', '修改客户'),
+  customerImport('CUSTOMER_IMPORT', '客户批量导入'),
   membershipCreate('MEMBERSHIP_CREATE', '新增会员类型'),
   membershipUpdate('MEMBERSHIP_UPDATE', '修改会员类型'),
   customerMembershipAdd('CUSTOMER_MEMBERSHIP_ADD', '新增客户会员'),

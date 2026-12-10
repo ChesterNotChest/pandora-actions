@@ -249,6 +249,46 @@ Map<String, dynamic> _$ApiResponseCustomerDetailToJson(
   'success': instance.success,
 };
 
+ApiResponseCustomerImportPreview _$ApiResponseCustomerImportPreviewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCustomerImportPreview(
+  data: json['data'] == null
+      ? null
+      : CustomerImportPreview.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCustomerImportPreviewToJson(
+  ApiResponseCustomerImportPreview instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
+ApiResponseCustomerImportResult _$ApiResponseCustomerImportResultFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCustomerImportResult(
+  data: json['data'] == null
+      ? null
+      : CustomerImportResult.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCustomerImportResultToJson(
+  ApiResponseCustomerImportResult instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseCustomerUserGrantView _$ApiResponseCustomerUserGrantViewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseCustomerUserGrantView(
@@ -1695,6 +1735,7 @@ CustomerDetail _$CustomerDetailFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       noWinCount: (json['noWinCount'] as num?)?.toInt(),
       notes: json['notes'] as String?,
+      sourceOrderAt: (json['sourceOrderAt'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$CustomerDetailToJson(CustomerDetail instance) =>
@@ -1709,7 +1750,216 @@ Map<String, dynamic> _$CustomerDetailToJson(CustomerDetail instance) =>
       'name': instance.name,
       'noWinCount': instance.noWinCount,
       'notes': instance.notes,
+      'sourceOrderAt': instance.sourceOrderAt,
     };
+
+CustomerImportExisting _$CustomerImportExistingFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportExisting(
+  customerType: customerImportExistingCustomerTypeNullableFromJson(
+    json['customerType'],
+  ),
+  membershipExpiresOn: json['membershipExpiresOn'] == null
+      ? null
+      : DateTime.parse(json['membershipExpiresOn'] as String),
+  notes: json['notes'] as String?,
+  sourceOrderAt: (json['sourceOrderAt'] as num?)?.toInt(),
+  updatedAt: json['updatedAt'] == null
+      ? null
+      : DateTime.parse(json['updatedAt'] as String),
+);
+
+Map<String, dynamic> _$CustomerImportExistingToJson(
+  CustomerImportExisting instance,
+) => <String, dynamic>{
+  'customerType': customerImportExistingCustomerTypeNullableToJson(
+    instance.customerType,
+  ),
+  'membershipExpiresOn': _dateToJson(instance.membershipExpiresOn),
+  'notes': instance.notes,
+  'sourceOrderAt': instance.sourceOrderAt,
+  'updatedAt': instance.updatedAt?.toIso8601String(),
+};
+
+CustomerImportFields _$CustomerImportFieldsFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportFields(
+  activityParticipationCount: (json['activityParticipationCount'] as num?)
+      ?.toInt(),
+  benefitsReturnedAmount: json['benefitsReturnedAmount'] as String?,
+  customerType: customerImportFieldsCustomerTypeNullableFromJson(
+    json['customerType'],
+  ),
+  membershipExpiresOn: json['membershipExpiresOn'] == null
+      ? null
+      : DateTime.parse(json['membershipExpiresOn'] as String),
+  name: json['name'] as String?,
+  noWinCount: (json['noWinCount'] as num?)?.toInt(),
+  notes: json['notes'] as String?,
+);
+
+Map<String, dynamic> _$CustomerImportFieldsToJson(
+  CustomerImportFields instance,
+) => <String, dynamic>{
+  'activityParticipationCount': instance.activityParticipationCount,
+  'benefitsReturnedAmount': instance.benefitsReturnedAmount,
+  'customerType': customerImportFieldsCustomerTypeNullableToJson(
+    instance.customerType,
+  ),
+  'membershipExpiresOn': _dateToJson(instance.membershipExpiresOn),
+  'name': instance.name,
+  'noWinCount': instance.noWinCount,
+  'notes': instance.notes,
+};
+
+CustomerImportPreview _$CustomerImportPreviewFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportPreview(
+  rows:
+      (json['rows'] as List<dynamic>?)
+          ?.map(
+            (e) => CustomerImportPreviewRow.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+  summary: json['summary'] == null
+      ? null
+      : CustomerImportPreviewSummary.fromJson(
+          json['summary'] as Map<String, dynamic>,
+        ),
+);
+
+Map<String, dynamic> _$CustomerImportPreviewToJson(
+  CustomerImportPreview instance,
+) => <String, dynamic>{
+  'rows': instance.rows?.map((e) => e.toJson()).toList(),
+  'summary': instance.summary?.toJson(),
+};
+
+CustomerImportPreviewRow _$CustomerImportPreviewRowFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportPreviewRow(
+  errors: json['errors'] as Map<String, dynamic>?,
+  existing: json['existing'] == null
+      ? null
+      : CustomerImportExisting.fromJson(
+          json['existing'] as Map<String, dynamic>,
+        ),
+  matchedCustomerId: (json['matchedCustomerId'] as num?)?.toInt(),
+  row: (json['row'] as num?)?.toInt(),
+  status: customerImportPreviewRowStatusNullableFromJson(json['status']),
+);
+
+Map<String, dynamic> _$CustomerImportPreviewRowToJson(
+  CustomerImportPreviewRow instance,
+) => <String, dynamic>{
+  'errors': instance.errors,
+  'existing': instance.existing?.toJson(),
+  'matchedCustomerId': instance.matchedCustomerId,
+  'row': instance.row,
+  'status': customerImportPreviewRowStatusNullableToJson(instance.status),
+};
+
+CustomerImportPreviewSummary _$CustomerImportPreviewSummaryFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportPreviewSummary(
+  conflict: (json['conflict'] as num?)?.toInt(),
+  create: (json['create'] as num?)?.toInt(),
+  skip: (json['skip'] as num?)?.toInt(),
+  update: (json['update'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$CustomerImportPreviewSummaryToJson(
+  CustomerImportPreviewSummary instance,
+) => <String, dynamic>{
+  'conflict': instance.conflict,
+  'create': instance.create,
+  'skip': instance.skip,
+  'update': instance.update,
+};
+
+CustomerImportRequest _$CustomerImportRequestFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportRequest(
+  rows:
+      (json['rows'] as List<dynamic>?)
+          ?.map((e) => CustomerImportRow.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+);
+
+Map<String, dynamic> _$CustomerImportRequestToJson(
+  CustomerImportRequest instance,
+) => <String, dynamic>{'rows': instance.rows?.map((e) => e.toJson()).toList()};
+
+CustomerImportResult _$CustomerImportResultFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportResult(
+  created: (json['created'] as num?)?.toInt(),
+  errors:
+      (json['errors'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      [],
+  skipped: (json['skipped'] as num?)?.toInt(),
+  skippedRows:
+      (json['skippedRows'] as List<dynamic>?)
+          ?.map(
+            (e) => CustomerImportSkippedRow.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+  updated: (json['updated'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$CustomerImportResultToJson(
+  CustomerImportResult instance,
+) => <String, dynamic>{
+  'created': instance.created,
+  'errors': instance.errors,
+  'skipped': instance.skipped,
+  'skippedRows': instance.skippedRows?.map((e) => e.toJson()).toList(),
+  'updated': instance.updated,
+};
+
+CustomerImportRow _$CustomerImportRowFromJson(Map<String, dynamic> json) =>
+    CustomerImportRow(
+      customer: json['customer'] == null
+          ? null
+          : CustomerImportFields.fromJson(
+              json['customer'] as Map<String, dynamic>,
+            ),
+      expectedCustomerId: (json['expectedCustomerId'] as num?)?.toInt(),
+      expectedCustomerUpdatedAt: json['expectedCustomerUpdatedAt'] == null
+          ? null
+          : DateTime.parse(json['expectedCustomerUpdatedAt'] as String),
+      row: (json['row'] as num?)?.toInt(),
+      sourceOrderAt: (json['sourceOrderAt'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$CustomerImportRowToJson(CustomerImportRow instance) =>
+    <String, dynamic>{
+      'customer': instance.customer?.toJson(),
+      'expectedCustomerId': instance.expectedCustomerId,
+      'expectedCustomerUpdatedAt': instance.expectedCustomerUpdatedAt
+          ?.toIso8601String(),
+      'row': instance.row,
+      'sourceOrderAt': instance.sourceOrderAt,
+    };
+
+CustomerImportSkippedRow _$CustomerImportSkippedRowFromJson(
+  Map<String, dynamic> json,
+) => CustomerImportSkippedRow(
+  name: json['name'] as String?,
+  reason: json['reason'] as String?,
+  row: (json['row'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$CustomerImportSkippedRowToJson(
+  CustomerImportSkippedRow instance,
+) => <String, dynamic>{
+  'name': instance.name,
+  'reason': instance.reason,
+  'row': instance.row,
+};
 
 CustomerLiaison _$CustomerLiaisonFromJson(Map<String, dynamic> json) =>
     CustomerLiaison(

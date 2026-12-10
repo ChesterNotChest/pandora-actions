@@ -277,6 +277,12 @@ public final class CustomerDtos {
             return (Integer) values.get("noWinCount");
         }
 
+        @Schema(accessMode = Schema.AccessMode.READ_ONLY, nullable = true,
+                description = "导入来源下单时间，UTC 毫秒")
+        public Long getSourceOrderAt() {
+            return (Long) values.get("sourceOrderAt");
+        }
+
         /** 只写调用方实际放入的键；值为 null 的已授权字段照常写出。 */
         public static final class Serializer extends ValueSerializer<Detail> {
             @Override

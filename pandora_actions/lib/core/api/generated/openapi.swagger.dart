@@ -1236,6 +1236,82 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  Future<chopper.Response<ApiResponseCustomerImportResult>>
+  apiCustomersImportPost({
+    String? authorization,
+    required CustomerImportRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerImportResult,
+      () => ApiResponseCustomerImportResult.fromJsonFactory,
+    );
+
+    return _apiCustomersImportPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/customers/import', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerImportResult>>
+  _apiCustomersImportPost({
+    @Header('Authorization') String? authorization,
+    @Body() required CustomerImportRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'commit',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-import-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseCustomerImportPreview>>
+  apiCustomersImportPreviewPost({
+    String? authorization,
+    required CustomerImportRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerImportPreview,
+      () => ApiResponseCustomerImportPreview.fromJsonFactory,
+    );
+
+    return _apiCustomersImportPreviewPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  @POST(path: '/api/customers/import/preview', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerImportPreview>>
+  _apiCustomersImportPreviewPost({
+    @Header('Authorization') String? authorization,
+    @Body() required CustomerImportRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'preview',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-import-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   ///@param taskId
   ///@param keyword
   ///@param page
@@ -6651,6 +6727,145 @@ extension $ApiResponseCustomerDetailExtension on ApiResponseCustomerDetail {
     Wrapped<bool?>? success,
   }) {
     return ApiResponseCustomerDetail(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerImportPreview {
+  const ApiResponseCustomerImportPreview({this.data, this.error, this.success});
+
+  factory ApiResponseCustomerImportPreview.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseCustomerImportPreviewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerImportPreviewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseCustomerImportPreviewToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerImportPreview? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCustomerImportPreviewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerImportPreview &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerImportPreviewExtension
+    on ApiResponseCustomerImportPreview {
+  ApiResponseCustomerImportPreview copyWith({
+    CustomerImportPreview? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerImportPreview(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerImportPreview copyWithWrapped({
+    Wrapped<CustomerImportPreview?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerImportPreview(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerImportResult {
+  const ApiResponseCustomerImportResult({this.data, this.error, this.success});
+
+  factory ApiResponseCustomerImportResult.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseCustomerImportResultFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerImportResultToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseCustomerImportResultToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerImportResult? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCustomerImportResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerImportResult &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerImportResultExtension
+    on ApiResponseCustomerImportResult {
+  ApiResponseCustomerImportResult copyWith({
+    CustomerImportResult? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerImportResult(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerImportResult copyWithWrapped({
+    Wrapped<CustomerImportResult?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerImportResult(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -12141,6 +12356,7 @@ class CustomerDetail {
     required this.name,
     this.noWinCount,
     this.notes,
+    this.sourceOrderAt,
   });
 
   factory CustomerDetail.fromJson(Map<String, dynamic> json) =>
@@ -12173,6 +12389,8 @@ class CustomerDetail {
   final int? noWinCount;
   @JsonKey(name: 'notes')
   final String? notes;
+  @JsonKey(name: 'sourceOrderAt')
+  final int? sourceOrderAt;
   static const fromJsonFactory = _$CustomerDetailFromJson;
 
   @override
@@ -12222,7 +12440,12 @@ class CustomerDetail {
                   noWinCount,
                 )) &&
             (identical(other.notes, notes) ||
-                const DeepCollectionEquality().equals(other.notes, notes)));
+                const DeepCollectionEquality().equals(other.notes, notes)) &&
+            (identical(other.sourceOrderAt, sourceOrderAt) ||
+                const DeepCollectionEquality().equals(
+                  other.sourceOrderAt,
+                  sourceOrderAt,
+                )));
   }
 
   @override
@@ -12240,6 +12463,7 @@ class CustomerDetail {
       const DeepCollectionEquality().hash(name) ^
       const DeepCollectionEquality().hash(noWinCount) ^
       const DeepCollectionEquality().hash(notes) ^
+      const DeepCollectionEquality().hash(sourceOrderAt) ^
       runtimeType.hashCode;
 }
 
@@ -12255,6 +12479,7 @@ extension $CustomerDetailExtension on CustomerDetail {
     String? name,
     int? noWinCount,
     String? notes,
+    int? sourceOrderAt,
   }) {
     return CustomerDetail(
       activityParticipationCount:
@@ -12269,6 +12494,7 @@ extension $CustomerDetailExtension on CustomerDetail {
       name: name ?? this.name,
       noWinCount: noWinCount ?? this.noWinCount,
       notes: notes ?? this.notes,
+      sourceOrderAt: sourceOrderAt ?? this.sourceOrderAt,
     );
   }
 
@@ -12283,6 +12509,7 @@ extension $CustomerDetailExtension on CustomerDetail {
     Wrapped<String>? name,
     Wrapped<int?>? noWinCount,
     Wrapped<String?>? notes,
+    Wrapped<int?>? sourceOrderAt,
   }) {
     return CustomerDetail(
       activityParticipationCount: (activityParticipationCount != null
@@ -12303,6 +12530,829 @@ extension $CustomerDetailExtension on CustomerDetail {
       name: (name != null ? name.value : this.name),
       noWinCount: (noWinCount != null ? noWinCount.value : this.noWinCount),
       notes: (notes != null ? notes.value : this.notes),
+      sourceOrderAt: (sourceOrderAt != null
+          ? sourceOrderAt.value
+          : this.sourceOrderAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportExisting {
+  const CustomerImportExisting({
+    this.customerType,
+    this.membershipExpiresOn,
+    this.notes,
+    this.sourceOrderAt,
+    this.updatedAt,
+  });
+
+  factory CustomerImportExisting.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportExistingFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportExistingToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportExistingToJson(this);
+
+  @JsonKey(
+    name: 'customerType',
+    toJson: customerImportExistingCustomerTypeNullableToJson,
+    fromJson: customerImportExistingCustomerTypeNullableFromJson,
+  )
+  final enums.CustomerImportExistingCustomerType? customerType;
+  @JsonKey(name: 'membershipExpiresOn', toJson: _dateToJson)
+  final DateTime? membershipExpiresOn;
+  @JsonKey(name: 'notes')
+  final String? notes;
+  @JsonKey(name: 'sourceOrderAt')
+  final int? sourceOrderAt;
+  @JsonKey(name: 'updatedAt')
+  final DateTime? updatedAt;
+  static const fromJsonFactory = _$CustomerImportExistingFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportExisting &&
+            (identical(other.customerType, customerType) ||
+                const DeepCollectionEquality().equals(
+                  other.customerType,
+                  customerType,
+                )) &&
+            (identical(other.membershipExpiresOn, membershipExpiresOn) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipExpiresOn,
+                  membershipExpiresOn,
+                )) &&
+            (identical(other.notes, notes) ||
+                const DeepCollectionEquality().equals(other.notes, notes)) &&
+            (identical(other.sourceOrderAt, sourceOrderAt) ||
+                const DeepCollectionEquality().equals(
+                  other.sourceOrderAt,
+                  sourceOrderAt,
+                )) &&
+            (identical(other.updatedAt, updatedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.updatedAt,
+                  updatedAt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(customerType) ^
+      const DeepCollectionEquality().hash(membershipExpiresOn) ^
+      const DeepCollectionEquality().hash(notes) ^
+      const DeepCollectionEquality().hash(sourceOrderAt) ^
+      const DeepCollectionEquality().hash(updatedAt) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportExistingExtension on CustomerImportExisting {
+  CustomerImportExisting copyWith({
+    enums.CustomerImportExistingCustomerType? customerType,
+    DateTime? membershipExpiresOn,
+    String? notes,
+    int? sourceOrderAt,
+    DateTime? updatedAt,
+  }) {
+    return CustomerImportExisting(
+      customerType: customerType ?? this.customerType,
+      membershipExpiresOn: membershipExpiresOn ?? this.membershipExpiresOn,
+      notes: notes ?? this.notes,
+      sourceOrderAt: sourceOrderAt ?? this.sourceOrderAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  CustomerImportExisting copyWithWrapped({
+    Wrapped<enums.CustomerImportExistingCustomerType?>? customerType,
+    Wrapped<DateTime?>? membershipExpiresOn,
+    Wrapped<String?>? notes,
+    Wrapped<int?>? sourceOrderAt,
+    Wrapped<DateTime?>? updatedAt,
+  }) {
+    return CustomerImportExisting(
+      customerType: (customerType != null
+          ? customerType.value
+          : this.customerType),
+      membershipExpiresOn: (membershipExpiresOn != null
+          ? membershipExpiresOn.value
+          : this.membershipExpiresOn),
+      notes: (notes != null ? notes.value : this.notes),
+      sourceOrderAt: (sourceOrderAt != null
+          ? sourceOrderAt.value
+          : this.sourceOrderAt),
+      updatedAt: (updatedAt != null ? updatedAt.value : this.updatedAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportFields {
+  const CustomerImportFields({
+    this.activityParticipationCount,
+    this.benefitsReturnedAmount,
+    this.customerType,
+    this.membershipExpiresOn,
+    this.name,
+    this.noWinCount,
+    this.notes,
+  });
+
+  factory CustomerImportFields.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportFieldsFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportFieldsToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportFieldsToJson(this);
+
+  @JsonKey(name: 'activityParticipationCount')
+  final int? activityParticipationCount;
+  @JsonKey(name: 'benefitsReturnedAmount')
+  final String? benefitsReturnedAmount;
+  @JsonKey(
+    name: 'customerType',
+    toJson: customerImportFieldsCustomerTypeNullableToJson,
+    fromJson: customerImportFieldsCustomerTypeNullableFromJson,
+  )
+  final enums.CustomerImportFieldsCustomerType? customerType;
+  @JsonKey(name: 'membershipExpiresOn', toJson: _dateToJson)
+  final DateTime? membershipExpiresOn;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'noWinCount')
+  final int? noWinCount;
+  @JsonKey(name: 'notes')
+  final String? notes;
+  static const fromJsonFactory = _$CustomerImportFieldsFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportFields &&
+            (identical(
+                  other.activityParticipationCount,
+                  activityParticipationCount,
+                ) ||
+                const DeepCollectionEquality().equals(
+                  other.activityParticipationCount,
+                  activityParticipationCount,
+                )) &&
+            (identical(other.benefitsReturnedAmount, benefitsReturnedAmount) ||
+                const DeepCollectionEquality().equals(
+                  other.benefitsReturnedAmount,
+                  benefitsReturnedAmount,
+                )) &&
+            (identical(other.customerType, customerType) ||
+                const DeepCollectionEquality().equals(
+                  other.customerType,
+                  customerType,
+                )) &&
+            (identical(other.membershipExpiresOn, membershipExpiresOn) ||
+                const DeepCollectionEquality().equals(
+                  other.membershipExpiresOn,
+                  membershipExpiresOn,
+                )) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.noWinCount, noWinCount) ||
+                const DeepCollectionEquality().equals(
+                  other.noWinCount,
+                  noWinCount,
+                )) &&
+            (identical(other.notes, notes) ||
+                const DeepCollectionEquality().equals(other.notes, notes)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(activityParticipationCount) ^
+      const DeepCollectionEquality().hash(benefitsReturnedAmount) ^
+      const DeepCollectionEquality().hash(customerType) ^
+      const DeepCollectionEquality().hash(membershipExpiresOn) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(noWinCount) ^
+      const DeepCollectionEquality().hash(notes) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportFieldsExtension on CustomerImportFields {
+  CustomerImportFields copyWith({
+    int? activityParticipationCount,
+    String? benefitsReturnedAmount,
+    enums.CustomerImportFieldsCustomerType? customerType,
+    DateTime? membershipExpiresOn,
+    String? name,
+    int? noWinCount,
+    String? notes,
+  }) {
+    return CustomerImportFields(
+      activityParticipationCount:
+          activityParticipationCount ?? this.activityParticipationCount,
+      benefitsReturnedAmount:
+          benefitsReturnedAmount ?? this.benefitsReturnedAmount,
+      customerType: customerType ?? this.customerType,
+      membershipExpiresOn: membershipExpiresOn ?? this.membershipExpiresOn,
+      name: name ?? this.name,
+      noWinCount: noWinCount ?? this.noWinCount,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  CustomerImportFields copyWithWrapped({
+    Wrapped<int?>? activityParticipationCount,
+    Wrapped<String?>? benefitsReturnedAmount,
+    Wrapped<enums.CustomerImportFieldsCustomerType?>? customerType,
+    Wrapped<DateTime?>? membershipExpiresOn,
+    Wrapped<String?>? name,
+    Wrapped<int?>? noWinCount,
+    Wrapped<String?>? notes,
+  }) {
+    return CustomerImportFields(
+      activityParticipationCount: (activityParticipationCount != null
+          ? activityParticipationCount.value
+          : this.activityParticipationCount),
+      benefitsReturnedAmount: (benefitsReturnedAmount != null
+          ? benefitsReturnedAmount.value
+          : this.benefitsReturnedAmount),
+      customerType: (customerType != null
+          ? customerType.value
+          : this.customerType),
+      membershipExpiresOn: (membershipExpiresOn != null
+          ? membershipExpiresOn.value
+          : this.membershipExpiresOn),
+      name: (name != null ? name.value : this.name),
+      noWinCount: (noWinCount != null ? noWinCount.value : this.noWinCount),
+      notes: (notes != null ? notes.value : this.notes),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportPreview {
+  const CustomerImportPreview({this.rows, this.summary});
+
+  factory CustomerImportPreview.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportPreviewFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportPreviewToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportPreviewToJson(this);
+
+  @JsonKey(name: 'rows', defaultValue: <CustomerImportPreviewRow>[])
+  final List<CustomerImportPreviewRow>? rows;
+  @JsonKey(name: 'summary')
+  final CustomerImportPreviewSummary? summary;
+  static const fromJsonFactory = _$CustomerImportPreviewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportPreview &&
+            (identical(other.rows, rows) ||
+                const DeepCollectionEquality().equals(other.rows, rows)) &&
+            (identical(other.summary, summary) ||
+                const DeepCollectionEquality().equals(other.summary, summary)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(rows) ^
+      const DeepCollectionEquality().hash(summary) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportPreviewExtension on CustomerImportPreview {
+  CustomerImportPreview copyWith({
+    List<CustomerImportPreviewRow>? rows,
+    CustomerImportPreviewSummary? summary,
+  }) {
+    return CustomerImportPreview(
+      rows: rows ?? this.rows,
+      summary: summary ?? this.summary,
+    );
+  }
+
+  CustomerImportPreview copyWithWrapped({
+    Wrapped<List<CustomerImportPreviewRow>?>? rows,
+    Wrapped<CustomerImportPreviewSummary?>? summary,
+  }) {
+    return CustomerImportPreview(
+      rows: (rows != null ? rows.value : this.rows),
+      summary: (summary != null ? summary.value : this.summary),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportPreviewRow {
+  const CustomerImportPreviewRow({
+    this.errors,
+    this.existing,
+    this.matchedCustomerId,
+    this.row,
+    this.status,
+  });
+
+  factory CustomerImportPreviewRow.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportPreviewRowFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportPreviewRowToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportPreviewRowToJson(this);
+
+  @JsonKey(name: 'errors')
+  final Map<String, dynamic>? errors;
+  @JsonKey(name: 'existing')
+  final CustomerImportExisting? existing;
+  @JsonKey(name: 'matchedCustomerId')
+  final int? matchedCustomerId;
+  @JsonKey(name: 'row')
+  final int? row;
+  @JsonKey(
+    name: 'status',
+    toJson: customerImportPreviewRowStatusNullableToJson,
+    fromJson: customerImportPreviewRowStatusNullableFromJson,
+  )
+  final enums.CustomerImportPreviewRowStatus? status;
+  static const fromJsonFactory = _$CustomerImportPreviewRowFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportPreviewRow &&
+            (identical(other.errors, errors) ||
+                const DeepCollectionEquality().equals(other.errors, errors)) &&
+            (identical(other.existing, existing) ||
+                const DeepCollectionEquality().equals(
+                  other.existing,
+                  existing,
+                )) &&
+            (identical(other.matchedCustomerId, matchedCustomerId) ||
+                const DeepCollectionEquality().equals(
+                  other.matchedCustomerId,
+                  matchedCustomerId,
+                )) &&
+            (identical(other.row, row) ||
+                const DeepCollectionEquality().equals(other.row, row)) &&
+            (identical(other.status, status) ||
+                const DeepCollectionEquality().equals(other.status, status)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(errors) ^
+      const DeepCollectionEquality().hash(existing) ^
+      const DeepCollectionEquality().hash(matchedCustomerId) ^
+      const DeepCollectionEquality().hash(row) ^
+      const DeepCollectionEquality().hash(status) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportPreviewRowExtension on CustomerImportPreviewRow {
+  CustomerImportPreviewRow copyWith({
+    Map<String, dynamic>? errors,
+    CustomerImportExisting? existing,
+    int? matchedCustomerId,
+    int? row,
+    enums.CustomerImportPreviewRowStatus? status,
+  }) {
+    return CustomerImportPreviewRow(
+      errors: errors ?? this.errors,
+      existing: existing ?? this.existing,
+      matchedCustomerId: matchedCustomerId ?? this.matchedCustomerId,
+      row: row ?? this.row,
+      status: status ?? this.status,
+    );
+  }
+
+  CustomerImportPreviewRow copyWithWrapped({
+    Wrapped<Map<String, dynamic>?>? errors,
+    Wrapped<CustomerImportExisting?>? existing,
+    Wrapped<int?>? matchedCustomerId,
+    Wrapped<int?>? row,
+    Wrapped<enums.CustomerImportPreviewRowStatus?>? status,
+  }) {
+    return CustomerImportPreviewRow(
+      errors: (errors != null ? errors.value : this.errors),
+      existing: (existing != null ? existing.value : this.existing),
+      matchedCustomerId: (matchedCustomerId != null
+          ? matchedCustomerId.value
+          : this.matchedCustomerId),
+      row: (row != null ? row.value : this.row),
+      status: (status != null ? status.value : this.status),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportPreviewSummary {
+  const CustomerImportPreviewSummary({
+    this.conflict,
+    this.create,
+    this.skip,
+    this.update,
+  });
+
+  factory CustomerImportPreviewSummary.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportPreviewSummaryFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportPreviewSummaryToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportPreviewSummaryToJson(this);
+
+  @JsonKey(name: 'conflict')
+  final int? conflict;
+  @JsonKey(name: 'create')
+  final int? create;
+  @JsonKey(name: 'skip')
+  final int? skip;
+  @JsonKey(name: 'update')
+  final int? update;
+  static const fromJsonFactory = _$CustomerImportPreviewSummaryFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportPreviewSummary &&
+            (identical(other.conflict, conflict) ||
+                const DeepCollectionEquality().equals(
+                  other.conflict,
+                  conflict,
+                )) &&
+            (identical(other.create, create) ||
+                const DeepCollectionEquality().equals(other.create, create)) &&
+            (identical(other.skip, skip) ||
+                const DeepCollectionEquality().equals(other.skip, skip)) &&
+            (identical(other.update, update) ||
+                const DeepCollectionEquality().equals(other.update, update)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(conflict) ^
+      const DeepCollectionEquality().hash(create) ^
+      const DeepCollectionEquality().hash(skip) ^
+      const DeepCollectionEquality().hash(update) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportPreviewSummaryExtension
+    on CustomerImportPreviewSummary {
+  CustomerImportPreviewSummary copyWith({
+    int? conflict,
+    int? create,
+    int? skip,
+    int? update,
+  }) {
+    return CustomerImportPreviewSummary(
+      conflict: conflict ?? this.conflict,
+      create: create ?? this.create,
+      skip: skip ?? this.skip,
+      update: update ?? this.update,
+    );
+  }
+
+  CustomerImportPreviewSummary copyWithWrapped({
+    Wrapped<int?>? conflict,
+    Wrapped<int?>? create,
+    Wrapped<int?>? skip,
+    Wrapped<int?>? update,
+  }) {
+    return CustomerImportPreviewSummary(
+      conflict: (conflict != null ? conflict.value : this.conflict),
+      create: (create != null ? create.value : this.create),
+      skip: (skip != null ? skip.value : this.skip),
+      update: (update != null ? update.value : this.update),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportRequest {
+  const CustomerImportRequest({this.rows});
+
+  factory CustomerImportRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportRequestToJson(this);
+
+  @JsonKey(name: 'rows', defaultValue: <CustomerImportRow>[])
+  final List<CustomerImportRow>? rows;
+  static const fromJsonFactory = _$CustomerImportRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportRequest &&
+            (identical(other.rows, rows) ||
+                const DeepCollectionEquality().equals(other.rows, rows)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(rows) ^ runtimeType.hashCode;
+}
+
+extension $CustomerImportRequestExtension on CustomerImportRequest {
+  CustomerImportRequest copyWith({List<CustomerImportRow>? rows}) {
+    return CustomerImportRequest(rows: rows ?? this.rows);
+  }
+
+  CustomerImportRequest copyWithWrapped({
+    Wrapped<List<CustomerImportRow>?>? rows,
+  }) {
+    return CustomerImportRequest(rows: (rows != null ? rows.value : this.rows));
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportResult {
+  const CustomerImportResult({
+    this.created,
+    this.errors,
+    this.skipped,
+    this.skippedRows,
+    this.updated,
+  });
+
+  factory CustomerImportResult.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportResultFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportResultToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportResultToJson(this);
+
+  @JsonKey(name: 'created')
+  final int? created;
+  @JsonKey(name: 'errors', defaultValue: <String>[])
+  final List<String>? errors;
+  @JsonKey(name: 'skipped')
+  final int? skipped;
+  @JsonKey(name: 'skippedRows', defaultValue: <CustomerImportSkippedRow>[])
+  final List<CustomerImportSkippedRow>? skippedRows;
+  @JsonKey(name: 'updated')
+  final int? updated;
+  static const fromJsonFactory = _$CustomerImportResultFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportResult &&
+            (identical(other.created, created) ||
+                const DeepCollectionEquality().equals(
+                  other.created,
+                  created,
+                )) &&
+            (identical(other.errors, errors) ||
+                const DeepCollectionEquality().equals(other.errors, errors)) &&
+            (identical(other.skipped, skipped) ||
+                const DeepCollectionEquality().equals(
+                  other.skipped,
+                  skipped,
+                )) &&
+            (identical(other.skippedRows, skippedRows) ||
+                const DeepCollectionEquality().equals(
+                  other.skippedRows,
+                  skippedRows,
+                )) &&
+            (identical(other.updated, updated) ||
+                const DeepCollectionEquality().equals(other.updated, updated)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(created) ^
+      const DeepCollectionEquality().hash(errors) ^
+      const DeepCollectionEquality().hash(skipped) ^
+      const DeepCollectionEquality().hash(skippedRows) ^
+      const DeepCollectionEquality().hash(updated) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportResultExtension on CustomerImportResult {
+  CustomerImportResult copyWith({
+    int? created,
+    List<String>? errors,
+    int? skipped,
+    List<CustomerImportSkippedRow>? skippedRows,
+    int? updated,
+  }) {
+    return CustomerImportResult(
+      created: created ?? this.created,
+      errors: errors ?? this.errors,
+      skipped: skipped ?? this.skipped,
+      skippedRows: skippedRows ?? this.skippedRows,
+      updated: updated ?? this.updated,
+    );
+  }
+
+  CustomerImportResult copyWithWrapped({
+    Wrapped<int?>? created,
+    Wrapped<List<String>?>? errors,
+    Wrapped<int?>? skipped,
+    Wrapped<List<CustomerImportSkippedRow>?>? skippedRows,
+    Wrapped<int?>? updated,
+  }) {
+    return CustomerImportResult(
+      created: (created != null ? created.value : this.created),
+      errors: (errors != null ? errors.value : this.errors),
+      skipped: (skipped != null ? skipped.value : this.skipped),
+      skippedRows: (skippedRows != null ? skippedRows.value : this.skippedRows),
+      updated: (updated != null ? updated.value : this.updated),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportRow {
+  const CustomerImportRow({
+    this.customer,
+    this.expectedCustomerId,
+    this.expectedCustomerUpdatedAt,
+    this.row,
+    this.sourceOrderAt,
+  });
+
+  factory CustomerImportRow.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportRowFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportRowToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportRowToJson(this);
+
+  @JsonKey(name: 'customer')
+  final CustomerImportFields? customer;
+  @JsonKey(name: 'expectedCustomerId')
+  final int? expectedCustomerId;
+  @JsonKey(name: 'expectedCustomerUpdatedAt')
+  final DateTime? expectedCustomerUpdatedAt;
+  @JsonKey(name: 'row')
+  final int? row;
+  @JsonKey(name: 'sourceOrderAt')
+  final int? sourceOrderAt;
+  static const fromJsonFactory = _$CustomerImportRowFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportRow &&
+            (identical(other.customer, customer) ||
+                const DeepCollectionEquality().equals(
+                  other.customer,
+                  customer,
+                )) &&
+            (identical(other.expectedCustomerId, expectedCustomerId) ||
+                const DeepCollectionEquality().equals(
+                  other.expectedCustomerId,
+                  expectedCustomerId,
+                )) &&
+            (identical(
+                  other.expectedCustomerUpdatedAt,
+                  expectedCustomerUpdatedAt,
+                ) ||
+                const DeepCollectionEquality().equals(
+                  other.expectedCustomerUpdatedAt,
+                  expectedCustomerUpdatedAt,
+                )) &&
+            (identical(other.row, row) ||
+                const DeepCollectionEquality().equals(other.row, row)) &&
+            (identical(other.sourceOrderAt, sourceOrderAt) ||
+                const DeepCollectionEquality().equals(
+                  other.sourceOrderAt,
+                  sourceOrderAt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(customer) ^
+      const DeepCollectionEquality().hash(expectedCustomerId) ^
+      const DeepCollectionEquality().hash(expectedCustomerUpdatedAt) ^
+      const DeepCollectionEquality().hash(row) ^
+      const DeepCollectionEquality().hash(sourceOrderAt) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportRowExtension on CustomerImportRow {
+  CustomerImportRow copyWith({
+    CustomerImportFields? customer,
+    int? expectedCustomerId,
+    DateTime? expectedCustomerUpdatedAt,
+    int? row,
+    int? sourceOrderAt,
+  }) {
+    return CustomerImportRow(
+      customer: customer ?? this.customer,
+      expectedCustomerId: expectedCustomerId ?? this.expectedCustomerId,
+      expectedCustomerUpdatedAt:
+          expectedCustomerUpdatedAt ?? this.expectedCustomerUpdatedAt,
+      row: row ?? this.row,
+      sourceOrderAt: sourceOrderAt ?? this.sourceOrderAt,
+    );
+  }
+
+  CustomerImportRow copyWithWrapped({
+    Wrapped<CustomerImportFields?>? customer,
+    Wrapped<int?>? expectedCustomerId,
+    Wrapped<DateTime?>? expectedCustomerUpdatedAt,
+    Wrapped<int?>? row,
+    Wrapped<int?>? sourceOrderAt,
+  }) {
+    return CustomerImportRow(
+      customer: (customer != null ? customer.value : this.customer),
+      expectedCustomerId: (expectedCustomerId != null
+          ? expectedCustomerId.value
+          : this.expectedCustomerId),
+      expectedCustomerUpdatedAt: (expectedCustomerUpdatedAt != null
+          ? expectedCustomerUpdatedAt.value
+          : this.expectedCustomerUpdatedAt),
+      row: (row != null ? row.value : this.row),
+      sourceOrderAt: (sourceOrderAt != null
+          ? sourceOrderAt.value
+          : this.sourceOrderAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerImportSkippedRow {
+  const CustomerImportSkippedRow({this.name, this.reason, this.row});
+
+  factory CustomerImportSkippedRow.fromJson(Map<String, dynamic> json) =>
+      _$CustomerImportSkippedRowFromJson(json);
+
+  static const toJsonFactory = _$CustomerImportSkippedRowToJson;
+  Map<String, dynamic> toJson() => _$CustomerImportSkippedRowToJson(this);
+
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'reason')
+  final String? reason;
+  @JsonKey(name: 'row')
+  final int? row;
+  static const fromJsonFactory = _$CustomerImportSkippedRowFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerImportSkippedRow &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.reason, reason) ||
+                const DeepCollectionEquality().equals(other.reason, reason)) &&
+            (identical(other.row, row) ||
+                const DeepCollectionEquality().equals(other.row, row)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(reason) ^
+      const DeepCollectionEquality().hash(row) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerImportSkippedRowExtension on CustomerImportSkippedRow {
+  CustomerImportSkippedRow copyWith({String? name, String? reason, int? row}) {
+    return CustomerImportSkippedRow(
+      name: name ?? this.name,
+      reason: reason ?? this.reason,
+      row: row ?? this.row,
+    );
+  }
+
+  CustomerImportSkippedRow copyWithWrapped({
+    Wrapped<String?>? name,
+    Wrapped<String?>? reason,
+    Wrapped<int?>? row,
+  }) {
+    return CustomerImportSkippedRow(
+      name: (name != null ? name.value : this.name),
+      reason: (reason != null ? reason.value : this.reason),
+      row: (row != null ? row.value : this.row),
     );
   }
 }
@@ -22500,6 +23550,255 @@ customerDetailCustomerTypeNullableListFromJson(
 
   return customerDetailCustomerType
       .map((e) => customerDetailCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? customerImportExistingCustomerTypeNullableToJson(
+  enums.CustomerImportExistingCustomerType? customerImportExistingCustomerType,
+) {
+  return customerImportExistingCustomerType?.value;
+}
+
+String? customerImportExistingCustomerTypeToJson(
+  enums.CustomerImportExistingCustomerType customerImportExistingCustomerType,
+) {
+  return customerImportExistingCustomerType.value;
+}
+
+enums.CustomerImportExistingCustomerType
+customerImportExistingCustomerTypeFromJson(
+  Object? customerImportExistingCustomerType, [
+  enums.CustomerImportExistingCustomerType? defaultValue,
+]) {
+  return enums.CustomerImportExistingCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerImportExistingCustomerType,
+      ) ??
+      defaultValue ??
+      enums.CustomerImportExistingCustomerType.swaggerGeneratedUnknown;
+}
+
+enums.CustomerImportExistingCustomerType?
+customerImportExistingCustomerTypeNullableFromJson(
+  Object? customerImportExistingCustomerType, [
+  enums.CustomerImportExistingCustomerType? defaultValue,
+]) {
+  if (customerImportExistingCustomerType == null) {
+    return null;
+  }
+  return enums.CustomerImportExistingCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerImportExistingCustomerType,
+      ) ??
+      defaultValue;
+}
+
+String customerImportExistingCustomerTypeExplodedListToJson(
+  List<enums.CustomerImportExistingCustomerType>?
+  customerImportExistingCustomerType,
+) {
+  return customerImportExistingCustomerType?.map((e) => e.value!).join(',') ??
+      '';
+}
+
+List<String> customerImportExistingCustomerTypeListToJson(
+  List<enums.CustomerImportExistingCustomerType>?
+  customerImportExistingCustomerType,
+) {
+  if (customerImportExistingCustomerType == null) {
+    return [];
+  }
+
+  return customerImportExistingCustomerType.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerImportExistingCustomerType>
+customerImportExistingCustomerTypeListFromJson(
+  List? customerImportExistingCustomerType, [
+  List<enums.CustomerImportExistingCustomerType>? defaultValue,
+]) {
+  if (customerImportExistingCustomerType == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerImportExistingCustomerType
+      .map((e) => customerImportExistingCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerImportExistingCustomerType>?
+customerImportExistingCustomerTypeNullableListFromJson(
+  List? customerImportExistingCustomerType, [
+  List<enums.CustomerImportExistingCustomerType>? defaultValue,
+]) {
+  if (customerImportExistingCustomerType == null) {
+    return defaultValue;
+  }
+
+  return customerImportExistingCustomerType
+      .map((e) => customerImportExistingCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? customerImportFieldsCustomerTypeNullableToJson(
+  enums.CustomerImportFieldsCustomerType? customerImportFieldsCustomerType,
+) {
+  return customerImportFieldsCustomerType?.value;
+}
+
+String? customerImportFieldsCustomerTypeToJson(
+  enums.CustomerImportFieldsCustomerType customerImportFieldsCustomerType,
+) {
+  return customerImportFieldsCustomerType.value;
+}
+
+enums.CustomerImportFieldsCustomerType customerImportFieldsCustomerTypeFromJson(
+  Object? customerImportFieldsCustomerType, [
+  enums.CustomerImportFieldsCustomerType? defaultValue,
+]) {
+  return enums.CustomerImportFieldsCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerImportFieldsCustomerType,
+      ) ??
+      defaultValue ??
+      enums.CustomerImportFieldsCustomerType.swaggerGeneratedUnknown;
+}
+
+enums.CustomerImportFieldsCustomerType?
+customerImportFieldsCustomerTypeNullableFromJson(
+  Object? customerImportFieldsCustomerType, [
+  enums.CustomerImportFieldsCustomerType? defaultValue,
+]) {
+  if (customerImportFieldsCustomerType == null) {
+    return null;
+  }
+  return enums.CustomerImportFieldsCustomerType.values.firstWhereOrNull(
+        (e) => e.value == customerImportFieldsCustomerType,
+      ) ??
+      defaultValue;
+}
+
+String customerImportFieldsCustomerTypeExplodedListToJson(
+  List<enums.CustomerImportFieldsCustomerType>?
+  customerImportFieldsCustomerType,
+) {
+  return customerImportFieldsCustomerType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> customerImportFieldsCustomerTypeListToJson(
+  List<enums.CustomerImportFieldsCustomerType>?
+  customerImportFieldsCustomerType,
+) {
+  if (customerImportFieldsCustomerType == null) {
+    return [];
+  }
+
+  return customerImportFieldsCustomerType.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerImportFieldsCustomerType>
+customerImportFieldsCustomerTypeListFromJson(
+  List? customerImportFieldsCustomerType, [
+  List<enums.CustomerImportFieldsCustomerType>? defaultValue,
+]) {
+  if (customerImportFieldsCustomerType == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerImportFieldsCustomerType
+      .map((e) => customerImportFieldsCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerImportFieldsCustomerType>?
+customerImportFieldsCustomerTypeNullableListFromJson(
+  List? customerImportFieldsCustomerType, [
+  List<enums.CustomerImportFieldsCustomerType>? defaultValue,
+]) {
+  if (customerImportFieldsCustomerType == null) {
+    return defaultValue;
+  }
+
+  return customerImportFieldsCustomerType
+      .map((e) => customerImportFieldsCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? customerImportPreviewRowStatusNullableToJson(
+  enums.CustomerImportPreviewRowStatus? customerImportPreviewRowStatus,
+) {
+  return customerImportPreviewRowStatus?.value;
+}
+
+String? customerImportPreviewRowStatusToJson(
+  enums.CustomerImportPreviewRowStatus customerImportPreviewRowStatus,
+) {
+  return customerImportPreviewRowStatus.value;
+}
+
+enums.CustomerImportPreviewRowStatus customerImportPreviewRowStatusFromJson(
+  Object? customerImportPreviewRowStatus, [
+  enums.CustomerImportPreviewRowStatus? defaultValue,
+]) {
+  return enums.CustomerImportPreviewRowStatus.values.firstWhereOrNull(
+        (e) => e.value == customerImportPreviewRowStatus,
+      ) ??
+      defaultValue ??
+      enums.CustomerImportPreviewRowStatus.swaggerGeneratedUnknown;
+}
+
+enums.CustomerImportPreviewRowStatus?
+customerImportPreviewRowStatusNullableFromJson(
+  Object? customerImportPreviewRowStatus, [
+  enums.CustomerImportPreviewRowStatus? defaultValue,
+]) {
+  if (customerImportPreviewRowStatus == null) {
+    return null;
+  }
+  return enums.CustomerImportPreviewRowStatus.values.firstWhereOrNull(
+        (e) => e.value == customerImportPreviewRowStatus,
+      ) ??
+      defaultValue;
+}
+
+String customerImportPreviewRowStatusExplodedListToJson(
+  List<enums.CustomerImportPreviewRowStatus>? customerImportPreviewRowStatus,
+) {
+  return customerImportPreviewRowStatus?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> customerImportPreviewRowStatusListToJson(
+  List<enums.CustomerImportPreviewRowStatus>? customerImportPreviewRowStatus,
+) {
+  if (customerImportPreviewRowStatus == null) {
+    return [];
+  }
+
+  return customerImportPreviewRowStatus.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerImportPreviewRowStatus>
+customerImportPreviewRowStatusListFromJson(
+  List? customerImportPreviewRowStatus, [
+  List<enums.CustomerImportPreviewRowStatus>? defaultValue,
+]) {
+  if (customerImportPreviewRowStatus == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerImportPreviewRowStatus
+      .map((e) => customerImportPreviewRowStatusFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerImportPreviewRowStatus>?
+customerImportPreviewRowStatusNullableListFromJson(
+  List? customerImportPreviewRowStatus, [
+  List<enums.CustomerImportPreviewRowStatus>? defaultValue,
+]) {
+  if (customerImportPreviewRowStatus == null) {
+    return defaultValue;
+  }
+
+  return customerImportPreviewRowStatus
+      .map((e) => customerImportPreviewRowStatusFromJson(e.toString()))
       .toList();
 }
 

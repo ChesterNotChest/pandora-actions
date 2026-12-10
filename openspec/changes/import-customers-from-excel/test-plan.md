@@ -188,7 +188,8 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/customers/customer_import_test.dart::六必需列忽略无关列`
-- Assertion scope: 用真实 20 列 fixture 打开草稿，断言用户名称/到期日/金额/两个统计/下单时间六个映射；序号/会员备注/收货人/手机号/地址/其它订单列不显示、不校验、不写业务，缺失或非法不阻止；非创始人无导入。
+  - [ ] `pandora_actions/test/field/customers/customer_import_test.dart::独立导入入口与本地草稿`
+- Assertion scope: 用真实 20 列表头 fixture 验证六列映射；无关列缺失或非法也通过，且不展示、校验或写入。界面验证创始人页眉导入入口、非创始人无入口、只读草稿的源行号及字段错误，不发预览或提交请求。退出页面或权限变化丢弃草稿与迟到结果。
 - Coverage note: 计划测试尚未创建；fixture 必须含真实 20 个列名。
 
 #### Scenario: 缺少必需业务列

@@ -1019,6 +1019,75 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseCustomerImportResult>> _apiCustomersImportPost({
+    String? authorization,
+    required CustomerImportRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'commit',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-import-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/import');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client
+        .send<ApiResponseCustomerImportResult, ApiResponseCustomerImportResult>(
+          $request,
+        );
+  }
+
+  @override
+  Future<Response<ApiResponseCustomerImportPreview>>
+  _apiCustomersImportPreviewPost({
+    String? authorization,
+    required CustomerImportRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'preview',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-import-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/import/preview');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseCustomerImportPreview,
+      ApiResponseCustomerImportPreview
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponsePageResultCustomerSummary>>
   _apiCustomersTaskCandidatesGet({
     String? authorization,
