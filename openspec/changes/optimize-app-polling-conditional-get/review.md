@@ -1,5 +1,9 @@
 # Plan Review
 
+## 当前修订状态
+
+2026-12-10 按用户确认，将服务端从完整响应后置哈希改为先检查事务性修订依赖、无变化提前返回 304；同步更新 proposal、服务端 requirement/scenario、design、test-plan 与 tasks。以下 APPROVE 是对原计划的历史审查结论，已因本次语义修订失效；修订后的计划待独立复审，尚未开展实现。
+
 ## Review Record
 
 - Change: optimize-app-polling-conditional-get
