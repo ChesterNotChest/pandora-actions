@@ -14,10 +14,11 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 
 /**
- * 通知列表的强 ETag 条件读取。
+ * 通知和任务列表的强 ETag 条件读取。
  *
  * <p>只包裹 {@code GET /api/notifications} 的成功表示：控制器先完成真实认证、
  * 当前可见关系过滤、筛选、排序、{@code total} 与分页，过滤器再基于实际响应
@@ -39,7 +40,7 @@ public class NotificationConditionalGetFilter extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         String contextPath = request.getContextPath();
         String path = uri == null ? "" : uri.substring(contextPath == null ? 0 : contextPath.length());
-        return !PATH.equals(path);
+        return !PATH.equals(path) && !"/api/tasks".equals(path);
     }
 
     @Override
@@ -56,10 +57,16 @@ public class NotificationConditionalGetFilter extends OncePerRequestFilter {
 
         String etag = strongEtag(wrapped.getContentAsByteArray());
         response.setHeader(HttpHeaders.ETAG, etag);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "private, no-cache");
+        if (response.getHeaders(HttpHeaders.VARY).stream().noneMatch(v -> v.equalsIgnoreCase(HttpHeaders.AUTHORIZATION))) {
+            response.addHeader(HttpHeaders.VARY, HttpHeaders.AUTHORIZATION);
+        }
 
         String ifNoneMatch = request.getHeader(HttpHeaders.IF_NONE_MATCH);
-        boolean wildcard = ifNoneMatch != null && "*".equals(ifNoneMatch.trim());
-        if (wildcard || new ServletWebRequest(request, response).checkNotModified(etag)) {
+        boolean validLength = ifNoneMatch != null && !ifNoneMatch.isBlank()
+                && ifNoneMatch.getBytes(StandardCharsets.UTF_8).length <= 8192;
+        boolean wildcard = validLength && "*".equals(ifNoneMatch.trim());
+        if (validLength && (wildcard || new ServletWebRequest(request, response).checkNotModified(etag))) {
             response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
             response.setHeader(HttpHeaders.CONTENT_LENGTH, null);
             return;
