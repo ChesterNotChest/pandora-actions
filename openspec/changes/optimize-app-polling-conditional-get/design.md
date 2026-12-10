@@ -41,13 +41,14 @@
 - 使用最小的共享修订表，按 `tasks`、`notifications`、`authorization` 三个 scope 保存单调递增的修订号。相关实际写入与对应修订号递增必须在同一数据库事务内完成；事务回滚一起回滚。迁移只初始化修订元数据，不迁移或兼容旧业务数据，不引入额外缓存服务。
 - 任务表示依赖 `tasks + authorization`；通知表示依赖 `notifications + tasks + authorization`。这是允许较粗失效的依赖集合：不漏掉影响结果的变化；粗失效后计算出相同正文仍返回原 ETag/304。
 - `tasks` 覆盖任务创建、编辑、审核、验收、完成、删除、负责人顺延/交接、任务关联人、标签以及列表返回的其他关联字段变化。`notifications` 覆盖事件与收件关系增删改、标读、个人删除及到期清理。`authorization` 覆盖人员部门/团队移动、离职/复职、负责人任命、组织增删改和角色权限变化；部门删除的派生归档也通过它失效。
-- 实现时逐项接入实际仓储写入及既有定时清理入口；同一业务事务内发生多次同 scope 写入可合并为一次递增。不得只在 APP 控制器入口、某次任务编辑或通知创建处更新修订号，也不得依赖逐任务修改 `updatedAt` 来传播人员权限变化。
+- 实现时逐项接入实际仓储写入；同一业务事务内发生多次同 scope 写入可合并为一次递增。当前仓库没有通知到期定时清理入口，故不新增未定义保留期的删除任务；以后新增影响通知表示的清理时必须在其写事务内递增 `notifications`。既有客户关系到期清理不改变任务/通知列表表示。不得只在 APP 控制器入口、某次任务编辑或通知创建处更新修订号，也不得依赖逐任务修改 `updatedAt` 来传播人员权限变化。
 
 **服务端表示索引：**
 
 - 每个进程维护最多 1024 项的 LRU，仅保存 `(修订向量, ETag, 时间有效边界)`，不保存完整任务/通知结果或正文。键为当前认证主体及会话、端点、经校验规范化的完整过滤/排序/分页参数；不同账号、会话和查询不复用索引项。
 - 每次请求仍通过既有身份有效性及端点/人员范围权限入口。不得靠旧索引替代当前认证，也不得为走捷径增加管理员旁路。逐任务可见性和通知细筛的旧计算结果只在 `authorization` 等依赖仍有效时才能复用。
 - 对现有查询和资格规则中依赖当前时间的条件，登记最近一个可能改变结果的时间边界；到达边界即失效并重新计算。无此依赖时不设边界；不得用任意 TTL 延迟权限或资格变化。
+- 经核查当前任务列表、通知收件列表和日志查看范围的查询与资格判断，不含随当前时刻自动变化的条件；本次无需虚构时间边界。索引仍支持边界失效，后续增加时间资格时必须计算并传入真实最近边界。
 
 **请求路径：**
 
@@ -117,20 +118,20 @@ Future<dynamic> invokeFull({
 - `FieldCalendarRepository.readTasks(CalendarQuery query, {bool conditional = false})`（真实类型名保持 `FieldCalendarRepository`）。
 - 实现：`CalendarApiRepository`、`UnavailableCalendarRepository`，以及所有测试替身：`test/field/calendar/calendar_inflight_cancel_test.dart::_GatedPagingRepository`（直接实现）、`test/field/calendar/calendar_test_support.dart::FakeCalendarRepository`、`test/field/person_calendar/person_calendar_page_test.dart::_DeferredPersonCalendarRepository`（继承 Fake）、`test/field/calendar/calendar_continuous_scroll_acceptance_test.dart::_OverlappingRangeRepository`（继承 Fake）；全部需接受新可选参数。
 - 调用方：`CalendarController._readRange`（约 875 行）、`_runDayFirstPage`（约 938 行）、`_loadMoreDay`（约 970 行）全部更新；`CalendarTaskPage` 构造函数增加 `bool notModified = false`，相关测试 fixture 仍可编译，条件读取断言显式传 true。`CalendarRangeData` 保持为真实新范围的载体，不再用 `notModified` 伪装空范围。
-- `CalendarController.refresh({bool conditional = false})`；月层级定时路径进入 `_refreshContinuousMonths(conditional: true)`，日/周刷新、`ensureLoaded`、`retry`、进入/返回、下拉刷新保持 `false`。
+- `CalendarController.poll()` 在月层级定时路径进入 `_refreshContinuousMonths(conditional: true)`；`refresh()`、日/周刷新、`ensureLoaded`、`retry`、进入/返回、下拉刷新保持完整读取。
 
 **单页与多页标记：**
 
 - `CalendarApiRepository._readTaskPage` 在 `conditional && !kIsWeb` 时调用 `api.invokeConditional`，缓存 key 为 `tasks:${rangeStart}:${rangeEnd}:${associatedUserId ?? 'self'}:${associatedOnly}:${page}:${size}`；否则调用 `api.invokeFull`（**同样缓存 key，但无条件头**），让主动/首次完整读取播种缓存。
 - `CalendarTaskPage` 增加 `bool notModified`：304 页为 true，200 页为 false。
-- `CalendarController._readRange` 逐页聚合：所有页均 304 时返回 `const LoadNoChange()`，**不构造新的 `CalendarRangeData`、不生成新 tasks 列表**；任一页 200 才用 304 页缓存和 200 页新数据组成完整 `CalendarRangeData`。末页变化与中间页变化同等对待，不用单页 ETag 代表整月。`_readRange`/`_rangeRequest` 按 `LoadRequest.load` 的 `Future<Object?>` 消费，实际只产生 `CalendarRangeData` 或 `const LoadNoChange()`，不新增第三个业务数据类。
+- `CalendarController._readRange` 逐页聚合：所有页均 304 且分页缓存与已发布范围一致时返回 `const LoadNoChange()`；任一页 200 或前一轮部分更新后失败/超时，则用缓存页和新数据组成完整 `CalendarRangeData`。末页变化与中间页变化同等对待，不用单页 ETag 代表整月。`_readRange`/`_rangeRequest` 按 `LoadRequest.load` 的 `Future<Object?>` 消费，实际只产生 `CalendarRangeData` 或 `const LoadNoChange()`，不新增第三个业务数据类。
 
 **静默轮询与主动刷新协调：**
 
-- `LoadRequest` 增加 `LoadReadIntent`（`conditionalPoll` / `fullRefresh`），默认 `fullRefresh` 保持既有调用方行为；`LoadCoordinator` 的 `_Entry` 记录在途 intent。
+- `LoadRequest` 增加 `LoadReadIntent`（`normal` / `conditionalPoll` / `fullRefresh`），默认 `normal` 保持既有调用方同 key 合并行为；`LoadCoordinator` 的 `_Entry` 记录在途 intent。
 - 定时轮询使用 `_coordinator.read`（不是 `refresh`）并传 `intent: conditionalPoll`，因此已有数据时不会进入 `refreshing` 相位，也不显示刷新指示；200/304 都只替换数据或保留数据。
 - 主动刷新使用 `_coordinator.refresh` 并传 `intent: fullRefresh`。同 key 已有一个 conditionalPoll 在途时，**不得直接返回该在途 Future 吞掉主动刷新**：协调器递增 epoch、使旧轮询响应 stale、清除旧 inFlight，再发起新的完整 GET。反之，已有 fullRefresh 在途时，conditionalPoll 可复用该完整读取，避免重复请求。
-- 全 304：`LoadCoordinator` 新增 `LoadNoChange` 标记；`CalendarController._readRange` 返回该标记，**不产生新的范围对象**。`LoadCoordinator._run` 收到 `data is LoadNoChange` 时，不执行 `entry.data = data`，保留原 `entry.data` 对象与 `ready` 相位，清 `inFlight`，返回 `LoadResult(notModified: true, data: 原对象)`，且不通知 key 重建；已有数据为空时按响应损坏失败。控制器收到 `notModified` 不 apply 任何范围，并清空本轮局部 pending（`_monthRefreshing`、队列/in-flight 标记）。`FieldCalendarPage._refreshVisibleMonth` 的 `_monthRefreshing` 在 `finally` 复位；全 304 不出现 loading/refreshing 或刷新提示。混合 200/304 才返回新 `CalendarRangeData` 并替换完整范围。
+- 全 304 且缓存与已发布范围一致时：`LoadCoordinator` 收到 `LoadNoChange` 不写 `entry.data`，保留原对象与 `ready` 相位并清 `inFlight`；原相位已是 ready 时不通知，若此前非静默失败则通知一次状态恢复。已有数据为空时按响应损坏失败。范围读取部分页成功后失败或超时，记录该范围需要发布；下一次完整读取即使各页全为 304 也须组合缓存并发布，超时作废旧轮次及其后续分页。`FieldCalendarPage._refreshVisibleMonth` 的 `_monthRefreshing` 在 `finally` 复位；全 304 不出现 loading/refreshing 或刷新提示。混合 200/304 返回新 `CalendarRangeData` 并替换完整范围。
 - 401/403：`CalendarApiRepository._failure` 把 `FailureKind.unauthorized/forbidden` 映射为 `CalendarFailure.kind == denied`；`_refreshContinuousMonths` 收集每个 `LoadResult` 的 error，发现 denied 时设置 `CalendarController.pollingStopped=true` 并通知。`FieldCalendarPage._syncMonthRefreshTimer` 的 `shouldRefresh` 增加 `!_controller.pollingStopped`，立即取消计时；用户主动完整刷新成功后清除该标记并允许恢复计时。TLS/超时保留内容与计时。
 
 ### D4：后台通知轮询复用同一条件读取
@@ -250,7 +251,7 @@ Future<ConditionalReadResult> invokeConditional({
 ## Risks / Trade-offs
 
 - **完整读取成本**：首次读取、主动刷新及失效后仍执行完整查询和序列化；稳定的条件轮询只做当前认证、必要权限校验与修订读取，跳过完整读取。表示索引有界且不保存完整 JSON。
-- **失效覆盖**：业务写入需同事务更新修订号；人员调动、组织删除、通知读态/收件关系和定时清理都必须接线。跨实例使用数据库共享修订号，时间资格按真实边界失效。
+- **失效覆盖**：业务写入需同事务更新修订号；人员调动、组织删除和通知读态/收件关系都必须接线。若将来新增通知定时清理，也须接线。跨实例使用数据库共享修订号，时间资格按真实边界失效。
 - **写入成本**：相关业务事务增加小型修订行更新；同事务同 scope 合并递增。先采用三个 scope，粗失效后允许重新计算，不扩展成逐用户订阅或推送系统。
 - **304 转换器**：Chopper 对 304 空正文的转换在 `backend_api.dart` 内的小型私有转换器中短路；必须用真实 MockClient 验证，避免 304 被误判为错误。
 - **ETag 噪声**：通知 `readAt`/`total` 变化会产生新 200；这是正确的表示变化，不以时间戳掩盖。后台轮询需按通知 id 去重，不能把读态变化当新通知。

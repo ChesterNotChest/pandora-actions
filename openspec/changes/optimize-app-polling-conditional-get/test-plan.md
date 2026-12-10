@@ -38,7 +38,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::任务人员组织权限写入使表示失效
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::收件读态删除变化使表示失效
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::事务回滚不发布修订与跨实例写入可见
-- Assertion scope: 分别经真实业务写入改变任务字段/删除、关联人/标签、负责人、人员部门/团队、离职/复职、任命、组织及角色权限，或通知事件/收件关系/读态/个人删除/定时清理，验证对应 scope 的已提交修订变化；影响当前表示后旧 ETag 不能提前 304，重新读取并返回 200、新正文及新 ETag。权限与通知变化不依赖更新任务 updatedAt。业务回滚时修订号也回滚；两个独立表示索引共享数据库修订，另一实例写入同样使旧表示失效。
+- Assertion scope: 分别经真实业务写入改变任务字段/删除、关联人/标签、负责人、人员部门/团队、离职/复职、任命、组织及角色权限，或通知事件/收件关系/读态/个人删除，验证对应 scope 的已提交修订变化；影响当前表示后旧 ETag 不能提前 304，重新读取并返回 200、新正文及新 ETag。权限与通知变化不依赖更新任务 updatedAt。业务回滚时修订号也回滚；两个独立表示索引共享数据库修订，另一实例写入同样使旧表示失效。核查当前仓库没有通知到期清理入口；以后引入时必须在同一写事务更新修订。
 - Coverage note: 写入接线及事务/跨实例行为尚待新增测试。
 
 #### Scenario: 无服务端表示或时间资格到期时重新计算
@@ -46,7 +46,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::无索引或时间边界到达重新计算
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::并发写入不登记旧结果为新修订
-- Assertion scope: 服务端索引首次为空、LRU 淘汰或进程重建后，即使请求携带旧 ETag 也先完整读取；用受控时钟推进至真实资格变化边界，验证修订号未变也重新计算当前授权结果。表示不变可 304、变化则 200。控制完整读取期间的另一事务提交，前后修订不同则不登记索引，下次请求重新计算，旧结果不被标记为新修订有效表示。
+- Assertion scope: 服务端索引首次为空、LRU 淘汰或进程重建后，即使请求携带旧 ETag 也先完整读取；审查两个列表及其权限路径是否存在时间驱动资格，存在时用受控时钟推进真实边界并验证修订号未变也重新计算；当前无此资格时以索引组件的受控边界测试验证到期机制，不虚构业务到期时间。表示不变可 304、变化则 200。控制完整读取期间的另一事务提交，前后修订不同则不登记索引，下次请求重新计算，旧结果不被标记为新修订有效表示。
 - Coverage note: 服务端索引、时间依赖和并发登记测试尚待实现。
 
 #### Scenario: 影响完整授权表示的变化返回 200
@@ -78,11 +78,12 @@
 
 - Test/check:
   - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::无缓存不发If-None-Match
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::首次轮询200播种缓存供下一次304复用
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::首次轮询为普通GET
   - [ ] pandora_actions/test/api_field/backend_api_field_api_test.dart::invokeFull与invokeConditional同源透传
   - [ ] pandora_actions/test/api_field/calendar_api_test.dart::条件轮询经FieldApi桥接
   - [ ] flutter analyze
-- Assertion scope: 无缓存时请求头不含 `If-None-Match`；`BackendApiFieldApi` 把 `invokeFull`/`invokeConditional` 原样委托给同一 `BackendApi`，仓储只依赖 `FieldApi`、无下转型/第二 HTTP；`flutter analyze` 覆盖全部 `implements FieldApi` 测试替身的签名适配。
+- Assertion scope: 无缓存时请求头不含 `If-None-Match`；首次 200 的 ETag 与完整数据被缓存，下一次相同查询发送该 ETag 并可复用 304。`BackendApiFieldApi` 把 `invokeFull`/`invokeConditional` 原样委托给同一 `BackendApi`，仓储只依赖 `FieldApi`、无下转型/第二 HTTP；`flutter analyze` 覆盖全部 `implements FieldApi` 测试替身的签名适配。
 
 #### Scenario: 304 复用缓存且不更新界面
 
@@ -141,7 +142,7 @@
   - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
   - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
-  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
 - Assertion scope: TLS/连接/超时映射既有失败类别，不清会话、不清有效缓存；不把失败当 304，不返回旧数据冒充新结果；月视图保留已有任务与滚动位置。虚拟时钟验证连续失败后间隔依次 30、60、120 秒并封顶，无并行计时或重叠请求；200/304 或主动刷新成功后恢复 15 秒，不可见时取消并在恢复时重新计时。
 
 #### Scenario: 退出或换号拒绝迟到响应
@@ -204,7 +205,22 @@
   - [ ] pandora_actions/test/core/ui/load_coordinator_test.dart::LoadNoChange保留原data与ready相位
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::全部304保留原范围且无loading刷新
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::混合200304组成完整范围
-- Assertion scope: 全部页 304 时 `LoadCoordinator` 收到 `LoadNoChange`，不写 `entry.data`、保留原范围对象身份与 `ready` 相位、清 inFlight 且不通知重建；页面不出现 loading/refreshing，任务/滚动/选择不变；混合时 304 页用缓存、200 页新数据组成完整范围，304 页不重新请求、不丢失，200 页替换其数据，不把单页 ETag 当整月。
+- Assertion scope: 缓存与已发布范围一致且原状态为 ready 时，全部页 304 的 `LoadNoChange` 不写 `entry.data`、保留原对象与 ready 相位、清 inFlight 且不通知重建；页面不出现 loading/refreshing，任务/滚动/选择不变；混合时 304 页用缓存、200 页新数据组成完整范围，304 页不重新请求、不丢失，200 页替换其数据，不把单页 ETag 当整月。
+
+#### Scenario: 部分分页更新后读取失败并恢复
+
+- Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::部分分页已更新但后页失败，随后全304仍发布完整范围
+  - [X] pandora_actions/test/core/ui/load_coordinator_test.dart::达到超时即失败，随后响应不改写页面
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::范围超时后旧轮次停止分页且重试发布缓存
+- Assertion scope: 后页失败时不发布部分范围；后续全部 304 仍从缓存组合并发布之前未发布的变化。超时回调标记范围需发布、作废旧轮次，迟到请求不能继续分页或覆盖新范围。
+
+#### Scenario: 非静默失败后条件读取恢复
+
+- Test/check:
+  - [X] pandora_actions/test/core/ui/load_coordinator_test.dart::非静默失败后的304通知恢复，但不替换原数据
+  - [X] pandora_actions/test/core/ui/load_coordinator_test.dart::条件轮询无变化保留对象且不通知
+- Assertion scope: 原范围对象保持不变，失败相位恢复 ready 时通知一次；已经 ready 的全 304 不通知重建。
 
 #### Scenario: 401 或 403 停止定时器
 
@@ -218,7 +234,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS超时保留内容与会话
-  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
 - Assertion scope: TLS/超时失败保留任务与滚动位置，不弹额外提示、不登出；不把失败当 304/空数据；连续失败间隔 30、60、120 秒并封顶，主动刷新不受阻，成功后恢复 15 秒。
 
 #### Scenario: 计时与停启规则不变
@@ -229,6 +245,6 @@
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::页面不可见时不启动轮询
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::被详情遮挡时切后台再恢复，不重启月视图轮询
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::应用在后台时首次构建不发起读取
-  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::耗时成功后从完成时刻重新计时
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::耗时成功后从完成时刻重新计时
 - Assertion scope: 既有用例断言月视图可见时 15 秒触发一次仓库读取、切周视图/不可见/后台/被详情遮挡时停止计时、恢复月视图后重新计时；不涉及 HTTP 头或缓存。新增测试以受控耗时请求及虚拟时钟断言成功完成前不重叠，完成后未满 15 秒不读取、满 15 秒读取；网络失败退避测试覆盖失败例外和恢复。
 - Coverage note: 这些是计时与可见性回归；条件请求头、304/200、缓存代次和主动刷新竞态由本变更拟建日历/客户端用例覆盖。
