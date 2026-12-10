@@ -43,6 +43,51 @@ Future<dynamic> _full(BackendApiFieldApi api) => api.invokeFull(
 );
 
 void main() {
+  test('在途304的缓存被淘汰时重试一次完整读取', () async {
+    final waiting = Completer<void>();
+    final release = Completer<void>();
+    var conditionalRequests = 0;
+    var plainRequests = 0;
+    final httpClient = MockClient((request) async {
+      if (request.headers['If-None-Match'] != null) {
+        conditionalRequests++;
+        waiting.complete();
+        await release.future;
+        return http.Response('', 304);
+      }
+      plainRequests++;
+      return _page(plainRequests, etag: '"a"');
+    });
+    final backend = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'access',
+      httpClient: httpClient,
+    );
+    final api = BackendApiFieldApi.forBackground(
+      backend: backend,
+      currentUserId: () => '1',
+    );
+    addTearDown(() {
+      backend.close();
+      httpClient.close();
+    });
+    await _full(api);
+    final pending = _poll(api);
+    await waiting.future;
+    for (var i = 0; i < 64; i++) {
+      await api.invokeFull(
+        cacheKey: 'other:$i',
+        request: (client, auth) =>
+            client.apiNotificationsGet(authorization: auth, page: 0, size: 20),
+      );
+    }
+    release.complete();
+    final result = await pending;
+    expect(result.notModified, isFalse);
+    expect(conditionalRequests, 1);
+    expect(plainRequests, 66);
+  });
+
   test('真实条件缓存304可以完成下一轮完整核对', () async {
     var requests = 0;
     final httpClient = MockClient((request) async {

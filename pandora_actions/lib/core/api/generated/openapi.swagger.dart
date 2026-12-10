@@ -3768,6 +3768,7 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param If-None-Match
   ///@param status
   ///@param keyword
   ///@param rangeStart
@@ -3783,6 +3784,7 @@ abstract class Openapi extends ChopperService {
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
   apiTasksGet({
     String? authorization,
+    String? ifNoneMatch,
     List<String>? status,
     String? keyword,
     String? rangeStart,
@@ -3803,6 +3805,7 @@ abstract class Openapi extends ChopperService {
 
     return _apiTasksGet(
       authorization: authorization?.toString(),
+      ifNoneMatch: ifNoneMatch?.toString(),
       status: status,
       keyword: keyword,
       rangeStart: rangeStart,
@@ -3820,6 +3823,7 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param If-None-Match
   ///@param status
   ///@param keyword
   ///@param rangeStart
@@ -3836,6 +3840,7 @@ abstract class Openapi extends ChopperService {
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
   _apiTasksGet({
     @Header('Authorization') String? authorization,
+    @Header('If-None-Match') String? ifNoneMatch,
     @Query('status') List<String>? status,
     @Query('keyword') String? keyword,
     @Query('rangeStart') String? rangeStart,

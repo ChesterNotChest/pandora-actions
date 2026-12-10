@@ -86,7 +86,10 @@ class FakeCalendarRepository implements FieldCalendarRepository {
   CalendarQuery get lastQuery => queries.last;
 
   @override
-  Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async {
     queries.add(query);
     final Completer<void>? pending = gate;
     if (pending != null) await pending.future;
