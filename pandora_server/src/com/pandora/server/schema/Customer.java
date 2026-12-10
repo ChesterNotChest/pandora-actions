@@ -11,13 +11,15 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
- * 客户基础资料；字段集合即 {@code customer} 表（V53）。
+ * 客户基础资料；字段集合即 {@code customer} 表（V65）。
  *
- * <p>客户没有逻辑删除列，也没有「当前会员」缓存列：会员关系全部落在
- * {@link CustomerMembership}，客户表不复制可派生的资格状态。
+ * <p>客户没有逻辑删除列，也没有独立的会员身份缓存列：会员身份只由
+ * {@code membershipExpiresOn} 与调用方业务日期派生。
  */
 @Entity
 @Table(name = "customer")
@@ -46,6 +48,20 @@ public class Customer {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    /** 会员到期日；null 或早于业务当天为普通客户，不保存派生身份。 */
+    @Column(name = "membership_expires_on")
+    private LocalDate membershipExpiresOn;
+
+    /** 权益已返金额；DECIMAL(18,2)，对外以十进制字符串投影。 */
+    @Column(name = "benefits_returned_amount", precision = 18, scale = 2)
+    private BigDecimal benefitsReturnedAmount;
+
+    @Column(name = "activity_participation_count", nullable = false)
+    private int activityParticipationCount;
+
+    @Column(name = "no_win_count", nullable = false)
+    private int noWinCount;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
     private Instant createdAt;
@@ -58,17 +74,29 @@ public class Customer {
     }
 
     public Customer(String name, CustomerType customerType) {
-        this(name, customerType, null, null, null, null);
+        this(name, customerType, null, null, null, null, null, null, 0, 0);
     }
 
     public Customer(String name, CustomerType customerType, String contactName,
                     String contactPhone, String address, String notes) {
+        this(name, customerType, contactName, contactPhone, address, notes,
+                null, null, 0, 0);
+    }
+
+    public Customer(String name, CustomerType customerType, String contactName,
+                    String contactPhone, String address, String notes,
+                    LocalDate membershipExpiresOn, BigDecimal benefitsReturnedAmount,
+                    int activityParticipationCount, int noWinCount) {
         this.name = name;
         this.customerType = customerType;
         this.contactName = contactName;
         this.contactPhone = contactPhone;
         this.address = address;
         this.notes = notes;
+        this.membershipExpiresOn = membershipExpiresOn;
+        this.benefitsReturnedAmount = benefitsReturnedAmount;
+        this.activityParticipationCount = activityParticipationCount;
+        this.noWinCount = noWinCount;
     }
 
     public Long getId() {
@@ -77,13 +105,19 @@ public class Customer {
 
     /** 全量替换可写资料；调用方必须先完成字段校验和操作前快照。 */
     public void update(String name, CustomerType customerType, String contactName,
-                       String contactPhone, String address, String notes) {
+                       String contactPhone, String address, String notes,
+                       LocalDate membershipExpiresOn, BigDecimal benefitsReturnedAmount,
+                       int activityParticipationCount, int noWinCount) {
         this.name = name;
         this.customerType = customerType;
         this.contactName = contactName;
         this.contactPhone = contactPhone;
         this.address = address;
         this.notes = notes;
+        this.membershipExpiresOn = membershipExpiresOn;
+        this.benefitsReturnedAmount = benefitsReturnedAmount;
+        this.activityParticipationCount = activityParticipationCount;
+        this.noWinCount = noWinCount;
     }
 
     public String getName() {
@@ -108,6 +142,22 @@ public class Customer {
 
     public String getNotes() {
         return notes;
+    }
+
+    public LocalDate getMembershipExpiresOn() {
+        return membershipExpiresOn;
+    }
+
+    public BigDecimal getBenefitsReturnedAmount() {
+        return benefitsReturnedAmount;
+    }
+
+    public int getActivityParticipationCount() {
+        return activityParticipationCount;
+    }
+
+    public int getNoWinCount() {
+        return noWinCount;
     }
 
     public Instant getCreatedAt() {

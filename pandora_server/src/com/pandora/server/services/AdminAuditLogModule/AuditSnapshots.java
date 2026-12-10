@@ -2,12 +2,10 @@ package com.pandora.server.services.AdminAuditLogModule;
 
 import com.pandora.server.schema.Comment;
 import com.pandora.server.schema.Customer;
-import com.pandora.server.schema.CustomerMembership;
 import com.pandora.server.schema.CustomerUser;
 import com.pandora.server.schema.Department;
 import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.Journal;
-import com.pandora.server.schema.Membership;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.Team;
 import com.pandora.server.schema.User;
@@ -151,29 +149,6 @@ public final class AuditSnapshots {
                 .put("customerType", name(customer.getCustomerType()));
     }
 
-    /** 会员定义快照只保留标识与名称，不把权益正文写进审计。 */
-    public static AuditSnapshot membership(Membership membership) {
-        if (membership == null) {
-            return AuditSnapshot.empty();
-        }
-        return AuditSnapshot.empty()
-                .put("membershipId", membership.getId())
-                .put("name", membership.getName());
-    }
-
-    /** 当前会员关系快照只含真实终态标识，不含合同、日期、资格或权益正文。 */
-    public static AuditSnapshot customerMembership(CustomerMembership relation,
-                                                   String membershipName) {
-        if (relation == null) {
-            return AuditSnapshot.empty();
-        }
-        return AuditSnapshot.empty()
-                .put("relationId", relation.getId())
-                .put("customerId", relation.getCustomerId())
-                .put("membershipId", relation.getMembershipId())
-                .put("name", membershipName);
-    }
-
     public static AuditSnapshot employeeContract(EmployeeContract contract) {
         if (contract == null) {
             return AuditSnapshot.empty();
@@ -199,6 +174,9 @@ public final class AuditSnapshots {
                 .put("canViewAddress", relation.isCanViewAddress())
                 .put("canViewNotes", relation.isCanViewNotes())
                 .put("canViewMembership", relation.isCanViewMembership())
+                .put("canViewActivityParticipationCount",
+                        relation.isCanViewActivityParticipationCount())
+                .put("canViewNoWinCount", relation.isCanViewNoWinCount())
                 .put("revokeAt", relation.getRevokeAt() == null
                         ? null : relation.getRevokeAt().toString());
     }

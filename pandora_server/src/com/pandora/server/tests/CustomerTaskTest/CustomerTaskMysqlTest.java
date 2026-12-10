@@ -138,7 +138,6 @@ public class CustomerTaskMysqlTest {
             String in = placeholders(ids.length);
             jdbc.update("delete from customer_task where customer_id in (" + in + ")", ids);
             jdbc.update("delete from customer_user where customer_id in (" + in + ")", ids);
-            jdbc.update("delete from customer_membership where customer_id in (" + in + ")", ids);
             jdbc.update("delete from customer where id in (" + in + ")", ids);
             jdbc.update("delete from business_audit_log where target_type='CUSTOMER' and target_id in ("
                     + in + ")", ids);
@@ -610,6 +609,48 @@ public class CustomerTaskMysqlTest {
     }
 
     @Test
+    @DisplayName("任务内客户六项权限裁剪")
+    void 任务内客户六项权限裁剪() {
+        PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
+        PermissionEvaluator.UserFact owner = user(Role.EMPLOYEE);
+        PermissionEvaluator.UserFact reviewer = user(Role.DEPARTMENT_HEAD);
+        long customerId = customerWithStats(founder, "任务内六项裁剪客户");
+        grantAll(founder, customerId, owner);
+        long taskId = ownerTask(owner, reviewer, "任务内六项裁剪任务");
+        tasks.review(reviewer.id(), taskId, ReviewDecision.ACCEPT);
+        customerTasks.bind(owner.id(), taskId, customerId);
+
+        for (int mask = 0; mask < 4; mask++) {
+            boolean activity = (mask & 1) != 0;
+            boolean noWin = (mask & 2) != 0;
+            customerUsers.update(founder, customerId, owner.id(),
+                    new CustomerDtos.CustomerUserWrite(true, true, true, true,
+                            activity, noWin));
+            Map<String, Object> item = customerTasks.customers(
+                    owner.id(), taskId, 0, 20).items().get(0);
+            assertEquals(customerId, ((Number) item.get("id")).longValue());
+            assertTrue(item.containsKey("contact"));
+            assertTrue(item.containsKey("address"));
+            assertTrue(item.containsKey("notes"));
+            assertTrue(item.containsKey("membershipExpiresOn"));
+            assertTrue(item.containsKey("benefitsReturnedAmount"));
+            assertEquals(activity, item.containsKey("activityParticipationCount"),
+                    "task activity mask=" + mask);
+            assertEquals(noWin, item.containsKey("noWinCount"), "task noWin mask=" + mask);
+            if (activity) {
+                assertEquals(4, item.get("activityParticipationCount"));
+            }
+            if (noWin) {
+                assertEquals(2, item.get("noWinCount"));
+            }
+            assertFalse(item.containsKey("membershipBenefits"));
+        }
+
+        // 创始人客户 mng 不绕过任务内本人有效客户关联。
+        assertEquals(0, customerTasks.customers(founder.id(), taskId, 0, 20).total());
+    }
+
+    @Test
     @DisplayName("创建前候选只含本人授权")
     void creationCandidatesOnlyContainOwnGrants() {
         PermissionEvaluator.UserFact founder = user(Role.FOUNDER);
@@ -775,6 +816,14 @@ public class CustomerTaskMysqlTest {
     private long customer(PermissionEvaluator.UserFact founder, String name) {
         long id = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
                 name, "ENTERPRISE", "Alice", "13800000000", "Road", "Note")).get("id")).longValue();
+        customerIds.add(id);
+        return id;
+    }
+
+    private long customerWithStats(PermissionEvaluator.UserFact founder, String name) {
+        long id = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
+                name, "ENTERPRISE", "Alice", "13800000000", "Road", "Note",
+                java.time.LocalDate.parse("2027-03-31"), "12.34", 4, 2)).get("id")).longValue();
         customerIds.add(id);
         return id;
     }

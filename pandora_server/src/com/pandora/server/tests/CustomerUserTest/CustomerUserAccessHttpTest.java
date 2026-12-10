@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,6 +25,8 @@ import java.util.Set;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,7 +56,6 @@ public class CustomerUserAccessHttpTest {
             String in = placeholders(ids.length);
             jdbc.update("delete from customer_task where customer_id in (" + in + ")", ids);
             jdbc.update("delete from customer_user where customer_id in (" + in + ")", ids);
-            jdbc.update("delete from customer_membership where customer_id in (" + in + ")", ids);
             jdbc.update("delete from customer where id in (" + in + ")", ids);
         }
         if (!userIds.isEmpty()) {
@@ -115,6 +117,86 @@ public class CustomerUserAccessHttpTest {
         mvc.perform(get("/api/customers/" + fixture.customerId() + "/users")
                         .header("Authorization", adminToken))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("统计权限默认关闭与分别维护")
+    void 统计权限默认关闭与分别维护() throws Exception {
+        Fixture fixture = fixture();
+        PermissionEvaluator.UserFact admin = users.create(Role.ADMIN);
+        userIds.add(admin.id());
+        PermissionEvaluator.UserFact newcomer = users.create(Role.EMPLOYEE);
+        userIds.add(newcomer.id());
+        String founderToken = users.authorization(fixture.founder());
+        String employeeToken = users.authorization(fixture.employee());
+        String adminToken = users.authorization(admin);
+
+        // 已有关系与新建关系的两项统计权限都默认 false。
+        mvc.perform(get("/api/customers/" + fixture.customerId() + "/users")
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].canViewActivityParticipationCount")
+                        .value(false))
+                .andExpect(jsonPath("$.data.items[0].canViewNoWinCount").value(false));
+        mvc.perform(post("/api/customers/" + fixture.customerId() + "/users")
+                        .header("Authorization", founderToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + newcomer.id() + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.canViewActivityParticipationCount").value(false))
+                .andExpect(jsonPath("$.data.canViewNoWinCount").value(false));
+
+        String revokeAt = "2027-01-01T00:00:00Z";
+        String formattedRevokeAt = com.pandora.server.services.shared.BusinessTime.formatInstant(
+                java.time.Instant.parse(revokeAt));
+        mvc.perform(put("/api/customers/" + fixture.customerId() + "/users/"
+                        + fixture.employee().id())
+                        .header("Authorization", founderToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"canViewContact":true,"canViewAddress":true,
+                                 "canViewNotes":true,"canViewMembership":true,
+                                 "canViewActivityParticipationCount":true,
+                                 "canViewNoWinCount":false,"revokeAt":"%s"}
+                                """.formatted(revokeAt)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.canViewContact").value(true))
+                .andExpect(jsonPath("$.data.canViewAddress").value(true))
+                .andExpect(jsonPath("$.data.canViewNotes").value(true))
+                .andExpect(jsonPath("$.data.canViewMembership").value(true))
+                .andExpect(jsonPath("$.data.canViewActivityParticipationCount").value(true))
+                .andExpect(jsonPath("$.data.canViewNoWinCount").value(false))
+                .andExpect(jsonPath("$.data.revokeAt").value(formattedRevokeAt));
+
+        mvc.perform(put("/api/customers/" + fixture.customerId() + "/users/"
+                        + fixture.employee().id())
+                        .header("Authorization", founderToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"canViewContact":true,"canViewAddress":true,
+                                 "canViewNotes":true,"canViewMembership":true,
+                                 "canViewActivityParticipationCount":false,
+                                 "canViewNoWinCount":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.canViewContact").value(true))
+                .andExpect(jsonPath("$.data.canViewAddress").value(true))
+                .andExpect(jsonPath("$.data.canViewNotes").value(true))
+                .andExpect(jsonPath("$.data.canViewMembership").value(true))
+                .andExpect(jsonPath("$.data.canViewActivityParticipationCount").value(false))
+                .andExpect(jsonPath("$.data.canViewNoWinCount").value(true))
+                .andExpect(jsonPath("$.data.revokeAt").value(formattedRevokeAt));
+
+        String denied = "{\"canViewActivityParticipationCount\":true,\"canViewNoWinCount\":true}";
+        for (String token : new String[]{employeeToken, adminToken}) {
+            mvc.perform(put("/api/customers/" + fixture.customerId() + "/users/"
+                            + fixture.employee().id())
+                            .header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(denied))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     private Fixture fixture() {

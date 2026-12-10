@@ -27,8 +27,8 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<CustomerDtos.Summary> page(PermissionEvaluator.UserFact actor,
-                                                 String keyword, int page, int size) {
+    public PageResult<Map<String, Object>> page(PermissionEvaluator.UserFact actor,
+                                                String keyword, int page, int size) {
         return operations.page(actor, keyword, page, size);
     }
 

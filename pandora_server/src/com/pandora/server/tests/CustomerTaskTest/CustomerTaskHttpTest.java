@@ -133,8 +133,8 @@ public class CustomerTaskHttpTest {
                 .andExpect(jsonPath("$.data.items[0].address").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].notes").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].membershipBenefits").doesNotExist())
-                .andExpect(jsonPath("$.data.items[0].membershipContracts").doesNotExist())
-                .andExpect(jsonPath("$.data.items[0].canViewContract").doesNotExist());
+                .andExpect(jsonPath("$.data.items[0].membershipExpiresOn").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].activityParticipationCount").doesNotExist());
     }
 
     @Test

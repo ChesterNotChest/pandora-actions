@@ -59,7 +59,6 @@ public class CustomerUserRevokeAtHttpTest {
             String in = placeholders(ids.length);
             jdbc.update("delete from customer_task where customer_id in (" + in + ")", ids);
             jdbc.update("delete from customer_user where customer_id in (" + in + ")", ids);
-            jdbc.update("delete from customer_membership where customer_id in (" + in + ")", ids);
             jdbc.update("delete from customer where id in (" + in + ")", ids);
         }
         if (!userIds.isEmpty()) {

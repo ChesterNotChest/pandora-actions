@@ -1,6 +1,5 @@
 package com.pandora.server.controller;
 
-import com.pandora.server.requests.MembershipDtos;
 import com.pandora.server.requests.UserDtos;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -60,8 +59,8 @@ public class UserRequestJsonStrictness {
             OrganizationPersonnelController.LeaderAppointment.class,
             com.pandora.server.requests.CustomerDtos.CreateRequest.class,
             com.pandora.server.requests.CustomerDtos.UpdateRequest.class,
-            com.pandora.server.requests.CustomerDtos.CustomerUserWrite.class,
-            MembershipDtos.Write.class);
+            com.pandora.server.requests.CustomerDtos.CustomerUserCreateRequest.class,
+            com.pandora.server.requests.CustomerDtos.CustomerUserWrite.class);
 
     @Bean
     public JsonMapperBuilderCustomizer strictUserRequestJsonCustomizer() {

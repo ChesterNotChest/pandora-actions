@@ -37,6 +37,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -206,7 +207,7 @@ public class PermissionMatrixSeedTest {
     }
 
     @Test
-    @DisplayName("既有八类与新增 cust/memb/ectr 资源后缀均可解析，audt 仅用于审计读取")
+    @DisplayName("既有八类与新增 cust/ectr 资源后缀均可解析，audt 仅用于审计读取")
     void parsesLegacyEightCustomerAndContractResources() {
         // 既有八类必须逐项保留，不能被新增资源替换或删减。
         EnumSet<PermissionResource> legacy = EnumSet.of(
@@ -217,11 +218,13 @@ public class PermissionMatrixSeedTest {
         assertEquals(EnumSet.of(PermissionResource.user, PermissionResource.task,
                         PermissionResource.dept, PermissionResource.team, PermissionResource.jrnl,
                         PermissionResource.airp, PermissionResource.goal, PermissionResource.audt,
-                        PermissionResource.cust, PermissionResource.memb, PermissionResource.ectr),
+                        PermissionResource.cust, PermissionResource.ectr),
                 EnumSet.allOf(PermissionResource.class));
-        assertEquals(11, PermissionResource.values().length);
-        assertTrue(PermissionResource.values().length == legacy.size() + 3,
-                "既有八类之外只新增 cust/memb/ectr");
+        assertEquals(10, PermissionResource.values().length);
+        assertTrue(PermissionResource.values().length == legacy.size() + 2,
+                "既有八类之外只新增 cust/ectr，memb 已退役");
+        assertThrows(IllegalArgumentException.class,
+                () -> PermissionResource.valueOf("memb"));
         for (PermissionResource resource : PermissionResource.values()) {
             PermissionRule rule = PermissionRule.parse("stp:view:" + resource.name());
             assertEquals(resource, rule.resource());

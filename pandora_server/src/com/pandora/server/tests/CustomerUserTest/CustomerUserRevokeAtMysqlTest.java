@@ -5,10 +5,8 @@ import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.PageResult;
 import com.pandora.server.schema.CustomerUser;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.CustomerMembershipService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
-import com.pandora.server.services.MembershipService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
@@ -24,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -48,8 +47,6 @@ public class CustomerUserRevokeAtMysqlTest {
 
     @Autowired CustomerUserService customerUsers;
     @Autowired CustomerService customers;
-    @Autowired CustomerMembershipService memberships;
-    @Autowired MembershipService membershipDefinitions;
     @Autowired CustomerUserRepository customerUserRepository;
     @Autowired JdbcTemplate jdbc;
     @Autowired ModuleTestConfiguration.TestUsers users;
@@ -305,24 +302,21 @@ public class CustomerUserRevokeAtMysqlTest {
     void membershipReadRejectsWithoutGrant() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
-        long customerId = createCustomer(founder, "会员读取客户");
-        var definition = createMembership(founder, "会员读取权益");
+        long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
+                "会员读取客户", "ENTERPRISE", null, null, null, null,
+                java.time.LocalDate.parse("2026-12-31"), "88.50", 3, 2)).get("id")).longValue();
         customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
                 employee.id(), false, false, false, true, null));
-        memberships.add(founder, customerId, definition.id());
 
-        // 有会员权益授权：可读。
-        assertEquals(200, statusOf(() -> memberships.list(employee, customerId, 0, 20)));
+        // 有会员权益授权：客户详情可读日期与金额。
+        Map<String, Object> before = customers.get(employee, customerId);
+        assertEquals(java.time.LocalDate.parse("2026-12-31"), before.get("membershipExpiresOn"));
+        assertEquals("88.50", before.get("benefitsReturnedAmount"));
 
-        // 收回后按无授权拒绝，不返回会员名称、权益或 total。
+        // 收回后按无授权拒绝，不返回日期、金额或客户摘要，不等待清理任务。
         customerUsers.remove(founder, customerId, employee.id());
-        assertEquals(403, statusOf(() -> memberships.list(employee, customerId, 0, 20)));
-    }
-
-    private com.pandora.server.requests.MembershipDtos.View createMembership(
-            PermissionEvaluator.UserFact founder, String name) {
-        return membershipDefinitions.create(founder,
-                new com.pandora.server.requests.MembershipDtos.Write(name, "权益内容"));
+        assertEquals(403, statusOf(() -> customers.get(employee, customerId)));
+        assertEquals(0, customers.page(employee, null, 0, 20).total());
     }
 
     private Instant dbRevokeAt(long customerId, long userId) {

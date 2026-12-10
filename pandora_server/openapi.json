@@ -211,20 +211,6 @@
         },
         "type": "object"
       },
-      "ApiResponseCustomerMembershipBenefitsItem": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/CustomerMembershipBenefitsItem"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ApiResponseCustomerUserGrantView": {
         "properties": {
           "data": {
@@ -580,20 +566,6 @@
         },
         "type": "object"
       },
-      "ApiResponseMembershipView": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/MembershipView"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ApiResponseNotificationDetail": {
         "properties": {
           "data": {
@@ -692,20 +664,6 @@
         },
         "type": "object"
       },
-      "ApiResponsePageResultCustomerMembershipBenefitsItem": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/PageResultCustomerMembershipBenefitsItem"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ApiResponsePageResultCustomerSummary": {
         "properties": {
           "data": {
@@ -724,6 +682,20 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/PageResultCustomerUserGrantView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponsePageResultDepartmentListSummary": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PageResultDepartmentListSummary"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -780,20 +752,6 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/PageResultJournalView"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "ApiResponsePageResultMembershipView": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/PageResultMembershipView"
           },
           "error": {
             "$ref": "#/components/schemas/ApiError"
@@ -1501,9 +1459,26 @@
       },
       "CustomerCreateRequest": {
         "properties": {
+          "activityParticipationCount": {
+            "description": "活动参与次数；缺省为 0",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "address": {
             "maxLength": 512,
             "type": "string"
+          },
+          "benefitsReturnedAmount": {
+            "description": "权益已返金额；非负十进制字符串，最多 16 位整数和 2 位小数",
+            "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactName": {
             "maxLength": 64,
@@ -1523,10 +1498,27 @@
             ],
             "type": "string"
           },
+          "membershipExpiresOn": {
+            "description": "会员到期日；DATE 日历日，null 表示非会员",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "description": "trim 后必填，最多 128 个 Unicode 码点",
             "maxLength": 128,
             "type": "string"
+          },
+          "noWinCount": {
+            "description": "未中奖次数；缺省为 0",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "notes": {
             "maxLength": 2000,
@@ -1541,8 +1533,23 @@
       },
       "CustomerDetail": {
         "properties": {
+          "activityParticipationCount": {
+            "description": "无 canViewActivityParticipationCount 时整个键不存在",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "address": {
             "description": "无关系或未授权时整个键不存在；有权但未填为 null",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "benefitsReturnedAmount": {
+            "description": "无 canViewMembership 时整个键不存在；否则为十进制字符串或 null",
             "type": [
               "string",
               "null"
@@ -1564,13 +1571,24 @@
             "format": "int64",
             "type": "integer"
           },
-          "membershipBenefits": {
-            "$ref": "#/components/schemas/CustomerMembershipBenefitsGroup",
-            "description": "无关系或未授权时整个键不存在",
-            "type": "null"
+          "membershipExpiresOn": {
+            "description": "无 canViewMembership 时整个键不存在",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
+          },
+          "noWinCount": {
+            "description": "无 canViewNoWinCount 时整个键不存在",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "notes": {
             "description": "无关系或未授权时整个键不存在；有权但未填为 null",
@@ -1629,52 +1647,6 @@
         ],
         "type": "object"
       },
-      "CustomerMembershipBenefitsGroup": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CustomerMembershipBenefitsItem"
-            },
-            "type": "array"
-          },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "CustomerMembershipBenefitsItem": {
-        "properties": {
-          "benefitsContent": {
-            "type": "string"
-          },
-          "membershipId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "relationId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "CustomerSummary": {
         "properties": {
           "customerType": {
@@ -1696,10 +1668,27 @@
       },
       "CustomerUpdateRequest": {
         "properties": {
+          "activityParticipationCount": {
+            "description": "缺省保持；不得为负",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "address": {
             "description": "缺省保持；空白文本清空为 null",
             "maxLength": 512,
             "type": "string"
+          },
+          "benefitsReturnedAmount": {
+            "description": "缺省保持；显式 null 清空；非负十进制字符串",
+            "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contactName": {
             "description": "缺省保持；空白文本清空为 null",
@@ -1720,10 +1709,27 @@
             ],
             "type": "string"
           },
+          "membershipExpiresOn": {
+            "description": "缺省保持；显式 null 清空为无到期日",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "description": "缺省保持；显式 null 拒绝",
             "maxLength": 128,
             "type": "string"
+          },
+          "noWinCount": {
+            "description": "缺省保持；不得为负",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "notes": {
             "description": "缺省保持；空白文本清空为 null",
@@ -1735,6 +1741,10 @@
       },
       "CustomerUserCreateRequest": {
         "properties": {
+          "canViewActivityParticipationCount": {
+            "default": false,
+            "type": "boolean"
+          },
           "canViewAddress": {
             "default": false,
             "type": "boolean"
@@ -1744,6 +1754,10 @@
             "type": "boolean"
           },
           "canViewMembership": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewNoWinCount": {
             "default": false,
             "type": "boolean"
           },
@@ -1768,6 +1782,9 @@
       },
       "CustomerUserGrantView": {
         "properties": {
+          "canViewActivityParticipationCount": {
+            "type": "boolean"
+          },
           "canViewAddress": {
             "type": "boolean"
           },
@@ -1775,6 +1792,9 @@
             "type": "boolean"
           },
           "canViewMembership": {
+            "type": "boolean"
+          },
+          "canViewNoWinCount": {
             "type": "boolean"
           },
           "canViewNotes": {
@@ -1812,6 +1832,10 @@
       },
       "CustomerUserWriteRequest": {
         "properties": {
+          "canViewActivityParticipationCount": {
+            "default": false,
+            "type": "boolean"
+          },
           "canViewAddress": {
             "default": false,
             "type": "boolean"
@@ -1821,6 +1845,10 @@
             "type": "boolean"
           },
           "canViewMembership": {
+            "default": false,
+            "type": "boolean"
+          },
+          "canViewNoWinCount": {
             "default": false,
             "type": "boolean"
           },
@@ -1937,6 +1965,29 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "DepartmentListSummary": {
+        "properties": {
+          "deptId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "deptName": {
+            "type": "string"
+          },
+          "leaderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "restrictedBusiness": {
+            "description": "该部门存在超出当前操作者人员级任务+日志查看的可见成员",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "restrictedBusiness"
+        ],
         "type": "object"
       },
       "DepartmentSummary": {
@@ -2647,48 +2698,6 @@
         },
         "type": "object"
       },
-      "MembershipView": {
-        "properties": {
-          "benefitsContent": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "MembershipWriteRequest": {
-        "properties": {
-          "benefitsContent": {
-            "description": "trim 后必填，最多 4000 个 Unicode 码点",
-            "maxLength": 4000,
-            "type": "string"
-          },
-          "name": {
-            "description": "trim 后必填，最多 64 个 Unicode 码点",
-            "maxLength": 64,
-            "type": "string"
-          }
-        },
-        "required": [
-          "benefitsContent",
-          "name"
-        ],
-        "type": "object"
-      },
       "NotificationDetail": {
         "properties": {
           "canProcess": {
@@ -2957,32 +2966,6 @@
         },
         "type": "object"
       },
-      "PageResultCustomerMembershipBenefitsItem": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CustomerMembershipBenefitsItem"
-            },
-            "type": "array"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
       "PageResultCustomerSummary": {
         "properties": {
           "items": {
@@ -3014,6 +2997,32 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/CustomerUserGrantView"
+            },
+            "type": "array"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PageResultDepartmentListSummary": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentListSummary"
             },
             "type": "array"
           },
@@ -3118,32 +3127,6 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/JournalView"
-            },
-            "type": "array"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "PageResultMembershipView": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/MembershipView"
             },
             "type": "array"
           },
@@ -4219,69 +4202,6 @@
         "required": [
           "teamName"
         ],
-        "type": "object"
-      },
-      "DepartmentListSummary": {
-        "properties": {
-          "deptId": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "deptName": {
-            "type": "string"
-          },
-          "leaderId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "restrictedBusiness": {
-            "type": "boolean",
-            "description": "该部门存在超出当前操作者人员级任务+日志查看的可见成员"
-          }
-        },
-        "required": [
-          "restrictedBusiness"
-        ],
-        "type": "object"
-      },
-      "PageResultDepartmentListSummary": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/DepartmentListSummary"
-            },
-            "type": "array"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "page": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "ApiResponsePageResultDepartmentListSummary": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/PageResultDepartmentListSummary"
-          },
-          "error": {
-            "$ref": "#/components/schemas/ApiError"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
         "type": "object"
       }
     }
@@ -5454,7 +5374,7 @@
     },
     "/api/comments": {
       "get": {
-        "operationId": "page_4",
+        "operationId": "page_3",
         "parameters": [
           {
             "in": "header",
@@ -5523,7 +5443,7 @@
         ]
       },
       "post": {
-        "operationId": "create_6",
+        "operationId": "create_5",
         "parameters": [
           {
             "in": "header",
@@ -5563,7 +5483,7 @@
     },
     "/api/customers": {
       "get": {
-        "operationId": "page_3",
+        "operationId": "page_2",
         "parameters": [
           {
             "in": "header",
@@ -5607,7 +5527,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerSummary"
+                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerDetail"
                 }
               }
             },
@@ -5619,7 +5539,7 @@
         ]
       },
       "post": {
-        "operationId": "create_5",
+        "operationId": "create_4",
         "parameters": [
           {
             "in": "header",
@@ -5916,159 +5836,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponsePageResultCustomerLiaison"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "customer-controller"
-        ]
-      }
-    },
-    "/api/customers/{id}/memberships": {
-      "get": {
-        "operationId": "membershipPage",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "format": "int32",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "size",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "format": "int32",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResultCustomerMembershipBenefitsItem"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "customer-controller"
-        ]
-      }
-    },
-    "/api/customers/{id}/memberships/{membershipId}": {
-      "delete": {
-        "operationId": "removeMembership",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "membershipId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseVoid"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "customer-controller"
-        ]
-      },
-      "put": {
-        "operationId": "addMembership",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "membershipId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseCustomerMembershipBenefitsItem"
                 }
               }
             },
@@ -6854,7 +6621,7 @@
     },
     "/api/goals": {
       "get": {
-        "operationId": "page_2",
+        "operationId": "page_1",
         "parameters": [
           {
             "in": "header",
@@ -6914,7 +6681,7 @@
         ]
       },
       "post": {
-        "operationId": "create_4",
+        "operationId": "create_3",
         "parameters": [
           {
             "in": "header",
@@ -7282,7 +7049,7 @@
     },
     "/api/journals": {
       "get": {
-        "operationId": "page_6",
+        "operationId": "page_5",
         "parameters": [
           {
             "in": "header",
@@ -7666,146 +7433,9 @@
         ]
       }
     },
-    "/api/memberships": {
-      "get": {
-        "operationId": "page_1",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "format": "int32",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "size",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "format": "int32",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponsePageResultMembershipView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "membership-controller"
-        ]
-      },
-      "post": {
-        "operationId": "create_3",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MembershipWriteRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseMembershipView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "membership-controller"
-        ]
-      }
-    },
-    "/api/memberships/{id}": {
-      "patch": {
-        "operationId": "update_1",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MembershipWriteRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseMembershipView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": [
-          "membership-controller"
-        ]
-      }
-    },
     "/api/notifications": {
       "get": {
-        "operationId": "page_5",
+        "operationId": "page_4",
         "parameters": [
           {
             "in": "header",

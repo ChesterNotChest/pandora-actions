@@ -88,7 +88,8 @@ public interface CustomerUserRepository extends Repository<CustomerUser, Long> {
      */
     @Query("select new com.pandora.server.requests.CustomerUserGrantSnapshot("
             + "cu.id, cu.customerId, cu.userId, cu.canViewContact, cu.canViewAddress,"
-            + " cu.canViewNotes, cu.canViewMembership) "
+            + " cu.canViewNotes, cu.canViewMembership,"
+            + " cu.canViewActivityParticipationCount, cu.canViewNoWinCount) "
             + "from CustomerUser cu where cu.customerId=:customerId and cu.userId=:userId"
             + " and (cu.revokeAt is null or :now < cu.revokeAt)")
     Optional<CustomerUserGrantSnapshot> findActiveGrantSnapshot(
@@ -105,17 +106,19 @@ public interface CustomerUserRepository extends Repository<CustomerUser, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select new com.pandora.server.requests.CustomerUserGrantSnapshot("
             + "cu.id, cu.customerId, cu.userId, cu.canViewContact, cu.canViewAddress,"
-            + " cu.canViewNotes, cu.canViewMembership) "
+            + " cu.canViewNotes, cu.canViewMembership,"
+            + " cu.canViewActivityParticipationCount, cu.canViewNoWinCount) "
             + "from CustomerUser cu where cu.customerId=:customerId and cu.userId=:userId"
             + " and (cu.revokeAt is null or :now < cu.revokeAt)")
     Optional<CustomerUserGrantSnapshot> findActiveGrantSnapshotForUpdate(
             @Param("customerId") long customerId, @Param("userId") long userId,
             @Param("now") Instant now);
 
-    /** 任务客户集合按页取本人四项 bool（共用谓词）；权限过滤已在同一事务的查询中完成。 */
+    /** 任务客户集合按页取本人六项 bool（共用谓词）；权限过滤已在同一事务的查询中完成。 */
     @Query("select new com.pandora.server.requests.CustomerUserGrantSnapshot("
             + "cu.id, cu.customerId, cu.userId, cu.canViewContact, cu.canViewAddress,"
-            + " cu.canViewNotes, cu.canViewMembership) "
+            + " cu.canViewNotes, cu.canViewMembership,"
+            + " cu.canViewActivityParticipationCount, cu.canViewNoWinCount) "
             + "from CustomerUser cu where cu.userId=:userId and cu.customerId in :customerIds"
             + " and (cu.revokeAt is null or :now < cu.revokeAt)")
     List<CustomerUserGrantSnapshot> findActiveGrantSnapshots(
