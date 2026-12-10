@@ -18,6 +18,10 @@ import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import com.pandora.server.controller.NotificationConditionalGetFilter;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,6 +39,7 @@ class TaskConditionalGetMysqlTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory entityManagerFactory;
     @Autowired PlatformTransactionManager transactionManager;
+    @Autowired NotificationConditionalGetFilter filter;
     @BeforeEach void setup() { users.enableDatabaseIdentities(jdbc); }
     @AfterEach void cleanup() { users.cleanupDatabase(); }
 
@@ -110,5 +115,42 @@ class TaskConditionalGetMysqlTest {
                 .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
         assertEquals(200, changed.getStatus());
         assertTrue(changed.getContentAsString().contains("other-instance-change"));
+    }
+
+    @Test void concurrentCommitDoesNotRegisterTheEarlierRepresentation() throws Exception {
+        var actor = users.create(Role.EMPLOYEE);
+        String authorization = users.authorization(actor);
+        var invocations = new AtomicInteger();
+        jakarta.servlet.FilterChain controlledRead = (request, response) -> {
+            if (invocations.incrementAndGet() == 1) {
+                try (var connection = jdbc.getDataSource().getConnection();
+                     var update = connection.prepareStatement(
+                             "update conditional_read_revision set revision=revision+1 where scope='tasks'")) {
+                    assertEquals(1, update.executeUpdate());
+                } catch (java.sql.SQLException e) { throw new jakarta.servlet.ServletException(e); }
+            }
+            response.getWriter().write("{\"data\":[]}");
+        };
+        var first = new MockHttpServletRequest("GET", "/api/tasks");
+        first.addHeader("Authorization", authorization);
+        first.addParameter("page", "0");
+        var initial = new MockHttpServletResponse();
+        filter.doFilter(first, initial, controlledRead);
+        String etag = initial.getHeader("ETag");
+        assertNotNull(etag);
+        var second = new MockHttpServletRequest("GET", "/api/tasks");
+        second.addHeader("Authorization", authorization);
+        second.addHeader("If-None-Match", etag);
+        second.addParameter("page", "0");
+        var recomputed = new MockHttpServletResponse();
+        filter.doFilter(second, recomputed, controlledRead);
+        assertEquals(304, recomputed.getStatus());
+        assertEquals(2, invocations.get(), "并发提交后必须重新计算旧表示");
+        var third = new MockHttpServletRequest("GET", "/api/tasks");
+        third.addHeader("Authorization", authorization);
+        third.addHeader("If-None-Match", etag);
+        third.addParameter("page", "0");
+        filter.doFilter(third, new MockHttpServletResponse(), controlledRead);
+        assertEquals(2, invocations.get(), "稳定的重新计算结果才可提前返回");
     }
 }
