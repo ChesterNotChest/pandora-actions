@@ -180,6 +180,41 @@ public class NotificationConditionalHttpMysqlTest {
     }
 
     @Test
+    void personalDeleteChangesTotalAndInvalidatesOldEtag() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var reviewer = users.create(Role.FOUNDER);
+        long notification = request(task(owner.id()));
+        String auth = users.authorization(reviewer);
+        MvcResult first = page(auth, null);
+        String before = etag(first);
+        assertEquals(1, jsonPathTotal(first));
+        http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                "/api/notifications/" + notification).header("Authorization", auth))
+                .andExpect(status().isOk());
+        MvcResult changed = page(auth, before);
+        assertEquals(200, changed.getResponse().getStatus());
+        assertNotEquals(before, etag(changed));
+        assertEquals(0, jsonPathTotal(changed));
+    }
+
+    @Test
+    void unrelatedTaskWriteRecomputesUnchangedNotificationRepresentation() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        users.create(Role.FOUNDER);
+        var other = users.create(Role.EMPLOYEE);
+        String auth = users.authorization(owner);
+        String before = etag(page(auth, null));
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        task(other.id());
+        statistics.clear();
+        MvcResult unchanged = page(auth, before);
+        assertRevalidated(unchanged, before);
+        assertTrue(statistics.getQueryStatistics(NotificationRepository.INBOX_COUNT).getExecutionCount() > 0,
+                "无关任务写入后应重新计算通知表示");
+    }
+
+    @Test
     @DisplayName("本人已读状态变化返回200新ETag与新正文")
     void readStateChangeReturns200WithUpdatedRepresentation() throws Exception {
         var owner = users.create(Role.EMPLOYEE);
