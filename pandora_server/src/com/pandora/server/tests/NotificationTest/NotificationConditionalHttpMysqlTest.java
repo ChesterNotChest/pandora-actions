@@ -66,6 +66,30 @@ public class NotificationConditionalHttpMysqlTest {
                 "select active_request_notification_id from task where id=?", Long.class, task);
     }
 
+    private long revision(String scope) {
+        return jdbc.queryForObject("select revision from conditional_read_revision where scope=?", Long.class, scope);
+    }
+
+    @Test
+    @DisplayName("任务和通知真实写入同事务推进对应修订，重复标读不推进")
+    void businessWritesAdvanceRevisions() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var reviewer = users.create(Role.FOUNDER);
+        long beforeTask = revision("tasks");
+        long beforeNotification = revision("notifications");
+        long notification = request(task(owner.id()));
+        assertEquals(beforeTask + 1, revision("tasks"));
+        assertEquals(beforeNotification + 1, revision("notifications"));
+        String auth = users.authorization(reviewer);
+        http.perform(put("/api/notifications/" + notification + "/read").header("Authorization", auth))
+                .andExpect(status().isOk());
+        long afterRead = revision("notifications");
+        assertEquals(beforeNotification + 2, afterRead);
+        http.perform(put("/api/notifications/" + notification + "/read").header("Authorization", auth))
+                .andExpect(status().isOk());
+        assertEquals(afterRead, revision("notifications"));
+    }
+
     private MvcResult page(String authorization, String ifNoneMatch) throws Exception {
         var request = get("/api/notifications?page=0&size=20");
         if (authorization != null) request.header("Authorization", authorization);
