@@ -2,6 +2,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/api/conditional_read_cache.dart';
 
 void main() {
+  test('账号会话键隔离', () {
+    final cache = ConditionalReadCache();
+    final a = cache.beginRequest('account-a:session-1:notifications:0');
+    cache.write('account-a:session-1:notifications:0', a, '"a"', [1]);
+    final otherAccount = cache.beginRequest(
+      'account-b:session-1:notifications:0',
+    );
+    final otherSession = cache.beginRequest(
+      'account-a:session-2:notifications:0',
+    );
+    expect(
+      cache.read('account-b:session-1:notifications:0', otherAccount),
+      isNull,
+    );
+    expect(
+      cache.read('account-a:session-2:notifications:0', otherSession),
+      isNull,
+    );
+    cache.clear();
+    expect(cache.read('account-a:session-1:notifications:0', a), isNull);
+    expect(
+      cache.write('account-a:session-1:notifications:0', a, '"late"', [2]),
+      isFalse,
+    );
+  });
   test('过期token读写均被拒绝', () {
     final cache = ConditionalReadCache();
     final old = cache.beginRequest('tasks');

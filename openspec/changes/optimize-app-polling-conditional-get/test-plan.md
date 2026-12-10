@@ -122,7 +122,7 @@
 #### Scenario: 换账号或换会话不复用旧缓存
 
 - Test/check:
-  - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::账号会话键隔离
+  - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::账号会话键隔离
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::退出清空后旧ETag不发送
 - Assertion scope: 不同 authorization/会话的相同查询 key 不同；退出后缓存清空；新会话首次请求不带旧 ETag，旧数据不出现在新账号结果中。
 
