@@ -22,6 +22,13 @@ class LoadCancelled implements Exception {
   String toString() => reason;
 }
 
+enum LoadReadIntent { normal, conditionalPoll, fullRefresh }
+
+/// A conditional read confirmed that the previously published data is current.
+class LoadNoChange {
+  const LoadNoChange();
+}
+
 /// 传给 [LoadCoordinator] 的真实读取请求。
 ///
 /// [key] 同时是「同一数据源 + 同一查询条件」的指纹：同一 key 的并发读取被合并为
@@ -33,6 +40,7 @@ class LoadRequest {
     required this.load,
     this.timeout = LoadCoordinator.defaultTimeout,
     this.localDraft,
+    this.intent = LoadReadIntent.normal,
   });
 
   final Object key;
@@ -44,18 +52,21 @@ class LoadRequest {
 
   /// 本地草稿（未保存输入、未保存的选择与排序）。刷新前后都保留。
   final Object? localDraft;
+  final LoadReadIntent intent;
 
   LoadRequest copyWith({
     Object? key,
     Future<Object?> Function()? load,
     Duration? timeout,
     Object? localDraft,
+    LoadReadIntent? intent,
   }) {
     return LoadRequest(
       key: key ?? this.key,
       load: load ?? this.load,
       timeout: timeout ?? this.timeout,
       localDraft: localDraft ?? this.localDraft,
+      intent: intent ?? this.intent,
     );
   }
 }
@@ -63,11 +74,17 @@ class LoadRequest {
 /// 单次读取的结果。
 @immutable
 class LoadResult<T> {
-  const LoadResult({required this.phase, this.data, this.error});
+  const LoadResult({
+    required this.phase,
+    this.data,
+    this.error,
+    this.notModified = false,
+  });
 
   final LoadPhase phase;
   final T? data;
   final Object? error;
+  final bool notModified;
 
   bool get isOk => phase == LoadPhase.ready;
 
@@ -107,6 +124,7 @@ class _Entry {
 
   /// 在途请求（同 key 并发时复用同一个）。
   Future<LoadResult<Object?>>? inFlight;
+  LoadReadIntent? inFlightIntent;
   bool cancelled = false;
 }
 
@@ -221,7 +239,11 @@ class LoadCoordinator extends ChangeNotifier {
 
     // 已有在途读取 → 合并（切回与下拉同时发生时只有一次有效读取）。
     final Future<LoadResult<Object?>>? existing = entry.inFlight;
-    if (existing != null) return existing;
+    if (existing != null &&
+        !(request.intent == LoadReadIntent.fullRefresh &&
+            entry.inFlightIntent == LoadReadIntent.conditionalPoll)) {
+      return existing;
+    }
 
     entry.epoch += 1;
     final int epoch = entry.epoch;
@@ -233,12 +255,15 @@ class LoadCoordinator extends ChangeNotifier {
     } else if (entry.data == null) {
       entry.phase = LoadPhase.loading;
     }
-    _notifyKey(request.key);
+    final silentPoll =
+        request.intent == LoadReadIntent.conditionalPoll && entry.data != null;
+    if (!silentPoll) _notifyKey(request.key);
 
     final Completer<LoadResult<Object?>> completer =
         Completer<LoadResult<Object?>>();
     final Future<LoadResult<Object?>> pending = completer.future;
     entry.inFlight = pending;
+    entry.inFlightIntent = request.intent;
 
     () async {
       final Duration limit = request.timeout > Duration.zero
@@ -272,8 +297,28 @@ class LoadCoordinator extends ChangeNotifier {
             error: LoadCancelled(timedOut ? '本轮刷新已超时结束' : '本轮读取已被新上下文取代'),
           ),
         );
-        _notifyKey(request.key);
         return;
+      }
+
+      if (error == null && data is LoadNoChange && entry.data != null) {
+        entry.phase = LoadPhase.ready;
+        entry.error = null;
+        if (identical(entry.inFlight, pending)) {
+          entry.inFlight = null;
+          entry.inFlightIntent = null;
+        }
+        completer.complete(
+          LoadResult<Object?>(
+            phase: LoadPhase.ready,
+            data: entry.data,
+            notModified: true,
+          ),
+        );
+        return;
+      }
+
+      if (error == null && data is LoadNoChange) {
+        error = StateError('条件读取没有可复用的数据');
       }
 
       if (error != null) {
@@ -285,7 +330,10 @@ class LoadCoordinator extends ChangeNotifier {
         entry.data = data;
         entry.error = null;
       }
-      if (identical(entry.inFlight, pending)) entry.inFlight = null;
+      if (identical(entry.inFlight, pending)) {
+        entry.inFlight = null;
+        entry.inFlightIntent = null;
+      }
       completer.complete(
         LoadResult<Object?>(
           phase: entry.phase,
@@ -311,6 +359,7 @@ class LoadCoordinator extends ChangeNotifier {
         entry.phase == LoadPhase.refreshing ||
         entry.inFlight != null;
     entry.inFlight = null;
+    entry.inFlightIntent = null;
     if (wasBusy) {
       entry.phase = entry.data == null ? LoadPhase.idle : LoadPhase.ready;
       _notifyKey(key);

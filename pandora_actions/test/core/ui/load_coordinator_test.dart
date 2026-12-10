@@ -14,6 +14,48 @@ void main() {
   setUp(() => coordinator = LoadCoordinator());
   tearDown(() => coordinator.dispose());
 
+  test('条件轮询无变化保留对象且不通知', () async {
+    final value = Object();
+    await coordinator.read(LoadRequest(key: 'month', load: () async => value));
+    var notifications = 0;
+    coordinator.addListener(() => notifications++);
+    final result = await coordinator.read(
+      LoadRequest(
+        key: 'month',
+        intent: LoadReadIntent.conditionalPoll,
+        load: () async => const LoadNoChange(),
+      ),
+    );
+    expect(result.notModified, isTrue);
+    expect(identical(result.data, value), isTrue);
+    expect(identical(coordinator.dataOf('month'), value), isTrue);
+    expect(coordinator.isInFlight('month'), isFalse);
+    expect(notifications, 0);
+  });
+
+  test('主动完整刷新不被在途条件轮询合并', () async {
+    final gate = Completer<Object?>();
+    await coordinator.read(LoadRequest(key: 'month', load: () async => 'old'));
+    final poll = coordinator.read(
+      LoadRequest(
+        key: 'month',
+        intent: LoadReadIntent.conditionalPoll,
+        load: () => gate.future,
+      ),
+    );
+    final full = await coordinator.refresh(
+      LoadRequest(
+        key: 'month',
+        intent: LoadReadIntent.fullRefresh,
+        load: () async => 'new',
+      ),
+    );
+    gate.complete(const LoadNoChange());
+    expect(full.data, 'new');
+    expect((await poll).phase, LoadPhase.stale);
+    expect(coordinator.dataOf('month'), 'new');
+  });
+
   test('读取重建后旧读取仍被视为取消', () async {
     final Completer<void> oldGate = Completer<void>();
     late bool Function() oldCancelled;
