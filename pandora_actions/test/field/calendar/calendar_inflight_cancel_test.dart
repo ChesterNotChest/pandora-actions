@@ -15,7 +15,10 @@ class _GatedPagingRepository implements FieldCalendarRepository {
   final List<CalendarQuery> queries = <CalendarQuery>[];
 
   @override
-  Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async {
     queries.add(query);
     final bool wasPaged = paged;
     final Completer<void>? pending = gate;

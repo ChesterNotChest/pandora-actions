@@ -51,6 +51,66 @@ void expectViewFilters(http.Request request) {
 }
 
 void main() {
+  test('混合 304 与 200 分页组成完整范围', () async {
+    final seen = <String?>[];
+    final harness = FieldApiTestHarness((request) async {
+      final page = queryInt(request, 'page');
+      final etag = request.headers['If-None-Match'];
+      seen.add(etag);
+      if (page == 0 && etag != null) return http.Response('', 304);
+      final response = taskPage(
+        page: page, size: 100,
+        ids: page == 0 ? List.generate(100, (i) => i + 1) : [etag == null ? 101 : 102],
+        total: 101, last: page == 1,
+      );
+      return http.Response(response.body, 200, headers: {
+        'content-type': 'application/json', 'etag': '"page-$page"',
+      });
+    });
+    final repository = CalendarApiRepository(await harness.build());
+    final query = CalendarQuery(start: DateTime(2026, 10, 1), end: DateTime(2026, 10, 31), limit: 200);
+    await repository.readTasks(query);
+    final result = await repository.readTasks(query, conditional: true);
+    expect(result.notModified, isFalse);
+    expect(result.tasks.length, 101);
+    expect(result.tasks.map((task) => task.id), contains('102'));
+    expect(seen, [null, null, '"page-0"', '"page-1"']);
+  });
+
+  test('普通读取播种缓存，轮询携带条件头并复用 304', () async {
+    final headers = <String?>[];
+    final harness = FieldApiTestHarness((request) async {
+      final etag = request.headers['If-None-Match'];
+      headers.add(etag);
+      if (etag != null) return http.Response('', 304);
+      final response = taskPage(
+        page: 0,
+        size: 20,
+        ids: [1],
+        total: 1,
+        last: true,
+      );
+      return http.Response(
+        response.body,
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"tasks-a"'},
+      );
+    });
+    final repository = CalendarApiRepository(await harness.build());
+    final query = CalendarQuery(
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 31),
+      offset: 0,
+      limit: 20,
+    );
+    final first = await repository.readTasks(query);
+    final poll = await repository.readTasks(query, conditional: true);
+    expect(first.notModified, isFalse);
+    expect(poll.notModified, isTrue);
+    expect(poll.tasks.single.id, first.tasks.single.id);
+    expect(headers, [null, '"tasks-a"']);
+  });
+
   for (final String? personId in <String?>[null, '77']) {
     for (final int days in <int>[1, 7, 31]) {
       test('待关闭保留在${personId == null ? '本人' : '人员详情'}日历 $days 天查询中', () async {

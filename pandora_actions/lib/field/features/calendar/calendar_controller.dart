@@ -79,6 +79,10 @@ class CalendarController extends ChangeNotifier {
   CalendarLevel _level = CalendarLevel.month;
   bool _visible = true;
   bool _disposed = false;
+  bool _pollingStopped = false;
+  bool get pollingStopped => _pollingStopped;
+  int _fullRefreshRevision = 0;
+  int get fullRefreshRevision => _fullRefreshRevision;
 
   /// 已经发起过读取的月/周范围 key（首屏仅一次、切回复用；被作废后允许重取）。
   Object? _rangeLoadedKey;
@@ -573,31 +577,58 @@ class CalendarController extends ChangeNotifier {
     await _coordinator.refresh(_rangeRequest(key, rangeQuery));
   }
 
-  Future<void> _refreshContinuousMonths() async {
+  /// Only the timer uses conditional reads. Explicit refresh remains a full GET.
+  Future<bool> poll() async {
+    if (_disposed ||
+        !_visible ||
+        _level != CalendarLevel.month ||
+        _pollingStopped) {
+      return false;
+    }
+    return _refreshContinuousMonths(conditional: true);
+  }
+
+  Future<bool> _refreshContinuousMonths({bool conditional = false}) async {
     final Set<DateTime> months = _activeContinuousMonths.isNotEmpty
         ? _activeContinuousMonths
         : _visibleMonthSet;
-    if (months.isEmpty) return;
+    if (months.isEmpty) return true;
     _rangeLoadedKey = rangeKey;
     _continuousAttemptedMonths.addAll(months);
     _continuousLoadQueue.removeWhere(months.contains);
     for (final DateTime month in months) {
       _continuousQueuedMonths.remove(month);
     }
-    await Future.wait(<Future<void>>[
+    final results = await Future.wait(<Future<LoadResult<Object?>>>[
       for (final DateTime month in months)
-        _coordinator
-            .refresh(
-              LoadRequest(
-                key: _monthLoadKey(month),
-                load: () => _readRange(
-                  _monthLoadQuery(month),
-                  key: _monthLoadKey(month),
-                ),
-              ),
-            )
-            .then<void>((_) {}),
+        (conditional ? _coordinator.read : _coordinator.refresh)(
+          LoadRequest(
+            key: _monthLoadKey(month),
+            intent: conditional
+                ? LoadReadIntent.conditionalPoll
+                : LoadReadIntent.fullRefresh,
+            load: () => _readRange(
+              _monthLoadQuery(month),
+              key: _monthLoadKey(month),
+              conditional: conditional,
+            ),
+          ),
+        ),
     ]);
+    final denied = results.any(
+      (result) =>
+          result.error is CalendarFailure &&
+          (result.error as CalendarFailure).kind == CalendarFailureKind.denied,
+    );
+    if (denied && !_pollingStopped) {
+      _pollingStopped = true;
+      _notify();
+    } else if (!conditional && results.every((r) => r.isOk)) {
+      _pollingStopped = false;
+      _fullRefreshRevision++;
+      _notify();
+    }
+    return results.every((r) => r.isOk);
   }
 
   /// 数据区重试（失败恢复）：与下拉刷新复用同一协调，不叠加请求。
@@ -860,24 +891,31 @@ class CalendarController extends ChangeNotifier {
   /// [key] 非空时，每页返回后、发下一页前检查该轮是否已被取消：
   /// [LoadCoordinator.cancel] 只作废代次，不会中断底层请求；若不在这里自检，
   /// 页面退到后台或被遮挡后仍会继续发后续分页请求。
-  Future<CalendarRangeData> _readRange(
+  Future<Object> _readRange(
     CalendarQuery query, {
     required Object key,
+    bool conditional = false,
   }) async {
     final int requestOrder = ++_nextRangeRequestOrder;
     final bool Function() isCancelled = _coordinator.cancellationCheck(key);
     final List<CalendarTask> collected = <CalendarTask>[];
     CalendarQuery current = query;
+    bool allNotModified = conditional;
     for (int page = 0; page < maxRangePages; page++) {
       if (isCancelled()) {
         throw const LoadCancelled('本轮范围读取已随页面不可见取消');
       }
-      final CalendarTaskPage result = await _repository.readTasks(current);
+      final CalendarTaskPage result = await _repository.readTasks(
+        current,
+        conditional: conditional,
+      );
+      allNotModified = allNotModified && result.notModified;
       collected.addAll(result.tasks);
       if (isCancelled()) {
         throw const LoadCancelled('本轮范围读取已随页面不可见取消');
       }
       if (!result.hasMore) {
+        if (allNotModified) return const LoadNoChange();
         return CalendarRangeData(
           tasks: CalendarTaskLayout.sortTasks(collected),
           requestOrder: requestOrder,
@@ -886,6 +924,7 @@ class CalendarController extends ChangeNotifier {
       current = current.nextPage();
     }
     // 仍未到末页：如实标记未全部载入，不假装完整。
+    if (allNotModified) return const LoadNoChange();
     return CalendarRangeData(
       tasks: CalendarTaskLayout.sortTasks(collected),
       truncated: true,

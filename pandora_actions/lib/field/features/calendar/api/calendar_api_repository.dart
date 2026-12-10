@@ -40,7 +40,10 @@ class CalendarApiRepository implements FieldCalendarRepository {
   static const int maxServerPageSize = 100;
 
   @override
-  Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async {
     try {
       if (query.limit <= 0 || query.offset < 0) {
         throw AppFailure.malformedResponse(
@@ -64,14 +67,18 @@ class CalendarApiRepository implements FieldCalendarRepository {
       int skip = query.offset % pageSize;
       int lastPageRemaining = 0;
       bool last = false;
+      bool allNotModified = conditional;
 
       while (selected.length < query.limit && !last) {
-        final Map<String, dynamic> data = await _readTaskPage(
+        final result = await _readTaskPage(
           page: page,
           size: pageSize,
           rangeStart: rangeStart,
           rangeEnd: rangeEnd,
+          conditional: conditional,
         );
+        final data = result.data;
+        allNotModified = allNotModified && result.notModified;
         final List<gen.TaskSummaryResponse> items =
             FieldApiMapping.decodeItems<gen.TaskSummaryResponse>(
               data,
@@ -129,6 +136,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
         tasks: List<CalendarTask>.unmodifiable(tasks),
         hasMore: hasMore,
         total: total,
+        notModified: allNotModified,
       );
     } catch (error) {
       throw _failure(error);
@@ -142,11 +150,12 @@ class CalendarApiRepository implements FieldCalendarRepository {
     'CLOSED',
   ];
 
-  Future<Map<String, dynamic>> _readTaskPage({
+  Future<({Map<String, dynamic> data, bool notModified})> _readTaskPage({
     required int page,
     required int size,
     required String rangeStart,
     required String rangeEnd,
+    required bool conditional,
   }) async {
     final String? personId = personScopeId;
     final int? associatedUserId = personId == null
@@ -158,20 +167,43 @@ class CalendarApiRepository implements FieldCalendarRepository {
         developerDetail: '目标人员 id 不是正整数，不能读取关联任务。',
       );
     }
-    final Object? raw = await api.invoke(
-      (client, authorization) => client.apiTasksGet(
-        authorization: authorization,
-        status: _viewStatuses,
-        // 目标视图只带 associatedUserId，互斥的 associatedOnly 保持 null。
-        associatedOnly: associatedUserId == null ? true : null,
-        associatedUserId: associatedUserId,
-        page: page,
-        size: size,
-        rangeStart: rangeStart,
-        rangeEnd: rangeEnd,
-      ),
+    final cacheKey = 'tasks:$rangeStart:$rangeEnd:$personId:$page:$size';
+    final result = conditional
+        ? await api.invokeConditional(
+            cacheKey: cacheKey,
+            request: (client, authorization, etag) => client.apiTasksGet(
+              authorization: authorization,
+              ifNoneMatch: etag,
+              status: _viewStatuses,
+              associatedOnly: associatedUserId == null ? true : null,
+              associatedUserId: associatedUserId,
+              page: page,
+              size: size,
+              rangeStart: rangeStart,
+              rangeEnd: rangeEnd,
+            ),
+          )
+        : null;
+    final Object? raw = conditional
+        ? result!.data
+        : await api.invokeFull(
+            cacheKey: cacheKey,
+            request: (client, authorization) => client.apiTasksGet(
+              authorization: authorization,
+              status: _viewStatuses,
+              // 目标视图只带 associatedUserId，互斥的 associatedOnly 保持 null。
+              associatedOnly: associatedUserId == null ? true : null,
+              associatedUserId: associatedUserId,
+              page: page,
+              size: size,
+              rangeStart: rangeStart,
+              rangeEnd: rangeEnd,
+            ),
+          );
+    return (
+      data: FieldApiMapping.mapOf(raw, 'tasks'),
+      notModified: result?.notModified ?? false,
     );
-    return FieldApiMapping.mapOf(raw, 'tasks');
   }
 
   DateTime _dayOf(DateTime value) => BusinessTime.dateOnly(value);

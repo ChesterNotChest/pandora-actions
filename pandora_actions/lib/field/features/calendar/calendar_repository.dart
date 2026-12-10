@@ -106,7 +106,10 @@ class CalendarFailure implements Exception {
 /// 未连接真实后端时**必须显式失败**，不得返回空列表冒充成功。
 abstract interface class FieldCalendarRepository {
   /// 读取与 [query] 日期范围有交集的任务。
-  Future<CalendarTaskPage> readTasks(CalendarQuery query);
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  });
 }
 
 /// 未连接真实业务契约时的默认实现：任何读取都真实失败。
@@ -120,6 +123,8 @@ class UnavailableCalendarRepository implements FieldCalendarRepository {
   static const CalendarUnavailable unavailable = CalendarUnavailable();
 
   @override
-  Future<CalendarTaskPage> readTasks(CalendarQuery query) async =>
-      throw unavailable;
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async => throw unavailable;
 }
