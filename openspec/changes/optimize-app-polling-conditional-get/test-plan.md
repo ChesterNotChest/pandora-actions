@@ -139,7 +139,7 @@
 #### Scenario: TLS 或网络失败不登出
 
 - Test/check:
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -53,6 +54,36 @@ Future<dynamic> full(BackendApi api) => api.invokeFull(
 );
 
 void main() {
+  test('TLS失败不清会话不清缓存', () async {
+    final headers = <String?>[];
+    var unauthorized = 0;
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      if (headers.length == 1) return page(5, '"valid"');
+      if (headers.length == 2) throw const HandshakeException('TLS failure');
+      return http.Response('', 304);
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+      onUnauthorized: () => unauthorized++,
+    );
+    addTearDown(() {
+      api.close();
+      client.close();
+    });
+    await full(api);
+    await expectLater(
+      poll(api),
+      throwsA(
+        isA<AppFailure>().having((f) => f.kind, 'kind', FailureKind.network),
+      ),
+    );
+    expect((await poll(api)).data['total'], 5);
+    expect(headers, [null, '"valid"', '"valid"']);
+    expect(unauthorized, 0);
+  });
   test('换账号后迟到响应被拒且新账号不发送旧ETag', () async {
     final delayed = Completer<http.Response>();
     final headers = <String?>[];
