@@ -36,6 +36,8 @@ import java.util.Set;
  */
 @Service
 public class NotificationDeliveryCorrectionService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
 
     private static final Set<NotificationEventType> REQUEST_TYPES = Set.of(
             NotificationEventType.TASK_REVIEW_REQUESTED, NotificationEventType.TASK_CLOSE_REQUESTED,
@@ -150,5 +152,6 @@ public class NotificationDeliveryCorrectionService {
         }
         Instant at = clock.now();
         inbox.saveAll(List.of(new NotificationUser(notificationId, user, at)));
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.NOTIFICATIONS);
     }
 }
