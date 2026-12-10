@@ -24,3 +24,54 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+
+## 实现走审：PR #130（2026-12-10）
+
+- 审查对象：`e7468655a3759e3a109529d7f29ee597ca207c08`，基线 `dev` 的 `1dc8a7b3`。
+- 审查依据：本 change 的六份正式 delta、design、tasks、test-plan，以及服务分层和提交规范；上文 APPROVE 是计划审查结论。本节为实现走审，结论为 **REQUEST_CHANGES**。
+- 已检查解析、文件内选新、草稿交互、API 适配、后端预览/提交/事务/审计、V66、客户投影、生成契约及新增测试。按现有正式计划修正，不另提规格，不扩展会员状态展示、订单、导入任务或兼容功能。
+
+### 1. [P1] 排除最新行后会回退导入较早行
+
+`pandora_actions/lib/field/features/customer/customer_import_page.dart:194-198` 先从 `_rows` 过滤 `_excluded`，再调用 `selectCustomerImportRows`。同名 A（较新）和 B（较旧）原本只选 A；点击 A 的 X 后，B 变成剩余组的胜出行并进入下一次预览/提交，而不是继续跳过。现有 `默认included与X排除` 用例只有一行。
+
+依据：`specs/frontend--field-customer-list/spec.md`「同名判新与行级冲突」及「默认 included 与 X 排除」明确禁止排除后回退较早行；`test-plan.md` 同场景亦有该断言。修正文件内选新与排除的先后关系：排除胜出行不能提升较早快照；同键冲突仍允许通过排除其中一行解除。补同名新旧两行排除/恢复及同键冲突排除的业务用例，核对实际发送行。
+
+### 2. [P2] 编辑一个单元格会丢失既有客户类型和备注回填
+
+`customer_import_page.dart:105-108,295-309` 的编辑操作调用 `_invalidate()`，清空 `_preview`；但 `:464-470,528` 又只从 `_preview.existing` 取得未主动编辑的类型和备注。预览命中企业客户及原备注后，修改到期日、金额或其他格，未编辑的类型就显示成普通、备注显示为空，匹配底色也消失。后端省略字段保留原值的实现不解决这处草稿显示偏差。
+
+依据：`specs/frontend--field-customer-list/spec.md`「紧凑草稿与客户匹配状态／单元格编辑与默认值」及 design D5 要求既有类型/备注回填、点击单元格只改该格。保留按客户名称匹配得到的展示资料，同时使旧的可提交预览失效；客户名称或目标变化时再清退相应资料。补“预览企业客户后只改金额/日期，其他回填保持且需重新预览”的用例。
+
+### 3. [P2] 预览既有判新键和提交跳过原因没有展示
+
+`customer_import_page.dart:464-470` 只使用 existing 的类型/备注，表格展示的是导入行日期/时间，没有展示库内 `existing.membershipExpiresOn/sourceOrderAt`。`:145-157` 成功后只拼 created/updated/skipped 数量，随后清空草稿，返回的 `skippedRows` 完全未读取，OLDER/UNCHANGED 对应的行和原因没有显示。
+
+依据：`specs/frontend--field-customer-list/spec.md`「预览提交与创建/更新/跳过恢复」及「创建、更新、跳过摘要」，design D7 和相应 Assertion scope。展示预览的既有判新键，并保留成功摘要中的逐行跳过原因，复用当前响应，不新增接口或批次存储；测试同时包含新建、更新、较旧跳过及同内容跳过，断言用户实际看到的信息。
+
+### 4. [P2] 预览失效返回了未约定的错误码
+
+`pandora_server/src/com/pandora/server/services/CustomerModule/CustomerImportService.java:100-103,206-210` 把预览目标 ID/updatedAt 变化和内容冲突统一交给 `rowFailure`，409 固定返回 `STATE_CONFLICT`。
+
+依据：`specs/backend--customer-import/spec.md`「导入全有或全无／任一失败整单回滚」要求 `VALIDATION_FAILED` 或 `IMPORT_PREVIEW_STALE`。按正式契约区分字段/内容错误与预览失效，后者返回 `IMPORT_PREVIEW_STALE`，保留原 Excel 行号定位、整单回滚和失败审计；补 HTTP 层错误码及字段路径断言，不只断言 409。
+
+### 5. [P2] 新控制器直接进入 Module 包，绕过既定服务门面布局
+
+`CustomerImportController.java:5,17-21` 直接依赖 `services.CustomerModule.CustomerImportService`，事务入口也放在 `CustomerModule/CustomerImportService.java`。新增的 `backend--customer-import` 能力没有遵循服务根部暴露 Service 门面的约定。
+
+依据：`openspec/specs/standard--backend-server-foundation/spec.md`「服务层分为门面与模块／门面是 controller 的唯一入口」及 `standard--code-style` 的领域目录对应。采用最小调整即可：把现有 `CustomerImportService` 作为 `services/` 根部的门面保留现有事务和实现，调整 package/import；逻辑不复杂时不必再拆实现文件，不新增导入仓储或汇总 Module。
+
+### 6. [P2] 交付混入生成缓存及导入范围外的内容
+
+本 PR 新跟踪了 `pandora_actions/.cache/ui-audit/` 下 21 张 PNG，其中 19 张来自既有客户页面；这些是渲染输出，不是本次业务测试输入。还混入了 `fix-home-empty-hint-and-frontend-ci` 计划、`accounts.md` 和两份根目录 PDF。
+
+按本计划范围与用户的产物要求，将生成截图从版本控制移除，并补足嵌套缓存目录忽略规则，避免改成未跟踪残留；无关计划和文档另行保留交付，不丢弃贡献。Excel 模板属于本功能来源资料，不与生成 PNG 一并清理。两个实现提交的信息还需按 `standard--code-style` 的 `- NEW/AMEND/FIX 中文短句` 规范整理，保留原作者及提交时间。
+
+### 计划内验证与归档条件
+
+- 本轮实际执行 `flutter test --no-pub test/field/customers/customer_import_test.dart`：10 项通过，工作区未产生额外修改。
+- 当前 tasks 为 9/18 完成。后端实际新增 4 项 MySQL 测试和 2 项 HTTP 测试；同名排除不回退、预览失效错误码、预览只读、多种失败整单回滚、审计安全摘要及草稿交互的计划断言尚需逐项落实。沿用现有 scenario 映射补业务输入，不新增 SPEC 检查器。
+- 完成 tasks 4.1 的真实 MySQL 完整服务端回归，收集整轮结果后集中修复；已有的通过结果保留。按当前 V65/V66 阶段验证迁移和契约，确认 test-plan 的 locator 与实际断言对应后再勾选，不能只凭用例总数补勾。
+- 修正后复审；本轮不执行主规格同步、归档或合入。
+
+实现结论：REQUEST_CHANGES。
