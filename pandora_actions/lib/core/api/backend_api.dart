@@ -302,6 +302,8 @@ class BackendApi {
       rethrow;
     } on Object catch (error, stackTrace) {
       throw AppFailure.from(error, stackTrace);
+    } finally {
+      _conditionalCache.finishRequest(key, token);
     }
   }
 
