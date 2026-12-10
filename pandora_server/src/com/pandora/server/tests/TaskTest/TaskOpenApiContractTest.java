@@ -30,6 +30,20 @@ public class TaskOpenApiContractTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
+    @DisplayName("任务列表导出条件请求头和无正文 304")
+    void taskListExposesConditionalReadContract() throws Exception {
+        for (Path path : List.of(serverContract(), clientContract())) {
+            JsonNode get = JSON.readTree(Files.readString(path))
+                    .path("paths").path("/api/tasks").path("get");
+            assertTrue(parameterNames(get.path("parameters")).contains("If-None-Match"));
+            JsonNode notModified = get.path("responses").path("304");
+            assertFalse(notModified.isMissingNode());
+            assertTrue(notModified.path("content").isMissingNode());
+            assertFalse(notModified.path("headers").path("ETag").isMissingNode());
+        }
+    }
+
+    @Test
     @DisplayName("两份契约快照都把关联人声明为必填且至少一项")
     void snapshotsRequireAssigneeUserIds() throws Exception {
         for (Path path : List.of(serverContract(), clientContract())) {

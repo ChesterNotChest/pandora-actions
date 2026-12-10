@@ -8351,6 +8351,14 @@
             }
           },
           {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "status",
             "required": false,
@@ -8476,7 +8484,28 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "当前任务分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified，If-None-Match 匹配且无正文",
+            "headers": {
+              "ETag": {
+                "description": "当前任务分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
           }
         },
         "tags": [
