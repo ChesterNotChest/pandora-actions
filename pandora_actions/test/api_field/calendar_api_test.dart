@@ -59,16 +59,26 @@ void main() {
       seen.add(etag);
       if (page == 0 && etag != null) return http.Response('', 304);
       final response = taskPage(
-        page: page, size: 100,
-        ids: page == 0 ? List.generate(100, (i) => i + 1) : [etag == null ? 101 : 102],
-        total: 101, last: page == 1,
+        page: page,
+        size: 100,
+        ids: page == 0
+            ? List.generate(100, (i) => i + 1)
+            : [etag == null ? 101 : 102],
+        total: 101,
+        last: page == 1,
       );
-      return http.Response(response.body, 200, headers: {
-        'content-type': 'application/json', 'etag': '"page-$page"',
-      });
+      return http.Response(
+        response.body,
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"page-$page"'},
+      );
     });
     final repository = CalendarApiRepository(await harness.build());
-    final query = CalendarQuery(start: DateTime(2026, 10, 1), end: DateTime(2026, 10, 31), limit: 200);
+    final query = CalendarQuery(
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 31),
+      limit: 200,
+    );
     await repository.readTasks(query);
     final result = await repository.readTasks(query, conditional: true);
     expect(result.notModified, isFalse);
