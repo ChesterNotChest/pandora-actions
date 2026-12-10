@@ -16,6 +16,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import com.pandora.server.services.shared.ConditionalReadRevisions;
+import static com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS;
 
 @Service
 public class TaskService {
@@ -24,9 +26,16 @@ public class TaskService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder handoverAudit;
     private final TaskOperations operations;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ConditionalReadRevisions revisions;
+    private void invalidateTaskReads() {
+        // Directly constructed unit-test facades have no Spring transaction or injected collaborators.
+        if (revisions != null) revisions.mark(TASKS);
+    }
     public TaskService(TaskOperations operations) { this.operations = operations; }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskSubmissionResponse create(long actorId, TaskCreateRequest request) {
+        invalidateTaskReads();
         return operations.create(actorId,request);
     }
     @Transactional(readOnly = true)
@@ -135,27 +144,33 @@ public class TaskService {
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse replaceAssignees(long actorId, long taskId, List<Long> userIds) {
+        invalidateTaskReads();
         return operations.replaceAssignees(actorId,taskId,userIds);
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision) {
+        invalidateTaskReads();
         return operations.review(actorId,taskId,decision);
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse review(long actorId, long taskId, ReviewDecision decision,
                                      Long requestNotificationId) {
+        invalidateTaskReads();
         return operations.review(actorId,taskId,decision,requestNotificationId);
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
+        invalidateTaskReads();
         return operations.edit(actorId,taskId,request);
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
+        invalidateTaskReads();
         return operations.resubmit(actorId,taskId,request);
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse terminate(long actorId, long taskId) {
+        invalidateTaskReads();
         return operations.terminate(actorId,taskId);
     }
     @Transactional(readOnly = true)
@@ -164,6 +179,7 @@ public class TaskService {
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse requestHandover(long actor, long taskId, long target, String key) {
+        invalidateTaskReads();
         var action = com.pandora.server.schema.AuditAction.TASK_HANDOVER_REQUEST;
         var snapshot = com.pandora.server.services.AdminAuditLogModule.AuditSnapshot.of("targetResponsibleUserId", target);
         try {
@@ -179,6 +195,7 @@ public class TaskService {
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskDetailResponse reviewHandover(long actor, long taskId, long requestId, boolean accept, Long notificationId) {
+        invalidateTaskReads();
         var action = com.pandora.server.schema.AuditAction.TASK_HANDOVER_REVIEW;
         var snapshot = com.pandora.server.services.AdminAuditLogModule.AuditSnapshot.of("handoverRequestId", requestId).put("decision", accept ? "ACCEPT" : "REJECT");
         try {

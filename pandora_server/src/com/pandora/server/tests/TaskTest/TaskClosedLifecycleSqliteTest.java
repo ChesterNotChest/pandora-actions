@@ -163,6 +163,9 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class TaskClosedLifecycleSqliteTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
 
     private static final long ADMIN = 1L;
     private static final long FOUNDER = 2L;

@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TaskPinService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
     private final TaskPinRepository pins;
     private final TaskRepository tasks;
     private final TaskPermission permission;
@@ -43,6 +45,7 @@ public class TaskPinService {
         var pin = existing.orElseGet(() -> TaskPin.create(actorId, taskId));
         pin.setPinned(pinned);
         pins.save(pin);
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS);
         return pinned;
     }
 }

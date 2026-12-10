@@ -77,6 +77,11 @@ import java.util.Set;
  */
 @Component
 public class TaskUserOperations {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+    private void invalidateTaskReads() {
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS);
+    }
 
     /** 主页自动展示的条数，也是个人名单的上限。只作用于这两个场景。 */
 
@@ -455,6 +460,7 @@ public class TaskUserOperations {
                 // 清空也避免了「先写 1 号槽、再写 2 号槽」与既有值互换时的临时冲突。
                 if (!clearTaskIds.isEmpty()) {
                     repository.clearDisplayOrdersForTasks(actorId, clearTaskIds);
+                    invalidateTaskReads();
                 }
                 for (PersonalTopTasksRequest.Entry entry : requested) {
                     int updated = repository.setDisplayOrder(
@@ -463,6 +469,7 @@ public class TaskUserOperations {
                         // 关系在读取与写入之间失效：整次提交失败，原名单保持。
                         throw ApiException.stateConflict("名单已被其他操作改动，本次提交未生效");
                     }
+                    invalidateTaskReads();
                 }
             } catch (DataIntegrityViolationException ex) {
                 throw ApiException.stateConflict("展示顺序冲突，名单未改变");
@@ -514,11 +521,13 @@ public class TaskUserOperations {
             if (relation == null) {
                 relation = TaskUser.create(taskId, userId);
                 repository.save(relation);
+                invalidateTaskReads();
                 existing.put(userId, relation);
             } else if (relation.isDisabled()) {
                 // 重新关联复活同一行，不插入第二条同键记录。
                 relation.enable();
                 repository.save(relation);
+                invalidateTaskReads();
             }
         }
 
@@ -527,6 +536,7 @@ public class TaskUserOperations {
                 // disable() 同时清空展示顺序，见 TaskUser#disable 的说明。
                 relation.disable();
                 repository.save(relation);
+                invalidateTaskReads();
             }
         }
         return activeIds(existing.values());
