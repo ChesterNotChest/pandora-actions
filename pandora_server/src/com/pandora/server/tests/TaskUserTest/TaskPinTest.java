@@ -123,6 +123,9 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
                 + "UNIQUE (task_id, user_id), UNIQUE (user_id, display_order))"
 })
 public class TaskPinTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
     private static final String URL = "jdbc:sqlite:file:task-pins-" + UUID.randomUUID()
             + "?mode=memory&cache=shared";
 
