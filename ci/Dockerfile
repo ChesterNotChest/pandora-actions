@@ -99,7 +99,7 @@ RUN . /etc/build-proxy.sh ; \
     sed -i 's|deb.debian.org|mirrors.aliyun.com|g' \
         /etc/apt/sources.list.d/debian.sources \
     && apt-get update \
-    && apt-get install -y --no-install-recommends xz-utils netcat-openbsd python3 \
+    && apt-get install -y --no-install-recommends xz-utils netcat-openbsd python3 libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # OpenSpec 1.14.1 需要现代 Node。固定官方 Node 22 LTS 版本并校验归档。
