@@ -4,7 +4,7 @@ import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.CustomerImportDtos.*;
 import com.pandora.server.schema.CustomerType;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.CustomerModule.CustomerImportService;
+import com.pandora.server.services.CustomerImportService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.shared.BusinessException;
@@ -45,6 +45,12 @@ class CustomerImportMysqlTest {
                 LocalDate.of(2027, 1, 1), "100.00", 3, 1));
         var update = row(3, retained, "2028-01-01", "123.45", ORDER);
         var create = row(2, prefix + "New", null, "15.00", ORDER);
+        var preview = imports.preview(founder, new CustomerImportRequest(List.of(create, update)));
+        assertEquals(List.of(ImportStatus.CREATE, ImportStatus.UPDATE),
+                preview.rows().stream().map(CustomerImportPreviewRow::status).toList());
+        assertEquals(0, jdbc.queryForObject("select count(*) from customer where name = ?",
+                Integer.class, create.customer().name));
+        assertEquals(0, audits(founder, true));
         var first = submit(founder, create, update);
         assertEquals(1, first.created());
         assertEquals(1, first.updated());
@@ -60,6 +66,19 @@ class CustomerImportMysqlTest {
         assertEquals(List.of("UNCHANGED", "UNCHANGED"),
                 repeat.skippedRows().stream().map(CustomerImportSkippedRow::reason).toList());
         assertEquals(2, audits(founder, true));
+        var snapshots = jdbc.queryForList("""
+                select after_json from business_audit_log where actor_user_id = ?
+                and action_code = 'CUSTOMER_IMPORT' and target_type = 'CUSTOMER'
+                and target_id is null and success = true order by id
+                """, String.class, founder.id());
+        assertEquals(2, snapshots.size());
+        for (String snapshot : snapshots) {
+            assertTrue(snapshot.contains("\"created\""));
+            assertTrue(snapshot.contains("\"updated\""));
+            assertTrue(snapshot.contains("\"skipped\""));
+            assertFalse(snapshot.contains(prefix));
+            assertFalse(snapshot.contains("13800138000"));
+        }
     }
 
     @Test
@@ -69,10 +88,13 @@ class CustomerImportMysqlTest {
         var existing = row(3, conflict, "2030-01-01", "20.00", ORDER);
         submit(founder, existing);
         var incoming = row(2, prefix + "A", null, "19.00", ORDER);
-        var sameKeyDifferentAmount = row(3, conflict, "2030-01-01", "21.00", ORDER);
+        var differentAmount = row(3, conflict, "2030-01-01", "21.00", ORDER);
+        var match = matches(founder, existing);
+        var sameKeyDifferentAmount = new CustomerImportRow(3, ORDER,
+                differentAmount.customer(), match.matchedCustomerId(), match.existing().updatedAt());
         var exception = assertThrows(BusinessException.class,
                 () -> imports.commit(founder, new CustomerImportRequest(List.of(incoming, sameKeyDifferentAmount))));
-        assertEquals(409, exception.status());
+        assertEquals(400, exception.status());
         assertTrue(exception.fields().containsKey("rows.3.name"));
         assertEquals(0, jdbc.queryForObject("select count(*) from customer where name = ?",
                 Integer.class, incoming.customer().name));

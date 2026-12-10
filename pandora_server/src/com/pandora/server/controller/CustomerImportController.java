@@ -2,7 +2,7 @@ package com.pandora.server.controller;
 
 import com.pandora.server.requests.ApiResponse;
 import com.pandora.server.requests.CustomerImportDtos.*;
-import com.pandora.server.services.CustomerModule.CustomerImportService;
+import com.pandora.server.services.CustomerImportService;
 import com.pandora.server.services.PermissionService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

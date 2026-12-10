@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/field/features/customer/customer_import.dart';
 import 'package:pandora_actions/field/features/customer/customer_import_page.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
@@ -92,37 +93,182 @@ class _Directory implements CustomerRepository {
 }
 
 class _ImportGateway implements CustomerImportGateway {
+  _ImportGateway({this.commitFailure, this.mixedResults = false});
+
+  final AppFailure? commitFailure;
+  final bool mixedResults;
+  List<Map<String, Object?>>? previewed;
   List<Map<String, Object?>>? committed;
 
   @override
   Future<Map<String, dynamic>> previewCustomerImport(
     List<Map<String, Object?>> rows,
-  ) async => {
-    'rows': [
-      for (final row in rows)
-        <String, dynamic>{
-          'row': row['row'],
-          'status': 'UPDATE',
-          'matchedCustomerId': 42,
-          'existing': {
-            'updatedAt': '2026-12-01T00:00:00Z',
-            'customerType': 'ENTERPRISE',
+  ) async {
+    previewed = rows;
+    return {
+      'rows': [
+        for (final row in rows)
+          <String, dynamic>{
+            'row': row['row'],
+            'status': mixedResults
+                ? switch (row['row']) {
+                    4 => 'CREATE',
+                    5 => 'UPDATE',
+                    _ => 'SKIP',
+                  }
+                : 'UPDATE',
+            if (!mixedResults || row['row'] != 4) ...{
+              'matchedCustomerId': 42,
+              'existing': {
+                'updatedAt': '2026-12-01T00:00:00Z',
+                'customerType': 'ENTERPRISE',
+                'notes': '原备注',
+                'membershipExpiresOn': '2027-01-01',
+                'sourceOrderAt': 1790814600000,
+              },
+            },
+            'errors': <String, String>{},
           },
-          'errors': <String, String>{},
-        },
-    ],
-  };
+      ],
+    };
+  }
 
   @override
   Future<Map<String, dynamic>> commitCustomerImport(
     List<Map<String, Object?>> rows,
   ) async {
     committed = rows;
+    if (commitFailure case final failure?) throw failure;
+    if (mixedResults) {
+      return {
+        'created': 1,
+        'updated': 1,
+        'skipped': 2,
+        'skippedRows': [
+          {'row': 6, 'name': '客户6', 'reason': 'OLDER'},
+          {'row': 7, 'name': '客户7', 'reason': 'UNCHANGED'},
+        ],
+      };
+    }
     return {'created': 0, 'updated': 1, 'skipped': 0};
   }
 }
 
+CustomerImportRow _draftRow(
+  int number,
+  String name,
+  String expiry,
+  String amount,
+) {
+  final parsed = parseCustomerImportWorkbook(
+    _workbook(_headers, {..._row, 'B': name, 'C': expiry, 'E': amount}),
+  ).single;
+  return CustomerImportRow(
+    number: number,
+    source: parsed.source,
+    membershipExpiresOn: parsed.membershipExpiresOn,
+    sourceOrderAt: parsed.sourceOrderAt,
+    errors: parsed.errors,
+  );
+}
+
+Future<void> _openDraft(
+  WidgetTester tester,
+  _ImportGateway gateway,
+  List<CustomerImportRow> rows,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: CustomerImportPage(
+        pickFile: () async =>
+            XFile.fromData(_workbook(_headers, _row), name: 'fixture.xlsx'),
+        parseFile: (_) async => rows,
+        gateway: gateway,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('排除最新行不回退，恢复后仅发送最新行', (tester) async {
+    final gateway = _ImportGateway();
+    await _openDraft(tester, gateway, [
+      _draftRow(4, '同名客户', '2028-01-01', '20'),
+      _draftRow(5, '同名客户', '2027-01-01', '10'),
+      _draftRow(6, '其他客户', '2028-01-01', '30'),
+    ]);
+    final preview = find.widgetWithText(OutlinedButton, '预览');
+    await tester.tap(find.byTooltip('排除第 4 行'));
+    await tester.pumpAndSettle();
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(gateway.previewed!.map((row) => row['row']), [6]);
+    await tester.tap(find.byTooltip('恢复第 4 行'));
+    await tester.pumpAndSettle();
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(gateway.previewed!.map((row) => row['row']), [4, 6]);
+    await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
+    await tester.pumpAndSettle();
+    expect(gateway.committed!.map((row) => row['row']), [4, 6]);
+  });
+
+  testWidgets('同键冲突排除后仅发送保留行', (tester) async {
+    final gateway = _ImportGateway();
+    await _openDraft(tester, gateway, [
+      _draftRow(4, '同名客户', '2028-01-01', '20'),
+      _draftRow(5, '同名客户', '2028-01-01', '30'),
+    ]);
+    final preview = find.widgetWithText(OutlinedButton, '预览');
+    expect(tester.widget<OutlinedButton>(preview).onPressed, isNull);
+    await tester.tap(find.byTooltip('排除第 4 行'));
+    await tester.pumpAndSettle();
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(gateway.previewed!.map((row) => row['row']), [5]);
+  });
+
+  testWidgets('回填资料不受其他格编辑影响且需要重新预览', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1350, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final gateway = _ImportGateway();
+    await _openDraft(tester, gateway, [
+      _draftRow(4, '既有客户', '2028-01-01', '20'),
+    ]);
+    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.pumpAndSettle();
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('原备注'), findsOneWidget);
+    expect(find.textContaining('库内到期日 2027-01-01'), findsOneWidget);
+    await tester.tap(find.text('20'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '21');
+    await tester.pumpAndSettle();
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('原备注'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '确认导入'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('混合导入摘要与两条跳过原因', (tester) async {
+    final gateway = _ImportGateway(mixedResults: true);
+    await _openDraft(tester, gateway, [
+      for (var number = 4; number <= 7; number++)
+        _draftRow(number, '客户$number', '2028-01-01', '20'),
+    ]);
+    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已创建 1，已更新 1，已跳过 2'), findsOneWidget);
+    expect(find.text('第 6 行 · 客户6 · 早于现有资料'), findsOneWidget);
+    expect(find.text('第 7 行 · 客户7 · 与现有资料相同'), findsOneWidget);
+  });
   test('同名到期日优先', () {
     final olderOrder = parseCustomerImportWorkbook(
       _workbook(_headers, {
@@ -189,6 +335,76 @@ void main() {
     expect(fields.containsKey('customerType'), isFalse);
     expect(find.textContaining('已更新 1'), findsOneWidget);
     expect(refreshed, isTrue);
+  });
+
+  testWidgets('默认included与X排除', (tester) async {
+    final input = XFile.fromData(
+      _workbook(_headers, _row),
+      name: 'fixture.xlsx',
+      path: 'fixture.xlsx',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomerImportPage(
+          pickFile: () async => input,
+          parseFile: (bytes) async => parseCustomerImportWorkbook(bytes),
+          gateway: _ImportGateway(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final preview = find.widgetWithText(OutlinedButton, '预览');
+    final exclude = find.byTooltip('排除第 4 行');
+    expect(find.text('排除第 4 行'), findsNothing);
+    final excludeButton = tester.widget<IconButton>(
+      find.ancestor(of: exclude, matching: find.byType(IconButton)),
+    );
+    expect(excludeButton.padding, const EdgeInsets.all(4));
+    expect((excludeButton.icon as Icon).icon, Icons.close);
+    expect(tester.widget<OutlinedButton>(preview).onPressed, isNotNull);
+    await tester.tap(exclude);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已排除'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(preview).onPressed, isNull);
+    await tester.tap(find.byTooltip('恢复第 4 行'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<OutlinedButton>(preview).onPressed, isNotNull);
+  });
+
+  testWidgets('确认失败保留草稿和行错误', (tester) async {
+    final gateway = _ImportGateway(
+      commitFailure: const AppFailure(
+        FailureKind.conflict,
+        fields: {'rows.4.name': '预览目标已变化'},
+      ),
+    );
+    final input = XFile.fromData(
+      _workbook(_headers, _row),
+      name: 'fixture.xlsx',
+      path: 'fixture.xlsx',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomerImportPage(
+          pickFile: () async => input,
+          parseFile: (bytes) async => parseCustomerImportWorkbook(bytes),
+          gateway: gateway,
+          onImported: () => fail('失败后不应刷新客户列表'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final preview = find.widgetWithText(OutlinedButton, '预览');
+    final confirm = find.widgetWithText(FilledButton, '确认导入');
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(find.text('测试客户'), findsOneWidget);
+    expect(find.text('预览目标已变化'), findsOneWidget);
+    expect(find.byTooltip('排除第 4 行'), findsOneWidget);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(preview).onPressed, isNotNull);
   });
 
   test('六必需列忽略无关列', () {

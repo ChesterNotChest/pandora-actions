@@ -1,4 +1,4 @@
-package com.pandora.server.services.CustomerModule;
+package com.pandora.server.services;
 
 import com.pandora.server.repositories.CustomerRepository.CustomerRepository;
 import com.pandora.server.requests.CustomerImportDtos.*;
@@ -8,6 +8,7 @@ import com.pandora.server.schema.CustomerType;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
+import com.pandora.server.services.CustomerModule.CustomerOperations;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.shared.BusinessException;
 import jakarta.persistence.EntityManager;
@@ -81,7 +82,7 @@ public class CustomerImportService {
                     if (!names.add(input.name())) throw BusinessException.invalid("name", "同名行需先在草稿中归并");
                     inputs.add(new Work(row, input));
                 } catch (BusinessException invalid) {
-                    throw rowFailure(row.row(), invalid.status(), invalid.fields());
+                    throw rowFailure(row.row(), "VALIDATION_FAILED", 400, invalid.fields());
                 }
             }
             inputs.sort(Comparator.comparing(work -> work.input().name()));
@@ -92,15 +93,16 @@ public class CustomerImportService {
                 CustomerImportRow row = work.row();
                 Input input = work.input();
                 List<Customer> matches = customers.lockImportMatches(input.name());
-                var result = assess(row.row(), input, matches);
-                if (result.status() == ImportStatus.CONFLICT) {
-                    throw rowFailure(row.row(), 409, result.errors());
-                }
-                Customer existing = matches.isEmpty() ? null : matches.get(0);
-                if (!Objects.equals(row.expectedCustomerId(), result.matchedCustomerId())
+                Customer existing = matches.size() == 1 ? matches.get(0) : null;
+                if (!Objects.equals(row.expectedCustomerId(), existing == null ? null : existing.getId())
                         || !Objects.equals(row.expectedCustomerUpdatedAt(), existing == null
                         ? null : millis(existing.getUpdatedAt()))) {
-                    throw rowFailure(row.row(), 409, Map.of("name", "预览目标已变化，请重新预览"));
+                    throw rowFailure(row.row(), "IMPORT_PREVIEW_STALE", 409,
+                            Map.of("name", "预览目标已变化，请重新预览"));
+                }
+                var result = assess(row.row(), input, matches);
+                if (result.status() == ImportStatus.CONFLICT) {
+                    throw rowFailure(row.row(), "VALIDATION_FAILED", 400, result.errors());
                 }
                 switch (result.status()) {
                     case SKIP -> skipped.add(new CustomerImportSkippedRow(row.row(), input.name(),
@@ -203,10 +205,10 @@ public class CustomerImportService {
         return value == null ? null : value.truncatedTo(ChronoUnit.MILLIS);
     }
 
-    private static BusinessException rowFailure(int row, int status, Map<String, String> fields) {
+    private static BusinessException rowFailure(int row, String code, int status, Map<String, String> fields) {
         var errors = new java.util.LinkedHashMap<String, String>();
         fields.forEach((field, value) -> errors.put("rows." + row + "." + field, value));
-        return new BusinessException(status == 409 ? "STATE_CONFLICT" : "VALIDATION_FAILED", status,
+        return new BusinessException(code, status,
                 "第 " + row + " 行无法导入", errors);
     }
 

@@ -56,7 +56,9 @@ class CustomerImportHttpTest {
                 .andExpect(jsonPath("$.data.created").value(1));
         mvc.perform(post("/api/customers/import").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("IMPORT_PREVIEW_STALE"))
+                .andExpect(jsonPath("$.error.fields['rows.2.name']").exists());
         mvc.perform(post("/api/customers").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

@@ -111,9 +111,11 @@ public class CustomerFoundationMysqlTest {
                         + "and table_name='customer' and column_name in "
                         + "('membership_expires_on','benefits_returned_amount',"
                         + "'activity_participation_count','no_win_count')", Integer.class));
-        assertEquals(0, jdbc.queryForObject(
+        assertNull(loaded.getSourceOrderAt());
+        assertEquals(1, jdbc.queryForObject(
                 "select count(*) from information_schema.columns where table_schema=database() "
-                        + "and table_name='customer' and column_name='source_order_at'",
+                        + "and table_name='customer' and column_name='source_order_at' "
+                        + "and column_type='datetime(3)' and is_nullable='YES'",
                 Integer.class));
     }
 

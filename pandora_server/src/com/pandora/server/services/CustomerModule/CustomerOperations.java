@@ -319,7 +319,7 @@ public class CustomerOperations {
         return "%" + trimmed.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 
-    static String requiredText(String value, String field, int max) {
+    public static String requiredText(String value, String field, int max) {
         if (value == null) {
             throw BusinessException.invalid(field, "不能为空");
         }
@@ -351,7 +351,7 @@ public class CustomerOperations {
         return trimmed;
     }
 
-    static String optionalText(String value, String field, int max) {
+    public static String optionalText(String value, String field, int max) {
         if (value == null) {
             return null;
         }
@@ -366,7 +366,7 @@ public class CustomerOperations {
     }
 
     /** 金额只接受非负、最多 16 位整数和 2 位小数的十进制字符串。 */
-    static BigDecimal amount(String value, String field) {
+    public static BigDecimal amount(String value, String field) {
         if (value == null) {
             return null;
         }
@@ -384,7 +384,7 @@ public class CustomerOperations {
         return value == null ? defaultValue : count(value, field);
     }
 
-    static int count(Integer value, String field) {
+    public static int count(Integer value, String field) {
         if (value == null) {
             throw BusinessException.invalid(field, "次数不能为空");
         }

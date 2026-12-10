@@ -36,10 +36,10 @@ class CustomerImportRow {
     if (expiry != null) values[1] = expiry.toIso8601String().split('T').first;
     final order = sourceOrderAt;
     if (order != null) {
-      values[5] = DateTime.fromMillisecondsSinceEpoch(
-        order,
-        isUtc: true,
-      ).add(const Duration(hours: 8)).toIso8601String().replaceFirst(RegExp(r'Z$'), '');
+      values[5] = DateTime.fromMillisecondsSinceEpoch(order, isUtc: true)
+          .add(const Duration(hours: 8))
+          .toIso8601String()
+          .replaceFirst(RegExp(r'Z$'), '');
     }
     values[column] = value.trim();
     return _validate(number, values, false);
@@ -91,15 +91,18 @@ typedef CustomerImportSelection = ({
 
 CustomerImportSelection selectCustomerImportRows(
   Iterable<CustomerImportRow> rows,
-  Map<int, CustomerImportEdits> edits,
-) {
+  Map<int, CustomerImportEdits> edits, {
+  Set<int> excluded = const {},
+}) {
   final groups = <String, List<CustomerImportRow>>{};
   final conflicts = <int, String>{};
   final winners = <CustomerImportRow>[];
   final skipped = <int>{};
   for (final row in rows) {
     if (row.errors.isNotEmpty) {
-      conflicts[row.number] = '请修正字段或排除此行';
+      if (!excluded.contains(row.number)) {
+        conflicts[row.number] = '请修正字段或排除此行';
+      }
       continue;
     }
     groups.putIfAbsent(row.name, () => []).add(row);
@@ -126,18 +129,34 @@ CustomerImportSelection selectCustomerImportRows(
         )
         .toList();
     final firstContent = _importContent(first, edits[first.number]);
-    if (tied.any(
+    final hasConflictingContents = tied.any(
       (row) => _importContent(row, edits[row.number]) != firstContent,
-    )) {
-      for (final row in tied) {
-        conflicts[row.number] = '同名且到期日和下单时间相同，资料不一致';
+    );
+    if (hasConflictingContents) {
+      final included = tied
+          .where((row) => !excluded.contains(row.number))
+          .toList();
+      if (included.isNotEmpty) {
+        final candidate = included.first;
+        final content = _importContent(candidate, edits[candidate.number]);
+        if (included.every(
+          (row) => _importContent(row, edits[row.number]) == content,
+        )) {
+          winners.add(candidate);
+          skipped.addAll(included.skip(1).map((row) => row.number));
+        } else {
+          for (final row in included) {
+            conflicts[row.number] = '同名且到期日和下单时间相同，资料不一致';
+          }
+        }
       }
     } else {
-      winners.add(first);
+      if (!excluded.contains(first.number)) winners.add(first);
       skipped.addAll(tied.skip(1).map((row) => row.number));
     }
     skipped.addAll(group.skip(tied.length).map((row) => row.number));
   }
+  skipped.removeAll(excluded);
   winners.sort((left, right) => left.number.compareTo(right.number));
   return (winners: winners, conflicts: conflicts, skipped: skipped);
 }

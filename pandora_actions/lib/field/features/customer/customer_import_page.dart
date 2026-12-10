@@ -48,8 +48,10 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
   final _excluded = <int>{};
   final _edits = <int, CustomerImportEdits>{};
   Map<int, Map<String, dynamic>> _preview = {};
+  final _matches = <int, Map<String, dynamic>>{};
   Map<int, String> _rejected = {};
   String? _result;
+  List<String> _skippedDetails = const [];
   (int, int)? _activeCell;
 
   @override
@@ -85,9 +87,11 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
         _filename = file.name;
         _excluded.clear();
         _edits.clear();
+        _matches.clear();
         _activeCell = null;
         _invalidate();
         _result = null;
+        _skippedDetails = const [];
       });
     } on Object catch (error) {
       if (mounted) {
@@ -138,6 +142,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
       if (!commit) {
         _preview = {};
         _result = null;
+        _skippedDetails = const [];
       }
     });
     try {
@@ -148,10 +153,19 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
           _result =
               '已创建 ${result['created']}，已更新 ${result['updated']}，'
               '已跳过 ${result['skipped']}（另有 ${selection.skipped.length} 条文件内重复行）';
+          _skippedDetails = [
+            for (final skipped in (result['skippedRows'] as List? ?? const []))
+              '第 ${skipped['row']} 行 · ${skipped['name']} · ${switch (skipped['reason']) {
+                'OLDER' => '早于现有资料',
+                'UNCHANGED' => '与现有资料相同',
+                _ => '已跳过',
+              }}',
+          ];
           _rows = null;
           _filename = null;
           _excluded.clear();
           _edits.clear();
+          _matches.clear();
           _activeCell = null;
           _invalidate();
         });
@@ -165,7 +179,16 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
             selection.winners.any((row) => !preview.containsKey(row.number))) {
           throw const FormatException('预览结果与草稿不一致');
         }
-        setState(() => _preview = preview);
+        setState(() {
+          _preview = preview;
+          for (final entry in preview.entries) {
+            if (entry.value['matchedCustomerId'] == null) {
+              _matches.remove(entry.key);
+            } else {
+              _matches[entry.key] = entry.value;
+            }
+          }
+        });
       }
     } on Object catch (failure) {
       if (!mounted) return;
@@ -178,7 +201,11 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
               final parts = field.key.split('.');
               if (parts.length < 3 || parts.first != 'rows') continue;
               final row = int.tryParse(parts[1]);
-              if (row != null) _rejected[row] = field.value;
+              if (row != null) {
+                _rejected[row] = field.value;
+                if (failure.code == 'IMPORT_PREVIEW_STALE')
+                  _matches.remove(row);
+              }
             }
           }
         }
@@ -192,10 +219,9 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
   Widget build(BuildContext context) {
     final rows = _rows;
     final selection = selectCustomerImportRows(
-      (rows ?? const <CustomerImportRow>[]).where(
-        (row) => !_excluded.contains(row.number),
-      ),
+      rows ?? const <CustomerImportRow>[],
       _edits,
+      excluded: _excluded,
     );
     final canPreview =
         !_busy && selection.winners.isNotEmpty && selection.conflicts.isEmpty;
@@ -227,6 +253,14 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                 ),
                 if (_busy) const LinearProgressIndicator(),
                 if (_result case final result?) Text(result),
+                if (_skippedDetails.isNotEmpty)
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _skippedDetails.length,
+                      itemBuilder: (_, index) => Text(_skippedDetails[index]),
+                    ),
+                  ),
                 if (_error case final error?)
                   Text(
                     error,
@@ -296,7 +330,11 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     setState(() {
       if (field >= 0) {
         final index = _rows!.indexWhere((item) => item.number == row.number);
-        if (index >= 0) _rows![index] = _rows![index].edit(field, edited);
+        if (index >= 0) {
+          final updated = _rows![index].edit(field, edited);
+          if (updated.name != row.name) _matches.remove(row.number);
+          _rows![index] = updated;
+        }
       } else {
         _edits[row.number] = (
           type: _edits[row.number]?.type,
@@ -416,18 +454,10 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
   ) {
     final expiry = row.membershipExpiresOn?.toIso8601String().split('T').first;
     final orderMillis = row.sourceOrderAt;
-    final order = orderMillis == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(orderMillis, isUtc: true)
-              .add(const Duration(hours: 8))
-              .toIso8601String()
-              .replaceFirst('T', ' ');
     final values = [...row.source];
     if (expiry != null) values[1] = expiry;
     if (values[1].isEmpty) values[1] = '未知';
-    if (order != null) {
-      values[5] = order.replaceFirst(RegExp(r'(?:\.000)?Z$'), '');
-    }
+    if (orderMillis != null) values[5] = _orderTime(orderMillis);
     if (widget.gateway != null) {
       return _draftRow(context, row, values, selection);
     }
@@ -452,6 +482,13 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     );
   }
 
+  String _orderTime(int millis) =>
+      DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true)
+          .add(const Duration(hours: 8))
+          .toIso8601String()
+          .replaceFirst('T', ' ')
+          .replaceFirst(RegExp(r'(?:\.000)?Z$'), '');
+
   Widget _draftRow(
     BuildContext context,
     CustomerImportRow row,
@@ -462,11 +499,16 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     final excluded = _excluded.contains(number);
     final edits = _edits[number];
     final preview = _preview[number];
-    final existing = preview?['existing'];
+    final match = _matches[number];
+    final existing = match?['existing'];
     final initialType = existing is Map
         ? existing['customerType'] as String?
         : null;
     final initialNotes = existing is Map ? existing['notes'] as String? : null;
+    final previousExpiry = existing is Map
+        ? existing['membershipExpiresOn']
+        : null;
+    final previousOrder = existing is Map ? existing['sourceOrderAt'] : null;
     final notes = edits?.notesPresent == true ? edits!.notes : initialNotes;
     final errors = [
       ...row.errors.entries.map((item) => '${item.key}：${item.value}'),
@@ -487,7 +529,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     final styles = Theme.of(context);
     final editable = !_busy && !excluded;
     return Container(
-      color: preview?['matchedCustomerId'] != null
+      color: match != null
           ? Color.alphaBlend(
               Colors.green.withValues(alpha: 0.14),
               styles.colorScheme.surface,
@@ -557,6 +599,15 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                 ),
             ],
           ),
+          if (existing is Map)
+            Padding(
+              padding: const EdgeInsets.only(left: 48, bottom: 4),
+              child: Text(
+                '库内到期日 ${previousExpiry ?? '未知'} · 库内下单时间 '
+                '${previousOrder is int ? _orderTime(previousOrder) : '未知'}',
+                style: styles.textTheme.bodySmall,
+              ),
+            ),
           if (errors.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 48, bottom: 4),
