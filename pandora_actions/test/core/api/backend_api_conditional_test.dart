@@ -7,14 +7,34 @@ import 'package:http/testing.dart';
 import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
-http.Response page(int value, String etag) => http.Response(
-  jsonEncode({
-    'success': true,
-    'data': {'items': [], 'page': 0, 'size': 20, 'total': value, 'last': true},
-  }),
-  200,
-  headers: {'content-type': 'application/json', 'etag': etag},
-);
+http.Response page(int value, String etag, {List<int> items = const []}) =>
+    http.Response(
+      jsonEncode({
+        'success': true,
+        'data': {
+          'items': items
+              .map(
+                (id) => {
+                  'id': id,
+                  'title': 'notice $id',
+                  'summary': 'summary',
+                  'eventType': 'TASK_ASSIGNED',
+                  'occurredAt': '2026-11-03T01:00:00.000Z',
+                  'targetAvailability': 'AVAILABLE',
+                  'canVisitTarget': true,
+                  'canProcess': false,
+                },
+              )
+              .toList(),
+          'page': 0,
+          'size': 20,
+          'total': value,
+          'last': true,
+        },
+      }),
+      200,
+      headers: {'content-type': 'application/json', 'etag': etag},
+    );
 
 Future<ConditionalReadResult> poll(BackendApi api) => api.invokeConditional(
   cacheKey: 'notifications:0',
@@ -33,6 +53,147 @@ Future<dynamic> full(BackendApi api) => api.invokeFull(
 );
 
 void main() {
+  test('200完整替换不合并旧items', () async {
+    var calls = 0;
+    final headers = <String?>[];
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      calls++;
+      return calls == 1
+          ? page(3, '"old"', items: [1, 2, 3])
+          : calls == 2
+          ? page(1, '"new"', items: [4])
+          : http.Response('', 304);
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+    );
+    addTearDown(() {
+      api.close();
+      client.close();
+    });
+    await poll(api);
+    final changed = (await poll(api)).data;
+    expect(changed['total'], 1);
+    expect((changed['items'] as List).map((item) => item['id']), [4]);
+    expect(changed['last'], isTrue);
+    final cached = (await poll(api)).data;
+    expect(cached['total'], 1);
+    expect((cached['items'] as List).map((item) => item['id']), [4]);
+    expect(headers, [null, '"old"', '"new"']);
+  });
+
+  test('主动完整读取播种同一查询缓存', () async {
+    final headers = <String?>[];
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      return headers.length == 1 ? page(2, '"full"') : http.Response('', 304);
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+    );
+    addTearDown(() {
+      api.close();
+      client.close();
+    });
+    expect((await full(api))['total'], 2);
+    expect((await poll(api)).data['total'], 2);
+    expect(headers, [null, '"full"']);
+  });
+  test('304无缓存重试普通GET', () async {
+    final headers = <String?>[];
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      return headers.length == 1 ? http.Response('', 304) : page(4, '"new"');
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+    );
+    addTearDown(() {
+      api.close();
+      client.close();
+    });
+    expect((await poll(api)).data['total'], 4);
+    expect(headers, [null, null]);
+  });
+
+  test('重复304按响应损坏失败不登出', () async {
+    var calls = 0;
+    var unauthorized = 0;
+    final client = MockClient((_) async {
+      calls++;
+      return http.Response('', 304);
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+      onUnauthorized: () => unauthorized++,
+    );
+    addTearDown(() {
+      api.close();
+      client.close();
+    });
+    await expectLater(
+      poll(api),
+      throwsA(
+        isA<AppFailure>().having(
+          (f) => f.kind,
+          'kind',
+          FailureKind.malformedResponse,
+        ),
+      ),
+    );
+    expect(calls, 2);
+    expect(unauthorized, 0);
+  });
+
+  for (final status in [401, 403]) {
+    test(status == 401 ? '401清空缓存并触发会话失效' : '403清空缓存但保留会话', () async {
+      final headers = <String?>[];
+      var unauthorized = 0;
+      final client = MockClient((request) async {
+        headers.add(request.headers['If-None-Match']);
+        if (headers.length == 2)
+          return http.Response(
+            '{}',
+            status,
+            headers: {'content-type': 'application/json'},
+          );
+        return page(headers.length, '"tag"');
+      });
+      final api = BackendApi(
+        baseUrl: Uri.parse('https://example.test'),
+        token: () => 'a',
+        httpClient: client,
+        onUnauthorized: () => unauthorized++,
+      );
+      addTearDown(() {
+        api.close();
+        client.close();
+      });
+      await full(api);
+      await expectLater(
+        poll(api),
+        throwsA(
+          isA<AppFailure>().having(
+            (f) => f.kind,
+            'kind',
+            status == 401 ? FailureKind.unauthorized : FailureKind.forbidden,
+          ),
+        ),
+      );
+      await poll(api);
+      expect(headers, [null, '"tag"', null]);
+      expect(unauthorized, status == 401 ? 1 : 0);
+    });
+  }
   test('首次轮询200播种缓存供下一次304复用', () async {
     final headers = <String?>[];
     final httpClient = MockClient((request) async {

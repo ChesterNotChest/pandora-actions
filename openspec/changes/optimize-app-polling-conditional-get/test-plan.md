@@ -97,21 +97,21 @@
 #### Scenario: 200 完整替换而非合并
 
 - Test/check:
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::200完整替换不合并旧items
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::200完整替换不合并旧items
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::200替换完整月份与分页
 - Assertion scope: 200 后缓存与界面只保留新响应的 items、total、last 和顺序；旧条目、旧 total、旧 ETag 不残留；同 key 只保留最新 entry。
 
 #### Scenario: 304 且当前 token 的缓存条目丢失
 
 - Test/check:
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::304无缓存重试普通GET
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::重复304按响应损坏失败不登出
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::304无缓存重试普通GET
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::重复304按响应损坏失败不登出
 - Assertion scope: 当前代次下首次 304 无缓存时移除 key 并以不带 `If-None-Match` 的普通 GET 重试一次；重试 200 正常返回并建缓存；重试仍 304 时抛 malformedResponse，不登出、不返回空集合；token 已过期时不重试，由代次用例覆盖。
 
 #### Scenario: 主动完整读取播种缓存且旧 304 不回放
 
 - Test/check:
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::主动完整读取播种同一查询缓存
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::主动完整读取播种同一查询缓存
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::旧token304不覆盖新完整读取
   - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::主动刷新后下一次304复用新数据
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::迟到304不覆盖主动刷新
@@ -131,8 +131,8 @@
 - Test/check:
   - [X] pandora_actions/test/core/api/backend_api_test.dart::Chopper 把 JSON 放在 error/bodyString：仍解码稳定 code/message
   - [X] pandora_actions/test/core/api/backend_api_test.dart::普通 403 仍是 forbidden，不触发会话清理
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::401清空缓存并触发会话失效
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::403清空缓存但保留会话
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::401清空缓存并触发会话失效
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::403清空缓存但保留会话
 - Assertion scope: 现有用例断言 401 映射 unauthorized、普通 403 映射 forbidden 且不触发会话清理；拟建条件用例断言两种失败都清空缓存并让调用方停止轮询，401 走既有会话失效，403 不清会话。
 - Coverage note: 现有用例不覆盖条件缓存清理和轮询停止，相关部分待新增用例。
 
@@ -140,7 +140,7 @@
 
 - Test/check:
   - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
 - Assertion scope: TLS/连接/超时映射既有失败类别，不清会话、不清有效缓存；不把失败当 304，不返回旧数据冒充新结果；月视图保留已有任务与滚动位置。虚拟时钟验证连续失败后间隔依次 30、60、120 秒并封顶，无并行计时或重叠请求；200/304 或主动刷新成功后恢复 15 秒，不可见时取消并在恢复时重新计时。
@@ -158,7 +158,7 @@
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token读写均被拒绝
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token304直接丢弃不重试
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::主动完整读取后旧轮询304被拒
-  - [ ] pandora_actions/test/core/api/backend_api_conditional_test.dart::旧代次200不覆盖新缓存
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::旧代次200不覆盖新缓存
 - Assertion scope: `beginRequest` 捕获的会话/查询代次在缓存 `read`/`write` 时复核；主动完整读取或换会话后旧 token 的 200/304 均不能读回或写入；过期 token 的 304 直接丢弃且不重试，不能只在 UI 层忽略。
 
 ## frontend--field-calendar
