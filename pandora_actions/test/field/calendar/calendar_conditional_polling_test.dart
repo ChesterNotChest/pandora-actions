@@ -33,6 +33,8 @@ class _PollingRepository extends FakeCalendarRepository {
 class _PartialFailureRepository implements FieldCalendarRepository {
   bool failSecondPage = false;
   bool cachedNewPage = false;
+  Completer<void>? secondPageGate;
+  int laterPageCalls = 0;
 
   @override
   Future<CalendarTaskPage> readTasks(
@@ -52,6 +54,12 @@ class _PartialFailureRepository implements FieldCalendarRepository {
         hasMore: true,
         notModified: conditional && !failSecondPage,
       );
+    }
+    if (query.offset > query.limit) laterPageCalls++;
+    final gate = secondPageGate;
+    if (conditional && gate != null) {
+      await gate.future;
+      return const CalendarTaskPage(tasks: [], hasMore: true);
     }
     if (conditional && failSecondPage) {
       throw const CalendarFailure(CalendarFailureKind.timeout, 'timeout');
@@ -221,6 +229,29 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await settle(tester);
     expect(repository.calls, greaterThan(count));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('范围超时后旧轮次停止分页且重试发布缓存', (tester) async {
+    final repository = _PartialFailureRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    final gate = Completer<void>();
+    repository.failSecondPage = true;
+    repository.secondPageGate = gate;
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 11));
+    await settle(tester);
+    expect(find.textContaining('原任务'), findsWidgets);
+    repository.secondPageGate = null;
+    repository.failSecondPage = false;
+    gate.complete();
+    await settle(tester);
+    expect(repository.laterPageCalls, 0);
+    await tester.pump(const Duration(seconds: 31));
+    await settle(tester);
+    expect(find.textContaining('缓存的新任务'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

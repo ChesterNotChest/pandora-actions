@@ -33,6 +33,29 @@ Future<dynamic> full(BackendApi api) => api.invokeFull(
 );
 
 void main() {
+  test('首次轮询200播种缓存供下一次304复用', () async {
+    final headers = <String?>[];
+    final httpClient = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      return headers.length == 1 ? page(3, '"first"') : http.Response('', 304);
+    });
+    final api = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: httpClient,
+    );
+    addTearDown(() {
+      api.close();
+      httpClient.close();
+    });
+    final initial = await poll(api);
+    final unchanged = await poll(api);
+    expect(initial.notModified, isFalse);
+    expect(unchanged.notModified, isTrue);
+    expect(identical(initial.data, unchanged.data), isTrue);
+    expect(headers, [null, '"first"']);
+  });
+
   test('旧代次200不覆盖新缓存', () async {
     final oldResponse = Completer<http.Response>();
     var requests = 0;

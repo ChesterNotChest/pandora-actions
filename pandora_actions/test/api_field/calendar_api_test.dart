@@ -51,6 +51,38 @@ void expectViewFilters(http.Request request) {
 }
 
 void main() {
+  test('不支持条件轮询的平台始终发送普通 GET', () async {
+    final headers = <String?>[];
+    final harness = FieldApiTestHarness((request) async {
+      headers.add(request.headers['If-None-Match']);
+      final response = taskPage(
+        page: 0,
+        size: 20,
+        ids: [1],
+        total: 1,
+        last: true,
+      );
+      return http.Response(
+        response.body,
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"tasks-web"'},
+      );
+    });
+    final repository = CalendarApiRepository(
+      await harness.build(),
+      conditionalReadsEnabled: false,
+    );
+    final query = CalendarQuery(
+      start: DateTime(2026, 10, 1),
+      end: DateTime(2026, 10, 31),
+      limit: 20,
+    );
+    await repository.readTasks(query);
+    final next = await repository.readTasks(query, conditional: true);
+    expect(next.notModified, isFalse);
+    expect(headers, [null, null]);
+  });
+
   test('混合 304 与 200 分页组成完整范围', () async {
     final seen = <String?>[];
     final harness = FieldApiTestHarness((request) async {

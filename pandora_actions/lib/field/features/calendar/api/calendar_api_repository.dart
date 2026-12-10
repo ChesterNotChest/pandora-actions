@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -21,13 +22,21 @@ import '../calendar_repository.dart';
 /// - `status=IN_PROGRESS`、`status=TO_BE_CLOSED`、`status=CLOSED`：排除审核中与已驳回；
 /// - `associatedOnly=true`：我是有效关联人（包括本人创建）。
 class CalendarApiRepository implements FieldCalendarRepository {
-  CalendarApiRepository(this.api, {BusinessTime? time, this.personScopeId})
-    : time = time ?? BusinessTime.fromEnvironment();
+  CalendarApiRepository(
+    this.api, {
+    BusinessTime? time,
+    this.personScopeId,
+    bool? conditionalReadsEnabled,
+  }) : time = time ?? BusinessTime.fromEnvironment(),
+       conditionalReadsEnabled = !kIsWeb && (conditionalReadsEnabled ?? true);
 
   final FieldApi api;
 
   /// API 时刻与业务日期的统一编解码。
   final BusinessTime time;
+
+  /// Web 始终使用普通 GET；测试可显式模拟平台能力。
+  final bool conditionalReadsEnabled;
 
   /// 目标员工视图：只读取与该人员有有效关联的任务。
   ///
@@ -44,6 +53,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
     CalendarQuery query, {
     bool conditional = false,
   }) async {
+    conditional = conditional && conditionalReadsEnabled;
     try {
       if (query.limit <= 0 || query.offset < 0) {
         throw AppFailure.malformedResponse(
