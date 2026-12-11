@@ -4,12 +4,12 @@
 
 ### Requirement: 任务审核与查看型事件具有明确分类
 
-事件类型 SHALL 保留原有六类任务审核事件，以及专用交接请求 `TASK_HANDOVER_REQUESTED`、`TASK_COMMENT_CREATED`、`JOURNAL_COMMENT_CREATED`、`TASK_ASSIGNED`，并新增客户对接审核事件 `CUSTOMER_LIAISON_REQUESTED`、`CUSTOMER_LIAISON_APPROVED`、`CUSTOMER_LIAISON_REJECTED`。历史 `TASK_CONTENT_UPDATED` 可继续读取但 SHALL NOT 新发。目标类型为 TASK、JOURNAL、CUSTOMER_LIAISON；JOURNAL 仅用于日志评论通知，CUSTOMER_LIAISON 仅用于客户对接审核通知。原两类审核申请、新增交接申请及员工客户对接审核请求为待处理请求，原四类审核结果与客户对接通过/驳回为结果告知，交接结论只按交接专用合同记录审计而不套用这四类结果，评论和新增关联为查看型告知。结果及查看型 SHALL 使用 NOT_REQUIRED、canProcess=false，不将阅读当作处理；创始人即时自审通过不得伪造待处理请求或其他审核人，也不产生客户对接请求/结果通知。评论通知 SHALL 关联 commentId，跳转目标为该评论所属任务或日志。
+事件类型 SHALL 保留原有六类任务审核事件，以及专用交接请求 `TASK_HANDOVER_REQUESTED`、`TASK_COMMENT_CREATED`、`JOURNAL_COMMENT_CREATED`、`TASK_ASSIGNED`，并新增客户对接审核事件 `CUSTOMER_LIAISON_REQUESTED`、`CUSTOMER_LIAISON_APPROVED`、`CUSTOMER_LIAISON_REJECTED`。历史 `TASK_CONTENT_UPDATED` 可继续读取但 SHALL NOT 新发。目标类型为 TASK、JOURNAL、CUSTOMER_LIAISON；JOURNAL 仅用于日志评论通知，CUSTOMER_LIAISON 仅用于客户对接审核通知。原两类审核申请、新增交接申请及员工客户对接审核请求为待处理请求，原四类审核结果与客户对接通过/驳回为结果告知，交接结论只按交接专用合同记录审计而不套用这四类结果，评论和新增关联为查看型告知。结果及查看型 SHALL 使用 NOT_REQUIRED、canProcess=false，不将阅读当作处理；创始人免审查通过不得伪造待处理请求或其他审核人，也不产生客户对接请求/结果通知。评论通知 SHALL 关联 commentId，跳转目标为该评论所属任务或日志。
 
 #### Scenario: 请求与结果配对
 
 - **WHEN** 某轮任务内容审核或关闭申请被接受或驳回，或一条员工新增的客户对接记录由创始人接受或驳回
-- **THEN** 产生对应的一条结果事件，引用该轮请求或该对接记录；审核通过不当作成功关闭，关闭驳回不当作审核驳回，对接通过/驳回只结案对接请求、不套用任务审核/验收/交接轮次；创始人自审通过不产生请求或结果事件
+- **THEN** 产生对应的一条结果事件，引用该轮请求或该对接记录；审核通过不当作成功关闭，关闭驳回不当作审核驳回，对接通过/驳回只结案对接请求、不套用任务审核/验收/交接轮次；创始人免审查通过不产生请求或结果事件
 
 #### Scenario: 结果无需再次处理
 
@@ -64,9 +64,9 @@
 
 ### Requirement: 客户对接审核通知投递与处理
 
-客户对接审核请求与结果 SHALL 仅在员工新增进入待审后产生；创始人本人新增由本人在创建事务内即时自审并直接 `APPROVED`，不产生 `CUSTOMER_LIAISON_REQUESTED` 请求通知或结果通知。客户对接审核请求 SHALL 仅为当前在职且满足客户 `cust edit=mng` 的全部创始人建立有效收件关系；结果 SHALL 仅为该记录作者建立，且作者当前仍对客户有查看权。作者撤权后不建立结果收件关系，历史请求关系保留但不授予当前访问权。处理 SHALL 由客户对接记录自身的审核入口执行，处理权限由客户当前 `cust edit=mng` 与记录状态判定，不要求先读取通知，个人删除请求通知不得使普通详情审核入口失效；处理后请求对原候选仍可见但 canProcess=false。
+客户对接审核请求与结果 SHALL 仅在员工新增进入待审后产生；创始人自己新增的记录 SHALL 按「免审查」处理：由本人在创建事务内完成审核并 fast-forward 到 `APPROVED`，不产生 `CUSTOMER_LIAISON_REQUESTED` 请求通知或结果通知。免审查由创始人本人审核并快速推进到 APPROVED，记录真实审核人与审核时刻。客户对接审核请求 SHALL 仅为当前在职且满足客户 `cust edit=mng` 的全部创始人建立有效收件关系；结果 SHALL 仅为该记录作者建立，且作者当前仍对客户有查看权。作者撤权后不建立结果收件关系，历史请求关系保留但不授予当前访问权。处理 SHALL 由客户对接记录自身的审核入口执行，处理权限由客户当前 `cust edit=mng` 与记录状态判定，不要求先读取通知，个人删除请求通知不得使普通详情审核入口失效；处理后请求对原候选仍可见但 canProcess=false。
 
-#### Scenario: 创始人自审通过不产生待审或结果通知
+#### Scenario: 创始人免审查通过不产生待审或结果通知
 
 - **WHEN** 创始人作为作者新增一条对接记录
 - **THEN** 记录直接 `APPROVED` 且 reviewerUserId 为作者本人、reviewedAt 非空，不进入待审；不产生 `CUSTOMER_LIAISON_REQUESTED` 请求通知或 `APPROVED/REJECTED` 结果通知，不建立任何收件关系

@@ -16,12 +16,12 @@
 - Assertion scope: 有效关联员工新增后记录 status=PENDING、reviewerUserId/reviewedAt 为空；作者与创始人可读，另一关联人员不可见；发布一条 CUSTOMER_LIAISON_REQUESTED 给全部合资格创始人；仅一条 CUSTOMER_LIAISON_CREATE 审计。
 - Coverage note: 两个测试均未创建。MysqlTest 覆盖持久化与通知/审计，HttpTest 覆盖 HTTP 可见性与作者固定；不能以旧 `createLiaisonContract` 替代待审可见断言。
 
-#### Scenario: 创始人新增由本人即时自审通过
+#### Scenario: 创始人新增按免审查通过
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createByFounderSelfReviewApprovedImmediately`
 - Assertion scope: 创始人新增后记录 status=APPROVED、reviewerUserId=作者本人、reviewedAt 非空且不是用户填写的 liaisonAt、reviewComment 为空；不产生 CUSTOMER_LIAISON_REQUESTED 或结果通知，不建立任何收件关系；所有有客户查看权者可读；仅一条 CUSTOMER_LIAISON_CREATE 审计，其 after 快照含 status/reviewerUserId/reviewedAt，且没有 CUSTOMER_LIAISON_REVIEW。
-- Coverage note: 测试未创建；需与旧 `createPersistsAndEchoes` 区分，不能只断言创建成功，也不能把自审写成 reviewer 为空或第二条审核审计。
+- Coverage note: 测试未创建；需与旧 `createPersistsAndEchoes` 区分，不能只断言创建成功，也不能把免审查写成 reviewer 为空或第二条审核审计。
 
 #### Scenario: 失权拒绝与认证作者
 
@@ -73,7 +73,7 @@
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::minimalFieldsRoundTrip`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::minimalFieldsWithReviewStateRoundTrip`
-- Assertion scope: 响应含 id/customerId/authorUserId/authorName/liaisonAt/content/status/reviewerUserId/reviewedAt（reviewComment 有值才出现）；待审记录 reviewer 字段空；创始人自审通过记录 reviewerUserId=作者、reviewedAt 非空；显式审核后为审核人与时刻；历史迁移行允许 APPROVED 且 reviewer 字段空；无作者姓名快照/附件/历史/通知/createdAt 等列。
+- Assertion scope: 响应含 id/customerId/authorUserId/authorName/liaisonAt/content/status/reviewerUserId/reviewedAt（reviewComment 有值才出现）；待审记录 reviewer 字段空；创始人免审查记录 reviewerUserId=作者、reviewedAt 非空；显式审核后为审核人与时刻；历史迁移行允许 APPROVED 且 reviewer 字段空；无作者姓名快照/附件/历史/通知/createdAt 等列。
 - Coverage note: `minimalFieldsWithReviewStateRoundTrip` 未创建；`minimalFieldsRoundTrip` 现有精确六字段/五列断言必须扩展为九字段/九列（响应另有条件出现的 reviewComment）后才可通过，故 [ ]。
 
 #### Scenario: 作者投影与历史可见性
@@ -137,7 +137,7 @@
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::founderAcceptAndReject`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::reviewContract`
-- Assertion scope: 创始人显式审核员工新增的 PENDING 记录，ACCEPT/REJECT 转 APPROVED/REJECTED 并写 reviewerUserId/reviewedAt（可选 reviewComment 经 trim、空存 NULL、最长 2000 码点）；请求通知结案、作者收到结果通知；仅一条 CUSTOMER_LIAISON_REVIEW 成功审计；自审记录不进入该端点。
+- Assertion scope: 创始人显式审核员工新增的 PENDING 记录，ACCEPT/REJECT 转 APPROVED/REJECTED 并写 reviewerUserId/reviewedAt（可选 reviewComment 经 trim、空存 NULL、最长 2000 码点）；请求通知结案、作者收到结果通知；仅一条 CUSTOMER_LIAISON_REVIEW 成功审计；免审查记录不进入该端点。
 - Coverage note: 两测试均未创建；HttpTest 需额外断言 reviewComment 为 null 时响应键不存在（`@JsonInclude(NON_NULL)`），并在传空串时落 NULL。
 
 #### Scenario: 非创始人被拒
@@ -151,8 +151,8 @@
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::duplicateAndConcurrentReviewAtMostOnce`
-- Assertion scope: 至多一次成功、成功审计至多一条，不重复结案/结果通知；每个失败请求仍追加 success=false 失败审计，状态唯一；创始人自审产生的 APPROVED 记录再次提交审核按 STATE_CONFLICT 处理，不新增 CUSTOMER_LIAISON_REVIEW。
-- Coverage note: 测试未创建；需真实并发/行锁验证，不能只测顺序重复；自审记录不可再次审核需额外断言。
+- Assertion scope: 至多一次成功、成功审计至多一条，不重复结案/结果通知；每个失败请求仍追加 success=false 失败审计，状态唯一；创始人免审查产生的 APPROVED 记录再次提交审核按 STATE_CONFLICT 处理，不新增 CUSTOMER_LIAISON_REVIEW。
+- Coverage note: 测试未创建；需真实并发/行锁验证，不能只测顺序重复；免审查记录不可再次审核需额外断言。
 
 #### Scenario: 跨客户记录标识不审核
 
@@ -251,12 +251,12 @@
 
 ### Requirement: 客户对接审核通知投递与处理
 
-#### Scenario: 创始人自审通过不产生待审或结果通知
+#### Scenario: 创始人免审查通过不产生待审或结果通知
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::founderSelfReviewNoRequestOrResultNotification`
 - Assertion scope: 创始人作为作者新增后记录直接 APPROVED、reviewerUserId=作者、reviewedAt 非空，不产生 CUSTOMER_LIAISON_REQUESTED 或 APPROVED/REJECTED 结果通知，不建立任何收件关系。
-- Coverage note: 测试未创建；需断言 notification 与 notification_user 均无新行，不能把自审描述成没有审核事实。
+- Coverage note: 测试未创建；需断言 notification 与 notification_user 均无新行，不能把免审查描述成没有审核事实。
 
 #### Scenario: 请求仅全部合资格创始人
 
@@ -347,11 +347,11 @@
 - Assertion scope: 一次成功显式审核只增一条 CUSTOMER_LIAISON_REVIEW，targetType=CUSTOMER、targetId=客户 id；after JSON 键仅为 `liaisonId`、`decision`、`reviewerUserId`，before 为空对象；两者均不含 `content`、`contentSummary`、`authorUserId`、`authorName`、`reviewComment` 或自由文本；不按通知/记录拆分。
 - Coverage note: 测试未创建；实现必须使用 `AuditSnapshots.liaisonReview` 专用白名单，不得复用 `AuditSnapshots.liaison`（后者固定写 contentSummary/authorUserId）；该动作只覆盖员工待审记录的显式审核。
 
-#### Scenario: 创始人自审随创建一次留痕
+#### Scenario: 创始人免审查随创建一次留痕
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::founderSelfReviewSingleCreateAudit`
-- Assertion scope: 创始人新增并同请求自审通过后只增一条 CUSTOMER_LIAISON_CREATE，after JSON 含 status=APPROVED、reviewerUserId=作者、reviewedAt 非空，before 为空对象；没有 CUSTOMER_LIAISON_REVIEW，不因创建+自审拆成两条。
+- Assertion scope: 创始人新增并同请求完成免审查后只增一条 CUSTOMER_LIAISON_CREATE，after JSON 含 status=APPROVED、reviewerUserId=作者、reviewedAt 非空，before 为空对象；没有 CUSTOMER_LIAISON_REVIEW，不因创建+免审查拆成两条。
 - Coverage note: 测试未创建；需核对创建审计 after 的 status/reviewerUserId/reviewedAt，并断言审核动作码计数为 0。
 
 #### Scenario: 每个失败请求各留痕
@@ -373,12 +373,12 @@
 - Assertion scope: 员工提交合法正文不发送作者字段，成功后关表单读第一页，新记录以 PENDING 状态与真实作者展示在作者与创始人视图，另一关联人员视图不出现；投影解析 status/reviewerUserId/reviewedAt/reviewComment。
 - Coverage note: 两测试均未创建；Dart `CustomerLiaison` record 扩展后，`customer_liaison_test.dart::_liaison`、`customer_api_repository_test.dart` JSON fixture、`customer_detail_page_test.dart`/`customer_navigation_test.dart`/`customer_visual_preview_test.dart`/`style_preview_support.dart` 的 fake 返回必须补四字段；`CustomerRepository` 新增单条读取/审核方法后，上述 fake 均需实现新方法，未迁移前旧测试不可编译。
 
-#### Scenario: 创始人新增由本人即时自审通过
+#### Scenario: 创始人新增按免审查通过
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/customers/customer_liaison_status_test.dart::创始人新增由本人即时自审通过`
+  - [ ] `pandora_actions/test/field/customers/customer_liaison_status_test.dart::创始人新增按免审查通过`
 - Assertion scope: 创始人提交合法正文不发送作者字段，成功后关表单读第一页，新记录以 APPROVED 状态、reviewerUserId=作者、reviewedAt 非空与真实作者展示在全部有客户查看权者视图，不出现待审操作。
-- Coverage note: 测试未创建；fixture 迁移同上，自审记录不能复用 reviewer 为空的旧 APPROVED fixture。
+- Coverage note: 测试未创建；fixture 迁移同上，免审查记录不能复用 reviewer 为空的旧 APPROVED fixture。
 
 #### Scenario: 校验与失败保留
 

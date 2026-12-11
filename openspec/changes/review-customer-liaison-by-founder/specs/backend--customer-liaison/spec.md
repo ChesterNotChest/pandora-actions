@@ -4,17 +4,17 @@
 
 ### Requirement: 可查看客户的人员新增对接记录
 
-系统 SHALL 提供 `POST /api/customers/{id}/liaisons`，新增权限完全复用当前客户查看权限：创始人或本人有当前有效 customer_user 的在职人员可新增。每条新增对接记录 SHALL 由创始人完成审核：创始人（`cust edit=mng`）新增时由本人在同一创建事务内即时自审，直接进入 `APPROVED`，写入 `reviewerUserId=作者`、`reviewedAt=自审完成时刻`、`reviewComment=null`，不进入 `PENDING`，不产生 `CUSTOMER_LIAISON_REQUESTED` 请求通知或结果通知；创始人自审仍是实际审核动作，不进入待审队列。其他人员新增的记录 SHALL 进入 `PENDING`，`reviewerUserId/reviewedAt` 为空，仅作者与创始人可见，由创始人显式审核后才进入 `APPROVED` 或 `REJECTED`。请求只接受 liaisonAt（UTC 毫秒时刻）和 content（trim 后 1–4000 Unicode 码点）；authorUserId SHALL 由认证身份写入，不接受客户端作者、姓名、客户或记录标识。服务端 SHALL 在单事务内校验并新增记录，非创始人新增 SHALL 发布一条 `CUSTOMER_LIAISON_REQUESTED` 通知（投递创始人）；所有新增成功 SHALL 沿通用业务审计追加一条 CUSTOMER_LIAISON_CREATE、CUSTOMER 目标的成功记录，创始人自审与创建属于同一请求，该 after 快照 SHALL 含 `status`、`reviewerUserId`、`reviewedAt`，且 MUST NOT 再追加 `CUSTOMER_LIAISON_REVIEW`；失败沿既有失败审计处理。不新增权限资源、修改或删除入口。
+系统 SHALL 提供 `POST /api/customers/{id}/liaisons`，新增权限完全复用当前客户查看权限：创始人或本人有当前有效 customer_user 的在职人员可新增。员工新增记录 SHALL 进入 `PENDING`，`reviewerUserId/reviewedAt` 为空，仅作者与创始人可见，由创始人显式审核后才进入 `APPROVED` 或 `REJECTED`；创始人自己新增的记录 SHALL 按「免审查」处理：由创始人在同一创建事务内本人审核并 fast-forward 到 `APPROVED`，写入 `reviewerUserId=作者`、`reviewedAt=免审查完成时刻`、`reviewComment=null`，不进入 `PENDING`，不产生 `CUSTOMER_LIAISON_REQUESTED` 请求通知或结果通知。免审查由创始人本人审核，并在创建事务内直接快速推进到 APPROVED，记录真实审核人与审核时刻。请求只接受 liaisonAt（UTC 毫秒时刻）和 content（trim 后 1–4000 Unicode 码点）；authorUserId SHALL 由认证身份写入，不接受客户端作者、姓名、客户或记录标识。服务端 SHALL 在单事务内校验并新增记录，非创始人新增 SHALL 发布一条 `CUSTOMER_LIAISON_REQUESTED` 通知（投递创始人）；所有新增成功 SHALL 沿通用业务审计追加一条 CUSTOMER_LIAISON_CREATE、CUSTOMER 目标的成功记录，创始人免审查与创建属于同一请求，该 after 快照 SHALL 含 `status`、`reviewerUserId`、`reviewedAt`，且 MUST NOT 再追加 `CUSTOMER_LIAISON_REVIEW`；失败沿既有失败审计处理。不新增权限资源、修改或删除入口。
 
 #### Scenario: 有效关联人员新增并读取
 
 - **WHEN** 有当前有效客户授权的员工提交合法对接时刻和正文
 - **THEN** 保存所属客户、当前登录作者、UTC 毫秒时刻及 trim 后完整正文，状态为 `PENDING`，reviewerUserId/reviewedAt 为空，返回含状态的记录；作者与创始人可读到该待审记录，其他有客户查看权者不可见；发布一条请求通知给创始人，成功写入只有一条业务审计
 
-#### Scenario: 创始人新增由本人即时自审通过
+#### Scenario: 创始人新增按免审查通过
 
 - **WHEN** 创始人提交合法对接时刻和正文
-- **THEN** 保存所属客户、当前登录作者、UTC 毫秒时刻及 trim 后完整正文，状态为 `APPROVED`，reviewerUserId 为该作者、reviewedAt 为本次自审完成时刻且非空（不以用户填写的 liaisonAt 代替），reviewComment 为空；不产生待审请求或结果通知，所有有客户查看权者均可读；成功写入只有一条 CUSTOMER_LIAISON_CREATE 业务审计，其 after 快照含 status/reviewerUserId/reviewedAt，且没有追加 CUSTOMER_LIAISON_REVIEW
+- **THEN** 保存所属客户、当前登录作者、UTC 毫秒时刻及 trim 后完整正文，状态为 `APPROVED`，reviewerUserId 为该作者、reviewedAt 为本次免审查完成时刻且非空（不以用户填写的 liaisonAt 代替），reviewComment 为空；不产生待审请求或结果通知，所有有客户查看权者均可读；成功写入只有一条 CUSTOMER_LIAISON_CREATE 业务审计，其 after 快照含 status/reviewerUserId/reviewedAt，且没有追加 CUSTOMER_LIAISON_REVIEW
 
 #### Scenario: 失权拒绝与认证作者
 
@@ -52,12 +52,12 @@
 
 ### Requirement: 对接记录最小字段与稳定排序
 
-liaison SHALL 持久化 id、customerId、authorUserId、liaisonAt、content、status、reviewerUserId、reviewedAt 八项，另可持久化可空 `reviewComment`（trim 后为空存 NULL，非空最长 2000 码点）；接口在读取时另投影 authorName，响应共 id、customerId、authorUserId、authorName、liaisonAt、content、status、reviewerUserId、reviewedAt 九字段（`reviewComment` 仅在非空时出现、null 键不存在）；authorName 不是持久化列/快照；MUST NOT 增加作者姓名快照、附件、历史、通知、createdAt/updatedAt/deletedAt。status SHALL 为 `PENDING|APPROVED|REJECTED`，列约束 `NOT NULL DEFAULT 'APPROVED'` 且 `CHECK (status IN ('PENDING','APPROVED','REJECTED'))`；既有行经 V67 迁移回填为 `APPROVED`，因没有审核事实而保持 reviewerUserId/reviewedAt 为空。每条新记录在离开 `PENDING` 前 SHALL 由创始人完成审核：创始人新增由本人在创建事务内即时自审并直接为 `APPROVED`，非创始人新增为 `PENDING`，显式审核后为 `APPROVED|REJECTED`；自审和显式审核均写入真实 reviewerUserId、reviewedAt（`reviewedAt` 为审核完成时刻，不是 liaisonAt），`PENDING` 时两者为空，`REJECTED` 时 reviewComment 可取可选理由。authorUserId SHALL 引用写记录的用户（`app_user.user_id`），作者离职/调动不过滤历史，空名回退用户 ID，且不授予客户查看权。liaisonAt SHALL 为 UTC 毫秒，content SHALL 为完整正文（trim 后 1–4000 码点），顺序 SHALL 为 liaisonAt DESC、id DESC。
+liaison SHALL 持久化 id、customerId、authorUserId、liaisonAt、content、status、reviewerUserId、reviewedAt 八项，另可持久化可空 `reviewComment`（trim 后为空存 NULL，非空最长 2000 码点）；接口在读取时另投影 authorName，响应共 id、customerId、authorUserId、authorName、liaisonAt、content、status、reviewerUserId、reviewedAt 九字段（`reviewComment` 仅在非空时出现、null 键不存在）；authorName 不是持久化列/快照；MUST NOT 增加作者姓名快照、附件、历史、通知、createdAt/updatedAt/deletedAt。status SHALL 为 `PENDING|APPROVED|REJECTED`，列约束 `NOT NULL DEFAULT 'APPROVED'` 且 `CHECK (status IN ('PENDING','APPROVED','REJECTED'))`；既有行经 V67 迁移回填为 `APPROVED`，因没有审核事实而保持 reviewerUserId/reviewedAt 为空。新记录离开 `PENDING` 只有两条路径：员工新增由创始人显式审核后进入 `APPROVED|REJECTED`；创始人自己新增按「免审查」由本人审核并 fast-forward 到 `APPROVED`。免审查和显式审核均写入真实 reviewerUserId、reviewedAt（`reviewedAt` 为审核完成时刻，不是 liaisonAt），`PENDING` 时两者为空，`REJECTED` 时 reviewComment 可取可选理由。authorUserId SHALL 引用写记录的用户（`app_user.user_id`），作者离职/调动不过滤历史，空名回退用户 ID，且不授予客户查看权。liaisonAt SHALL 为 UTC 毫秒，content SHALL 为完整正文（trim 后 1–4000 码点），顺序 SHALL 为 liaisonAt DESC、id DESC。
 
 #### Scenario: 最小字段往返
 
 - **WHEN** 由某个用户书写一条对接记录并读取列表
-- **THEN** 返回 id、customerId、authorUserId、authorName、liaisonAt、content、status、reviewerUserId、reviewedAt；待审记录 reviewerUserId/reviewedAt 为空；创始人自审通过记录 reviewerUserId 为作者本人、reviewedAt 为自审时刻；显式审核后为审核人与审核时刻；历史迁移行允许 status=APPROVED 且 reviewer 字段为空；authorName 等于当前 `app_user.real_name`，不出现作者姓名快照、附件、历史、通知、创建/更新/删除时间等额外字段或列；liaisonAt 为 UTC `Z` 毫秒
+- **THEN** 返回 id、customerId、authorUserId、authorName、liaisonAt、content、status、reviewerUserId、reviewedAt；待审记录 reviewerUserId/reviewedAt 为空；创始人免审查记录 reviewerUserId 为作者本人、reviewedAt 为免审查时刻；显式审核后为审核人与审核时刻；历史迁移行允许 status=APPROVED 且 reviewer 字段为空；authorName 等于当前 `app_user.real_name`，不出现作者姓名快照、附件、历史、通知、创建/更新/删除时间等额外字段或列；liaisonAt 为 UTC `Z` 毫秒
 
 #### Scenario: 作者投影与历史可见性
 
@@ -77,7 +77,7 @@ liaison SHALL 持久化 id、customerId、authorUserId、liaisonAt、content、s
 #### Scenario: 迁移回填与状态约束
 
 - **WHEN** V67 迁移在既有 `liaison` 行上执行，或插入省略 `status` 的新行，或插入非法 `status`
-- **THEN** 既有行 `status` 回填为 `APPROVED`、`reviewer_user_id/reviewed_at` 保持空（历史无审核事实，不伪造）；迁移/测试兼容路径直接 JDBC 插入省略 `status` 时落默认 `APPROVED`，但该默认值不代表 API 创建可跳过审核，API 创建必须按创始人自审/员工待审分流；非法 `status` 被 CHECK 拒绝、整行不写
+- **THEN** 既有行 `status` 回填为 `APPROVED`、`reviewer_user_id/reviewed_at` 保持空（历史无审核事实，不伪造）；迁移/测试兼容路径直接 JDBC 插入省略 `status` 时落默认 `APPROVED`，但该默认值不代表 API 创建可跳过审核，API 创建必须按创始人免审查/员工待审分流；非法 `status` 被 CHECK 拒绝、整行不写
 
 ### Requirement: 客户对接记录只读分页
 
@@ -107,7 +107,7 @@ liaison SHALL 持久化 id、customerId、authorUserId、liaisonAt、content、s
 
 ### Requirement: 创始人审核对接记录
 
-系统 SHALL 提供 `POST /api/customers/{id}/liaisons/{liaisonId}/review`，仅创始人（`cust edit=mng`）可执行，且只接受员工新增的 `PENDING` 记录；创始人自审记录已终态，不能再次审核。审核目标 SHALL 与路径客户等值绑定，不匹配按不存在处理，不返回内容、不改状态/通知、不写审核审计。请求只接受 `decision=ACCEPT|REJECT` 与可选 `reviewComment`（trim 后空存 NULL，最长 2000 码点）。服务端 SHALL 在单事务内复核 `PENDING`，写入 `APPROVED|REJECTED`、reviewerUserId、reviewedAt 及理由，结案请求通知并向仍看权的作者发布结果通知，同时追加一条 `CUSTOMER_LIAISON_REVIEW` 成功审计。失败整单回滚并沿既有失败审计处理；非待审、已自审或重复审核返回 `STATE_CONFLICT`，并发至多一次成功。不提供编辑、重提或撤回入口。
+系统 SHALL 提供 `POST /api/customers/{id}/liaisons/{liaisonId}/review`，仅创始人（`cust edit=mng`）可执行，且只接受员工新增的 `PENDING` 记录；创始人免审查记录已终态，不能再次审核。审核目标 SHALL 与路径客户等值绑定，不匹配按不存在处理，不返回内容、不改状态/通知、不写审核审计。请求只接受 `decision=ACCEPT|REJECT` 与可选 `reviewComment`（trim 后空存 NULL，最长 2000 码点）。服务端 SHALL 在单事务内复核 `PENDING`，写入 `APPROVED|REJECTED`、reviewerUserId、reviewedAt 及理由，结案请求通知并向仍看权的作者发布结果通知，同时追加一条 `CUSTOMER_LIAISON_REVIEW` 成功审计。失败整单回滚并沿既有失败审计处理；非待审、已免审查或重复审核返回 `STATE_CONFLICT`，并发至多一次成功。不提供编辑、重提或撤回入口。
 
 #### Scenario: 创始人接受与驳回
 
