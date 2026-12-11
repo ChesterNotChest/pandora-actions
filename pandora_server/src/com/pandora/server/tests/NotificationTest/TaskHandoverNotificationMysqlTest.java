@@ -9,6 +9,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** 复用真实 HTTP/MySQL 组织及登录 fixture，检查交接通知的当前资格。 */
 class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
@@ -18,6 +19,7 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         Person target = createPerson("handover-recipient-target");
         assignDepartment(target, w.deptId());
         long task = createTask(w.employee(), "handover-recipient", List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         ok(post("/api/tasks/"+task+"/handover-requests").header("Authorization",token(w.employee())),
                 Map.of("targetResponsibleUserId",target.id(),"idempotencyKey","only-reviewer-"+task));
         long event = findNotificationId(task,w.lead(),"TASK_HANDOVER_REQUESTED");
@@ -38,6 +40,7 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
     void 驳回后集合与计数一致收束() throws Exception {
         beginTest(); World w = world(true);
         long task = createTask(w.employee(), "handover-rejected-inbox", List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         String path="/api/tasks/"+task+"/handover-requests";
         var submitted=ok(post(path).header("Authorization",token(w.employee())),
                 Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","reject-inbox-"+task));
@@ -63,11 +66,16 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
     void 不混用其他轮次() throws Exception {
         beginTest(); World w = world(true);
         long task=createTask(w.employee(),"handover-source",List.of(w.employee().id()));
-        long content=jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
+        approveTaskForHandover(w, task);
         String path="/api/tasks/"+task+"/handover-requests";
         var submitted=ok(post(path).header("Authorization",token(w.employee())),
                 Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","wrong-source-"+task));
         long handover=submitted.path("handoverRequest").path("id").asLong();
+        String taskName = jdbc.queryForObject("select name from task where id=?", String.class, task);
+        ok(put("/api/tasks/" + task).header("Authorization", token(w.employee())),
+                Map.of("name", taskName, "detail", "changed",
+                        "startTime", "2026-12-01T09:00:00+08:00", "endTime", "2026-12-02T18:00:00+08:00"));
+        long content=jdbc.queryForObject("select active_request_notification_id from task where id=?",Long.class,task);
         long event=findNotificationId(task,w.lead(),"TASK_HANDOVER_REQUESTED");
         exchange(post(path+"/"+handover+"/review"),token(w.lead()),Map.of("decision","ACCEPT","requestNotificationId",content),409);
         assertThat(jdbc.queryForObject("select responsible_user_id from task where id=?",Long.class,task)).isEqualTo(w.employee().id());
@@ -82,6 +90,7 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
     void 归档不做交接自动工作() throws Exception {
         beginTest(); World w = world(true);
         long task=createTask(w.employee(),"handover-archive",List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         var submitted=ok(post("/api/tasks/"+task+"/handover-requests").header("Authorization",token(w.employee())),
                 Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","archive-"+task));
         long handover=submitted.path("handoverRequest").path("id").asLong();
@@ -113,6 +122,7 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         beginTest();
         World w = world(true);
         long task = createTask(w.employee(), "handover-notification-reviewer", List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         ok(post("/api/tasks/" + task + "/handover-requests").header("Authorization", token(w.employee())),
                 Map.of("targetResponsibleUserId", w.head().id(), "idempotencyKey", "reviewer-change-" + task));
         long event = findNotificationId(task, w.lead(), "TASK_HANDOVER_REQUESTED");
@@ -140,6 +150,7 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         beginTest();
         World w = world(true);
         long task = createTask(w.employee(), "handover-team-disable", List.of(w.employee().id(), w.head().id()));
+        approveTaskForHandover(w, task);
         ok(post("/api/tasks/" + task + "/review").header("Authorization", token(w.lead())), Map.of("decision", "REJECT"));
         long result = findNotificationId(task, w.head(), "TASK_REVIEW_REJECTED");
         ok(post("/api/comments").header("Authorization", token(w.employee())),

@@ -55,6 +55,18 @@ class TaskHandoverOperationsTest {
         when(requests.findByTaskIdAndId(1L,2L)).thenReturn(Optional.of(request));
         when(requests.lockByTaskIdAndId(1L,2L)).thenReturn(Optional.of(request));
     }
+    @Test void pendingReviewBlocksNewRequestOnly() {
+        when(task.getStatus()).thenReturn(TaskStatus.PENDING_REVIEW);
+        assertThrows(RuntimeException.class, () -> service.submit(10, 1, 30, "new"));
+        verify(requests, never()).save(any());
+        verifyNoInteractions(notifications, versions);
+
+        when(tasks.updateResponsibleIfCurrent(1L, 10L, 30L)).thenReturn(1);
+        service.review(20, 1, 2, true, null);
+        assertEquals(TaskHandoverRequest.Status.APPROVED, request.getStatus());
+        verify(tasks).updateResponsibleIfCurrent(1L, 10L, 30L);
+    }
+
     @Test void pendingSubmissionDoesNotTransfer() {
         when(requests.save(any())).thenReturn(request);
         Notification event=mock(Notification.class); when(event.getId()).thenReturn(3L);

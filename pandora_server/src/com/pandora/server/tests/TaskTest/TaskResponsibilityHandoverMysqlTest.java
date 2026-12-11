@@ -16,6 +16,7 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         beginTest();
         World w = world(true);
         long task = createTask(w.employee(), label, List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         String path = "/api/tasks/" + task + "/handover-requests";
         var response = ok(post(path).header("Authorization", token(w.employee())),
                 Map.of("targetResponsibleUserId", w.head().id(), "idempotencyKey", "mysql-" + task));
@@ -83,6 +84,7 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         beginTest(); World w=world(true);
         Person target=createPerson("handover-peer"); assignDepartment(target,w.deptId());
         long task=createTask(w.employee(),"pending-facts",List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         var original=jdbc.queryForMap("select * from task where id=?",task);
         var associations=jdbc.queryForList("select * from task_user where task_id=? order by id",task);
         var tags=jdbc.queryForList("select * from tag_target where target_type='TASK' and target_id=? order by id",task);
@@ -104,6 +106,7 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
                 .andReturn().getResponse().getStatus()).isEqualTo(403);
 
         long failedTask=createTask(w.employee(),"handover-request-rollback",List.of(w.employee().id()));
+        approveTaskForHandover(w, failedTask);
         var failedBefore=jdbc.queryForMap("select * from task where id=?",failedTask);
         long failedVersions=count("task_version","task_id",failedTask);
         long failedEvents=count("notification","target_id",failedTask);
@@ -166,7 +169,6 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
 
     @Test void 已完成或归档禁止交接() throws Exception {
         Setup f=pending("handover-closed-archive");
-        ok(post("/api/tasks/"+f.task()+"/review").header("Authorization",f.reviewer()),Map.of("decision","ACCEPT"));
         ok(post("/api/tasks/"+f.task()+"/terminate").header("Authorization",token(f.world().employee())),null);
         ok(post("/api/tasks/"+f.task()+"/review").header("Authorization",f.reviewer()),Map.of("decision","ACCEPT"));
         String payload=json.writeValueAsString(Map.of("targetResponsibleUserId",f.world().head().id(),"idempotencyKey","closed-"+f.task()));
@@ -184,6 +186,7 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         beginTest();
         World w=world(true);
         long task=createTask(w.employee(),"handover-invalid-target",List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         String path="/api/tasks/"+task+"/handover-requests";
         var submitted=ok(post(path).header("Authorization",token(w.employee())),Map.of("targetResponsibleUserId",w.lead().id(),"idempotencyKey","invalid-target-"+task));
         long id=submitted.path("handoverRequest").path("id").asLong();
@@ -231,6 +234,7 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         long otherDepartment=createDepartment("handover-other");
         assignDepartment(target,otherDepartment);
         long task=createTask(w.employee(),"handover-department-rule",List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         String path="/api/tasks/"+task+"/handover-requests";
         long adminId=jdbc.queryForObject("select user_id from app_user where username='root'",Long.class);
         long founderId=jdbc.queryForObject("select user_id from app_user where username='bp_path_founder'",Long.class);
@@ -314,7 +318,6 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
     }
     @Test void 待验收交接不改变验收() throws Exception {
         Setup f = pending("handover-pending-completion");
-        ok(post("/api/tasks/"+f.task()+"/review").header("Authorization",f.reviewer()),Map.of("decision","ACCEPT"));
         ok(post("/api/tasks/"+f.task()+"/terminate").header("Authorization",token(f.world().employee())),null);
         var before=jdbc.queryForMap("select notification_revision,active_request_notification_id from task where id=?",f.task());
         assertThat(accept(f)).isEqualTo(200);
@@ -335,7 +338,6 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         exchange(put("/api/tasks/"+f.task()+"/assignees"),newOwner,Map.of("userIds",List.of()),409);
     }    @Test void 完成或归档与接受并发() throws Exception {
         Setup f = pending("handover-close-race");
-        ok(post("/api/tasks/"+f.task()+"/review").header("Authorization", f.reviewer()), Map.of("decision","ACCEPT"));
         ok(post("/api/tasks/"+f.task()+"/terminate").header("Authorization", token(f.world().employee())), null);
         var latch = new CountDownLatch(1);
         var pool = Executors.newFixedThreadPool(2);

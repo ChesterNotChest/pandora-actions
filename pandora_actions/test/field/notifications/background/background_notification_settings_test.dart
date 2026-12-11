@@ -114,6 +114,24 @@ Future<void> _waitUntil(bool Function() condition) async {
 }
 
 void main() {
+  test('前台暂停后协调器拒绝新检查', () async {
+    final rig = _SettingsRig();
+    await rig.seedEnabled();
+    final repository = _SettingsRepository(successfulPage(const []));
+    final coordinator = rig.controller(repository);
+    addTearDown(coordinator.dispose);
+    await coordinator.start();
+    expect(repository.calls, isEmpty);
+    expect(foregroundNotificationFrequency, const Duration(minutes: 1));
+    expect(backgroundNotificationFrequency, const Duration(minutes: 15));
+    await coordinator.resume();
+    expect(repository.calls, isNotEmpty);
+    final beforePause = repository.calls.length;
+    coordinator.pauseForeground();
+    await coordinator.start(requestPermission: false, checkNow: true);
+    expect(repository.calls, hasLength(beforePause));
+  });
+
   test('仅请求标准OS通知权限', () async {
     final rig = _SettingsRig();
     rig.platform.notificationsOn = false;
@@ -206,8 +224,9 @@ void main() {
     final controller = rig.controller(repository);
     addTearDown(controller.dispose);
     await controller.start();
-    await controller.resume();
     expect(repository.calls, isEmpty);
+    await controller.resume();
+    expect(repository.calls, isNotEmpty);
     expect(rig.platform.registrations, hasLength(1));
     expect(rig.platform.registrations.single['enableGeneration'], 42);
     expect((await rig.stateStore.read(_owner))?.seenIds, {1});
@@ -238,6 +257,7 @@ void main() {
     '恢复会话自动启动后台协调',
     '未登录不启动后台协调',
     '前台resume检查权限并自动启用',
+    '前台每分钟与恢复立即检查',
     '基线在途退出也立即清理',
   ]) {
     testWidgets(mode, (tester) async {
@@ -306,6 +326,30 @@ void main() {
       if (mode != '恢复会话自动启动后台协调' && mode != '未登录不启动后台协调') {
         await runtime.session.login(username: 'zhangsan', password: 'secret');
         await tester.pumpAndSettle();
+      }
+      if (mode == '前台每分钟与恢复立即检查') {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        final resumed = repository.calls.length;
+        expect(resumed, greaterThan(1));
+        await tester.pump(const Duration(seconds: 30));
+        expect(repository.calls, hasLength(resumed));
+        await tester.pump(const Duration(seconds: 31));
+        await tester.pumpAndSettle();
+        expect(repository.calls.length, greaterThan(resumed));
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        final paused = repository.calls.length;
+        await tester.pump(const Duration(minutes: 2));
+        expect(repository.calls, hasLength(paused));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(repository.calls.length, greaterThan(paused));
+        expect(rig.platform.registrations, hasLength(1));
       }
       if (mode == '前台resume检查权限并自动启用') {
         expect(rig.platform.registrations, isEmpty);

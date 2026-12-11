@@ -5,6 +5,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'annotation_repository.dart';
+import 'tag_drag_item.dart';
 import 'annotation_sections.dart';
 
 /// 共享的「从已有标签目录多选」控件。
@@ -160,14 +161,19 @@ class _InitialTagSelectorState extends State<InitialTagSelector> {
             runSpacing: 6,
             children: <Widget>[
               for (final TagLabel tag in widget.selected)
-                InputChip(
-                  key: ValueKey('${widget.keyPrefix}-tag-selected-${tag.id}'),
-                  label: Text(tag.content),
-                  avatar: CircleAvatar(
-                    backgroundColor: tagColor(tag.hex),
-                    radius: 8,
+                TagDragItem(
+                  tag: tag,
+                  selected: widget.selected,
+                  onReordered: widget.enabled ? widget.onChanged : null,
+                  child: InputChip(
+                    key: ValueKey('${widget.keyPrefix}-tag-selected-${tag.id}'),
+                    label: Text(tag.content),
+                    avatar: CircleAvatar(
+                      backgroundColor: tagColor(tag.hex),
+                      radius: 8,
+                    ),
+                    onDeleted: widget.enabled ? () => _remove(tag.id) : null,
                   ),
-                  onDeleted: widget.enabled ? () => _remove(tag.id) : null,
                 ),
             ],
           ),

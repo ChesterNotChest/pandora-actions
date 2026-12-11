@@ -16,6 +16,7 @@ class TaskHandoverHistoryMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
         beginTest();
         World w=world(true);
         long task=createTask(w.employee(),"handover-history",List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         long root=jdbc.queryForObject("select user_id from app_user where username='root'",Long.class);
         String path="/api/tasks/"+task+"/handover-requests";
         long source=jdbc.queryForObject("select id from task_version where task_id=? order by version_no limit 1",Long.class,task);
