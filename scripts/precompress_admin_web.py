@@ -208,9 +208,6 @@ def _runtime_manifest(root: Path, engine: dict, code: dict) -> dict:
             add(relative, category, False)
     for path in sorted((root / 'assets').rglob('*.frag')):
         add(path.relative_to(root).as_posix(), 'other', False)
-    for path in sorted((root / 'assets/packages').rglob('*_service_worker.js')):
-        add(path.relative_to(root).as_posix(), 'other', False)
-
     excluded = []
     for path in sorted(root.rglob('*')):
         if not path.is_file():

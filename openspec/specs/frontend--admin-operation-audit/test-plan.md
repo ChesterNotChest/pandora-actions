@@ -257,8 +257,15 @@ Spec: [spec.md](spec.md)
 #### Scenario: 现有动作码完整映射
 
 - Test/check:
+  - [x] `pandora_actions/test/admin/audit/audit_models_test.dart::CUSTOMER_IMPORT与历史会员标签`
   - [x] pandora_actions/test/admin/audit/audit_models_test.dart::CUSTOMER_MEMBERSHIP_ADD_REMOVE标签与旧合同动作不存在
-- Assertion scope: CUSTOMER_MEMBERSHIP_ADD/REMOVE 显示“新增客户会员/移除客户会员”；旧合同动作/目标不出现；USER_RESTORE 仍显示复职人员；未知码如实显示。
+- Assertion scope: CUSTOMER_IMPORT 显示“客户批量导入”；历史 CUSTOMER_MEMBERSHIP_ADD/REMOVE/MEMBERSHIP_* 标签仍只读显示；USER_RESTORE 仍显示复职人员，未知码原样；无可执行会员写动作。
+
+#### Scenario: 批量导入动作可筛选
+
+- Test/check:
+  - [x] `pandora_actions/test/admin/audit/admin_audit_controller_test.dart::批量导入动作筛选与空目标展示`
+- Assertion scope: 选择客户批量导入只查 CUSTOMER_IMPORT；空 targetId 不渲染伪造客户/批次链接，计数摘要可读。
 
 ### Requirement: 放大操作统计汇总卡
 

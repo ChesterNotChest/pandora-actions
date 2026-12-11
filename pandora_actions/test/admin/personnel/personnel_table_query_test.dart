@@ -190,11 +190,7 @@ void main() {
         find.byKey(Key('personnel-filter-${column.name}')),
       );
       expect(filter.glyph, PaperGlyph.filter);
-      expect(
-        filter.color,
-        isNotNull,
-        reason: '已生效筛选的图标使用强调色',
-      );
+      expect(filter.color, isNotNull, reason: '已生效筛选的图标使用强调色');
     }
     for (final column in PersonnelSortColumn.values) {
       final button = find.byKey(Key('personnel-sort-${column.name}'));
@@ -352,9 +348,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (final column in PersonnelSortColumn.values) {
-      final Finder filter = find.byKey(
-        Key('personnel-filter-${column.name}'),
-      );
+      final Finder filter = find.byKey(Key('personnel-filter-${column.name}'));
       expect(filter, findsOneWidget);
       expect(tester.getSize(filter).height, greaterThanOrEqualTo(44));
       expect(
@@ -367,10 +361,7 @@ void main() {
             .height,
         lessThanOrEqualTo(28),
       );
-      expect(
-        tester.widget<PaperIconButton>(filter).glyph,
-        PaperGlyph.filter,
-      );
+      expect(tester.widget<PaperIconButton>(filter).glyph, PaperGlyph.filter);
     }
   });
 }

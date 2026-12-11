@@ -15,10 +15,11 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -246,12 +247,15 @@ class CustomerImportMysqlTest {
                 and target_type = 'CUSTOMER' and target_id is null and success = true
                 """, Integer.class, founder.id()));
         // 其它 CUSTOMER 成功空 target 仍被 CHECK 拒绝
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+        var failure = assertThrows(DataAccessException.class, () -> jdbc.update(
                 "insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
                         + "actor_position,action_code,target_type,target_id,success,before_json)"
                         + " values(utc_timestamp(3),?,'x','员工','CUSTOMER_UPDATE','CUSTOMER',"
                         + "NULL,true,'{}')",
                 founder.id()));
+        var sqlFailure = assertInstanceOf(SQLException.class, failure.getMostSpecificCause());
+        assertEquals(3819, sqlFailure.getErrorCode());
+        assertTrue(sqlFailure.getMessage().contains("ck_business_audit_target_present"));
     }
 
     private int audits(UserFact actor, boolean success) {

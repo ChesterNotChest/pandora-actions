@@ -305,10 +305,11 @@ void main() {
     // 目标只显示中文类型名，长度差异来自目标类型（人员 / 客户关联人员），
     // 而不是数据库标识。
     final entries = <AuditEntry>[
-      for (final (String id, AuditTargetType targetType) in <(
-        String,
-        AuditTargetType,
-      )>[('1', AuditTargetType.user), ('12345', AuditTargetType.customerUser)])
+      for (final (String id, AuditTargetType targetType)
+          in <(String, AuditTargetType)>[
+            ('1', AuditTargetType.user),
+            ('12345', AuditTargetType.customerUser),
+          ])
         AuditEntry(
           id: id,
           occurredAt: DateTime.utc(2026, 10, 25, 2, 15),

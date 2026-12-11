@@ -42,11 +42,7 @@ class AdminFontManifestBootstrap extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 20),
-                  PaperButton(
-                    key: retryKey,
-                    label: '重试',
-                    onPressed: onRetry,
-                  ),
+                  PaperButton(key: retryKey, label: '重试', onPressed: onRetry),
                 ] else ...[
                   const SizedBox(
                     width: 24,

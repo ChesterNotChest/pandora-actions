@@ -20,12 +20,12 @@
 
 ### Requirement: 客户范围与字段裁剪
 
-客户查看/编辑 SHALL 使用 cust 矩阵。创始人 view/edit=mng，其余在职人员 view=slf、edit=stp。slf 仅依据本人有效 customer_user，不沿 hier 扩展。id、name、customerType 为基本可见字段；`activityParticipationCount`、`noWinCount` 分别仅在 `can_view_activity_participation_count=true`、`can_view_no_win_count=true` 时出现，无对应授权时键不存在；创始人全量可见；contact/address/notes 仍按原三项 bool 投影；`membershipExpiresOn` 与 `benefitsReturnedAmount` 仅当 can_view_membership=true 时出现，无该 bool 时两个键均不存在。客户不再有 `membershipBenefits` 关系列表。任务内客户投影 SHALL 复用相同字段组与六项授权裁剪，保留既有任务查看及本人有效客户关系的双重前提，不扩大创始人或审核人的任务内客户范围。列表、搜索、详情和 total SHALL 使用同一授权集合；不返回隐藏字段、隐藏关联计数或无权客户摘要。
+客户查看/编辑 SHALL 使用 cust 矩阵。创始人 view/edit=mng，其余在职人员 view=slf、edit=stp。slf 仅依据本人有效 customer_user，不沿 hier 扩展。id、name、customerType 为基本可见字段；`activityParticipationCount`、`noWinCount` 分别仅在 `can_view_activity_participation_count=true`、`can_view_no_win_count=true` 时出现，无对应授权时键不存在；创始人全量可见；contact/address/notes 仍按原三项 bool 投影；`membershipExpiresOn` 与 `benefitsReturnedAmount` 仅当 can_view_membership=true 时出现，无该 bool 时两个键均不存在。客户不再有 `membershipBenefits` 关系列表。
 
 #### Scenario: 创始人全量且普通关联只读
 
 - **WHEN** 创始人无关联而管理员仅关联一个客户，二者列举并尝试修改
-- **THEN** 创始人全量读写；管理员仅看本人关联客户，所有客户写请求为 FORBIDDEN
+- **THEN** 创始人全量读写；管理员仅看本人关联客户，所有客户写请求为 FORBIDDEN。任务内客户投影 SHALL 复用相同字段组与六项授权裁剪，保留既有任务查看及本人有效客户关系的双重前提，不扩大创始人或审核人的任务内客户范围。列表、搜索、详情和 total SHALL 使用同一授权集合；不返回隐藏字段、隐藏关联计数或无权客户摘要。
 
 #### Scenario: 逐组字段不泄露
 
@@ -50,3 +50,12 @@
 
 - **WHEN** 创始人通过客户新建/编辑写入到期日、权益已返金额和两个统计值，再读取
 - **THEN** 值按 DATE、精确十进制和整数返回；空到期日为 null，不表示永久会员；空日期、昨日为非会员，今日、明日为会员；负金额、17 位整数或超过 2 位小数的金额返回字段错误且不写入；过期日期仍可读，六项授权 bool 不变，不新增独立会员身份字段
+
+### Requirement: 客户源订单时间只读元数据
+
+客户 SHALL 新增只读 `sourceOrderAt`（UTC 毫秒），仅由客户 Excel 导入按订单时间推导写入；普通客户新建/编辑 DTO MUST NOT 接受该字段，普通写请求 MUST 返回 VALIDATION_FAILED 并定位该字段且整单不写入。读回为 UTC 毫秒，不能被普通编辑反向改写。该字段是导入判新元数据，不改变既有会员到期日、权益返利和两个统计的维护权限。
+
+#### Scenario: sourceOrderAt 只读
+
+- **WHEN** 普通客户新建/编辑尝试提交 sourceOrderAt，或导入后读取该字段
+- **THEN** 普通写请求返回 VALIDATION_FAILED 并定位该字段，整单不写入；只有导入可写入该元数据，读回为 UTC 毫秒且不能反向改写

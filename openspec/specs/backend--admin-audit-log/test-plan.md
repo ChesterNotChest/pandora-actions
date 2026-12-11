@@ -9,34 +9,36 @@ Spec: [spec.md](spec.md)
 #### Scenario: 不同职位和入口的成功写入
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach`
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::actorSnapshotAndOccurredAtRemainHistorical
 - Assertion scope: 各入口成功写入只产生一条记录，操作者为真实认证身份；旧审计保存旧姓名/职位快照；UTC 毫秒准确；记录 success=true 且前后快照可用。
 
 #### Scenario: 已认证失败写入产生失败记录
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::permissionValidationConflictAndServerFailuresAppendAfterRollback
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::permissionValidationConflictAndServerFailuresAppendAfterRollback`
 - Assertion scope: 已认证用户触发 403/400/409/500 时，原业务不提交，失败审计在原事务回滚后以独立事务追加一条 success=false，带稳定错误族/原因与可用详情；原 HTTP 状态不变。
 
 #### Scenario: 读取不产生系统日志
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::readsDoNotAppend
-- Assertion scope: 读取任务、日志、标签、评论、人员、审计、系统信息后表行数不变。
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::readsDoNotAppend`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::创建更新跳过摘要`
+- Assertion scope: 读取任务、日志、标签、评论、人员、客户、审计、系统信息和导入 preview 后，审计表行数不变。
 
 #### Scenario: 登录、未认证与自动 AI 不产生系统日志
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::loginFailureAndAiRetryDoNotAppend
-  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::unauthenticatedRequestsDoNotForgeActor
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::loginFailureAndAiRetryDoNotAppend`
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::unauthenticatedRequestsDoNotForgeActor`
 - Assertion scope: 登录/登出、未认证请求、AI 生成/重试不新增审计，也不伪造系统用户；登录失败不产生业务写失败记录。
 
 #### Scenario: 创建失败不伪造目标 id
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::failedCreateUsesNullTargetIdWithoutFabrication
-- Assertion scope: 创建类写入在生成 id 前失败时 target_id 为 NULL，不写 0/负数；成功创建带真实新 id。
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::创建更新跳过摘要`
+  - [X] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::failedCreateUsesNullTargetIdWithoutFabrication`
+- Assertion scope: 创建类写入在生成 id 前失败时 targetId 为空，单客户成功创建仍带真实新 id；CUSTOMER_IMPORT 成功时 targetType=CUSTOMER、targetId=null，不写 0/负数/UUID；无批次表。
 
 ### Requirement: 成功同事务、失败回滚后独立事务
 
@@ -276,3 +278,24 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditSnapshotMigrationMysqlTest.java::preservesRecordAndEntryTruncationWhenUpgradingHistoricalDetails
 - Assertion scope: V44 升级后，记录级 `details_truncated=true` 或任一条目 `truncated=true` 的历史详情映射为 `after_truncated=true`；完整记录保持 false 且原 key/value 保留。
+
+### Requirement: 客户批量导入一次终态审计
+
+#### Scenario: 成功导入一条审计
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::创建更新跳过摘要`
+- Assertion scope: 一次多客户导入只增一条 CUSTOMER_IMPORT；targetId 空；详情只含 created/updated/skipped 计数和行号范围；与业务同事务。
+
+#### Scenario: 其它成功空目标仍拒绝
+
+- Test/check:
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::审计CHECK仅放行导入空目标`
+- Assertion scope: V66 CHECK 只放行 CUSTOMER_IMPORT+CUSTOMER+null+success；其它 CUSTOMER/非 GOAL_HOME 成功空 target 仍拒绝；AuditAction.CUSTOMER_IMPORT.targetRequired=false。
+- Coverage note: 已实现；使用真实 MySQL。
+
+#### Scenario: 失败导入独立留痕
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::任一行失败整单回滚`
+- Assertion scope: 导入冲突或字段失败时业务无部分写入；失败审计在原事务回滚后独立追加，原错误不被审计失败覆盖。
