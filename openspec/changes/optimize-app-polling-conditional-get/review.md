@@ -13,11 +13,11 @@
 
 ### Blocking
 
-- None.
+None.
 
 ### Non-blocking
 
-- None.
+None.
 
 ## Verdict
 

@@ -9,13 +9,14 @@
 #### Scenario: 鉴权失败不返回 304
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalGetFilterTest.java::认证失败不生成ETag不返回304
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadEarlyFilterTest.java::changedTargetPermissionDoesNotUsePriorIndex
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::accountIsolationAndAuthorizationPrecedeConditionalMatch
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::authenticationMembershipAndNotFoundAreDistinct
   - [X] pandora_actions/test/core/api/backend_api_test.dart::普通 403 仍是 forbidden，不触发会话清理
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::认证失败不生成ETag不返回304
-- Assertion scope: 现有服务端用例断言列表未认证为 401、无权详情/标读为 403、不存在为 404；现有客户端用例断言普通 403 映射 forbidden 且不触发会话清理。拟建过滤器用例断言携带 `If-None-Match` 时仍为 401/403、响应无 ETag、状态不是 304，错误正文与未带条件头一致。
-- Coverage note: 较早的认证用例只锁定既有认证/权限状态，不覆盖 ETag 和 304；提前过滤器和真实 HTTP 用例分别覆盖当前权限撤销及认证失败；错误正文一致性仍待补充。
+- Assertion scope: 现有服务端用例断言列表未认证为 401、无权详情/标读为 403、不存在为 404；现有客户端用例断言普通 403 映射 forbidden 且不触发会话清理。已存在过滤器用例断言携带 `If-None-Match` 时仍为 401/403、响应无 ETag、状态不是 304，错误正文与未带条件头一致；另列的 shared 路径用例仍未确认。
+- Coverage note: 较早的认证用例只锁定既有认证/权限状态，不覆盖 ETag 和 304；提前过滤器和真实 HTTP 用例分别覆盖当前权限撤销及认证失败；过滤器替身覆盖错误正文一致性，真实 HTTP 两种请求的正文一致性仍待确认。
 
 #### Scenario: 未变化返回 304 且无正文
 
@@ -144,12 +145,13 @@
 #### Scenario: 主动完整读取播种缓存且旧 304 不回放
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET，迟到304不回放
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::主动完整读取播种同一查询缓存
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::旧token304不覆盖新完整读取
   - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::主动刷新后下一次304复用新数据
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::迟到304不覆盖主动刷新
 - Assertion scope: 主动完整 GET 不带 `If-None-Match`，但 200 后把同一查询的 ETag/数据写入缓存；下一次轮询携带新 ETag 并 304 复用新数据；旧轮询在主动完整读取之后返回的 304 被缓存代次拒绝，不把界面/缓存回退。
-- Coverage note: 已确认播种；迟到 304 在请求层不重试及界面不回退仍待未确认用例覆盖。
+- Coverage note: 控制器经真实传输与模拟 HTTP 确认播种、迟到 304 不重试及范围不回退；页面交互层仍待确认。
 
 ### Requirement: 条件缓存按账号会话隔离且失败不伪装
 
@@ -231,9 +233,11 @@
 #### Scenario: 主动完整读取播种缓存且旧 304 不回放
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET，迟到304不回放
   - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::主动刷新播种缓存
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::旧轮询304不回放覆盖主动刷新
 - Assertion scope: 主动完整读取不带条件头，200 后播种同一查询缓存；旧轮询 304 迟到时按代次丢弃；下一次定时轮询 304 复用主动刷新后的数据与 ETag。
+- Coverage note: 控制器与模拟 HTTP 链路已验证；页面交互层主动刷新与迟到 304 的界面行为仍待确认。
 
 #### Scenario: 同一查询主动刷新不被轮询合并吞掉
 
@@ -254,7 +258,7 @@
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::全部304保留原范围且无loading刷新
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::混合200304组成完整范围
 - Assertion scope: 缓存与已发布范围一致且原状态为 ready 时，全部页 304 的 `LoadNoChange` 不写 `entry.data`、保留原对象与 ready 相位、清 inFlight 且不通知重建；页面不出现 loading/refreshing，任务/滚动/选择不变；混合时 304 页用缓存、200 页新数据组成完整范围，304 页不重新请求、不丢失，200 页替换其数据，不把单页 ETag 当整月。
-- Coverage note: 已确认用例覆盖协调器无变化和仓储混合分页的部分行为；全 304 页面选择、加载状态及混合结果中缓存页数据保留等断言仍待未确认的页面测试补充。
+- Coverage note: 已确认用例覆盖协调器无变化和仓储混合分页的部分行为；仓储层已断言混合结果中的缓存页完整保留；全 304 页面选择、加载状态及页面层混合分页仍待确认。
 
 #### Scenario: 部分分页更新后读取失败并恢复
 
