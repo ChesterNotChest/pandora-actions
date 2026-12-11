@@ -215,9 +215,13 @@ class BackendAdminAuditRepository implements AdminAuditRepository {
     final String targetType = _requiredCode(item.targetType?.value);
     final bool success = _requiredBool(item.success);
     final String? targetId = _optionalId(item.targetId);
+    final bool isCustomerImport =
+        action == AuditAction.customerImport.code &&
+        targetType == AuditTargetType.customer.code;
     if (targetId == null &&
         success &&
-        targetType.trim() != AuditTargetType.goalHome.code) {
+        targetType.trim() != AuditTargetType.goalHome.code &&
+        !isCustomerImport) {
       throw _malformed('服务返回的数据无法识别，请稍后重试。');
     }
     final String? relatedType = _optionalString(item.relatedType?.value);
