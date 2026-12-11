@@ -243,12 +243,12 @@
 #### Scenario: 部分分页更新后读取失败并恢复
 
 - Test/check:
-  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::真实条件缓存部分分页失败后全304恢复完整范围
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::真实条件缓存部分分页失败后全304恢复完整范围
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::部分分页已更新但后页失败，随后全304仍发布完整范围
   - [X] pandora_actions/test/core/ui/load_coordinator_test.dart::达到超时即失败，随后响应不改写页面
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::范围超时后旧轮次停止分页且重试发布缓存
 - Assertion scope: 后页失败时不发布部分范围；后续全部 304 仍从缓存组合并发布之前未发布的变化。超时回调标记范围需发布、作废旧轮次，迟到请求不能继续分页或覆盖新范围。
-- Coverage note: 当前页面测试用模拟仓储及 notModified 标志；实际 HTTP 304、条件缓存重组并保留所有分页的集成行为仍待确认。
+- Coverage note: 页面测试使用模拟仓储；控制器集成测试经真实条件缓存和 HTTP 304 验证多页重组与保留。
 
 #### Scenario: 非静默失败后条件读取恢复
 
@@ -279,7 +279,7 @@
 #### Scenario: 计时与停启规则不变
 
 - Test/check:
-  - [ ] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::切到日视图后停止轮询
+  - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::切到日视图后停止轮询
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::月视图可见时每 15 秒静默刷新一次
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::切到周视图后停止轮询
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::页面不可见时不启动轮询
@@ -287,4 +287,4 @@
   - [X] pandora_actions/test/field/calendar/calendar_month_polling_test.dart::应用在后台时首次构建不发起读取
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::耗时成功后从完成时刻重新计时
 - Assertion scope: 既有用例断言月视图可见时 15 秒触发一次仓库读取、切周视图/不可见/后台/被详情遮挡时停止计时、恢复月视图后重新计时；不涉及 HTTP 头或缓存。新增测试以受控耗时请求及虚拟时钟断言成功完成前不重叠，完成后未满 15 秒不读取、满 15 秒读取；网络失败退避测试覆盖失败例外和恢复。
-- Coverage note: 现有模式切换测试只覆盖周视图，切到日视图后停止计时仍待确认；这些是计时与可见性回归；条件请求头、304/200、缓存代次和主动刷新竞态由本变更拟建日历/客户端用例覆盖。
+- Coverage note: 日、周视图切换停止计时均已有断言；这些是计时与可见性回归；条件请求头、304/200、缓存代次和主动刷新竞态由本变更拟建日历/客户端用例覆盖。
