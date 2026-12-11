@@ -11,6 +11,7 @@ import 'package:pandora_actions/core/ui/field_page_frame.dart';
 import 'package:pandora_actions/field/api/backend_api_field_api.dart';
 import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_controller.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_continuous_month_view.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
@@ -581,6 +582,11 @@ void main() {
       find.descendant(of: grid, matching: find.byType(Scrollable)).first,
     );
     final before = scroll.position.pixels;
+    final selectedBefore = tester
+        .widget<CalendarContinuousMonthView>(
+          find.byType(CalendarContinuousMonthView),
+        )
+        .selectedDay;
     expect(before, isNot(0));
     headers.clear();
     await tester.pump(const Duration(seconds: 16));
@@ -588,6 +594,14 @@ void main() {
     expect(headers.where((header) => header == '"calendar"'), isNotEmpty);
     expect(find.textContaining('条件任务'), findsWidgets);
     expect(scroll.position.pixels, closeTo(before, .01));
+    expect(
+      tester
+          .widget<CalendarContinuousMonthView>(
+            find.byType(CalendarContinuousMonthView),
+          )
+          .selectedDay,
+      selectedBefore,
+    );
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

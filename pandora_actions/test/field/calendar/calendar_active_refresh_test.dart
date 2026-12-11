@@ -15,10 +15,27 @@ void main() {
     await tester.pump();
   }
 
-  http.Response page() => http.Response(
+  http.Response page({bool task = false}) => http.Response(
     jsonEncode({
       'success': true,
-      'data': {'items': [], 'page': 0, 'size': 100, 'total': 0, 'last': true},
+      'data': {
+        'items': task
+            ? [
+                {
+                  'id': 1,
+                  'name': '重试恢复任务',
+                  'status': 'IN_PROGRESS',
+                  'startTime': '2026-09-15T01:00:00.000Z',
+                  'endTime': '2026-09-15T02:00:00.000Z',
+                  'creatorId': 42,
+                },
+              ]
+            : [],
+        'page': 0,
+        'size': 100,
+        'total': task ? 1 : 0,
+        'last': true,
+      },
     }),
     200,
     headers: {'content-type': 'application/json', 'etag': '"calendar"'},
@@ -53,9 +70,11 @@ void main() {
     final headers = <String?>[];
     final harness = FieldApiTestHarness((request) async {
       headers.add(request.headers['If-None-Match']);
-      return fail
-          ? errorResponse(503, code: 'UNAVAILABLE', message: '稍后重试')
-          : page();
+      if (fail) return errorResponse(503, code: 'UNAVAILABLE', message: '稍后重试');
+      if (request.headers['If-None-Match'] != null) {
+        return http.Response('', 304);
+      }
+      return page(task: true);
     });
     addTearDown(harness.dispose);
     await pumpCalendarPage(
@@ -71,6 +90,34 @@ void main() {
     expect(headers, isNotEmpty);
     expect(headers.every((value) => value == null), isTrue);
     expect(find.text('重新读取'), findsNothing);
+    expect(find.textContaining('重试恢复任务'), findsWidgets);
+    headers.clear();
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(headers, contains('"calendar"'));
+    expect(find.textContaining('重试恢复任务'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('下拉手势发普通GET', (tester) async {
+    final headers = <String?>[];
+    final harness = FieldApiTestHarness((request) async {
+      headers.add(request.headers['If-None-Match']);
+      return page();
+    });
+    addTearDown(harness.dispose);
+    await pumpCalendarPage(
+      tester,
+      repository: CalendarApiRepository(await harness.build()),
+    );
+    await settle(tester);
+    headers.clear();
+    final surface = find.byKey(const Key('calendar-period-swipe'));
+    final origin = tester.getTopLeft(surface) + const Offset(2, 2);
+    await tester.dragFrom(origin, const Offset(0, 220));
+    await settle(tester);
+    expect(headers, isNotEmpty);
+    expect(headers.every((value) => value == null), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
