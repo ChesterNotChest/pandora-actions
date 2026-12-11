@@ -165,7 +165,7 @@
   - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::账号会话键隔离
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::退出清空后旧ETag不发送
 - Assertion scope: 不同 authorization/会话的相同查询 key 不同；退出后缓存清空；新会话首次请求不带旧 ETag，旧数据不出现在新账号结果中。
-- Coverage note: 缓存键隔离和真实会话控制器退出后同令牌重登时旧响应取消、下一请求不带旧 ETag 已有断言；新会话结果不含旧数据以及换账号页面行为仍待确认。
+- Coverage note: 缓存键隔离及真实会话控制器退出后同令牌重登时旧响应取消、下一请求不带旧 ETag 和返回新结果均有断言；换账号页面行为仍待确认。
 
 #### Scenario: 401 停止并清空，403 只停止
 
@@ -182,10 +182,10 @@
 - Test/check:
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
-  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
 - Assertion scope: TLS/连接/超时映射既有失败类别，不清会话、不清有效缓存；不把失败当 304，不返回旧数据冒充新结果；月视图保留已有任务与滚动位置。虚拟时钟验证连续失败后间隔依次 30、60、120 秒并封顶，无并行计时或重叠请求；200/304 或主动刷新成功后恢复 15 秒，不可见时取消并在恢复时重新计时。
-- Coverage note: 已确认 TLS、超时及部分退避；页面滚动、连接失败以及剩余恢复和可见性行为仍需逐项确认。
+- Coverage note: API TLS 测试验证未触发模拟会话回调并保留缓存，超时测试验证不回放；页面测试验证 TLS 时文本与滚动保留。真实运行时的 TLS/超时登录状态、其他连接失败及剩余恢复和可见性行为仍待确认。
 
 #### Scenario: 退出或换号拒绝迟到响应
 
@@ -301,11 +301,12 @@
 #### Scenario: TLS 或网络失败保留内容
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::退避期间主动完整刷新不受阻且成功后重置计时
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS超时保留内容与会话
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
-- Assertion scope: TLS/超时失败保留任务与滚动位置，不弹额外提示、不登出；不把失败当 304/空数据；连续失败间隔 30、60、120 秒并封顶，主动刷新不受阻，成功后恢复 15 秒。
-- Coverage note: 已确认任务文本保留、退避及主动刷新；滚动位置、登录状态和 TLS 失败的页面行为仍待未确认用例覆盖。
+- Assertion scope: TLS 页面用例验证任务文本和滚动位置保留、未触发模拟登出回调及恢复后继续带 ETag；模拟超时用例验证退避间隔 30、60、120 秒并封顶，主动刷新不受阻且成功后恢复 15 秒。
+- Coverage note: 真实运行时登录状态、页面不弹额外提示，以及页面级超时和其他连接失败时的任务与滚动行为仍待确认；这些仍是场景要求。
 
 #### Scenario: 计时与停启规则不变
 
