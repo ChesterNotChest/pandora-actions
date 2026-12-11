@@ -45,6 +45,7 @@
 #### Scenario: 相关写入与权限变化使旧表示失效
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagChangeInvalidatesRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::personnelChangeInvalidatesTaskIndexWithoutTaskWrite
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation
@@ -73,6 +74,7 @@
 #### Scenario: 影响完整授权表示的变化返回 200
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagChangeInvalidatesRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::newAndDeletedNotificationsUpdateTotalAndOrder
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation
@@ -158,10 +160,12 @@
 #### Scenario: 换账号或换会话不复用旧缓存
 
 - Test/check:
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::退出后同令牌重新登录拒绝迟到200并清空缓存
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::退出后同令牌重新登录拒绝迟到304并清空缓存
   - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::账号会话键隔离
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::退出清空后旧ETag不发送
 - Assertion scope: 不同 authorization/会话的相同查询 key 不同；退出后缓存清空；新会话首次请求不带旧 ETag，旧数据不出现在新账号结果中。
-- Coverage note: 已确认手工区分的缓存键及清空后旧令牌拒绝；新会话的 HTTP 请求不带旧 ETag、结果不含旧数据仍待请求级用例确认。
+- Coverage note: 缓存键隔离和真实会话控制器退出后同令牌重登时旧响应取消、下一请求不带旧 ETag 已有断言；新会话结果不含旧数据以及换账号页面行为仍待确认。
 
 #### Scenario: 401 停止并清空，403 只停止
 
@@ -186,9 +190,12 @@
 #### Scenario: 退出或换号拒绝迟到响应
 
 - Test/check:
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::退出后同令牌重新登录拒绝迟到200并清空缓存
+  - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::退出后同令牌重新登录拒绝迟到304并清空缓存
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::迟到响应不写新会话
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::换号后迟到304不更新新账号
 - Assertion scope: 退出/换号后清除缓存并递增会话代次；在途 200/304 不写入新缓存、不更新新账号界面、不发布通知。
+- Coverage note: 真实会话控制器已验证同令牌重新登录拒绝迟到 200/304；页面新账号界面和通知行为仍待确认。
 
 #### Scenario: 缓存读写复核会话与查询代次
 
@@ -258,7 +265,7 @@
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::全部304保留原范围且无loading刷新
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::混合200304组成完整范围
 - Assertion scope: 缓存与已发布范围一致且原状态为 ready 时，全部页 304 的 `LoadNoChange` 不写 `entry.data`、保留原对象与 ready 相位、清 inFlight 且不通知重建；页面不出现 loading/refreshing，任务/滚动/选择不变；混合时 304 页用缓存、200 页新数据组成完整范围，304 页不重新请求、不丢失，200 页替换其数据，不把单页 ETag 当整月。
-- Coverage note: 已确认用例覆盖协调器无变化和仓储混合分页的部分行为；仓储层已断言混合结果中的缓存页完整保留；全 304 页面选择、加载状态及页面层混合分页仍待确认。
+- Coverage note: 已确认用例覆盖协调器无变化和仓储混合分页的部分行为；仓储和控制器层已断言混合结果中的缓存页完整保留；全 304 页面选择、加载状态及页面层混合分页仍待确认。
 
 #### Scenario: 部分分页更新后读取失败并恢复
 
