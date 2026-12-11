@@ -55,17 +55,19 @@ http.Response _pageResponse(
     jsonEncode(<String, Object?>{
       'success': true,
       'data': <String, Object?>{
-        'items': items ?? <Object?>[
-          _itemJson(id: page + 1),
-          _itemJson(
-            id: page + 10,
-            action: 'DEPARTMENT_MEMBER_ADD',
-            targetType: 'DEPARTMENT',
-            targetId: 5,
-            relatedType: 'USER',
-            relatedId: 42,
-          ),
-        ],
+        'items':
+            items ??
+            <Object?>[
+              _itemJson(id: page + 1),
+              _itemJson(
+                id: page + 10,
+                action: 'DEPARTMENT_MEMBER_ADD',
+                targetType: 'DEPARTMENT',
+                targetId: 5,
+                relatedType: 'USER',
+                relatedId: 42,
+              ),
+            ],
         'page': page,
         'size': size,
         'total': total,
@@ -153,7 +155,11 @@ void main() {
     controller.setAction(AuditAction.customerImport);
     expect(await controller.applyFilters(), isTrue);
     expect(requests.single.url.queryParameters['action'], 'CUSTOMER_IMPORT');
-    expect(controller.phase, AuditPagePhase.ready, reason: '${controller.failure}');
+    expect(
+      controller.phase,
+      AuditPagePhase.ready,
+      reason: '${controller.failure}',
+    );
     expect(controller.items.single.actionLabel, '客户批量导入');
     expect(controller.items.single.targetId, isNull);
     expect(controller.items.single.targetLabel, '客户');

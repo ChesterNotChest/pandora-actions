@@ -2,6 +2,7 @@ package com.pandora.server.tests.CustomerImportTest;
 
 import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.CustomerImportDtos.*;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.CustomerType;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.CustomerImportService;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -131,6 +133,125 @@ class CustomerImportMysqlTest {
         assertNull(current.existing().notes());
         assertEquals(ImportStatus.SKIP, matches(founder,
                 row(2, name, null, "200", ORDER + 2000)).status());
+    }
+
+    @Test
+    void 到期日优先且整行更新() {
+        var founder = users.create(Role.FOUNDER);
+        String name = prefix + "Expiry";
+        submit(founder, row(2, name, "2028-01-01", "10.00", ORDER));
+        // 库内较晚到期日胜过更晚下单时间：文件行到期日更早 → 跳过
+        assertEquals(ImportStatus.SKIP, matches(founder,
+                row(3, name, "2027-01-01", "20.00", ORDER + 60_000L)).status());
+        // 到期日相同才比下单时间：更晚下单时间胜出并整行更新
+        var newer = row(3, name, "2028-01-01", "30.00", ORDER + 60_000L);
+        var preview = matches(founder, newer);
+        assertEquals(ImportStatus.UPDATE, preview.status());
+        var result = submit(founder, newer);
+        assertEquals(1, result.updated());
+        assertEquals(0, result.created());
+        var data = customers.get(founder, preview.matchedCustomerId());
+        assertEquals("30.00", data.get("benefitsReturnedAmount"));
+        assertEquals(ORDER + 60_000L, data.get("sourceOrderAt"));
+    }
+
+    @Test
+    void 空日期排序与同键冲突() {
+        var founder = users.create(Role.FOUNDER);
+        String name = prefix + "NullDate";
+        var stored = customers.create(founder, new CustomerDtos.CreateRequest(
+                name, "ORDINARY", "联系人", "13800138000", "原地址", "原备注",
+                LocalDate.of(2028, 1, 1), "10.00", 8, 2));
+        long storedId = ((Number) stored.get("id")).longValue();
+        // 空到期日排在有效日期前：文件行空到期日比库内 2028-01-01 更旧 → 跳过
+        assertEquals(ImportStatus.SKIP, matches(founder,
+                row(3, name, null, "20.00", ORDER)).status());
+        // null sourceOrderAt 排在有效时间前：库内 null 比文件行有效时间更旧 → 更新
+        var newer = row(3, name, "2028-01-01", "30.00", ORDER);
+        var preview = matches(founder, newer);
+        assertEquals(ImportStatus.UPDATE, preview.status());
+        assertEquals(1, submit(founder, newer).updated());
+        assertEquals(ORDER, customers.get(founder, storedId).get("sourceOrderAt"));
+
+        // 同键同内容跳过、同键不同内容逐行冲突且不写入
+        String conflict = prefix + "SameKey";
+        submit(founder, row(2, conflict, "2028-01-01", "15.00", ORDER));
+        assertEquals(ImportStatus.SKIP, matches(founder,
+                row(3, conflict, "2028-01-01", "15.00", ORDER)).status());
+        assertEquals(ImportStatus.CONFLICT, matches(founder,
+                row(3, conflict, "2028-01-01", "16.00", ORDER)).status());
+
+        // 已过期日期仍可读、无自动副作用
+        String expired = prefix + "Expired";
+        var expiredStored = customers.create(founder, new CustomerDtos.CreateRequest(
+                expired, "ORDINARY", null, null, null, null,
+                LocalDate.of(2020, 1, 1), "5.00", 0, 0));
+        assertEquals(LocalDate.of(2020, 1, 1),
+                customers.get(founder, ((Number) expiredStored.get("id")).longValue())
+                        .get("membershipExpiresOn"));
+    }
+
+    @Test
+    void 新客户默认与既有联系方式保留() {
+        var founder = users.create(Role.FOUNDER);
+        String existingName = prefix + "Keep";
+        var stored = customers.create(founder, new CustomerDtos.CreateRequest(
+                existingName, "ENTERPRISE", "联系人", "13800138000", "原地址", "原备注",
+                LocalDate.of(2027, 1, 1), "100.00", 3, 1));
+        long storedId = ((Number) stored.get("id")).longValue();
+        // 新客户：普通类型、备注/联系方式/地址为空、正常服务端 ID
+        String newName = prefix + "NewDefault";
+        submit(founder, row(2, newName, null, "15.00", ORDER));
+        long newId = jdbc.queryForObject("select id from customer where name = ?",
+                Long.class, newName);
+        assertTrue(newId > 0);
+        var newData = customers.get(founder, newId);
+        assertEquals(CustomerType.ORDINARY, newData.get("customerType"));
+        assertNull(newData.get("notes"));
+        assertNull(newData.get("address"));
+        var newContact = (CustomerDtos.Contact) newData.get("contact");
+        assertNull(newContact.contactName());
+        assertNull(newContact.contactPhone());
+        // 既有客户：未编辑类型/备注时保留联系方式/地址/备注/类型
+        var newer = row(3, existingName, "2028-01-01", "120.00", ORDER);
+        assertEquals(ImportStatus.UPDATE, matches(founder, newer).status());
+        submit(founder, newer);
+        var kept = customers.get(founder, storedId);
+        var contact = (CustomerDtos.Contact) kept.get("contact");
+        assertEquals("联系人", contact.contactName());
+        assertEquals("13800138000", contact.contactPhone());
+        assertEquals("原地址", kept.get("address"));
+        assertEquals("原备注", kept.get("notes"));
+        assertEquals(CustomerType.ENTERPRISE, kept.get("customerType"));
+    }
+
+    @Test
+    void 审计CHECK仅放行导入空目标() {
+        // V66：source_order_at 为 DATETIME(3) 且可空
+        var column = jdbc.queryForMap("""
+                select column_type, is_nullable from information_schema.columns
+                where table_schema = database() and table_name = 'customer'
+                and column_name = 'source_order_at'
+                """);
+        assertTrue(((String) column.get("column_type")).toLowerCase().startsWith("datetime(3)"));
+        assertEquals("YES", column.get("is_nullable"));
+        // AuditAction.CUSTOMER_IMPORT 不要求目标 id
+        assertFalse(AuditAction.CUSTOMER_IMPORT.targetRequired());
+        // 成功导入写 target_id 为空，CHECK 放行该组合
+        var founder = users.create(Role.FOUNDER);
+        submit(founder, row(2, prefix + "Check", null, "10.00", ORDER));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from business_audit_log
+                where actor_user_id = ? and action_code = 'CUSTOMER_IMPORT'
+                and target_type = 'CUSTOMER' and target_id is null and success = true
+                """, Integer.class, founder.id()));
+        // 其它 CUSTOMER 成功空 target 仍被 CHECK 拒绝
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "insert into business_audit_log(occurred_at,actor_user_id,actor_name,"
+                        + "actor_position,action_code,target_type,target_id,success,before_json)"
+                        + " values(utc_timestamp(3),?,'x','员工','CUSTOMER_UPDATE','CUSTOMER',"
+                        + "NULL,true,'{}')",
+                founder.id()));
     }
 
     private int audits(UserFact actor, boolean success) {

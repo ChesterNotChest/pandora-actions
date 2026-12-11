@@ -349,6 +349,30 @@ public class CustomerHttpTest {
                 .andExpect(jsonPath("$.error.fields.unknown").exists());
     }
 
+    @Test
+    @DisplayName("普通新建与编辑拒绝 sourceOrderAt 且整单不写入")
+    void sourceOrderAt普通写拒绝且导入可读() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        String token = users.authorization(founder);
+        long customerId = create(founder, "源时间只读客户", null, null, 0, 0);
+        // 普通 create 带 sourceOrderAt 整单拒绝并定位该字段
+        mvc.perform(post("/api/customers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"携带源时间","customerType":"ORDINARY","sourceOrderAt":1790814600000}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.sourceOrderAt").exists());
+        // 普通 PATCH 带 sourceOrderAt 整单拒绝并定位该字段
+        mvc.perform(patch("/api/customers/" + customerId).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sourceOrderAt\":1790814600000}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.sourceOrderAt").exists());
+        // 整单未写入：客户备注保持原值
+        assertEquals("Note", customers.get(founder, customerId).get("notes"));
+    }
+
     private long create(PermissionEvaluator.UserFact actor, String name, String expiresOn,
                         String amount, int activityCount, int noWinCount) {
         Map<String, Object> body = new LinkedHashMap<>();

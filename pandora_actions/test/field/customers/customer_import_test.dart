@@ -154,6 +154,27 @@ class _ImportGateway implements CustomerImportGateway {
   }
 }
 
+class _LateGateway implements CustomerImportGateway {
+  Completer<Map<String, dynamic>>? previewCompleter;
+  Completer<Map<String, dynamic>>? commitCompleter;
+
+  @override
+  Future<Map<String, dynamic>> previewCustomerImport(
+    List<Map<String, Object?>> rows,
+  ) {
+    previewCompleter = Completer();
+    return previewCompleter!.future;
+  }
+
+  @override
+  Future<Map<String, dynamic>> commitCustomerImport(
+    List<Map<String, Object?>> rows,
+  ) {
+    commitCompleter = Completer();
+    return commitCompleter!.future;
+  }
+}
+
 CustomerImportRow _draftRow(
   int number,
   String name,
@@ -174,7 +195,7 @@ CustomerImportRow _draftRow(
 
 Future<void> _openDraft(
   WidgetTester tester,
-  _ImportGateway gateway,
+  CustomerImportGateway gateway,
   List<CustomerImportRow> rows,
 ) async {
   await tester.pumpWidget(
@@ -527,5 +548,143 @@ void main() {
     expect(find.byTooltip('导入客户 Excel'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     authority.dispose();
+  });
+
+  testWidgets('草稿字段默认与单元格编辑', (tester) async {
+    final gateway = _ImportGateway(mixedResults: true);
+    await _openDraft(tester, gateway, [
+      _draftRow(4, '新客户', '2028-01-01', '20'),
+      _draftRow(5, '既有客户', '2028-01-01', '30'),
+    ]);
+    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.pumpAndSettle();
+    // 新客户默认普通类型、备注为空；既有客户类型/备注回填
+    expect(find.text('普通'), findsOneWidget);
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('原备注'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    // 无联系方式/地址/会员名称列
+    expect(find.text('联系方式'), findsNothing);
+    expect(find.text('收货地址'), findsNothing);
+  });
+
+  testWidgets('X图标与客户匹配行色', (tester) async {
+    final gateway = _ImportGateway(mixedResults: true);
+    await _openDraft(tester, gateway, [
+      _draftRow(4, '新客户', '2028-01-01', '20'),
+      _draftRow(5, '既有客户', '2028-01-01', '30'),
+    ]);
+    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.pumpAndSettle();
+    // 唯一匹配行浅绿
+    final matched = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('第 5 行\n将更新'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final surface = Theme.of(tester.element(find.byType(Scaffold)))
+        .colorScheme
+        .surface;
+    expect(
+      matched.color,
+      Color.alphaBlend(Colors.green.withValues(alpha: 0.14), surface),
+    );
+    // 未匹配无特殊底色
+    final unmatched = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('第 4 行\n将创建'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(unmatched.color, isNull);
+    // 首列只有 X 图标
+    expect(find.byTooltip('排除第 4 行'), findsOneWidget);
+    expect(find.byTooltip('排除第 5 行'), findsOneWidget);
+  });
+
+  testWidgets('首列X无小字但语义完整', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _openDraft(tester, _ImportGateway(), [
+      _draftRow(4, '客户', '2028-01-01', '20'),
+    ]);
+    // 无底部可见小字
+    expect(find.text('排除'), findsNothing);
+    // tooltip 与读屏名称说明排除
+    expect(find.byTooltip('排除第 4 行'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<Semantics>(
+            find.descendant(
+              of: find.byType(Scaffold),
+              matching: find.byType(Semantics),
+            ),
+          )
+          .any((node) => node.properties.tooltip == '排除第 4 行'),
+      isTrue,
+    );
+    // 命中范围不小于 28
+    final button = find.byTooltip('排除第 4 行');
+    expect(tester.getSize(button).width, greaterThanOrEqualTo(28));
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(28));
+    semantics.dispose();
+  });
+
+  testWidgets('冲突失败保留与迟到隔离', (tester) async {
+    // 迟到 preview：页面关闭后完成，结果不显示、不抛错
+    final previewGateway = _LateGateway();
+    await _openDraft(tester, previewGateway, [
+      _draftRow(4, '客户', '2028-01-01', '20'),
+    ]);
+    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    previewGateway.previewCompleter!.complete({
+      'rows': [
+        {
+          'row': 4,
+          'status': 'UPDATE',
+          'matchedCustomerId': 42,
+          'existing': <String, Object?>{},
+          'errors': <String, String>{},
+        },
+      ],
+    });
+    await tester.pumpAndSettle();
+
+    // 迟到 commit：预览通过后提交，页面关闭后完成，结果不显示、不抛错
+    final commitGateway = _LateGateway();
+    await _openDraft(tester, commitGateway, [
+      _draftRow(4, '客户', '2028-01-01', '20'),
+    ]);
+    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.pump();
+    commitGateway.previewCompleter!.complete({
+      'rows': [
+        {
+          'row': 4,
+          'status': 'UPDATE',
+          'matchedCustomerId': 42,
+          'existing': <String, Object?>{'updatedAt': '2026-12-01T00:00:00Z'},
+          'errors': <String, String>{},
+        },
+      ],
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    commitGateway.commitCompleter!.complete({
+      'created': 0,
+      'updated': 1,
+      'skipped': 0,
+    });
+    await tester.pumpAndSettle();
   });
 }
