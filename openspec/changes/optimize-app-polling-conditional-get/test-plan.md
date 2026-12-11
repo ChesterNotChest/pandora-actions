@@ -46,6 +46,7 @@
 #### Scenario: 相关写入与权限变化使旧表示失效
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadMultiInstanceMysqlTest.java::secondServiceProcessInvalidatesFirstProcessIndex
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadMultiInstanceMysqlTest.java::twoIndependentIndexesObserveCommittedBusinessWrite
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::departmentLeaderAppointmentAdvancesAuthorizationOncePerChange
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::teamAssignmentAdvancesAuthorizationOncePerChange
@@ -63,7 +64,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::收件读态删除变化使表示失效
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::事务回滚不发布修订与跨实例写入可见
 - Assertion scope: 分别经真实业务写入改变任务字段/删除、关联人/标签、负责人、人员部门/团队、离职/复职、任命、组织及角色权限，或通知事件/收件关系/读态/个人删除，验证对应 scope 的已提交修订变化；影响当前表示后旧 ETag 不能提前 304，重新读取并返回 200、新正文及新 ETag。权限与通知变化不依赖更新任务 updatedAt。业务回滚时修订号也回滚；两个独立表示索引共享数据库修订，另一实例写入同样使旧表示失效。核查当前仓库没有通知到期清理入口；以后引入时必须在同一写事务更新修订。
-- Coverage note: 真实写入已覆盖任务、标签、关联人、人员状态/团队/负责人、权限配置、通知以及历史恢复；独立索引和另一数据库连接共享修订已有断言，但尚未启动第二个服务进程，其余未确认路径仍保留。
+- Coverage note: 真实写入已覆盖任务、标签、关联人、人员状态/团队/负责人、权限配置、通知以及历史恢复；独立索引、另一数据库连接及第二个 Spring 服务进程的业务写入均已验证；跨进程测试用数据库计数模拟响应链，真实列表 HTTP 行为由其他用例覆盖，其余未确认路径仍保留。
 
 #### Scenario: 无服务端表示或时间资格到期时重新计算
 
