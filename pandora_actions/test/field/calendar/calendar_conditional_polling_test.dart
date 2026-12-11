@@ -238,8 +238,9 @@ void main() {
       final headers = <String?>[];
       final harness = FieldApiTestHarness((request) async {
         headers.add(request.headers['If-None-Match']);
-        if (denied)
+        if (denied) {
           return errorResponse(status, code: 'DENIED', message: 'denied');
+        }
         return http.Response(
           jsonEncode({
             'success': true,
