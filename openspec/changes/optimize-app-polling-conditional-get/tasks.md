@@ -4,7 +4,7 @@
 
 - [ ] 1.1 按 design D1 实现共享修订元数据及实际写入接线：`tasks`、`notifications`、`authorization` 三个 scope 与相关业务写入同事务递增，覆盖任务、关联人/标签、人员调动/离复职、负责人任命、组织/权限、通知收件关系/读态/个人删除；核查当前无通知到期定时清理入口，未来新增时同事务接线；同事务同 scope 合并递增，回滚不发布变更。验证：新增或扩展 `TaskConditionalGetMysqlTest`、`NotificationConditionalGetMysqlTest`，覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 相关写入与权限变化使旧表示失效`；人员权限变化不改任务 `updatedAt` 也能使表示失效。
 - [x] 1.2 为 `TaskController.list`、`NotificationController.page` 增加 `If-None-Match` 请求头契约与 304 响应注解；重新导出 `openapi.json` 并重新生成客户端，确认 `apiTasksGet`/`apiNotificationsGet` 接受可选 `ifNoneMatch`。验证：生成物与契约差异可审查，服务端契约测试通过；对应 `standard--conditional-read / 客户端只在实际轮询且有缓存时发送条件请求 / 无缓存发送普通 GET` 的请求形状。
-- [ ] 1.3 复用现有通知条件响应能力，接入两个列表端点的提前判定及有界表示索引：当前认证/必要权限和修订向量命中后直接 304；首次、失效、无条件头或时间边界到达时才完整查询并生成 ETag；前后修订不同不登记索引。验证：`ConditionalGetFilterTest` 明确断言稳定命中不调用列表查询、关联组装、排序分页或 JSON 序列化，401/403 不走 304；覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 无变化提前返回且跳过完整读取、无服务端表示或时间资格到期时重新计算、未变化返回 304 且无正文、无关变化但完整表示相同可 304、不同查询或分页缓存键隔离`。
+- [x] 1.3 复用现有通知条件响应能力，接入两个列表端点的提前判定及有界表示索引：当前认证/必要权限和修订向量命中后直接 304；首次、失效、无条件头或时间边界到达时才完整查询并生成 ETag；前后修订不同不登记索引。验证：`ConditionalGetFilterTest` 明确断言稳定命中不调用列表查询、关联组装、排序分页或 JSON 序列化，401/403 不走 304；覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 无变化提前返回且跳过完整读取、无服务端表示或时间资格到期时重新计算、未变化返回 304 且无正文、无关变化但完整表示相同可 304、不同查询或分页缓存键隔离`。
 
 ## 2. 客户端条件缓存与传输
 
