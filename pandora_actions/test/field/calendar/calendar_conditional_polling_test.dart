@@ -351,6 +351,77 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('页面主动刷新不被在途304覆盖', (tester) async {
+    var refreshed = false;
+    var holdPoll = true;
+    final release = Completer<void>();
+    final headers = <String?>[];
+    final harness = FieldApiTestHarness((request) async {
+      final etag = request.headers['If-None-Match'];
+      headers.add(etag);
+      if (etag != null) {
+        if (holdPoll) await release.future;
+        return http.Response('', 304);
+      }
+      final title = refreshed ? '刷新新任务' : '刷新前任务';
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'items': [
+              {
+                'id': 1,
+                'name': title,
+                'status': 'IN_PROGRESS',
+                'startTime': '2026-09-15T01:00:00.000Z',
+                'endTime': '2026-09-15T02:00:00.000Z',
+                'creatorId': 42,
+              },
+            ],
+            'page': 0,
+            'size': 100,
+            'total': 1,
+            'last': true,
+          },
+        }),
+        200,
+        headers: {
+          'content-type': 'application/json',
+          'etag': refreshed ? '"v2"' : '"v1"',
+        },
+      );
+    });
+    final repository = CalendarApiRepository(await harness.build());
+    addTearDown(harness.dispose);
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    expect(find.textContaining('刷新前任务'), findsWidgets);
+    headers.clear();
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    expect(headers.where((value) => value == '"v1"'), isNotEmpty);
+    headers.clear();
+    refreshed = true;
+    await tester
+        .widget<FieldPageFrame>(find.byType(FieldPageFrame))
+        .onRefresh!();
+    await settle(tester);
+    expect(headers, isNotEmpty);
+    expect(headers.every((value) => value == null), isTrue);
+    expect(find.textContaining('刷新新任务'), findsWidgets);
+    holdPoll = false;
+    release.complete();
+    await settle(tester);
+    expect(find.textContaining('刷新新任务'), findsWidgets);
+    expect(find.textContaining('刷新前任务'), findsNothing);
+    headers.clear();
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(headers.where((value) => value == '"v2"'), isNotEmpty);
+    expect(find.textContaining('刷新新任务'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('定时轮询使用条件读取且无变化保留任务', (tester) async {
     final repository = _PollingRepository();
     await pumpCalendarPage(tester, repository: repository);
