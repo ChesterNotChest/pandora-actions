@@ -2,6 +2,7 @@ package com.pandora.server.tests.TaskTest;
 
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.TaskService;
+import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class TaskConditionalGetMysqlTest {
     @Autowired MockMvc http;
     @Autowired TaskService tasks;
+    @Autowired OrganizationPersonnelService personnel;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory entityManagerFactory;
@@ -115,6 +117,36 @@ class TaskConditionalGetMysqlTest {
                 .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
         assertEquals(200, changed.getStatus());
         assertTrue(changed.getContentAsString().contains("other-instance-change"));
+    }
+
+    @Test void personnelChangeInvalidatesTaskIndexWithoutTaskWrite() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var other = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        var admin = users.create(Role.ADMIN);
+        long taskId = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                "authorization-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5)))).task().id();
+        String auth = users.authorization(founder);
+        var first = http.perform(get("/api/tasks?page=0&size=20").header("Authorization", auth))
+                .andReturn().getResponse();
+        String etag = first.getHeader("ETag");
+        assertEquals(200, first.getStatus());
+        assertNotNull(etag);
+        var taskBefore = jdbc.queryForMap("select name, status, responsible_user_id, created_time from task where id=?", taskId);
+        long taskRevision = jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class);
+        long before = jdbc.queryForObject("select revision from conditional_read_revision where scope='authorization'", Long.class);
+        personnel.disable(admin, other.id());
+        assertEquals(before + 1, jdbc.queryForObject("select revision from conditional_read_revision where scope='authorization'", Long.class));
+        assertEquals(taskBefore, jdbc.queryForMap("select name, status, responsible_user_id, created_time from task where id=?", taskId));
+        assertEquals(taskRevision, jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class));
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+        var revalidated = http.perform(get("/api/tasks?page=0&size=20")
+                .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
+        assertEquals(304, revalidated.getStatus(), "无关人员变更不改变相同正文");
+        assertTrue(java.util.Arrays.stream(statistics.getQueries()).anyMatch(q -> q.contains("TaskListRow")),
+                "授权修订变化后必须重新执行任务列表查询");
     }
 
     @Test void concurrentCommitDoesNotRegisterTheEarlierRepresentation() throws Exception {
