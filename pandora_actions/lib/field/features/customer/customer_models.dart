@@ -169,6 +169,7 @@ abstract final class CustomerFieldLimits {
   static const contactPhone = 11;
   static const address = 512;
   static const notes = 2000;
+  static const liaisonContent = 4000;
   static const amountIntegerDigits = 16;
   static const amountFractionDigits = 2;
   static const maxCount = 2147483647;
@@ -195,6 +196,14 @@ abstract final class CustomerFieldLimits {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
     if (!phonePattern.hasMatch(trimmed)) return '请输入 11 位手机号';
+    return null;
+  }
+
+  /// 对接正文：trim 后必须 1..4000 码点，与服务端口径一致（先 trim 再计长度）。
+  static String? liaisonContentError(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return '不能为空';
+    if (trimmed.runes.length > liaisonContent) return '最多输入 4000 个字符';
     return null;
   }
 
