@@ -229,6 +229,35 @@ class TaskConditionalGetMysqlTest {
         }
     }
 
+    @Test void changedTaskDeadlineUpdatesOrderAndEtag() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        String firstName = "order-a-" + UUID.randomUUID();
+        String secondName = "order-b-" + UUID.randomUUID();
+        long firstId = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                firstName, TaskFixture.at(1), TaskFixture.at(5)))).task().id();
+        long secondId = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                secondName, TaskFixture.at(1), TaskFixture.at(7)))).task().id();
+        String auth = users.authorization(founder);
+        String person = Long.toString(owner.id());
+        var initial = http.perform(get("/api/tasks?page=0&size=20").param("creatorId", person)
+                .header("Authorization", auth)).andReturn().getResponse();
+        assertEquals(200, initial.getStatus());
+        String etag = initial.getHeader("ETag");
+        assertNotNull(etag);
+        java.util.List<Number> before = com.jayway.jsonpath.JsonPath.read(initial.getContentAsString(), "$.data.items[*].id");
+        assertEquals(java.util.List.of(firstId, secondId), before.stream().map(Number::longValue).toList());
+        tasks.edit(owner.id(), secondId, TaskFixture.editRequest(secondName, TaskFixture.at(1), TaskFixture.at(2)));
+        var changed = http.perform(get("/api/tasks?page=0&size=20").param("creatorId", person)
+                .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
+        assertEquals(200, changed.getStatus());
+        assertNotEquals(etag, changed.getHeader("ETag"));
+        java.util.List<Number> after = com.jayway.jsonpath.JsonPath.read(changed.getContentAsString(), "$.data.items[*].id");
+        assertEquals(java.util.List.of(secondId, firstId), after.stream().map(Number::longValue).toList());
+        Number total = com.jayway.jsonpath.JsonPath.read(changed.getContentAsString(), "$.data.total");
+        assertEquals(2, total.intValue());
+    }
+
     @Test void concurrentCommitDoesNotRegisterTheEarlierRepresentation() throws Exception {
         var actor = users.create(Role.EMPLOYEE);
         String authorization = users.authorization(actor);
