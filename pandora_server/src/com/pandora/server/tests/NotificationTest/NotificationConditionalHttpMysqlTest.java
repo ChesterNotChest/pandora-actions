@@ -5,6 +5,8 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.OrganizationPersonnelService;
 import com.pandora.server.services.TeamService;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.shared.ConditionalReadRevisions;
 import com.pandora.server.requests.CreateTeamRequest;
 import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
@@ -57,6 +59,9 @@ public class NotificationConditionalHttpMysqlTest {
     @Autowired TaskService tasks;
     @Autowired OrganizationPersonnelService personnel;
     @Autowired TeamService teams;
+    @Autowired PermissionService permissions;
+    @Autowired ConditionalReadRevisions revisions;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory entityManagerFactory;
@@ -141,6 +146,26 @@ public class NotificationConditionalHttpMysqlTest {
         assertEquals(before + 1, revision("authorization"));
         personnel.clearTeam(admin, employee.id());
         assertEquals(before + 2, revision("authorization"));
+    }
+
+    @Test
+    void permissionConfigurationAdvancesAuthorizationAndRemainsIdempotent() {
+        String entity = "stp:edit:cust";
+        int existing = jdbc.queryForObject("select count(*) from role_permission where role_name='EMPLOYEE' and operation_name='edit' and resource_name='cust'", Integer.class);
+        org.junit.jupiter.api.Assumptions.assumeTrue(existing == 0, "需要未配置该权限的隔离测试库");
+        long before = revision("authorization");
+        try {
+            permissions.configure(Role.EMPLOYEE, entity);
+            assertEquals(before + 1, revision("authorization"));
+            permissions.configure(Role.EMPLOYEE, entity);
+            assertTrue(revision("authorization") >= before + 1);
+            assertEquals(1, jdbc.queryForObject("select count(*) from role_permission where role_name='EMPLOYEE' and permission_entity_name=?", Integer.class, entity));
+        } finally {
+            new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(status -> {
+                int deleted = jdbc.update("delete from role_permission where role_name='EMPLOYEE' and permission_entity_name=?", entity);
+                if (deleted > 0) revisions.mark(ConditionalReadRevisions.Scope.AUTHORIZATION);
+            });
+        }
     }
 
     private MvcResult page(String authorization, String ifNoneMatch) throws Exception {
