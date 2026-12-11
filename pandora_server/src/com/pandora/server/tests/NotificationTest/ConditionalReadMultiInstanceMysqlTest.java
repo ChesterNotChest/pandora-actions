@@ -90,4 +90,46 @@ class ConditionalReadMultiInstanceMysqlTest {
         }
         assertEquals(4, calls.get());
     }
+
+    @Test void secondServiceProcessInvalidatesFirstProcessIndex() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        String auth = users.authorization(founder);
+        var filter = instance();
+        var calls = new AtomicInteger();
+        FilterChain chain = (request, response) -> {
+            calls.incrementAndGet();
+            response.getWriter().write(jdbc.queryForObject("select count(*) from task", Long.class).toString());
+        };
+        var initial = read(filter, auth, null, chain);
+        String etag = initial.getHeader("ETag");
+        assertNotNull(etag);
+        assertEquals(304, read(filter, auth, etag, chain).getStatus());
+        assertEquals(1, calls.get());
+
+        String executable = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        var log = java.nio.file.Files.createTempFile("pandora-conditional-writer-", ".log");
+        Process child = null;
+        try {
+            child = new ProcessBuilder(executable, "-cp", classpath,
+                    ConditionalReadSecondProcessWriter.class.getName())
+                    .redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            assertTrue(child.waitFor(120, java.util.concurrent.TimeUnit.SECONDS), "第二服务进程启动或写入超时");
+            assertEquals(0, child.exitValue(), () -> "第二服务进程失败: " + readLog(log));
+        } finally {
+            if (child != null && child.isAlive()) child.destroyForcibly();
+            java.nio.file.Files.deleteIfExists(log);
+        }
+        var changed = read(filter, auth, etag, chain);
+        assertEquals(200, changed.getStatus());
+        assertNotEquals(etag, changed.getHeader("ETag"));
+        assertEquals(Long.parseLong(initial.getContentAsString()) + 1,
+                Long.parseLong(changed.getContentAsString()));
+        assertEquals(2, calls.get(), "其他服务进程写入后必须重新计算");
+    }
+
+    private static String readLog(java.nio.file.Path log) {
+        try { return java.nio.file.Files.readString(log); }
+        catch (java.io.IOException e) { return e.toString(); }
+    }
 }
