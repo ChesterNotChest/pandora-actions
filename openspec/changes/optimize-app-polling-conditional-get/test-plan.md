@@ -44,6 +44,7 @@
 #### Scenario: 相关写入与权限变化使旧表示失效
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::personnelChangeInvalidatesTaskIndexWithoutTaskWrite
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::businessWritesAdvanceRevisions
@@ -71,6 +72,8 @@
 #### Scenario: 影响完整授权表示的变化返回 200
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::newAndDeletedNotificationsUpdateTotalAndOrder
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::readStateChangeReturns200WithUpdatedRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::visibilityChangeReturns200WithNewRepresentation
@@ -79,7 +82,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::权限与total排序变化返回200新ETag
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::旧ETag在正文变化后不返回304
 - Assertion scope: 同一账号下修改 `readAt`、个人删除、收件失权、任务归档/权限、`total` 或排序，且这些变化改变完整授权响应的字段、集合、计数或操作资格时，旧 ETag 请求返回 200 与完整新正文、新 ETag；不返回 304、不返回旧 total/顺序。
-- Coverage note: 通知读态、可见性和删除，以及部门归档导致任务不可见均已有断言；其他权限变化及排序变化仍待未确认测试覆盖。
+- Coverage note: 通知读态、可见性、删除与排序，以及部门归档和关联人筛选导致任务表示变化均已有断言；其他权限变化及任务排序变化仍待未确认测试覆盖。
 
 #### Scenario: 无关变化但完整表示相同可 304
 
@@ -204,9 +207,9 @@
 - Test/check:
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::定时轮询使用条件读取且无变化保留任务
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::15秒条件请求304保持任务滚动与选择
-  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::304不显示加载或刷新提示
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::304不显示加载或刷新提示
 - Assertion scope: 15 秒后发出带 `If-None-Match` 的请求并返回 304；任务、滚动位置、选择状态不变；无加载/刷新浮层、无空态、无错误提示。
-- Coverage note: 当前页面测试经模拟仓储确认条件意图、任务和滚动位置；真实 HTTP 304/条件头、选择状态及加载或错误提示仍待确认。
+- Coverage note: 当前页面测试经模拟仓储确认条件意图、任务和滚动位置；模拟仓储的在途和完成状态不显示加载/刷新指示器；真实 HTTP 304/条件头、选择状态及其他错误提示仍待确认。
 
 #### Scenario: 定时轮询 200 替换完整范围
 
@@ -270,12 +273,14 @@
 #### Scenario: 401 或 403 停止定时器
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401条件请求失败后页面停止轮询
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::403条件请求失败后页面停止轮询
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::拒绝访问后停止轮询
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401403经CalendarFailure停止计时
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401停止计时并清缓存
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::403停止计时保持登录
 - Assertion scope: 401/403 经 `CalendarFailure(kind: denied)` 传到控制器，`pollingStopped` 置位并通知页面取消 15 秒计时；401 触发既有会话失效，403 保持登录；缓存清空，重新读取不使用旧 ETag。
-- Coverage note: 页面测试仅注入通用 denied 并验证停止读取；具体 401/403、缓存清理、会话行为和重新读取不带旧 ETag 的完整链路仍待确认。
+- Coverage note: 页面测试通过真实 BackendApi 和模拟 HTTP 401/403 验证停轮询；缓存清理、会话行为和重新读取不带旧 ETag 的单一完整链路仍待确认。
 
 #### Scenario: TLS 或网络失败保留内容
 
