@@ -82,6 +82,74 @@ class _PartialFailureRepository implements FieldCalendarRepository {
 }
 
 void main() {
+  test('轮询在途主动刷新仍发起完整GET，迟到304不回放', () async {
+    final oldResponse = Completer<http.Response>();
+    final started = Completer<void>();
+    final headers = <String?>[];
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      if (headers.length == 2) {
+        started.complete();
+        return oldResponse.future;
+      }
+      if (headers.length == 4) return http.Response('', 304);
+      final id = headers.length == 1 ? 1 : 2;
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'items': [
+              {
+                'id': id,
+                'name': '任务$id',
+                'status': 'IN_PROGRESS',
+                'startTime': '2026-09-15T01:00:00.000Z',
+                'endTime': '2026-09-15T02:00:00.000Z',
+                'creatorId': 42,
+              },
+            ],
+            'page': 0,
+            'size': 100,
+            'total': 1,
+            'last': true,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"v$id"'},
+      );
+    });
+    final backend = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+    );
+    final api = BackendApiFieldApi.forBackground(
+      backend: backend,
+      currentUserId: () => '42',
+    );
+    final controller = CalendarController(
+      repository: CalendarApiRepository(api),
+      clock: fixedClock(defaultBusinessToday),
+    );
+    addTearDown(() {
+      controller.dispose();
+      backend.close();
+      client.close();
+    });
+    await controller.refresh();
+    controller.selectDay(DateTime.utc(2026, 9, 16));
+    final oldPoll = controller.poll();
+    await started.future;
+    await controller.refresh();
+    expect(controller.rangeTasks.single.id, '2');
+    oldResponse.complete(http.Response('', 304));
+    await oldPoll;
+    expect(controller.rangeTasks.single.id, '2');
+    expect(controller.selectedDay, DateTime.utc(2026, 9, 16));
+    expect(await controller.poll(), isTrue);
+    expect(controller.rangeTasks.single.id, '2');
+    expect(headers, [null, '"v1"', null, '"v2"']);
+  });
   for (final status in [401, 403]) {
     test('$status清缓存并停止日历轮询，同时保持会话语义', () async {
       final headers = <String?>[];
