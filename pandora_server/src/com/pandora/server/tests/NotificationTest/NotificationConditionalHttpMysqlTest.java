@@ -180,6 +180,33 @@ public class NotificationConditionalHttpMysqlTest {
     }
 
     @Test
+    void newAndDeletedNotificationsUpdateTotalAndOrder() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var reviewer = users.create(Role.FOUNDER);
+        long older = request(task(owner.id()));
+        String auth = users.authorization(reviewer);
+        MvcResult first = page(auth, null);
+        assertEquals(1, jsonPathTotal(first));
+        String firstEtag = etag(first);
+        long newer = request(task(owner.id()));
+        MvcResult added = page(auth, firstEtag);
+        assertEquals(200, added.getResponse().getStatus());
+        assertNotEquals(firstEtag, etag(added));
+        assertEquals(2, jsonPathTotal(added));
+        java.util.List<Number> ids = com.jayway.jsonpath.JsonPath.read(
+                added.getResponse().getContentAsString(), "$.data.items[*].id");
+        assertEquals(java.util.List.of(newer, older), ids.stream().map(Number::longValue).toList());
+        http.perform(delete("/api/notifications/" + newer).header("Authorization", auth))
+                .andExpect(status().isOk());
+        MvcResult deleted = page(auth, etag(added));
+        assertEquals(200, deleted.getResponse().getStatus());
+        assertEquals(1, jsonPathTotal(deleted));
+        java.util.List<Number> remaining = com.jayway.jsonpath.JsonPath.read(
+                deleted.getResponse().getContentAsString(), "$.data.items[*].id");
+        assertEquals(java.util.List.of(older), remaining.stream().map(Number::longValue).toList());
+    }
+
+    @Test
     void personalDeleteChangesTotalAndInvalidatesOldEtag() throws Exception {
         var owner = users.create(Role.EMPLOYEE);
         var reviewer = users.create(Role.FOUNDER);
