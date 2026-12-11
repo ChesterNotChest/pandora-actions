@@ -96,7 +96,9 @@ void main() {
         status == 304 ? http.Response('', 304) : page(99, '"stale"'),
       );
       await rejected;
-      await poll(api);
+      final newSessionResult = await poll(api);
+      expect(newSessionResult.data['total'], 3);
+      expect(newSessionResult.notModified, isFalse);
       expect(headers, [null, '"v1"', null]);
       api.close();
     });
