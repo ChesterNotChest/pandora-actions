@@ -180,12 +180,14 @@
 #### Scenario: TLS 或网络失败不登出
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::连接失败保留任务与滚动位置
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::超时失败保留任务与滚动位置
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::TLS失败不清会话不清缓存
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::超时不当作304不回放旧数据
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
 - Assertion scope: TLS/连接/超时映射既有失败类别，不清会话、不清有效缓存；不把失败当 304，不返回旧数据冒充新结果；月视图保留已有任务与滚动位置。虚拟时钟验证连续失败后间隔依次 30、60、120 秒并封顶，无并行计时或重叠请求；200/304 或主动刷新成功后恢复 15 秒，不可见时取消并在恢复时重新计时。
-- Coverage note: API TLS 测试验证未触发模拟会话回调并保留缓存，超时测试验证不回放；页面测试验证 TLS 时文本与滚动保留。真实运行时的 TLS/超时登录状态、其他连接失败及剩余恢复和可见性行为仍待确认。
+- Coverage note: API TLS 测试验证未触发模拟会话回调并保留缓存，超时测试验证不回放；页面使用真实会话控制器与模拟传输验证 TLS、连接失败及超时后登录、文本和滚动保留。其他恢复与可见性行为仍待确认。
 
 #### Scenario: 退出或换号拒绝迟到响应
 
@@ -301,12 +303,14 @@
 #### Scenario: TLS 或网络失败保留内容
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::连接失败保留任务与滚动位置
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::超时失败保留任务与滚动位置
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS失败保留任务与滚动位置
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::退避期间主动完整刷新不受阻且成功后重置计时
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::TLS超时保留内容与会话
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::网络失败退避并在成功后恢复
-- Assertion scope: TLS 页面用例验证任务文本和滚动位置保留、未触发模拟登出回调及恢复后继续带 ETag；模拟超时用例验证退避间隔 30、60、120 秒并封顶，主动刷新不受阻且成功后恢复 15 秒。
-- Coverage note: 真实运行时登录状态、页面不弹额外提示，以及页面级超时和其他连接失败时的任务与滚动行为仍待确认；这些仍是场景要求。
+- Assertion scope: 页面用例用真实会话控制器及模拟传输验证 TLS、连接失败及超时时任务、滚动位置和登录状态保留，无错误对话框或指定错误提示，恢复后继续带 ETag；模拟超时用例验证退避间隔 30、60、120 秒并封顶，主动刷新不受阻且成功后恢复 15 秒。
+- Coverage note: 以上页面链路使用模拟鉴权仓储及传输，并未验证真实网络或服务端会话；其他未确认用例仍保留。
 
 #### Scenario: 计时与停启规则不变
 
