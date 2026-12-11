@@ -22,4 +22,4 @@
 ## 4. 契约与回归验证
 
 - [x] 4.1 新增通知与任务的服务端条件读取 MySQL 测试：覆盖 `standard--conditional-read / 服务端只在完整授权表示上判定条件读取 / 影响完整授权表示的变化返回 200、无关变化但完整表示相同可 304、无变化提前返回且跳过完整读取、相关写入与权限变化使旧表示失效、无服务端表示或时间资格到期时重新计算`；验证通知 `readAt`/删除/失权/归档/`total`/排序、事务回滚、另一实例写入及并发读取的修订一致性。验证：`NotificationConditionalHttpMysqlTest`、`TaskConditionalGetMysqlTest` 在真实 MySQL 测试配置下通过；记录实际列表查询调用，稳定命中不重复查完整列表，不仅断言 HTTP 状态。
-- [ ] 4.2 生成并核对 OpenAPI/客户端；运行条件读取、日历、通知与既有月视图轮询回归测试；确认 `openspec validate optimize-app-polling-conditional-get --strict` 通过。验证：无未更新生成物、`conditional` 只出现在实际轮询路径、主动刷新不带 `If-None-Match`、既有普通 GET 行为不变。
+- [x] 4.2 生成并核对 OpenAPI/客户端；运行条件读取、日历、通知与既有月视图轮询回归测试；确认 `openspec validate optimize-app-polling-conditional-get --strict` 通过。验证：无未更新生成物、`conditional` 只出现在实际轮询路径、主动刷新不带 `If-None-Match`、既有普通 GET 行为不变。
