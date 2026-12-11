@@ -8,6 +8,8 @@ import 'package:http/testing.dart';
 import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
+import '../auth/fakes.dart';
+
 http.Response page(int value, String etag, {List<int> items = const []}) =>
     http.Response(
       jsonEncode({
@@ -54,6 +56,43 @@ Future<dynamic> full(BackendApi api) => api.invokeFull(
 );
 
 void main() {
+  test('退出后同令牌重新登录拒绝迟到304并清空缓存', () async {
+    final auth = FakeAuthRepository(session: fakeSession(token: 'same'));
+    final runtime = fakeRuntimeHandle(
+      repository: auth,
+      defines: {'PANDORA_API_BASE_URL': 'https://example.test'},
+    );
+    await runtime.session.login(username: 'a', password: 'a');
+    final delayed = Completer<http.Response>();
+    final headers = <String?>[];
+    final client = MockClient((request) async {
+      headers.add(request.headers['If-None-Match']);
+      if (headers.length == 2) return delayed.future;
+      return page(headers.length, '"v${headers.length}"');
+    });
+    final api = BackendApi.fromRuntime(runtime, httpClient: client);
+    addTearDown(() {
+      api.close();
+      runtime.dispose();
+      client.close();
+    });
+    await full(api);
+    final old = poll(api);
+    final rejected = expectLater(
+      old,
+      throwsA(
+        isA<AppFailure>().having((f) => f.kind, 'kind', FailureKind.cancelled),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(await runtime.session.logout(), isTrue);
+    await runtime.session.login(username: 'a', password: 'a');
+    delayed.complete(http.Response('', 304));
+    await rejected;
+    await poll(api);
+    expect(headers, [null, '"v1"', null]);
+    api.close();
+  });
   test('TLS失败不清会话不清缓存', () async {
     final headers = <String?>[];
     var unauthorized = 0;
