@@ -8,8 +8,8 @@
 
 ## 2. 客户端条件缓存与传输
 
-- [ ] 2.1 新增 `core/api/conditional_read_cache.dart`：按账号/会话/端点/查询/分页隔离的有界 LRU；缓存数据与 ETag；每次请求捕获会话/查询代次，`read`/`write` 在缓存自身复核 token，过期 token 的 200/304 均不接受。验证：新增 `conditional_read_cache_test`，覆盖 `standard--conditional-read / 条件缓存按账号会话隔离且失败不伪装 / 换账号或换会话不复用旧缓存、缓存读写复核会话与查询代次`，并覆盖 `... / 304 且当前 token 的缓存条目丢失` 的过期 token 不重试。
-- [ ] 2.2 在既有 `BackendApi` 内增加私有 304 转换器（不单独拆文件）与 `invokeFull`/`invokeConditional`：完整读取不带条件头但以同一代次播种缓存；条件读取有缓存才发 `If-None-Match`；304 复用、200 替换；当前 token 丢 entry 才重试一次完整 GET；过期 token 的 304 直接丢弃；401/403 清缓存、TLS/网络失败不清会话。验证：新增 `backend_api_conditional_test`，覆盖 `standard--conditional-read / 客户端只在实际轮询且有缓存时发送条件请求 / 无缓存发送普通 GET、304 复用缓存且不更新界面、200 完整替换而非合并、304 且当前 token 的缓存条目丢失、主动完整读取播种缓存且旧 304 不回放`，以及 `... / 条件缓存按账号会话隔离且失败不伪装 / 401 停止并清空，403 只停止、TLS 或网络失败不登出`。
+- [x] 2.1 新增 `core/api/conditional_read_cache.dart`：按账号/会话/端点/查询/分页隔离的有界 LRU；缓存数据与 ETag；每次请求捕获会话/查询代次，`read`/`write` 在缓存自身复核 token，过期 token 的 200/304 均不接受。验证：新增 `conditional_read_cache_test`，覆盖 `standard--conditional-read / 条件缓存按账号会话隔离且失败不伪装 / 换账号或换会话不复用旧缓存、缓存读写复核会话与查询代次`，并覆盖 `... / 304 且当前 token 的缓存条目丢失` 的过期 token 不重试。
+- [x] 2.2 在既有 `BackendApi` 内增加私有 304 转换器（不单独拆文件）与 `invokeFull`/`invokeConditional`：完整读取不带条件头但以同一代次播种缓存；条件读取有缓存才发 `If-None-Match`；304 复用、200 替换；当前 token 丢 entry 才重试一次完整 GET；过期 token 的 304 直接丢弃；401/403 清缓存、TLS/网络失败不清会话。验证：新增 `backend_api_conditional_test`，覆盖 `standard--conditional-read / 客户端只在实际轮询且有缓存时发送条件请求 / 无缓存发送普通 GET、304 复用缓存且不更新界面、200 完整替换而非合并、304 且当前 token 的缓存条目丢失、主动完整读取播种缓存且旧 304 不回放`，以及 `... / 条件缓存按账号会话隔离且失败不伪装 / 401 停止并清空，403 只停止、TLS 或网络失败不登出`。
 - [x] 2.3 按 design D7 在 `FieldApi` 增加 `invokeFull`/`invokeConditional`，由 `BackendApiFieldApi` 原样委托同一 `BackendApi`；`CalendarApiRepository`/`NotificationApiRepository` 只依赖 `FieldApi` 调用这两个方法，不下转型、不新增 HTTP。同步 design D7 列出的 9 个 `implements FieldApi` 测试替身签名：无网络替身抛 `StateError`，`_SwitchApi` 补合法签名并保持受控响应。验证：`flutter analyze` 全量编译；新增 `backend_api_field_api_test` 断言 `invokeFull` 不带条件头、`invokeConditional` 的 `cacheKey`/`If-None-Match` 到达真实 `BackendApi`，仓储测试断言调用的是 `FieldApi` 桥接而非 `invoke`。
 
 ## 3. 日历轮询与协调器
