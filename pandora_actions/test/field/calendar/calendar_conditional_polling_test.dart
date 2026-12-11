@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/ui/field_page_frame.dart';
+import 'package:pandora_actions/field/api/backend_api_field_api.dart';
 import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_controller.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
@@ -79,6 +82,60 @@ class _PartialFailureRepository implements FieldCalendarRepository {
 }
 
 void main() {
+  for (final status in [401, 403]) {
+    test('$status清缓存并停止日历轮询，同时保持会话语义', () async {
+      final headers = <String?>[];
+      var unauthorized = 0;
+      final client = MockClient((request) async {
+        headers.add(request.headers['If-None-Match']);
+        if (headers.length == 2) {
+          return errorResponse(status, code: 'DENIED', message: 'denied');
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'items': <Object>[],
+              'page': 0,
+              'size': 100,
+              'total': 0,
+              'last': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json', 'etag': '"calendar"'},
+        );
+      });
+      final backend = BackendApi(
+        baseUrl: Uri.parse('https://example.test'),
+        token: () => 'a',
+        httpClient: client,
+        onUnauthorized: () => unauthorized++,
+      );
+      final api = BackendApiFieldApi.forBackground(
+        backend: backend,
+        currentUserId: () => '42',
+      );
+      final repository = CalendarApiRepository(api);
+      final controller = CalendarController(
+        repository: repository,
+        clock: fixedClock(defaultBusinessToday),
+      );
+      addTearDown(() {
+        controller.dispose();
+        backend.close();
+        client.close();
+      });
+      await controller.refresh();
+      expect(await controller.poll(), isFalse);
+      expect(controller.pollingStopped, isTrue);
+      expect(await controller.poll(), isFalse);
+      expect(headers, [null, '"calendar"']);
+      await repository.readTasks(controller.rangeQuery, conditional: true);
+      expect(headers, [null, '"calendar"', null]);
+      expect(unauthorized, status == 401 ? 1 : 0);
+    });
+  }
   test('真实条件缓存部分分页失败后全304恢复完整范围', () async {
     var round = 0;
     final requests = <String>[];
