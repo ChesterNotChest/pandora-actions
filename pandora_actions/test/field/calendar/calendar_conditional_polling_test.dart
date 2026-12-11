@@ -148,6 +148,26 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('条件轮询200替换月视图任务', (tester) async {
+    final repository = _PollingRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    expect(find.textContaining('原任务'), findsWidgets);
+    repository.tasks = [
+      calendarTask('2', '更新任务一', defaultBusinessToday),
+      calendarTask('3', '更新任务二', defaultBusinessToday),
+    ];
+    repository.intents.clear();
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(repository.intents, isNotEmpty);
+    expect(repository.intents.every((intent) => intent), isTrue);
+    expect(find.textContaining('原任务'), findsNothing);
+    expect(find.textContaining('更新任务一'), findsWidgets);
+    expect(find.textContaining('更新任务二'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('定时轮询使用条件读取且无变化保留任务', (tester) async {
     final repository = _PollingRepository();
     await pumpCalendarPage(tester, repository: repository);
