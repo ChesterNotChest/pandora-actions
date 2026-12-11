@@ -154,13 +154,14 @@
 #### Scenario: 主动完整读取播种缓存且旧 304 不回放
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::页面主动刷新不被在途304覆盖
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET，迟到304不回放
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::主动完整读取播种同一查询缓存
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::旧token304不覆盖新完整读取
   - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::主动刷新后下一次304复用新数据
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::迟到304不覆盖主动刷新
 - Assertion scope: 主动完整 GET 不带 `If-None-Match`，但 200 后把同一查询的 ETag/数据写入缓存；下一次轮询携带新 ETag 并 304 复用新数据；旧轮询在主动完整读取之后返回的 304 被缓存代次拒绝，不把界面/缓存回退。
-- Coverage note: 控制器经真实传输与模拟 HTTP 确认播种、迟到 304 不重试及范围不回退；页面交互层仍待确认。
+- Coverage note: 控制器和页面刷新回调经真实 BackendApi 与模拟 HTTP 确认播种、迟到 304 不回退及下一轮新 ETag；实际下拉手势仍待确认。
 
 ### Requirement: 条件缓存按账号会话隔离且失败不伪装
 
@@ -242,28 +243,33 @@
 #### Scenario: 进入返回与主动刷新仍为普通 GET
 
 - Test/check:
-  - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::进入返回不发If-None-Match
+  - [X] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::数据区重试发普通GET
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::页面主动刷新不被在途304覆盖
+  - [X] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::进入返回不发If-None-Match
   - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::下拉刷新与重试发普通GET
-- Assertion scope: 进入/返回月视图、下拉刷新、数据区重试均不带 `If-None-Match`，走完整 GET 并更新界面与缓存；不被条件读取逻辑跳过。
+- Assertion scope: 页面测试断言进入、切换返回、数据区重试及刷新回调的请求不带 `If-None-Match`；重试成功后重试控件消失，刷新竞态测试确认新任务显示。
+- Coverage note: 进入、返回和重试后的界面数据及缓存更新尚未逐项断言；进入或返回时同查询轮询在途是否吞掉完整读取，以及实际下拉手势仍待确认。这些仍是场景要求。
 
 #### Scenario: 主动完整读取播种缓存且旧 304 不回放
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::页面主动刷新不被在途304覆盖
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET，迟到304不回放
   - [ ] pandora_actions/test/field/calendar/calendar_active_refresh_test.dart::主动刷新播种缓存
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::旧轮询304不回放覆盖主动刷新
 - Assertion scope: 主动完整读取不带条件头，200 后播种同一查询缓存；旧轮询 304 迟到时按代次丢弃；下一次定时轮询 304 复用主动刷新后的数据与 ETag。
-- Coverage note: 控制器与模拟 HTTP 链路已验证；页面交互层主动刷新与迟到 304 的界面行为仍待确认。
+- Coverage note: 页面刷新回调与模拟 HTTP 链路已验证新任务不被迟到 304 覆盖；实际下拉手势仍待确认。
 
 #### Scenario: 同一查询主动刷新不被轮询合并吞掉
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::页面主动刷新不被在途304覆盖
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET，迟到304不回放
   - [X] pandora_actions/test/core/ui/load_coordinator_test.dart::主动完整刷新不被在途条件轮询合并
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::主动刷新不被轮询合并吞掉
 - Assertion scope: 同一 key 的 conditionalPoll 在途时，`LoadCoordinator` 不得直接返回旧 inFlight 吞掉 fullRefresh；旧轮询 epoch 作废，新的完整 GET 发出且不带 `If-None-Match`。
-- Coverage note: 控制器经真实 BackendApi 与模拟 HTTP 验证完整 GET、旧轮询作废及新 ETag；页面交互层仍待确认。
+- Coverage note: 控制器及页面刷新回调经真实 BackendApi 与模拟 HTTP 验证完整 GET、旧轮询作废及新 ETag；实际下拉手势、进入或返回时遇到同查询在途轮询的页面行为仍待确认。
 
 #### Scenario: 全部 304 与混合 200/304 分页
 
