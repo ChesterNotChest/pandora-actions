@@ -41,9 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 客户对接记录的 MySQL 事实、作者投影、排序、正文边界与只读性。
+ * 客户对接记录的 MySQL 事实、作者投影、排序、正文边界与追加写入。
  *
- * <p>仓储刻意不暴露写入，因此测试数据由 JDBC 直接落入真实 MySQL；读取全程走
+ * <p>仓储只暴露追加保存与读取；既有测试数据由 JDBC 直接落入真实 MySQL，读取全程走
  * {@link CustomerLiaisonService} 和真实授权关系，不使用内存替身。
  */
 @SpringBootTest
@@ -137,8 +137,10 @@ public class CustomerLiaisonMysqlTest {
                 .noneMatch(method -> method.getName().equals(
                         "findByCustomerIdOrderByLiaisonAtDescIdDesc")));
         assertTrue(Arrays.stream(CustomerLiaisonRepository.class.getMethods())
+                .anyMatch(method -> method.getName().equals("save")));
+        assertTrue(Arrays.stream(CustomerLiaisonRepository.class.getMethods())
                 .map(Method::getName)
-                .noneMatch(name -> name.equals("save") || name.startsWith("insert")
+                .noneMatch(name -> name.startsWith("insert")
                         || name.startsWith("update") || name.startsWith("delete")));
 
         // 同页多作者、改名投影、离职作者和空名回退。
@@ -288,6 +290,54 @@ public class CustomerLiaisonMysqlTest {
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from customer_user where customer_id=? and user_id=?",
                 Integer.class, customerId, unconnected.id()));
+    }
+
+    @Test
+    @DisplayName("追加创建：权限、作者、字段边界与持久化回显")
+    void createPersistsAndEchoes() {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        PermissionEvaluator.UserFact unrelated = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "追加客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+        Instant liaisonAt = Instant.parse("2026-10-01T09:08:07.006Z");
+
+        CustomerDtos.LiaisonItem created = liaisons.create(founder, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(liaisonAt, "  新增正文  "));
+        assertTrue(created.id() > 0);
+        assertEquals(customerId, created.customerId());
+        assertEquals(founder.id(), created.authorUserId());
+        assertEquals(authorName(founder.id()), created.authorName());
+        assertEquals(liaisonAt, created.liaisonAt());
+        assertEquals("新增正文", created.content());
+
+        // 作者来自认证操作者；服务层没有客户端作者字段可伪造。
+        CustomerDtos.LiaisonItem authored = liaisons.create(employee, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(liaisonAt.plusSeconds(1), "员工正文"));
+        assertEquals(employee.id(), authored.authorUserId());
+        assertEquals(authorName(employee.id()), authored.authorName());
+
+        // 权限：无关系的员工不可新增，存在性不外泄。
+        BusinessException forbidden = assertThrows(BusinessException.class,
+                () -> liaisons.create(unrelated, customerId,
+                        new CustomerDtos.CustomerLiaisonCreateRequest(liaisonAt, "越权")));
+        assertEquals(403, forbidden.status());
+
+        // 字段边界：内容空、超 4000 码点、时间为空均拒绝。
+        assertThrows(BusinessException.class, () -> liaisons.create(founder, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(liaisonAt, "   ")));
+        assertThrows(BusinessException.class, () -> liaisons.create(founder, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(liaisonAt, "x".repeat(4001))));
+        assertThrows(BusinessException.class, () -> liaisons.create(founder, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(null, "缺时间")));
+
+        // 持久化事实：两条新增行按时间倒序读回，正文完整。
+        PageResult<CustomerDtos.LiaisonItem> page = liaisons.page(founder, customerId, 0, 20);
+        assertEquals(2, page.total());
+        assertEquals(authored.id(), page.items().get(0).id());
+        assertEquals(created.id(), page.items().get(1).id());
+        assertEquals("员工正文", page.items().get(0).content());
     }
 
     private long createCustomer(PermissionEvaluator.UserFact founder, String name) {

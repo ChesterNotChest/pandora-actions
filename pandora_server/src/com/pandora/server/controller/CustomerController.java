@@ -84,6 +84,14 @@ public class CustomerController {
         return ApiResponse.ok(liaisons.page(permissions.currentActor(token), id, page, size));
     }
 
+    @PostMapping("/{id}/liaisons")
+    public ApiResponse<CustomerDtos.LiaisonItem> createLiaison(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable long id,
+            @RequestBody CustomerDtos.CustomerLiaisonCreateRequest request) {
+        return ApiResponse.ok(liaisons.create(permissions.currentActor(token), id, request));
+    }
+
     @GetMapping("/{id}/users")
     public ApiResponse<PageResult<CustomerDtos.CustomerUserView>> userPage(
             @RequestHeader(value = "Authorization", required = false) String token,

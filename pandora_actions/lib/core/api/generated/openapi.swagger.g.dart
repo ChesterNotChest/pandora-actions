@@ -289,6 +289,26 @@ Map<String, dynamic> _$ApiResponseCustomerImportResultToJson(
   'success': instance.success,
 };
 
+ApiResponseCustomerLiaison _$ApiResponseCustomerLiaisonFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCustomerLiaison(
+  data: json['data'] == null
+      ? null
+      : CustomerLiaison.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCustomerLiaisonToJson(
+  ApiResponseCustomerLiaison instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseCustomerUserGrantView _$ApiResponseCustomerUserGrantViewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseCustomerUserGrantView(
@@ -1980,6 +2000,20 @@ Map<String, dynamic> _$CustomerLiaisonToJson(CustomerLiaison instance) =>
       'id': instance.id,
       'liaisonAt': instance.liaisonAt.toIso8601String(),
     };
+
+CustomerLiaisonCreateRequest _$CustomerLiaisonCreateRequestFromJson(
+  Map<String, dynamic> json,
+) => CustomerLiaisonCreateRequest(
+  content: json['content'] as String,
+  liaisonAt: DateTime.parse(json['liaisonAt'] as String),
+);
+
+Map<String, dynamic> _$CustomerLiaisonCreateRequestToJson(
+  CustomerLiaisonCreateRequest instance,
+) => <String, dynamic>{
+  'content': instance.content,
+  'liaisonAt': instance.liaisonAt.toIso8601String(),
+};
 
 CustomerSummary _$CustomerSummaryFromJson(Map<String, dynamic> json) =>
     CustomerSummary(

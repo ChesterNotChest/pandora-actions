@@ -9,15 +9,21 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 /**
- * 客户对接记录的只读数据访问。
+ * 客户对接记录的数据访问。
  *
- * <p>刻意继承 {@link Repository} 而不是 {@code JpaRepository}：本轮没有写入、
- * 修改或删除能力，仓储只暴露按客户计数和带作者姓名的稳定分页查询。作者姓名为
- * 一次 {@code left join User} 投影；不按作者状态过滤，作者离职后历史记录仍可读。
+ * <p>刻意继承 {@link Repository} 而不是 {@code JpaRepository}：只暴露追加保存与
+ * 读取，没有修改或删除能力。作者姓名为一次 {@code left join User} 投影；不按作者
+ * 状态过滤，作者离职后历史记录仍可读。
  */
 public interface CustomerLiaisonRepository extends Repository<Liaison, Long> {
 
+    Liaison save(Liaison liaison);
+
     long countByCustomerId(Long customerId);
+
+    /** 作者姓名投影；返回 null 时由调用方回退为作者用户标识。 */
+    @Query("select u.realName from User u where u.id=:authorId")
+    String findAuthorName(@Param("authorId") long authorId);
 
     /**
      * 稳定分页顺序：liaisonAt DESC, id DESC；同一毫秒由 id 兜底。
