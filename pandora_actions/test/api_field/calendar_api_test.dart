@@ -105,6 +105,7 @@ void main() {
         headers: {'content-type': 'application/json', 'etag': '"page-$page"'},
       );
     });
+    addTearDown(harness.dispose);
     final repository = CalendarApiRepository(await harness.build());
     final query = CalendarQuery(
       start: DateTime(2026, 10, 1),
@@ -115,7 +116,12 @@ void main() {
     final result = await repository.readTasks(query, conditional: true);
     expect(result.notModified, isFalse);
     expect(result.tasks.length, 101);
-    expect(result.tasks.map((task) => task.id), contains('102'));
+    expect(result.tasks.map((task) => task.id).toList(), [
+      ...List.generate(100, (index) => '${index + 1}'),
+      '102',
+    ]);
+    expect(result.total, 101);
+    expect(result.hasMore, isFalse);
     expect(seen, [null, null, '"page-0"', '"page-1"']);
   });
 
