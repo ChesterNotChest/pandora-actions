@@ -176,6 +176,28 @@ class TaskConditionalGetMysqlTest {
         }
     }
 
+    @Test void changedAssigneesInvalidateTaskRepresentation() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var teammate = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        long taskId = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                "assignees-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5)))).task().id();
+        String auth = users.authorization(founder);
+        var first = http.perform(get("/api/tasks?page=0&size=20").param("associatedUserId", Long.toString(teammate.id())).header("Authorization", auth))
+                .andReturn().getResponse();
+        assertEquals(200, first.getStatus());
+        String etag = first.getHeader("ETag");
+        assertNotNull(etag);
+        long before = jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class);
+        tasks.replaceAssignees(owner.id(), taskId, java.util.List.of(teammate.id()));
+        assertEquals(before + 1, jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class));
+        var changed = http.perform(get("/api/tasks?page=0&size=20").param("associatedUserId", Long.toString(teammate.id()))
+                .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
+        assertEquals(200, changed.getStatus());
+        assertNotEquals(etag, changed.getHeader("ETag"));
+        assertNotEquals(first.getContentAsString(), changed.getContentAsString());
+    }
+
     @Test void concurrentCommitDoesNotRegisterTheEarlierRepresentation() throws Exception {
         var actor = users.create(Role.EMPLOYEE);
         String authorization = users.authorization(actor);
