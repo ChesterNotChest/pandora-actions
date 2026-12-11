@@ -46,6 +46,19 @@ class ConditionalGetFilterTest {
         assertNull(unrelated.getHeader("ETag"));
     }
 
+    @Test void 认证失败不生成ETag不返回304() throws Exception {
+        for (String path : new String[]{"/api/tasks", "/api/notifications"}) {
+            for (int status : new int[]{401, 403}) {
+                var plain = call(path, null, status);
+                var conditional = call(path, "\"prior\"", status);
+                assertEquals(status, conditional.getStatus());
+                assertNull(conditional.getHeader("ETag"));
+                assertEquals(plain.getContentAsString(), conditional.getContentAsString());
+                assertFalse(conditional.getContentAsString().isEmpty());
+            }
+        }
+    }
+
     @Test void differentQueriesOnlyRevalidateIdenticalRepresentations() throws Exception {
         var initialRequest = new MockHttpServletRequest("GET", "/api/tasks");
         initialRequest.addParameter("page", "0");
