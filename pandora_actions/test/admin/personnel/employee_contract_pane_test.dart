@@ -265,10 +265,7 @@ void main() {
     );
     expect(numberError, findsOneWidget);
     expect(dateError, findsOneWidget);
-    expect(
-      find.byKey(const Key('employee-contract-history-7')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('employee-contract-history-7')), findsNothing);
     await tester.ensureVisible(dateError);
     await pumpFrames(tester);
     await tester.ensureVisible(

@@ -135,11 +135,7 @@ void main() {
           await tester.ensureVisible(control);
           await tester.pumpAndSettle();
           final Rect rect = rectOf(tester, control);
-          expect(
-            rect.height,
-            greaterThan(0),
-            reason: '$where 会话动作不可见',
-          );
+          expect(rect.height, greaterThan(0), reason: '$where 会话动作不可见');
           expect(
             rect.top,
             greaterThanOrEqualTo(0),

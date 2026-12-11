@@ -106,9 +106,7 @@ void main() {
         expect(t.widget<ColoredBox>(line).color.a, greaterThan(0));
       }
       PaperGlyph arrow(String kind, String id) => t
-          .widget<PaperIconButton>(
-            find.byKey(ValueKey('org.toggle.$kind.$id')),
-          )
+          .widget<PaperIconButton>(find.byKey(ValueKey('org.toggle.$kind.$id')))
           .glyph;
       expect(arrow('department', 'dense-d1'), PaperGlyph.chevronDown);
       expect(arrow('team', 'dense-d1-t1'), PaperGlyph.chevronDown);
@@ -117,11 +115,16 @@ void main() {
       );
       expect(t.getSize(toggleControl).height, greaterThanOrEqualTo(44));
       expect(
-        t.getSize(
-          find
-              .descendant(of: toggleControl, matching: find.byType(Container))
-              .first,
-        ).height,
+        t
+            .getSize(
+              find
+                  .descendant(
+                    of: toggleControl,
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            )
+            .height,
         lessThanOrEqualTo(28),
       );
       expect(
