@@ -194,6 +194,27 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('304不显示加载或刷新提示', (tester) async {
+    final repository = _PollingRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    repository.unchanged = true;
+    final pending = Completer<void>();
+    repository.gate = pending;
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    expect(find.textContaining('原任务'), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    pending.complete();
+    repository.gate = null;
+    await settle(tester);
+    expect(find.textContaining('原任务'), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('拒绝访问后停止轮询', (tester) async {
     final repository = _PollingRepository();
     await pumpCalendarPage(tester, repository: repository);
