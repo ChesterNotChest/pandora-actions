@@ -254,7 +254,7 @@ public class CustomerOperations {
     public Map<String, Object> project(Customer customer, CustomerUserGrantSnapshot grant) {
         return detail(customer, grant.canViewContact(), grant.canViewAddress(),
                 grant.canViewNotes(), grant.canViewMembership(),
-                grant.canViewActivityParticipationCount(), grant.canViewNoWinCount());
+                grant.canViewActivityParticipationCount(), grant.canViewNoWinCount(), false);
     }
 
     private Map<String, Object> detail(Customer customer, CustomerUser relation, boolean full) {
@@ -263,18 +263,23 @@ public class CustomerOperations {
                 full || relation.isCanViewNotes(),
                 full || relation.isCanViewMembership(),
                 full || relation.isCanViewActivityParticipationCount(),
-                full || relation.isCanViewNoWinCount());
+                full || relation.isCanViewNoWinCount(), full);
     }
 
     private Map<String, Object> detail(Customer customer, boolean contactVisible,
                                        boolean addressVisible, boolean notesVisible,
                                        boolean membershipVisible,
                                        boolean activityCountVisible,
-                                       boolean noWinCountVisible) {
+                                       boolean noWinCountVisible,
+                                       boolean importMetadataVisible) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", customer.getId());
         view.put("name", customer.getName());
         view.put("customerType", customer.getCustomerType());
+        if (importMetadataVisible) {
+            view.put("sourceOrderAt", customer.getSourceOrderAt() == null
+                    ? null : customer.getSourceOrderAt().toEpochMilli());
+        }
 
         if (contactVisible) {
             view.put("contact", new CustomerDtos.Contact(
@@ -314,7 +319,7 @@ public class CustomerOperations {
         return "%" + trimmed.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 
-    private static String requiredText(String value, String field, int max) {
+    public static String requiredText(String value, String field, int max) {
         if (value == null) {
             throw BusinessException.invalid(field, "不能为空");
         }
@@ -346,7 +351,7 @@ public class CustomerOperations {
         return trimmed;
     }
 
-    private static String optionalText(String value, String field, int max) {
+    public static String optionalText(String value, String field, int max) {
         if (value == null) {
             return null;
         }
@@ -361,7 +366,7 @@ public class CustomerOperations {
     }
 
     /** 金额只接受非负、最多 16 位整数和 2 位小数的十进制字符串。 */
-    private static BigDecimal amount(String value, String field) {
+    public static BigDecimal amount(String value, String field) {
         if (value == null) {
             return null;
         }
@@ -379,7 +384,7 @@ public class CustomerOperations {
         return value == null ? defaultValue : count(value, field);
     }
 
-    private static int count(Integer value, String field) {
+    public static int count(Integer value, String field) {
         if (value == null) {
             throw BusinessException.invalid(field, "次数不能为空");
         }

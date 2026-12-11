@@ -2,6 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/audit/audit_models.dart';
 
 void main() {
+  test('CUSTOMER_IMPORT与历史会员标签', () {
+    expect(AuditAction.labelOf('CUSTOMER_IMPORT'), '客户批量导入');
+    expect(AuditAction.labelOf('MEMBERSHIP_CREATE'), '新增会员类型');
+    expect(AuditAction.labelOf('CUSTOMER_MEMBERSHIP_REMOVE'), '移除客户会员');
+  });
   test('CUSTOMER_MEMBERSHIP_ADD_REMOVE标签与旧合同动作不存在', () {
     expect(AuditAction.labelOf('CUSTOMER_MEMBERSHIP_ADD'), '新增客户会员');
     expect(AuditAction.labelOf('CUSTOMER_MEMBERSHIP_REMOVE'), '移除客户会员');

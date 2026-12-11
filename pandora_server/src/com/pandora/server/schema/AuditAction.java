@@ -45,6 +45,7 @@ public enum AuditAction {
     GOAL_HOME_UPDATE(AuditTargetType.GOAL_HOME, false),
 
     CUSTOMER_CREATE(AuditTargetType.CUSTOMER, false),
+    CUSTOMER_IMPORT(AuditTargetType.CUSTOMER, false),
     CUSTOMER_UPDATE(AuditTargetType.CUSTOMER, false),
     MEMBERSHIP_CREATE(AuditTargetType.MEMBERSHIP, false),
     MEMBERSHIP_UPDATE(AuditTargetType.MEMBERSHIP, false),

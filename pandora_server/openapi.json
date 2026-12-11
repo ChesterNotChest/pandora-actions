@@ -211,6 +211,34 @@
         },
         "type": "object"
       },
+      "ApiResponseCustomerImportPreview": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerImportPreview"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ApiResponseCustomerImportResult": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerImportResult"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseCustomerUserGrantView": {
         "properties": {
           "data": {
@@ -1050,6 +1078,7 @@
               "GOAL_DISABLE",
               "GOAL_HOME_UPDATE",
               "CUSTOMER_CREATE",
+              "CUSTOMER_IMPORT",
               "CUSTOMER_UPDATE",
               "MEMBERSHIP_CREATE",
               "MEMBERSHIP_UPDATE",
@@ -1596,6 +1625,15 @@
               "string",
               "null"
             ]
+          },
+          "sourceOrderAt": {
+            "description": "导入来源下单时间，UTC 毫秒",
+            "format": "int64",
+            "readOnly": true,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1603,6 +1641,211 @@
           "id",
           "name"
         ],
+        "type": "object"
+      },
+      "CustomerImportExisting": {
+        "properties": {
+          "customerType": {
+            "enum": [
+              "ENTERPRISE",
+              "ORDINARY"
+            ],
+            "type": "string"
+          },
+          "membershipExpiresOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "sourceOrderAt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportFields": {
+        "properties": {
+          "activityParticipationCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "benefitsReturnedAmount": {
+            "type": "string"
+          },
+          "customerType": {
+            "enum": [
+              "ENTERPRISE",
+              "ORDINARY"
+            ],
+            "type": "string"
+          },
+          "membershipExpiresOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "noWinCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportPreview": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerImportPreviewRow"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CustomerImportPreviewSummary"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportPreviewRow": {
+        "properties": {
+          "errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "existing": {
+            "$ref": "#/components/schemas/CustomerImportExisting"
+          },
+          "matchedCustomerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "row": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "CREATE",
+              "UPDATE",
+              "SKIP",
+              "CONFLICT"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportPreviewSummary": {
+        "properties": {
+          "conflict": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "create": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "skip": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "update": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportRequest": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerImportRow"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportResult": {
+        "properties": {
+          "created": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "skipped": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "skippedRows": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerImportSkippedRow"
+            },
+            "type": "array"
+          },
+          "updated": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportRow": {
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/CustomerImportFields"
+          },
+          "expectedCustomerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expectedCustomerUpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "row": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sourceOrderAt": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerImportSkippedRow": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "row": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "CustomerLiaison": {
@@ -5574,6 +5817,86 @@
         },
         "tags": [
           "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/import": {
+      "post": {
+        "operationId": "commit",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-import-controller"
+        ]
+      }
+    },
+    "/api/customers/import/preview": {
+      "post": {
+        "operationId": "preview",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerImportPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-import-controller"
         ]
       }
     },

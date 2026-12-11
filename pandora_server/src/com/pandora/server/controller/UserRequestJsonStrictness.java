@@ -60,6 +60,8 @@ public class UserRequestJsonStrictness {
             com.pandora.server.requests.CustomerDtos.CreateRequest.class,
             com.pandora.server.requests.CustomerDtos.UpdateRequest.class,
             com.pandora.server.requests.CustomerDtos.CustomerUserCreateRequest.class,
+            com.pandora.server.requests.CustomerImportDtos.CustomerImportRequest.class,
+            com.pandora.server.requests.CustomerImportDtos.CustomerImportRow.class,
             com.pandora.server.requests.CustomerDtos.CustomerUserWrite.class);
 
     @Bean

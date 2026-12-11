@@ -47,6 +47,7 @@ http.Response _pageResponse(
   http.Request request, {
   int total = 2,
   bool last = false,
+  List<Object?>? items,
 }) {
   final int page = int.parse(request.url.queryParameters['page'] ?? '0');
   final int size = int.parse(request.url.queryParameters['size'] ?? '20');
@@ -54,17 +55,19 @@ http.Response _pageResponse(
     jsonEncode(<String, Object?>{
       'success': true,
       'data': <String, Object?>{
-        'items': <Object?>[
-          _itemJson(id: page + 1),
-          _itemJson(
-            id: page + 10,
-            action: 'DEPARTMENT_MEMBER_ADD',
-            targetType: 'DEPARTMENT',
-            targetId: 5,
-            relatedType: 'USER',
-            relatedId: 42,
-          ),
-        ],
+        'items':
+            items ??
+            <Object?>[
+              _itemJson(id: page + 1),
+              _itemJson(
+                id: page + 10,
+                action: 'DEPARTMENT_MEMBER_ADD',
+                targetType: 'DEPARTMENT',
+                targetId: 5,
+                relatedType: 'USER',
+                relatedId: 42,
+              ),
+            ],
         'page': page,
         'size': size,
         'total': total,
@@ -118,6 +121,50 @@ Map<String, Object?> _statsResponseJson() {
 }
 
 void main() {
+  test('批量导入动作筛选与空目标展示', () async {
+    final List<http.Request> requests = <http.Request>[];
+    final http.Client client = MockClient((http.Request request) async {
+      requests.add(request);
+      return _pageResponse(
+        request,
+        total: 1,
+        last: true,
+        items: <Object?>[
+          _itemJson(
+            id: 1,
+            action: 'CUSTOMER_IMPORT',
+            targetType: 'CUSTOMER',
+            targetId: null,
+          ),
+        ],
+      );
+    });
+    final BackendAdminAuditRepository repository = BackendAdminAuditRepository(
+      baseUrl: Uri.parse('http://backend.test'),
+      authorization: () => 'Bearer test-token',
+      httpClient: client,
+    );
+    final AuditController controller = AuditController(
+      repository: repository,
+      businessTime: BusinessTime.defaults,
+      clock: auditClock,
+    );
+    addTearDown(controller.dispose);
+    addTearDown(repository.close);
+
+    controller.setAction(AuditAction.customerImport);
+    expect(await controller.applyFilters(), isTrue);
+    expect(requests.single.url.queryParameters['action'], 'CUSTOMER_IMPORT');
+    expect(
+      controller.phase,
+      AuditPagePhase.ready,
+      reason: '${controller.failure}',
+    );
+    expect(controller.items.single.actionLabel, '客户批量导入');
+    expect(controller.items.single.targetId, isNull);
+    expect(controller.items.single.targetLabel, '客户');
+  });
+
   test('applyFiltersThenPageKeepsConditions', () async {
     final List<http.Request> requests = <http.Request>[];
     final http.Client client = MockClient((http.Request request) async {

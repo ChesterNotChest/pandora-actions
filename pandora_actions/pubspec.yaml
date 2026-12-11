@@ -55,6 +55,9 @@ dependencies:
   web: ^1.1.2
   crypto: ^3.0.7
   image_picker: ^1.2.4
+  file_selector: ^1.0.4
+  archive: ^3.6.1
+  xml: ^7.1.0
   image_picker_android: ^0.8.13+25
   image_picker_platform_interface: ^2.11.2
   workmanager: ^0.10.10
