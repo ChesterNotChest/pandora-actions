@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui show SemanticsAction, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,34 @@ import 'package:pandora_actions/core/people_lookup/people_lookup_page.dart';
 
 import '../people_entry_support.dart';
 import 'calendar_test_support.dart';
+
+void _expectPeopleBreadcrumb(WidgetTester tester) {
+  // 面包屑根（people-path-0）为「人员查找」且可点；当前层（people-path-1）
+  // 为「研发部」、选中且不可点。仅按稳定 key 范围断言，不依赖按钮控件类型。
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('people-path-0')),
+      matching: find.text('人员查找'),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('people-path-1')),
+      matching: find.text('研发部'),
+    ),
+    findsOneWidget,
+  );
+  final root = tester
+      .getSemantics(find.byKey(const ValueKey('people-path-0')))
+      .getSemanticsData();
+  expect(root.hasAction(ui.SemanticsAction.tap), isTrue);
+  final current = tester
+      .getSemantics(find.byKey(const ValueKey('people-path-1')))
+      .getSemanticsData();
+  expect(current.flagsCollection.isSelected, ui.Tristate.isTrue);
+  expect(current.hasAction(ui.SemanticsAction.tap), isFalse);
+}
 
 void main() {
   // 页面注入固定业务时钟（2026-09-15 周二），日期夹具确定、不受运行时刻影响。
@@ -56,6 +85,7 @@ void main() {
   testWidgets('视图正式入口人员查找打开PeopleLookupPage，人员行进入目标视图并保留查找层级；退出/换账号关闭且不显示旧数据', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     final PeopleEntryFixture fixture = await peopleEntryFixture();
     await pumpCalendarPage(
       tester,
@@ -93,21 +123,7 @@ void main() {
 
     await tester.tap(find.text('研发部'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, '人员查找'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '研发部'), findsOneWidget);
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-1')))
-          .onPressed,
-      isNull,
-      reason: '当前层级仍是研发部，根路径可返回',
-    );
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-0')))
-          .onPressed,
-      isNotNull,
-    );
+    _expectPeopleBreadcrumb(tester);
     await tester.enterText(find.byKey(const Key('people-lookup-search')), '张');
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
@@ -135,21 +151,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(targetPage, findsNothing);
     expect(peoplePage, findsOneWidget);
-    expect(find.widgetWithText(TextButton, '人员查找'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '研发部'), findsOneWidget);
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-1')))
-          .onPressed,
-      isNull,
-      reason: '当前层级仍是研发部，根路径可返回',
-    );
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-0')))
-          .onPressed,
-      isNotNull,
-    );
+    _expectPeopleBreadcrumb(tester);
     expect(
       tester
           .widget<TextField>(find.byKey(const Key('people-lookup-search')))
@@ -193,9 +195,11 @@ void main() {
     expect(find.byKey(CalendarKeys.dayEmpty), findsOneWidget);
 
     await disposeCalendarPage(tester);
+    semantics.dispose();
   });
 
   testWidgets('人员视图拒绝访问不显示目标数据且返回仍保留查找层级', (tester) async {
+    final semantics = tester.ensureSemantics();
     final PeopleEntryFixture fixture = await peopleEntryFixture();
     fixture.personOverview.failure = const CalendarFailure(
       CalendarFailureKind.denied,
@@ -229,24 +233,11 @@ void main() {
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pumpAndSettle();
     expect(find.byType(PeopleLookupPage), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '人员查找'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '研发部'), findsOneWidget);
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-1')))
-          .onPressed,
-      isNull,
-      reason: '当前层级仍是研发部，根路径可返回',
-    );
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-0')))
-          .onPressed,
-      isNotNull,
-    );
+    _expectPeopleBreadcrumb(tester);
     expect(find.text('张三'), findsOneWidget);
 
     await disposeCalendarPage(tester);
+    semantics.dispose();
   });
 
   group('默认进入月视图 / 月视图的样子', () {

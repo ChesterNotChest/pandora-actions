@@ -350,8 +350,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/lib/core/ui/paper_icon_button.dart:95-125（源码人工复核，非自动化断言）：命中范围 ≥28 时渲染底部小字，行内与页眉共用同一组件
-  - [ ] 覆盖缺口：输入框清空、行内移除、密码显隐、评论刷新、日期翻页等行内上下文没有「图形底部显示对应短词、行高按需增高、不裁标签不遮输入」的用例。
-- Assertion scope: 行内工具图标带字为组件级实现的人工复核；各行内上下文的呈现无自动化断言。
+  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::classic代表页与已确认的视觉基线一致
+  - [ ] 覆盖缺口：输入框清空、行内移除、评论刷新、日期翻页等行内上下文没有「图形底部显示对应短词、行高按需增高、不裁标签不遮输入」的用例。
+- Assertion scope: 登录密码显隐图标按已确认基线不显示常驻小字；一般行内工具图标带字为组件级实现复核，其余行内上下文的呈现保留原覆盖缺口。
 
 #### Scenario: 紧凑触点使用紧凑字级
 

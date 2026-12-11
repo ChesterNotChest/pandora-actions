@@ -1,3 +1,5 @@
+import 'dart:ui' as ui show SemanticsAction, Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +19,34 @@ import '../people_entry_support.dart';
 import '../calendar/calendar_test_support.dart' show FakeCalendarRepository;
 import 'support/field_auth_harness.dart';
 
+void _expectPeopleBreadcrumb(WidgetTester tester) {
+  // 面包屑根（people-path-0）为「人员查找」且可点；当前层（people-path-1）
+  // 为「研发部」、选中且不可点。仅按稳定 key 范围断言，不依赖按钮控件类型。
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('people-path-0')),
+      matching: find.text('人员查找'),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('people-path-1')),
+      matching: find.text('研发部'),
+    ),
+    findsOneWidget,
+  );
+  final root = tester
+      .getSemantics(find.byKey(const ValueKey('people-path-0')))
+      .getSemanticsData();
+  expect(root.hasAction(ui.SemanticsAction.tap), isTrue);
+  final current = tester
+      .getSemantics(find.byKey(const ValueKey('people-path-1')))
+      .getSemanticsData();
+  expect(current.flagsCollection.isSelected, ui.Tristate.isTrue);
+  expect(current.hasAction(ui.SemanticsAction.tap), isFalse);
+}
+
 void main() {
   /// 直接路由本身要先过部门资格门；这里注入已读取的上下文，
   /// 只验证创建页页眉/系统返回的既有行为，不绕开生产入口判断。
@@ -30,6 +60,7 @@ void main() {
 
   for (final system in [false, true]) {
     testWidgets('人员详情${system ? "系统" : "页眉"}返回保留人员查找层级与搜索词', (tester) async {
+      final semantics = tester.ensureSemantics();
       final fixture = await peopleEntryFixture();
       await tester.pumpWidget(
         FieldAuthHarness.app(
@@ -66,21 +97,7 @@ void main() {
       await pumpFrames(tester);
       expect(find.byType(FieldPersonCalendarPage), findsNothing);
       expect(find.byType(PeopleLookupPage), findsOneWidget);
-      expect(find.widgetWithText(TextButton, '人员查找'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, '研发部'), findsOneWidget);
-      expect(
-        tester
-            .widget<TextButton>(find.byKey(const ValueKey('people-path-1')))
-            .onPressed,
-        isNull,
-        reason: '当前层级仍是研发部，根路径可返回',
-      );
-      expect(
-        tester
-            .widget<TextButton>(find.byKey(const ValueKey('people-path-0')))
-            .onPressed,
-        isNotNull,
-      );
+      _expectPeopleBreadcrumb(tester);
       expect(
         tester
             .widget<TextField>(find.byKey(const Key('people-lookup-search')))
@@ -99,6 +116,7 @@ void main() {
       expect(find.byType(PeopleLookupPage), findsNothing);
       expect(find.byType(FieldCalendarPage).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
+      semantics.dispose();
     });
   }
 
