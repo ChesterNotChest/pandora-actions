@@ -92,3 +92,14 @@ VERDICT: APPROVE
 - 原计划的 34 个场景保持，test-plan 使用真实测试定位；少量视觉子句由现有页面/图标代码核对，下单时间无编辑回调、无会员绑定列及其它页眉图标样式未被改变。
 
 实现结论：LGTM。完整 CI/CD、主规格同步与归档继续执行。
+
+## 交付验证与归档复核（2026-12-11）
+
+- PR #130 已 APPROVE 并合入 dev，合并提交 `a5a5d057`；接管收尾提交保留在 dev。
+- Jenkins #149 完整后端：2,247 条，0 失败、0 错误、4 跳过；其中 CustomerImportMysqlTest 8/8、CustomerImportHttpTest 2/2、审计成功与失败测试 24/24 通过。首次运行发现 MySQL CHECK 返回 3819 时 Spring 使用 UncategorizedSQLException，现断言数据库错误码和具体约束名，仍严格验证非法空目标被拒绝。
+- 客户与审计目标 127 项、补齐后的导入与审计目标 29 项已通过；全量前端回归发现的风格清单、纯文字面包屑定位及登录基线差异已对齐。三份导航文件 69 项、风格清单和 Windows classic 基线目标通过，完整前端再由 dev Jenkins 验证。
+- 用户明确确认新版登录密码显隐图标无常驻小字；保持产品代码，更新主规格与 Windows/Linux 两组已确认基线，不提高图像差异容忍度。
+- 六份主规格与场景映射已同步；DSH 独立复核确认原 requirement、scenario 和未涉及的测试定位保留。严格校验通过。sourceOrderAt 普通写入拒绝、V66 字段和审计 CHECK、导入原子性与只读预览均有实际测试证据。
+- 开发 APK 已构建，实际 DEX 中 8 个原生插件校验通过。CI/CD 后续继续使用现有 dev Jenkins 与实际部署通路。
+
+实现结论：LGTM。任务已完成，可正式归档；dev CI/CD 继续验证最终收尾提交。
