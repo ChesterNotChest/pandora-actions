@@ -59,3 +59,12 @@ Spec: [spec.md](spec.md)
   - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::客户会员日期返利统计手工往返`
 - Assertion scope: 创始人通过正常 create/PATCH 写入日期、金额、次数并读回；空日期为 null，过期日期仍可读，六项授权不因到期改变，无自动删除/通知；金额以字符串精确返回，覆盖非负、16位整数合法、17位整数/负数/超过2位小数拒绝且不写入，不新增独立会员身份字段。
 - Coverage note: 会员身份的日期派生边界由本计划 frontend--field-customer-detail 的固定业务日纯派生测试覆盖，后端只存/返回 DATE，不新增身份字段。
+
+### Requirement: 客户源订单时间只读元数据
+
+#### Scenario: sourceOrderAt 只读
+
+- Test/check:
+  - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::sourceOrderAt普通写拒绝且导入可读`
+- Assertion scope: 普通 create/PATCH 带 sourceOrderAt 返回 VALIDATION_FAILED 并定位该字段，整单不写入；导入后预览/读取为 UTC 毫秒，不能被普通编辑改写。
+- Coverage note: 已实现；不重复断言 A 的四个客户字段。

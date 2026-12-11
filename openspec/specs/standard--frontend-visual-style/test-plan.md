@@ -788,3 +788,12 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [x] pandora_actions/test/core/theme/visual_brightness_test.dart::明暗读取失败回退系统保存失败可重试
 - Assertion scope: 拟建断言读取失败回退 system 并给出存储警告；写入失败保持当前明暗，重试只写 brightnessKey，不触碰风格键或认证。
+
+### Requirement: 客户导入草稿首列图标不显示常驻小字
+
+#### Scenario: 草稿首列图标有语义无小字
+
+- Test/check:
+  - [x] `pandora_actions/test/field/customers/customer_import_test.dart::首列X无小字但语义完整`
+- Assertion scope: 草稿首列 X 无底部小字，但 tooltip/读屏名称和命中≥28；页眉/其它操作图标仍显示既定小字。
+- Coverage note: 已实现；例外不外溢。

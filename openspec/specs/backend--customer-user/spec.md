@@ -8,12 +8,12 @@
 
 ### Requirement: 显式授权与字段查看范围
 
-customer_user SHALL 保存 id、customer_id、user_id、六项 bool、granted_by、created_at、updated_at 和可空 revoke_at；六项 bool 非空且默认 false：原联系方式、地址、备注、会员权益保持，新增 `can_view_activity_participation_count` 与 `can_view_no_win_count`，对应接口字段 `canViewActivityParticipationCount`、`canViewNoWinCount`，分别控制两个统计字段可见性；已有关系两项新增值默认为 false。MUST NOT 保留 disabled_at 或人工撤销历史状态。NULL 表示长期有效；创建省略/NULL 保存 NULL；编辑省略保持、显式 NULL 清空。非空收回时刻不得早于创建时刻，可早于编辑时刻；到期立即失权。人工收回 SHALL 删除关系，定时收回 SHALL 在到期后后台删除。所有读取只认存在且未到收回时刻的关系，查询 MUST NOT 写库。每 customer+user 唯一；仅创始人可以维护授权及读取按客户限定的名单；禁止按用户列举或跨客户读取。姓名 SHALL 一次批量投影真实姓名，停用用户也保留姓名，缺失引用 name 为空。
+customer_user SHALL 保存 id、customer_id、user_id、六项 bool、granted_by、created_at、updated_at 和可空 revoke_at；六项 bool 非空且默认 false：原联系方式、地址、备注、会员权益保持，新增 `can_view_activity_participation_count` 与 `can_view_no_win_count`，对应接口字段 `canViewActivityParticipationCount`、`canViewNoWinCount`，分别控制两个统计字段可见性；已有关系两项新增值默认为 false。MUST NOT 保留 disabled_at 或人工撤销历史状态。NULL 表示长期有效；创建省略/NULL 保存 NULL；编辑省略保持、显式 NULL 清空。非空收回时刻不得早于创建时刻，可早于编辑时刻；到期立即失权。人工收回 SHALL 删除关系，定时收回 SHALL 在到期后后台删除。所有读取只认存在且未到收回时刻的关系，查询 MUST NOT 写库。
 
 #### Scenario: 默认只见基本信息
 
 - **WHEN** 创始人新增一条六项均 false 的有效授权
-- **THEN** 目标用户仅可见客户基本信息且不能编辑客户，名单返回本人关系
+- **THEN** 目标用户仅可见客户基本信息且不能编辑客户，名单返回本人关系。每 customer+user 唯一；仅创始人可以维护授权及读取按客户限定的名单；禁止按用户列举或跨客户读取。姓名 SHALL 一次批量投影真实姓名，停用用户也保留姓名，缺失引用 name 为空。
 
 #### Scenario: 撤销重授和组织变化
 
