@@ -29,6 +29,7 @@ void main() {
     expect(result.notModified, isTrue);
     expect(identical(result.data, value), isTrue);
     expect(identical(coordinator.dataOf('month'), value), isTrue);
+    expect(coordinator.phaseOf('month'), LoadPhase.ready);
     expect(coordinator.isInFlight('month'), isFalse);
     expect(notifications, 0);
   });

@@ -256,7 +256,7 @@
   - [X] pandora_actions/test/api_field/calendar_api_test.dart::混合 304 与 200 分页组成完整范围
   - [ ] pandora_actions/test/core/ui/load_coordinator_test.dart::LoadNoChange保留原data与ready相位
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::全部304保留原范围且无loading刷新
-  - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::混合200304组成完整范围
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::混合200304组成完整范围
 - Assertion scope: 缓存与已发布范围一致且原状态为 ready 时，全部页 304 的 `LoadNoChange` 不写 `entry.data`、保留原对象与 ready 相位、清 inFlight 且不通知重建；页面不出现 loading/refreshing，任务/滚动/选择不变；混合时 304 页用缓存、200 页新数据组成完整范围，304 页不重新请求、不丢失，200 页替换其数据，不把单页 ETag 当整月。
 - Coverage note: 已确认用例覆盖协调器无变化和仓储混合分页的部分行为；仓储层已断言混合结果中的缓存页完整保留；全 304 页面选择、加载状态及页面层混合分页仍待确认。
 
