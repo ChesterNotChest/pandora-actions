@@ -18,6 +18,40 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ConditionalReadEarlyFilterTest {
+    @Test void queryKeysDoNotReuseDifferentRepresentations() throws Exception {
+        var revisions = mock(ConditionalReadRevisions.class);
+        var permissions = mock(PermissionService.class);
+        var taskPermission = mock(TaskPermission.class);
+        var organization = mock(TaskOrganizationFacts.class);
+        when(revisions.snapshot()).thenReturn(Map.of("tasks", 1L, "notifications", 1L, "authorization", 1L));
+        when(permissions.currentActor("Bearer valid")).thenReturn(new UserFact(1, Role.EMPLOYEE));
+        var filter = new NotificationConditionalGetFilter();
+        ReflectionTestUtils.setField(filter, "gate", new ConditionalReadGate(revisions, permissions, taskPermission, organization));
+        var calls = new AtomicInteger();
+        jakarta.servlet.FilterChain chain = (request, response) -> {
+            calls.incrementAndGet();
+            String page = request.getParameter("page");
+            response.getWriter().write("1".equals(page) ? "{\"items\":[2]}" : "{\"items\":[1]}");
+        };
+        var first = new MockHttpServletRequest("GET", "/api/tasks");
+        first.addHeader("Authorization", "Bearer valid");
+        first.addParameter("page", "0");
+        var firstResponse = new MockHttpServletResponse();
+        filter.doFilter(first, firstResponse, chain);
+        String etag = firstResponse.getHeader("ETag");
+        for (String page : new String[]{"1", "2", "1"}) {
+            var request = new MockHttpServletRequest("GET", "/api/tasks");
+            request.addHeader("Authorization", "Bearer valid");
+            request.addHeader("If-None-Match", etag);
+            request.addParameter("page", page);
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, chain);
+            assertEquals("2".equals(page) ? 304 : 200, response.getStatus());
+            if ("2".equals(page)) assertEquals(etag, response.getHeader("ETag"));
+        }
+        assertEquals(4, calls.get(), "跨查询必须重新计算，不能错误命中旧索引");
+    }
+
     @Test void concurrentRevisionChangeDoesNotRegisterAnOldRepresentation() throws Exception {
         var revisions = mock(ConditionalReadRevisions.class);
         var permissions = mock(PermissionService.class);

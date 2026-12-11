@@ -45,4 +45,32 @@ class ConditionalGetFilterTest {
         assertEquals(200, unrelated.getStatus());
         assertNull(unrelated.getHeader("ETag"));
     }
+
+    @Test void differentQueriesOnlyRevalidateIdenticalRepresentations() throws Exception {
+        var initialRequest = new MockHttpServletRequest("GET", "/api/tasks");
+        initialRequest.addParameter("page", "0");
+        var initial = new MockHttpServletResponse();
+        filter.doFilter(initialRequest, initial, (req, res) -> res.getWriter().write("{\"items\":[1]}"));
+        String etag = initial.getHeader("ETag");
+        assertNotNull(etag);
+
+        var sameRequest = new MockHttpServletRequest("GET", "/api/tasks");
+        sameRequest.addParameter("page", "1");
+        sameRequest.addHeader("If-None-Match", etag);
+        var same = new MockHttpServletResponse();
+        filter.doFilter(sameRequest, same, (req, res) -> res.getWriter().write("{\"items\":[1]}"));
+        assertEquals(304, same.getStatus());
+        assertEquals(etag, same.getHeader("ETag"));
+        assertEquals("", same.getContentAsString());
+        assertNull(same.getHeader("Content-Length"));
+
+        var changedRequest = new MockHttpServletRequest("GET", "/api/tasks");
+        changedRequest.addParameter("page", "1");
+        changedRequest.addHeader("If-None-Match", etag);
+        var changed = new MockHttpServletResponse();
+        filter.doFilter(changedRequest, changed, (req, res) -> res.getWriter().write("{\"items\":[2]}"));
+        assertEquals(200, changed.getStatus());
+        assertNotEquals(etag, changed.getHeader("ETag"));
+        assertEquals("{\"items\":[2]}", changed.getContentAsString());
+    }
 }
