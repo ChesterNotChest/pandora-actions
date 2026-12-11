@@ -3,6 +3,9 @@ package com.pandora.server.tests.TaskTest;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.TagService;
+import com.pandora.server.requests.TagWrite;
+import com.pandora.server.schema.TargetType;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +40,7 @@ class TaskConditionalGetMysqlTest {
     @Autowired MockMvc http;
     @Autowired TaskService tasks;
     @Autowired OrganizationPersonnelService personnel;
+    @Autowired TagService tags;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory entityManagerFactory;
@@ -196,6 +200,33 @@ class TaskConditionalGetMysqlTest {
         assertEquals(200, changed.getStatus());
         assertNotEquals(etag, changed.getHeader("ETag"));
         assertNotEquals(first.getContentAsString(), changed.getContentAsString());
+    }
+
+    @Test void taskTagChangeInvalidatesRepresentation() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        long taskId = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                "tagged-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5)))).task().id();
+        var tag = tags.create(founder, new TagWrite("tag-" + UUID.randomUUID(), "#123456"));
+        try {
+            String auth = users.authorization(founder);
+            var first = http.perform(get("/api/tasks?page=0&size=20").header("Authorization", auth))
+                    .andReturn().getResponse();
+            assertEquals(200, first.getStatus());
+            String etag = first.getHeader("ETag");
+            assertNotNull(etag);
+            long before = jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class);
+            tags.mark(owner, TargetType.TASK, taskId, tag.tagId(), true);
+            assertEquals(before + 1, jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class));
+            var changed = http.perform(get("/api/tasks?page=0&size=20")
+                    .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
+            assertEquals(200, changed.getStatus());
+            assertNotEquals(etag, changed.getHeader("ETag"));
+            assertTrue(changed.getContentAsString().contains(tag.content()));
+        } finally {
+            tags.mark(owner, TargetType.TASK, taskId, tag.tagId(), false);
+            tags.delete(founder, tag.tagId());
+        }
     }
 
     @Test void concurrentCommitDoesNotRegisterTheEarlierRepresentation() throws Exception {
