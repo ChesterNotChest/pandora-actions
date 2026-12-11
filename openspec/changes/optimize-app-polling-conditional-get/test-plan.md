@@ -33,6 +33,7 @@
 #### Scenario: 无变化提前返回且跳过完整读取
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalGetFilterTest.java::stableMatchSkipsWholeListProcessingChain
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadEarlyFilterTest.java::stableHitSkipsEntireControllerChainAndAuthenticationStillRuns
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::sameRepresentationReturns304WithoutBodyAndRevalidates
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::fullAuthorizedRepresentationsRevalidateAndChange
@@ -45,6 +46,10 @@
 #### Scenario: 相关写入与权限变化使旧表示失效
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadMultiInstanceMysqlTest.java::twoIndependentIndexesObserveCommittedBusinessWrite
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::departmentLeaderAppointmentAdvancesAuthorizationOncePerChange
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::teamAssignmentAdvancesAuthorizationOncePerChange
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::permissionConfigurationAdvancesAuthorizationAndRemainsIdempotent
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagChangeInvalidatesRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::personnelChangeInvalidatesTaskIndexWithoutTaskWrite
@@ -58,7 +63,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::收件读态删除变化使表示失效
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::事务回滚不发布修订与跨实例写入可见
 - Assertion scope: 分别经真实业务写入改变任务字段/删除、关联人/标签、负责人、人员部门/团队、离职/复职、任命、组织及角色权限，或通知事件/收件关系/读态/个人删除，验证对应 scope 的已提交修订变化；影响当前表示后旧 ETag 不能提前 304，重新读取并返回 200、新正文及新 ETag。权限与通知变化不依赖更新任务 updatedAt。业务回滚时修订号也回滚；两个独立表示索引共享数据库修订，另一实例写入同样使旧表示失效。核查当前仓库没有通知到期清理入口；以后引入时必须在同一写事务更新修订。
-- Coverage note: 现有用例覆盖部分真实写入、历史恢复、回滚和另一数据库连接的修订协议；其余关系及权限写入仍需补充，尚未启动第二个服务实例。
+- Coverage note: 真实写入已覆盖任务、标签、关联人、人员状态/团队/负责人、权限配置、通知以及历史恢复；独立索引和另一数据库连接共享修订已有断言，但尚未启动第二个服务进程，其余未确认路径仍保留。
 
 #### Scenario: 无服务端表示或时间资格到期时重新计算
 
@@ -74,6 +79,7 @@
 #### Scenario: 影响完整授权表示的变化返回 200
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedTaskDeadlineUpdatesOrderAndEtag
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagChangeInvalidatesRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::newAndDeletedNotificationsUpdateTotalAndOrder
@@ -85,7 +91,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::权限与total排序变化返回200新ETag
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::旧ETag在正文变化后不返回304
 - Assertion scope: 同一账号下修改 `readAt`、个人删除、收件失权、任务归档/权限、`total` 或排序，且这些变化改变完整授权响应的字段、集合、计数或操作资格时，旧 ETag 请求返回 200 与完整新正文、新 ETag；不返回 304、不返回旧 total/顺序。
-- Coverage note: 通知读态、可见性、删除与排序，以及部门归档和关联人筛选导致任务表示变化均已有断言；其他权限变化及任务排序变化仍待未确认测试覆盖。
+- Coverage note: 通知读态、可见性、删除与排序，以及部门归档、关联人筛选和任务截止时间变更导致的排序变化均已有断言；其他权限变化仍待未确认测试覆盖。
 
 #### Scenario: 无关变化但完整表示相同可 304
 
