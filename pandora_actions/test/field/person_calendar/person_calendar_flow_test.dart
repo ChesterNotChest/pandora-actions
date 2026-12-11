@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui show SemanticsAction, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,34 @@ class ReadWriteJournalRepository extends FakeJournalRepository
     );
     return JournalSaveResult(entry: entry);
   }
+}
+
+void _expectPeopleBreadcrumb(WidgetTester tester) {
+  // 面包屑根（people-path-0）为「人员查找」且可点；当前层（people-path-1）
+  // 为「研发部」、选中且不可点。仅按稳定 key 范围断言，不依赖按钮控件类型。
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('people-path-0')),
+      matching: find.text('人员查找'),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('people-path-1')),
+      matching: find.text('研发部'),
+    ),
+    findsOneWidget,
+  );
+  final root = tester
+      .getSemantics(find.byKey(const ValueKey('people-path-0')))
+      .getSemanticsData();
+  expect(root.hasAction(ui.SemanticsAction.tap), isTrue);
+  final current = tester
+      .getSemantics(find.byKey(const ValueKey('people-path-1')))
+      .getSemanticsData();
+  expect(current.flagsCollection.isSelected, ui.Tristate.isTrue);
+  expect(current.hasAction(ui.SemanticsAction.tap), isFalse);
 }
 
 void main() {
@@ -135,6 +164,7 @@ void main() {
   testWidgets('permissionDeniedKeepsLookupStackAndHidesProtectedData', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     final PeopleEntryFixture fixture = await peopleEntryFixture();
     fixture.personOverview.failure = const CalendarFailure(
       CalendarFailureKind.denied,
@@ -190,22 +220,9 @@ void main() {
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pumpAndSettle();
     expect(find.byType(PeopleLookupPage), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '人员查找'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '研发部'), findsOneWidget);
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-1')))
-          .onPressed,
-      isNull,
-      reason: '当前层级仍是研发部，根路径可返回',
-    );
-    expect(
-      tester
-          .widget<TextButton>(find.byKey(const ValueKey('people-path-0')))
-          .onPressed,
-      isNotNull,
-    );
+    _expectPeopleBreadcrumb(tester);
     expect(find.text('张三'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('sessionChangeClosesAndClearsTargetData', (tester) async {

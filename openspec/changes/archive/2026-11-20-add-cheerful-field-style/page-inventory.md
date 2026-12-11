@@ -45,6 +45,7 @@
 - `lib/field/pages/field_calendar_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_customer_list_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_customer_detail_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
+- `lib/field/features/customer/customer_import_page.dart`：导入草稿使用共享表单与动作组件；单元格编辑、匹配行色和 X 排除由 `customer_import_test.dart` 覆盖。
 - `lib/field/pages/field_home_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_journal_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
 - `lib/field/pages/field_personal_top_tasks_page.dart`：通过统一主题取色，具体正常/加载/空/失败/禁用/焦点/长文本覆盖以测试和截图记录为准。
