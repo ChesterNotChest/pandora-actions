@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:pandora_actions/core/ui/field_page_frame.dart';
 import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_controller.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_metrics.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 
@@ -174,6 +175,14 @@ void main() {
     await settle(tester);
     expect(repository.intents, isNotEmpty);
     expect(repository.intents.every((value) => !value), isTrue);
+    final grid = find.byKey(CalendarKeys.monthGrid);
+    await tester.drag(grid, const Offset(0, -180));
+    await settle(tester);
+    final scroll = tester.state<ScrollableState>(
+      find.descendant(of: grid, matching: find.byType(Scrollable)).first,
+    );
+    final before = scroll.position.pixels;
+    expect(before, isNot(0));
     repository.intents.clear();
     repository.unchanged = true;
     await tester.pump(const Duration(seconds: 16));
@@ -181,6 +190,7 @@ void main() {
     expect(repository.intents, isNotEmpty);
     expect(repository.intents.every((value) => value), isTrue);
     expect(find.textContaining('原任务'), findsWidgets);
+    expect(scroll.position.pixels, closeTo(before, .01));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
