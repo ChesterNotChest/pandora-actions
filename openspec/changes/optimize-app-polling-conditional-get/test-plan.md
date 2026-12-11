@@ -191,12 +191,13 @@
 #### Scenario: 缓存读写复核会话与查询代次
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET，迟到304不回放
   - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token读写均被拒绝
   - [ ] pandora_actions/test/core/api/conditional_read_cache_test.dart::过期token304直接丢弃不重试
   - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::主动完整读取后旧轮询304被拒
   - [X] pandora_actions/test/core/api/backend_api_conditional_test.dart::旧代次200不覆盖新缓存
 - Assertion scope: `beginRequest` 捕获的会话/查询代次在缓存 `read`/`write` 时复核；主动完整读取或换会话后旧 token 的 200/304 均不能读回或写入；过期 token 的 304 直接丢弃且不重试，不能只在 UI 层忽略。
-- Coverage note: 缓存令牌及旧 200 已确认；迟到 304 请求层不重试和界面不回退仍待未确认用例覆盖。
+- Coverage note: 缓存令牌、旧 200 及控制器请求层迟到 304 不重试已确认；页面界面不回退仍待未确认用例覆盖。
 
 ## frontend--field-calendar
 
@@ -205,11 +206,12 @@
 #### Scenario: 定时轮询 304 保持现有内容
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::真实条件请求304保留月视图任务与滚动
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::定时轮询使用条件读取且无变化保留任务
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::15秒条件请求304保持任务滚动与选择
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::304不显示加载或刷新提示
 - Assertion scope: 15 秒后发出带 `If-None-Match` 的请求并返回 304；任务、滚动位置、选择状态不变；无加载/刷新浮层、无空态、无错误提示。
-- Coverage note: 当前页面测试经模拟仓储确认条件意图、任务和滚动位置；模拟仓储的在途和完成状态不显示加载/刷新指示器；真实 HTTP 304/条件头、选择状态及其他错误提示仍待确认。
+- Coverage note: 当前页面测试经模拟仓储确认条件意图、任务和滚动位置；模拟仓储的在途和完成状态不显示加载/刷新指示器；真实条件头、模拟 HTTP 304 及滚动位置已在页面测试确认；页面选择状态及其他错误提示仍待确认。
 
 #### Scenario: 定时轮询 200 替换完整范围
 
@@ -236,11 +238,12 @@
 #### Scenario: 同一查询主动刷新不被轮询合并吞掉
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET，迟到304不回放
   - [X] pandora_actions/test/core/ui/load_coordinator_test.dart::主动完整刷新不被在途条件轮询合并
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::轮询在途主动刷新仍发起完整GET
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::主动刷新不被轮询合并吞掉
 - Assertion scope: 同一 key 的 conditionalPoll 在途时，`LoadCoordinator` 不得直接返回旧 inFlight 吞掉 fullRefresh；旧轮询 epoch 作废，新的完整 GET 发出且不带 `If-None-Match`。
-- Coverage note: 协调器测试覆盖新结果与旧轮询作废，但使用替身回调；实际 HTTP 完整 GET 和请求头仍待页面测试确认。
+- Coverage note: 控制器经真实 BackendApi 与模拟 HTTP 验证完整 GET、旧轮询作废及新 ETag；页面交互层仍待确认。
 
 #### Scenario: 全部 304 与混合 200/304 分页
 
@@ -273,6 +276,8 @@
 #### Scenario: 401 或 403 停止定时器
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401清缓存并停止日历轮询，同时保持会话语义
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::403清缓存并停止日历轮询，同时保持会话语义
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401条件请求失败后页面停止轮询
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::403条件请求失败后页面停止轮询
   - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::拒绝访问后停止轮询
@@ -280,7 +285,7 @@
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::401停止计时并清缓存
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::403停止计时保持登录
 - Assertion scope: 401/403 经 `CalendarFailure(kind: denied)` 传到控制器，`pollingStopped` 置位并通知页面取消 15 秒计时；401 触发既有会话失效，403 保持登录；缓存清空，重新读取不使用旧 ETag。
-- Coverage note: 页面测试通过真实 BackendApi 和模拟 HTTP 401/403 验证停轮询；缓存清理、会话行为和重新读取不带旧 ETag 的单一完整链路仍待确认。
+- Coverage note: 页面测试经真实 BackendApi 与模拟 HTTP 验证停轮询；控制器链路另外验证缓存清理、会话回调和重新读取不带旧 ETag，页面层单一完整链路仍待确认。
 
 #### Scenario: TLS 或网络失败保留内容
 
