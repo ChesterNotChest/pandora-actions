@@ -82,6 +82,61 @@ class _PartialFailureRepository implements FieldCalendarRepository {
 }
 
 void main() {
+  test('混合200304组成完整范围', () async {
+    var polling = false;
+    final requests = <String>[];
+    final harness = FieldApiTestHarness((request) async {
+      final page = int.parse(request.url.queryParameters['page']!);
+      final etag = request.headers['If-None-Match'];
+      requests.add('$page:$etag');
+      if (polling && page == 0) return http.Response('', 304);
+      final ids = page == 0 ? [1, 2] : [polling ? 4 : 3];
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'items': ids
+                .map(
+                  (id) => {
+                    'id': id,
+                    'name': '任务$id',
+                    'status': 'IN_PROGRESS',
+                    'startTime': '2026-09-15T01:00:00.000Z',
+                    'endTime': '2026-09-15T02:00:00.000Z',
+                    'creatorId': 42,
+                  },
+                )
+                .toList(),
+            'page': page,
+            'size': 2,
+            'total': 3,
+            'last': page == 1,
+          },
+        }),
+        200,
+        headers: {
+          'content-type': 'application/json',
+          'etag': '"page$page-${polling ? 2 : 1}"',
+        },
+      );
+    });
+    final controller = CalendarController(
+      repository: CalendarApiRepository(await harness.build()),
+      clock: fixedClock(defaultBusinessToday),
+      rangePageSize: 2,
+    );
+    addTearDown(() {
+      controller.dispose();
+      harness.dispose();
+    });
+    await controller.refresh();
+    expect(controller.rangeTasks.map((t) => t.id).toSet(), {'1', '2', '3'});
+    polling = true;
+    expect(await controller.poll(), isTrue);
+    expect(controller.rangeTasks.map((t) => t.id).toSet(), {'1', '2', '4'});
+    expect(requests, ['0:null', '1:null', '0:"page0-1"', '1:"page1-1"']);
+  });
+
   test('轮询在途主动刷新仍发起完整GET，迟到304不回放', () async {
     final oldResponse = Completer<http.Response>();
     final started = Completer<void>();
