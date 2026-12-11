@@ -662,6 +662,7 @@ IconData _actionIcon(String code) {
   return switch (action) {
     AuditAction.userRestore ||
     AuditAction.customerCreate ||
+    AuditAction.customerLiaisonCreate ||
     AuditAction.customerUpdate ||
     AuditAction.customerImport ||
     AuditAction.membershipCreate ||
@@ -727,6 +728,7 @@ Color _actionTint(String code, AppColors colors) {
   return switch (action) {
     AuditAction.userRestore ||
     AuditAction.customerCreate ||
+    AuditAction.customerLiaisonCreate ||
     AuditAction.customerUpdate ||
     AuditAction.customerImport ||
     AuditAction.membershipCreate ||

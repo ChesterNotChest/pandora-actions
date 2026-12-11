@@ -114,6 +114,24 @@ final class CustomerApiRepository
   );
 
   @override
+  Future<void> createCustomerLiaison(
+    int id, {
+    required DateTime liaisonAt,
+    required String content,
+  }) async {
+    await _api.invoke(
+      (client, auth) => client.apiCustomersIdLiaisonsPost(
+        authorization: auth,
+        id: id,
+        body: api.CustomerLiaisonCreateRequest(
+          liaisonAt: liaisonAt,
+          content: content,
+        ),
+      ),
+    );
+  }
+
+  @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int id, {
     required int page,

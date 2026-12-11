@@ -18,6 +18,14 @@ abstract interface class CustomerRepository {
     required int size,
   });
 
+  /// 新增客户对接记录：作者由服务端按当前登录账号固定，客户端只传时间与正文。
+  /// [liaisonAt] 为 UTC 瞬时（调用方先由业务墙钟换算），正文须已 trim。
+  Future<void> createCustomerLiaison(
+    int customerId, {
+    required DateTime liaisonAt,
+    required String content,
+  });
+
   /// 授权名单：只返回当前有效关系。
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int customerId, {

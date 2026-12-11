@@ -33,9 +33,11 @@ class _RecordingCanvas implements Canvas {
 }
 
 class _Repository implements CustomerRepository {
-  _Repository({required this.loadLiaisons});
+  _Repository({required this.loadLiaisons, this.createLiaison});
 
   final _LiaisonLoader loadLiaisons;
+  final Future<void> Function(int customerId, DateTime liaisonAt, String content)?
+  createLiaison;
 
   @override
   Future<CustomerView> loadCustomer(int id) async =>
@@ -47,6 +49,17 @@ class _Repository implements CustomerRepository {
     required int page,
     required int size,
   }) => loadLiaisons(customerId, page, size);
+
+  @override
+  Future<void> createCustomerLiaison(
+    int customerId, {
+    required DateTime liaisonAt,
+    required String content,
+  }) {
+    final create = createLiaison;
+    if (create == null) return Future.error(UnimplementedError());
+    return create(customerId, liaisonAt, content);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -276,7 +289,7 @@ void main() {
     );
     expect(tester.widget<Text>(_author(1)).data, '王敏');
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('新增'), findsNothing);
+    expect(find.byKey(const ValueKey('liaison-create-entry')), findsOneWidget);
     expect(find.text('编辑'), findsNothing);
     expect(find.text('删除'), findsNothing);
     expect(find.text('导入'), findsNothing);
@@ -808,5 +821,142 @@ void main() {
         .shape;
     expect(themeShape, isA<CheerfulCardShape>());
     expect((themeShape! as CheerfulCardShape).gapOffset, isNull);
+  });
+
+  testWidgets('新增对接：能查看客户者均可见入口、静态校验并成功刷新', (tester) async {
+    final createCalls = <(int, DateTime, String)>[];
+    var created = false;
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async => created
+          ? _page([_liaison(1, content: '已有记录'), _liaison(2, content: '新记录')])
+          : _page([_liaison(1, content: '已有记录')]),
+      createLiaison: (customerId, liaisonAt, content) async {
+        createCalls.add((customerId, liaisonAt, content));
+        created = true;
+      },
+    );
+    await _pumpDetail(tester, repository);
+    // 非创始人（isFounder: false）仍能看到新增入口。
+    expect(find.byKey(const ValueKey('liaison-create-entry')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('liaison-create-entry')));
+    await tester.pumpAndSettle();
+    expect(find.text('新增对接'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-create-at')), findsOneWidget);
+
+    // 空正文被静态校验拦截，不触发写请求。
+    await tester.tap(find.byKey(const ValueKey('liaison-create-save')));
+    await tester.pump();
+    expect(find.text('不能为空'), findsOneWidget);
+    expect(createCalls, isEmpty);
+
+    // 超长正文按码点拦截。
+    await tester.enterText(
+      find.byKey(const ValueKey('liaison-create-content')),
+      List.filled(4001, '中').join(),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('liaison-create-save')));
+    await tester.pump();
+    expect(find.text('最多输入 4000 个字符'), findsOneWidget);
+    expect(createCalls, isEmpty);
+
+    // 合法正文：trim 后提交，成功后关闭弹窗并刷新首屏时间轴。
+    await tester.enterText(
+      find.byKey(const ValueKey('liaison-create-content')),
+      '  新对接内容  ',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('liaison-create-save')));
+    await tester.pumpAndSettle();
+
+    expect(createCalls, hasLength(1));
+    expect(createCalls.single.$1, 1);
+    expect(createCalls.single.$2, isA<DateTime>());
+    expect(createCalls.single.$2.isUtc, isTrue, reason: '提交的是业务墙钟换算后的 UTC 瞬时');
+    expect(createCalls.single.$3, '新对接内容');
+    expect(find.text('新增对接'), findsNothing);
+    expect(find.text('新记录'), findsOneWidget);
+  });
+
+  testWidgets('新增对接失败保留草稿并提示', (tester) async {
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async => _page([_liaison(1)]),
+      createLiaison: (customerId, liaisonAt, content) async =>
+          throw StateError('offline'),
+    );
+    await _pumpDetail(tester, repository);
+    await tester.tap(find.byKey(const ValueKey('liaison-create-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('liaison-create-content')),
+      '待保存内容',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('liaison-create-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('新增对接'), findsOneWidget, reason: '失败不得关闭弹窗');
+    expect(find.text('新增对接失败，请重试'), findsOneWidget);
+    final editable = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('liaison-create-content')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(editable.controller.text, '待保存内容', reason: '失败须保留草稿');
+  });
+
+  testWidgets('新增对接失权后关闭弹窗并标记权限失效', (tester) async {
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async => _page([_liaison(1)]),
+      createLiaison: (customerId, liaisonAt, content) async =>
+          throw AppFailure.forbidden(),
+    );
+    await _pumpDetail(tester, repository);
+    await tester.tap(find.byKey(const ValueKey('liaison-create-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('liaison-create-content')),
+      '越权内容',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('liaison-create-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('新增对接'), findsNothing);
+    expect(find.text('客户访问权限已失效'), findsOneWidget);
+  });
+
+  testWidgets('新增对接同客户换账号后弹窗失效且迟到结果不污染', (tester) async {
+    final gate = Completer<void>();
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async =>
+          _page([_liaison(1, content: '客户1记录')]),
+      createLiaison: (customerId, liaisonAt, content) => gate.future,
+    );
+    final controller = await _pumpDetail(tester, repository);
+    await tester.tap(find.byKey(const ValueKey('liaison-create-entry')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('liaison-create-content')),
+      '换账号前提交',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('liaison-create-save')));
+    await tester.pump(); // 写请求挂起在 gate
+
+    // 同客户换账号：customerId 不变但 generation 递增，弹窗必须据此失效。
+    await controller.open(1, isFounder: false);
+    await tester.pumpAndSettle();
+    expect(find.text('新增对接'), findsOneWidget);
+    expect(find.text('客户对接权限已失效'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-create-save')), findsNothing);
+
+    // 迟到写完成：失效弹窗关闭，时间轴不得被旧代次结果污染。
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('新增对接'), findsNothing);
+    expect(find.text('客户1记录'), findsOneWidget);
   });
 }
