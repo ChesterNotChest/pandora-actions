@@ -74,10 +74,12 @@ class ConditionalReadMultiInstanceMysqlTest {
         var second = instance();
         String auth = users.authorization(founder);
         var a = read(first, auth, null, chain);
-        var b = read(second, auth, null, chain);
         String etag = a.getHeader("ETag");
         assertNotNull(etag);
+        var b = read(second, auth, etag, chain);
+        assertEquals(304, b.getStatus(), "新实例没有索引时先重算，相同正文才可返回304");
         assertEquals(etag, b.getHeader("ETag"));
+        assertEquals(2, calls.get(), "新实例即使持有旧ETag也必须执行完整读取");
         assertEquals(304, read(first, auth, etag, chain).getStatus());
         assertEquals(304, read(second, auth, etag, chain).getStatus());
         assertEquals(2, calls.get());
