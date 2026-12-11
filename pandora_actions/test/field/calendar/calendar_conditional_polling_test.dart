@@ -17,6 +17,7 @@ import 'package:pandora_actions/field/features/calendar/calendar_repository.dart
 
 import 'calendar_test_support.dart';
 import '../../api_field/support.dart';
+import '../../core/auth/fakes.dart';
 
 class _PollingRepository extends FakeCalendarRepository {
   _PollingRepository()
@@ -451,7 +452,12 @@ void main() {
 
   testWidgets('TLS失败保留任务与滚动位置', (tester) async {
     var fail = false;
-    var unauthorized = 0;
+    final auth = FakeAuthRepository(session: fakeSession(token: 'a'));
+    final runtime = fakeRuntimeHandle(
+      repository: auth,
+      defines: {'PANDORA_API_BASE_URL': 'https://example.test'},
+    );
+    await runtime.session.login(username: 'a', password: 'a');
     final headers = <String?>[];
     final client = MockClient((request) async {
       final etag = request.headers['If-None-Match'];
@@ -482,18 +488,14 @@ void main() {
         headers: {'content-type': 'application/json', 'etag': '"tls"'},
       );
     });
-    final backend = BackendApi(
-      baseUrl: Uri.parse('https://example.test'),
-      token: () => 'a',
-      httpClient: client,
-      onUnauthorized: () => unauthorized++,
-    );
+    final backend = BackendApi.fromRuntime(runtime, httpClient: client);
     final api = BackendApiFieldApi.forBackground(
       backend: backend,
       currentUserId: () => '42',
     );
     addTearDown(() {
       backend.close();
+      runtime.dispose();
       client.close();
     });
     await pumpCalendarPage(tester, repository: CalendarApiRepository(api));
@@ -511,7 +513,9 @@ void main() {
     await settle(tester);
     expect(find.textContaining('TLS前任务'), findsWidgets);
     expect(scroll.position.pixels, closeTo(before, .01));
-    expect(unauthorized, 0);
+    expect(runtime.session.isSignedIn, isTrue);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('网络不可达，请检查连接后重试。'), findsNothing);
     final afterFailure = headers.length;
     fail = false;
     await tester.pump(const Duration(seconds: 31));
@@ -519,7 +523,7 @@ void main() {
     expect(headers.length, greaterThan(afterFailure));
     expect(headers.last, '"tls"');
     expect(find.textContaining('TLS前任务'), findsWidgets);
-    expect(unauthorized, 0);
+    expect(runtime.session.isSignedIn, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
