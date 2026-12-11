@@ -19,6 +19,7 @@ class FieldPageRouter {
     required String location,
     required CustomerRepository? repository,
     required bool isFounder,
+    String? sessionUserId,
   }) {
     final path = Uri.tryParse(location)?.path;
     if (path == FieldRoutes.customers) {
@@ -27,6 +28,7 @@ class FieldPageRouter {
           : CustomerDirectoryRoute(
               repository: repository,
               isFounder: isFounder,
+              sessionUserId: sessionUserId,
             );
     }
     if (path == null || !path.startsWith('${FieldRoutes.customers}/')) {

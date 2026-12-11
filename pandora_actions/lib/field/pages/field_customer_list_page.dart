@@ -16,11 +16,13 @@ class FieldCustomerListPage extends StatelessWidget {
     required this.controller,
     required this.onOpenCustomer,
     this.onCreateCustomer,
+    this.onImportCustomers,
   });
 
   final CustomerPagedController<CustomerView> controller;
   final ValueChanged<int> onOpenCustomer;
   final VoidCallback? onCreateCustomer;
+  final VoidCallback? onImportCustomers;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +40,14 @@ class FieldCustomerListPage extends StatelessWidget {
                 semanticLabel: '新建客户',
                 tooltip: '新建客户',
                 onPressed: onCreateCustomer,
+              ),
+            if (onImportCustomers != null)
+              HeaderAction(
+                glyph: PaperGlyph.list,
+                semanticLabel: '导入',
+                tooltip: '导入客户 Excel',
+                label: '导入',
+                onPressed: onImportCustomers,
               ),
           ],
         ),

@@ -62,6 +62,9 @@ public class Customer {
     @Column(name = "no_win_count", nullable = false)
     private int noWinCount;
 
+    @Column(name = "source_order_at", columnDefinition = "DATETIME(3)")
+    private Instant sourceOrderAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "DATETIME(3)")
     private Instant createdAt;
@@ -166,5 +169,17 @@ public class Customer {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getSourceOrderAt() {
+        return sourceOrderAt;
+    }
+
+    public void applyImport(CustomerType type, String notes, LocalDate expiresOn,
+                            BigDecimal returnedAmount, int activityCount, int misses,
+                            Instant orderAt) {
+        update(name, type, contactName, contactPhone, address, notes,
+                expiresOn, returnedAmount, activityCount, misses);
+        sourceOrderAt = orderAt;
     }
 }

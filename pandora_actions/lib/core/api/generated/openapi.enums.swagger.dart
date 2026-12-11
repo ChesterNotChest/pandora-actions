@@ -56,6 +56,8 @@ enum AuditLogItemAction {
   goalHomeUpdate('GOAL_HOME_UPDATE'),
   @JsonValue('CUSTOMER_CREATE')
   customerCreate('CUSTOMER_CREATE'),
+  @JsonValue('CUSTOMER_IMPORT')
+  customerImport('CUSTOMER_IMPORT'),
   @JsonValue('CUSTOMER_UPDATE')
   customerUpdate('CUSTOMER_UPDATE'),
   @JsonValue('MEMBERSHIP_CREATE')
@@ -222,6 +224,52 @@ enum CustomerDetailCustomerType {
   final String? value;
 
   const CustomerDetailCustomerType(this.value);
+}
+
+enum CustomerImportExistingCustomerType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ENTERPRISE')
+  enterprise('ENTERPRISE'),
+  @JsonValue('ORDINARY')
+  ordinary('ORDINARY');
+
+  final String? value;
+
+  const CustomerImportExistingCustomerType(this.value);
+}
+
+enum CustomerImportFieldsCustomerType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ENTERPRISE')
+  enterprise('ENTERPRISE'),
+  @JsonValue('ORDINARY')
+  ordinary('ORDINARY');
+
+  final String? value;
+
+  const CustomerImportFieldsCustomerType(this.value);
+}
+
+enum CustomerImportPreviewRowStatus {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('CREATE')
+  create('CREATE'),
+  @JsonValue('UPDATE')
+  update('UPDATE'),
+  @JsonValue('SKIP')
+  skip('SKIP'),
+  @JsonValue('CONFLICT')
+  conflict('CONFLICT');
+
+  final String? value;
+
+  const CustomerImportPreviewRowStatus(this.value);
 }
 
 enum CustomerSummaryCustomerType {
