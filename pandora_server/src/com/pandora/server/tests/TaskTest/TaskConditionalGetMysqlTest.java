@@ -149,6 +149,33 @@ class TaskConditionalGetMysqlTest {
                 "授权修订变化后必须重新执行任务列表查询");
     }
 
+    @Test void departmentArchiveChangesAuthorizedTaskRepresentation() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        var admin = users.create(Role.ADMIN);
+        String name = "archived-task-" + UUID.randomUUID();
+        long taskId = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                name, TaskFixture.at(1), TaskFixture.at(5)))).task().id();
+        String auth = users.authorization(founder);
+        var first = http.perform(get("/api/tasks?page=0&size=20").header("Authorization", auth))
+                .andReturn().getResponse();
+        assertEquals(200, first.getStatus());
+        assertTrue(first.getContentAsString().contains(name));
+        String etag = first.getHeader("ETag");
+        assertNotNull(etag);
+        Integer department = jdbc.queryForObject("select department_id from task where id=?", Integer.class, taskId);
+        personnel.archiveDepartment(admin, department);
+        try {
+            var changed = http.perform(get("/api/tasks?page=0&size=20")
+                    .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
+            assertEquals(200, changed.getStatus());
+            assertNotEquals(etag, changed.getHeader("ETag"));
+            assertFalse(changed.getContentAsString().contains(name));
+        } finally {
+            jdbc.update("update department set status='ENABLED' where dept_id=?", department);
+        }
+    }
+
     @Test void concurrentCommitDoesNotRegisterTheEarlierRepresentation() throws Exception {
         var actor = users.create(Role.EMPLOYEE);
         String authorization = users.authorization(actor);
