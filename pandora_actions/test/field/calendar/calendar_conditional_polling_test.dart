@@ -215,6 +215,59 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('真实条件请求304保留月视图任务与滚动', (tester) async {
+    final headers = <String?>[];
+    final harness = FieldApiTestHarness((request) async {
+      final condition = request.headers['If-None-Match'];
+      headers.add(condition);
+      if (condition != null) return http.Response('', 304);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'items': [
+              {
+                'id': 1,
+                'name': '条件任务',
+                'status': 'IN_PROGRESS',
+                'startTime': '2026-09-15T01:00:00.000Z',
+                'endTime': '2026-09-15T02:00:00.000Z',
+                'creatorId': 42,
+              },
+            ],
+            'page': 0,
+            'size': 100,
+            'total': 1,
+            'last': true,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"calendar"'},
+      );
+    });
+    final repository = CalendarApiRepository(await harness.build());
+    addTearDown(harness.dispose);
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    expect(find.textContaining('条件任务'), findsWidgets);
+    final grid = find.byKey(CalendarKeys.monthGrid);
+    await tester.drag(grid, const Offset(0, -180));
+    await settle(tester);
+    final scroll = tester.state<ScrollableState>(
+      find.descendant(of: grid, matching: find.byType(Scrollable)).first,
+    );
+    final before = scroll.position.pixels;
+    expect(before, isNot(0));
+    headers.clear();
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(headers.where((header) => header == '"calendar"'), isNotEmpty);
+    expect(find.textContaining('条件任务'), findsWidgets);
+    expect(scroll.position.pixels, closeTo(before, .01));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('拒绝访问后停止轮询', (tester) async {
     final repository = _PollingRepository();
     await pumpCalendarPage(tester, repository: repository);
