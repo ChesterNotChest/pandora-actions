@@ -47,6 +47,7 @@ public enum AuditAction {
     CUSTOMER_CREATE(AuditTargetType.CUSTOMER, false),
     CUSTOMER_IMPORT(AuditTargetType.CUSTOMER, false),
     CUSTOMER_UPDATE(AuditTargetType.CUSTOMER, false),
+    CUSTOMER_LIAISON_CREATE(AuditTargetType.CUSTOMER, false),
     MEMBERSHIP_CREATE(AuditTargetType.MEMBERSHIP, false),
     MEMBERSHIP_UPDATE(AuditTargetType.MEMBERSHIP, false),
     CUSTOMER_MEMBERSHIP_ADD(AuditTargetType.CUSTOMER, true),

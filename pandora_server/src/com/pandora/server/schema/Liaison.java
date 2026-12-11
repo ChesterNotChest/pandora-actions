@@ -41,6 +41,19 @@ public class Liaison {
     protected Liaison() {
     }
 
+    private Liaison(Long customerId, Long authorUserId, Instant liaisonAt, String content) {
+        this.customerId = customerId;
+        this.authorUserId = authorUserId;
+        this.liaisonAt = liaisonAt;
+        this.content = content;
+    }
+
+    /** 创建一条对接记录；字段已由服务层完成校验，作者来自认证身份。 */
+    public static Liaison create(long customerId, long authorUserId, Instant liaisonAt,
+                                 String content) {
+        return new Liaison(customerId, authorUserId, liaisonAt, content);
+    }
+
     public Long getId() {
         return id;
     }
