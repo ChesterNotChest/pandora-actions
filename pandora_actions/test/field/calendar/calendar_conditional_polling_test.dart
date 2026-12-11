@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -445,6 +446,80 @@ void main() {
     expect(find.textContaining('条件任务'), findsWidgets);
     expect(scroll.position.pixels, closeTo(before, .01));
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('TLS失败保留任务与滚动位置', (tester) async {
+    var fail = false;
+    var unauthorized = 0;
+    final headers = <String?>[];
+    final client = MockClient((request) async {
+      final etag = request.headers['If-None-Match'];
+      headers.add(etag);
+      if (fail) throw const HandshakeException('TLS failure');
+      if (etag != null) return http.Response('', 304);
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'items': [
+              {
+                'id': 1,
+                'name': 'TLS前任务',
+                'status': 'IN_PROGRESS',
+                'startTime': '2026-09-15T01:00:00.000Z',
+                'endTime': '2026-09-15T02:00:00.000Z',
+                'creatorId': 42,
+              },
+            ],
+            'page': 0,
+            'size': 100,
+            'total': 1,
+            'last': true,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"tls"'},
+      );
+    });
+    final backend = BackendApi(
+      baseUrl: Uri.parse('https://example.test'),
+      token: () => 'a',
+      httpClient: client,
+      onUnauthorized: () => unauthorized++,
+    );
+    final api = BackendApiFieldApi.forBackground(
+      backend: backend,
+      currentUserId: () => '42',
+    );
+    addTearDown(() {
+      backend.close();
+      client.close();
+    });
+    await pumpCalendarPage(tester, repository: CalendarApiRepository(api));
+    await settle(tester);
+    final grid = find.byKey(CalendarKeys.monthGrid);
+    await tester.drag(grid, const Offset(0, -180));
+    await settle(tester);
+    final scroll = tester.state<ScrollableState>(
+      find.descendant(of: grid, matching: find.byType(Scrollable)).first,
+    );
+    final before = scroll.position.pixels;
+    expect(before, isNot(0));
+    fail = true;
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    expect(find.textContaining('TLS前任务'), findsWidgets);
+    expect(scroll.position.pixels, closeTo(before, .01));
+    expect(unauthorized, 0);
+    final afterFailure = headers.length;
+    fail = false;
+    await tester.pump(const Duration(seconds: 31));
+    await settle(tester);
+    expect(headers.length, greaterThan(afterFailure));
+    expect(headers.last, '"tls"');
+    expect(find.textContaining('TLS前任务'), findsWidgets);
+    expect(unauthorized, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
