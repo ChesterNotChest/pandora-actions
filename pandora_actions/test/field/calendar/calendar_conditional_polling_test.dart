@@ -1,12 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:pandora_actions/core/ui/field_page_frame.dart';
+import 'package:pandora_actions/field/features/calendar/api/calendar_api_repository.dart';
+import 'package:pandora_actions/field/features/calendar/calendar_controller.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_models.dart';
 import 'package:pandora_actions/field/features/calendar/calendar_repository.dart';
 
 import 'calendar_test_support.dart';
+import '../../api_field/support.dart';
 
 class _PollingRepository extends FakeCalendarRepository {
   _PollingRepository()
@@ -73,6 +78,70 @@ class _PartialFailureRepository implements FieldCalendarRepository {
 }
 
 void main() {
+  test('真实条件缓存部分分页失败后全304恢复完整范围', () async {
+    var round = 0;
+    final requests = <String>[];
+    final harness = FieldApiTestHarness((request) async {
+      final page = int.parse(request.url.queryParameters['page']!);
+      final etag = request.headers['If-None-Match'];
+      requests.add('$round:$page:$etag');
+      if (round == 1 && page == 1) return http.Response('failure', 503);
+      if (round == 2) return http.Response('', 304);
+      final ids = page == 0 ? [round == 1 ? 4 : 1, 2] : [3];
+      final items = ids
+          .map(
+            (id) => {
+              'id': id,
+              'name': '任务$id',
+              'status': 'IN_PROGRESS',
+              'startTime': '2026-09-15T01:00:00.000Z',
+              'endTime': '2026-09-15T02:00:00.000Z',
+              'creatorId': 42,
+            },
+          )
+          .toList();
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': {
+            'items': items,
+            'page': page,
+            'size': 2,
+            'total': 3,
+            'last': page == 1,
+          },
+        }),
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"$round-$page"'},
+      );
+    });
+    final controller = CalendarController(
+      repository: CalendarApiRepository(await harness.build()),
+      clock: fixedClock(defaultBusinessToday),
+      rangePageSize: 2,
+    );
+    addTearDown(() {
+      controller.dispose();
+      harness.dispose();
+    });
+    await controller.refresh();
+    expect(controller.rangeTasks.map((t) => t.id).toSet(), {'1', '2', '3'});
+    round = 1;
+    expect(await controller.poll(), isFalse);
+    expect(controller.rangeTasks.map((t) => t.id).toSet(), {'1', '2', '3'});
+    round = 2;
+    expect(await controller.poll(), isTrue);
+    expect(controller.rangeTasks.map((t) => t.id).toSet(), {'2', '3', '4'});
+    expect(requests, [
+      '0:0:null',
+      '0:1:null',
+      '1:0:"0-0"',
+      '1:1:"0-1"',
+      '2:0:"1-0"',
+      '2:1:"0-1"',
+    ]);
+  });
+
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
