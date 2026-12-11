@@ -20,13 +20,14 @@
 #### Scenario: 未变化返回 304 且无正文
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalGetFilterTest.java::taskAndNotificationRevalidateOnlySuccessfulBodies
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::sameRepresentationReturns304WithoutBodyAndRevalidates
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::fullAuthorizedRepresentationsRevalidateAndChange
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::同表示条件请求返回304且无正文
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalGetMysqlTest.java::通知列表未变返回304
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::任务页未变返回304
 - Assertion scope: 首次 200 返回完整 JSON、`ETag`、`Cache-Control: private, no-cache`；同一账号/查询/分页携带该 ETag 再请求返回 304、相同 ETag、无正文、无正文 Content-Length；列表与 total 未改变。
-- Coverage note: 已确认用例覆盖 304 与空正文；无正文 Content-Length 的断言仍待列出的未确认测试补充。
+- Coverage note: 过滤器用例覆盖 304 空正文及无 Content-Length；其他未确认的端到端断言仍保留。
 
 #### Scenario: 无变化提前返回且跳过完整读取
 
@@ -43,6 +44,8 @@
 #### Scenario: 相关写入与权限变化使旧表示失效
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::personnelChangeInvalidatesTaskIndexWithoutTaskWrite
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::businessWritesAdvanceRevisions
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::personnelChangesAdvanceAuthorizationRevision
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::rollbackDoesNotPublishAndOtherInstanceInvalidatesCachedRepresentation
@@ -68,6 +71,7 @@
 #### Scenario: 影响完整授权表示的变化返回 200
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::readStateChangeReturns200WithUpdatedRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::visibilityChangeReturns200WithNewRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::personalDeleteChangesTotalAndInvalidatesOldEtag
@@ -75,7 +79,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::权限与total排序变化返回200新ETag
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::旧ETag在正文变化后不返回304
 - Assertion scope: 同一账号下修改 `readAt`、个人删除、收件失权、任务归档/权限、`total` 或排序，且这些变化改变完整授权响应的字段、集合、计数或操作资格时，旧 ETag 请求返回 200 与完整新正文、新 ETag；不返回 304、不返回旧 total/顺序。
-- Coverage note: 通知读态、可见性与删除已有断言；任务归档、权限变化以及排序变化仍待未确认的测试覆盖。
+- Coverage note: 通知读态、可见性和删除，以及部门归档导致任务不可见均已有断言；其他权限变化及排序变化仍待未确认测试覆盖。
 
 #### Scenario: 无关变化但完整表示相同可 304
 
@@ -88,11 +92,13 @@
 #### Scenario: 不同查询或分页缓存键隔离
 
 - Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalGetFilterTest.java::differentQueriesOnlyRevalidateIdenticalRepresentations
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadEarlyFilterTest.java::queryKeysDoNotReuseDifferentRepresentations
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::相同正文允许相同ETag
   - [ ] pandora_server/src/com/pandora/server/tests/shared/ConditionalGetFilterTest.java::不同表示不误用跨查询ETag
   - [X] pandora_actions/test/core/api/conditional_read_cache_test.dart::查询分页键隔离
 - Assertion scope: 不同查询/分页分别计算完整表示；若正文完全相同，允许相同 ETag，不制造“查询不同必须哈希不同”的伪断言；若表示不同，用旧查询的 ETag 请求不得返回 304；客户端缓存键仍按查询/分页隔离，不跨键复用数据。
-- Coverage note: 已确认客户端缓存键隔离；服务端相同正文可共享 ETag，以及不同表示不能误用跨查询 ETag 的断言仍待确认。
+- Coverage note: 客户端缓存键隔离及服务端不同查询的正文比较和索引隔离均有断言；未确认的原拟测试仍保留。
 
 ### Requirement: 客户端只在实际轮询且有缓存时发送条件请求
 
@@ -196,15 +202,19 @@
 #### Scenario: 定时轮询 304 保持现有内容
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::定时轮询使用条件读取且无变化保留任务
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::15秒条件请求304保持任务滚动与选择
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::304不显示加载或刷新提示
 - Assertion scope: 15 秒后发出带 `If-None-Match` 的请求并返回 304；任务、滚动位置、选择状态不变；无加载/刷新浮层、无空态、无错误提示。
+- Coverage note: 当前页面测试经模拟仓储确认条件意图、任务和滚动位置；真实 HTTP 304/条件头、选择状态及加载或错误提示仍待确认。
 
 #### Scenario: 定时轮询 200 替换完整范围
 
 - Test/check:
+  - [X] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::条件轮询200替换月视图任务
   - [ ] pandora_actions/test/field/calendar/calendar_conditional_polling_test.dart::200替换完整月份与分页
 - Assertion scope: 200 后用新 items/total/last 替换对应月份/分页；旧任务不残留、不拼接旧 total；滚动位置不变。
+- Coverage note: 当前页面测试仅确认模拟仓储返回的两个新任务替换旧任务；真实 200 分页、total、缓存和滚动位置仍待确认。
 
 #### Scenario: 进入返回与主动刷新仍为普通 GET
 
