@@ -232,6 +232,45 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final status in [401, 403]) {
+    testWidgets('$status条件请求失败后页面停止轮询', (tester) async {
+      var denied = false;
+      final headers = <String?>[];
+      final harness = FieldApiTestHarness((request) async {
+        headers.add(request.headers['If-None-Match']);
+        if (denied)
+          return errorResponse(status, code: 'DENIED', message: 'denied');
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'items': <Object>[],
+              'page': 0,
+              'size': 100,
+              'total': 0,
+              'last': true,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json', 'etag': '"calendar"'},
+        );
+      });
+      final repository = CalendarApiRepository(await harness.build());
+      addTearDown(harness.dispose);
+      await pumpCalendarPage(tester, repository: repository);
+      await settle(tester);
+      denied = true;
+      await tester.pump(const Duration(seconds: 16));
+      await settle(tester);
+      expect(headers.where((header) => header == '"calendar"'), isNotEmpty);
+      final stoppedAt = headers.length;
+      await tester.pump(const Duration(seconds: 90));
+      await settle(tester);
+      expect(headers.length, stoppedAt);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('网络失败退避并在成功后恢复', (tester) async {
     final repository = _PollingRepository();
     await pumpCalendarPage(tester, repository: repository);
