@@ -21,7 +21,7 @@
 ### Requirement: 创始人客户 Excel 导入入口与必需列
 
 - Reason: Excel 导入入口与必需列搬迁到管理端 Web 的 `frontend--admin-customer-import`，APP 客户列表不再承载导入。
-- Migration: 创始人改在管理端 Web 客户导入页选择 `.xlsx` 完成导入；APP 端不再显示「导入」入口。
+- Migration: 导入改由管理员在管理端 Web 客户导入页选择 `.xlsx` 完成；APP 端不再显示「导入」入口，创始人不再通过 APP 或 Web 导入，但仍按既有 `cust` 矩阵新建/维护客户。
 
 ### Requirement: 精确解析与客户固定映射
 
