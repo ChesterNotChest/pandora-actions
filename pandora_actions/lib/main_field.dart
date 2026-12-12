@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -6,7 +8,7 @@ import 'core/auth/auth_session.dart';
 import 'core/auth/auth_session_controller.dart';
 import 'field/api/field_backend_dependencies.dart';
 import 'field/api/field_data_sources.dart';
-import 'field/features/notifications/background/background_notification_workmanager.dart';
+import 'field/features/notifications/push/emas_push_bootstrap.dart';
 import 'field/splash/field_home_preload.dart';
 import 'core/auth/session_store.dart';
 import 'core/runtime/runtime.dart';
@@ -28,8 +30,10 @@ import 'field/style/field_visual_style_store.dart';
 /// 并把它们注入 [RuntimeScope]。开屏仅在恢复会话经服务端确认后预加载首页首屏与未读数。
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // 仅 Android 进入 WorkManager/本地通知插件路径；失败不能阻止 APP 启动。
-  await BackgroundNotifications.bootstrapMain();
+  // 只安装推送点击桥并回收冷启动 payload；未登录不注册/不绑定，失败不阻止启动。
+  // 不阻塞 runApp：payload 先由原生一次性槽保留，桥就绪后由 FieldApp 的
+  // taps listener 统一消费，避免测试/平台通道异常拖住整个启动。
+  unawaited(EmasPushBootstrap.initialize());
   final runtime = await startFieldRuntime();
   runApp(fieldAppRoot(runtime));
 }

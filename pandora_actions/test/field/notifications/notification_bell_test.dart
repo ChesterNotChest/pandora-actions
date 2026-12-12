@@ -136,6 +136,5 @@ class _Notifications extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   }) => throw UnimplementedError();
 }
