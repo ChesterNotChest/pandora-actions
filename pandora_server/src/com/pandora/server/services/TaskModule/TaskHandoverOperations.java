@@ -65,6 +65,8 @@ public class TaskHandoverOperations {
         }
         if (!permission.isCurrentResponsible(actor,task)) throw ApiException.forbidden();
         if (task.getStatus()==TaskStatus.CLOSED) throw ApiException.stateConflict("已完成任务不能交接");
+        if (task.getStatus() == TaskStatus.PENDING_REVIEW)
+            throw ApiException.stateConflict("待审核任务不能发起交接");
         if (target==actor || !eligibleTarget(target,task.getDepartmentId()))
             throw ApiException.validation("targetResponsibleUserId", "交接目标不符合资格");
         if (handovers.lockPendingByTaskId(taskId).isPresent()) throw ApiException.stateConflict("已有待审交接申请");

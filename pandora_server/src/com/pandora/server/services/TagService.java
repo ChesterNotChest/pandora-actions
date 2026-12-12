@@ -186,6 +186,32 @@ public class TagService {
         }
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public List<TagView> reorder(PermissionEvaluator.UserFact actor, TargetType type, long id,
+                                 List<Long> tagIds) {
+        if (tagIds == null || tagIds.stream().anyMatch(tagId -> tagId == null || tagId <= 0)
+                || new HashSet<>(tagIds).size() != tagIds.size()) {
+            throw BusinessException.invalid("tagIds", "请选择不重复的有效标签");
+        }
+        if (type == TargetType.TASK && taskWriteLock != null) {
+            taskWriteLock.prepareTaskWrite(id, List.of());
+        }
+        targets.require(actor, type, id, true, true);
+        Map<Long, TagTarget> active = new HashMap<>();
+        for (TagTarget relation : tagTargets.lockRelations(type, id)) {
+            if (!relation.isDisabled()) active.put(relation.getTagId(), relation);
+        }
+        if (!active.keySet().equals(new HashSet<>(tagIds))) {
+            throw new BusinessException("STATE_CONFLICT", 409, "已选标签发生变化，请刷新后重试",
+                    Map.of("tagIds", "已选标签发生变化"));
+        }
+        for (int index = 0; index < tagIds.size(); index++) {
+            active.get(tagIds.get(index)).reorder(index + 1L);
+        }
+        targets.require(actor, type, id, true, false);
+        return tagTargets.forTargets(type, List.of(id)).getOrDefault(id, List.of());
+    }
+
     private static AuditTargetType auditTarget(TargetType type) {
         return switch (type) {
             case TASK -> AuditTargetType.TASK;

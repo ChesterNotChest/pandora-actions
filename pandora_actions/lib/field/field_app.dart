@@ -149,10 +149,32 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _startBackgroundNotifications();
+    _foregroundNotificationTimer?.cancel();
+    _foregroundNotificationTimer = null;
+    if (state == AppLifecycleState.resumed) {
+      _backgroundCoordinator?.allowForeground();
+      _startBackgroundNotifications(checkNow: true);
+      _scheduleForegroundNotifications();
+    } else {
+      _backgroundCoordinator?.pauseForeground();
+    }
   }
 
-  void _startBackgroundNotifications({bool requestPermission = false}) {
+  void _scheduleForegroundNotifications() {
+    if (_backgroundCoordinator == null ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _foregroundNotificationTimer ??= Timer.periodic(
+      foregroundNotificationFrequency,
+      (_) => _startBackgroundNotifications(checkNow: true),
+    );
+  }
+
+  void _startBackgroundNotifications({
+    bool requestPermission = false,
+    bool checkNow = false,
+  }) {
     final coordinator = _backgroundCoordinator;
     if (coordinator == null) return;
     unawaited(
@@ -161,7 +183,15 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
             if (!mounted || !identical(coordinator, _backgroundCoordinator)) {
               return;
             }
-            await coordinator.start(requestPermission: requestPermission);
+            if (checkNow &&
+                WidgetsBinding.instance.lifecycleState !=
+                    AppLifecycleState.resumed) {
+              return;
+            }
+            await coordinator.start(
+              requestPermission: requestPermission,
+              checkNow: checkNow,
+            );
           })
           .catchError((Object error) {
             debugPrint('启动后台通知失败: $error');
@@ -222,6 +252,7 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
   NotificationRepository get _notifications =>
       _dataSources?.notificationRepository ?? _unavailableNotifications;
   BackgroundNotificationSessionCoordinator? _backgroundCoordinator;
+  Timer? _foregroundNotificationTimer;
   Future<void> _backgroundTransition = Future<void>.value();
   String? _backgroundOwnerUserId;
 
@@ -275,6 +306,8 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     final previous = _backgroundCoordinator;
     previous?.dispose();
     _backgroundCoordinator = null;
+    _foregroundNotificationTimer?.cancel();
+    _foregroundNotificationTimer = null;
     final clearCache = _backendDependencies?.api.clearConditionalCache;
     if (previousOwner != null &&
         previousOwner != nextOwner &&
@@ -340,7 +373,9 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
         currentOwnerUserId: () => _session?.state.user?.id,
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startBackgroundNotifications(requestPermission: true);
+        if (!mounted) return;
+        _startBackgroundNotifications(requestPermission: true);
+        _scheduleForegroundNotifications();
       });
     }
     _router = _buildRouter(_session!);
@@ -377,6 +412,7 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
   void dispose() {
     BackgroundNotifications.taps.removeListener(_onNotificationTap);
     WidgetsBinding.instance.removeObserver(this);
+    _foregroundNotificationTimer?.cancel();
     _backgroundCoordinator?.dispose();
     _ownedVisualStyle?.dispose();
     _ownedVisualBrightness?.dispose();

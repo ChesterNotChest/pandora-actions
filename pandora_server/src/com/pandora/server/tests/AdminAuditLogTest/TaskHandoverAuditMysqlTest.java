@@ -12,6 +12,7 @@ class TaskHandoverAuditMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
     @Test void 人工交接动作准确留痕() throws Exception {
         beginTest(); World w=world(true);
         long task=createTask(w.employee(),"handover-audit",List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         long versions=jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,task);
         String path="/api/tasks/"+task+"/handover-requests";
         var payload=Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","audit-"+task);
@@ -61,6 +62,7 @@ class TaskHandoverAuditMysqlTest extends TaskPersonnelBusinessPathsMysqlTest {
         assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?",Long.class,task)).isEqualTo(versions+1);
         assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_type='TASK' and target_id=? and action_code in ('TASK_HANDOVER_REQUEST','TASK_HANDOVER_REVIEW')",Long.class,task)).isEqualTo(7L);
         long validationTask=createTask(w.employee(),"handover-audit-validation",List.of(w.employee().id()));
+        approveTaskForHandover(w, validationTask);
         String validationPath="/api/tasks/"+validationTask+"/handover-requests";
         exchange(post(validationPath),token(w.employee()),Map.of("targetResponsibleUserId",999999999L,"idempotencyKey","bad-target-"+validationTask),400);
         ok(post(validationPath).header("Authorization",token(w.employee())),Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","conflict-"+validationTask));

@@ -499,6 +499,41 @@ public class AnnotationMysqlTest {
         assertEquals(taskName, tasks.detail(admin.id(), task).name());
         assertTrue(tasks.detail(admin.id(), task).tags().isEmpty());
     }
+    @Test void manualOrderPersistsForTasksAndJournalsWithoutChangingTheirBusinessState() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        var admin = users.create(Role.ADMIN);
+        long journal = journal(employee);
+        long task = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(
+                "reorder-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5),
+                List.of()))).task().id();
+        var first = tags.create(founder, new TagWrite("A-" + UUID.randomUUID(), "#FFFFFF"));
+        var second = tags.create(founder, new TagWrite("B-" + UUID.randomUUID(), "#123456"));
+        for (var tag : List.of(first, second)) {
+            tags.mark(employee, TargetType.JOURNAL, journal, tag.tagId(), true);
+            tags.mark(admin, TargetType.TASK, task, tag.tagId(), true);
+        }
+        var before = jdbc.queryForMap("select status,notification_revision from task where id=?", task);
+        var order = List.of(second.tagId(), first.tagId());
+        code(403, () -> tags.reorder(employee, TargetType.TASK, task, order));
+        http.perform(put("/api/targets/TASK/{id}/tags/order", task)
+                        .header("Authorization", users.authorization(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tagIds\":[" + second.tagId() + "," + first.tagId() + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].tagId").value(second.tagId()));
+        assertEquals(List.of(second, first), tasks.detail(admin.id(), task).tags());
+        assertEquals(before, jdbc.queryForMap("select status,notification_revision from task where id=?", task));
+        assertEquals(List.of(second, first), tags.reorder(employee, TargetType.JOURNAL, journal, order));
+        assertEquals(List.of(second, first), tags.selected(employee, TargetType.JOURNAL, journal));
+        assertEquals("原文不变",
+                jdbc.queryForObject("select content from journal where id=?", String.class, journal));
+
+        tags.mark(employee, TargetType.JOURNAL, journal, first.tagId(), false);
+        code(409, () -> tags.reorder(employee, TargetType.JOURNAL, journal, order));
+        assertEquals(List.of(second), tags.selected(employee, TargetType.JOURNAL, journal));
+    }
+
     @Test void concurrentSelectionsHaveOneStableServerOrder() throws Exception {
         var founder = users.create(Role.FOUNDER); var owner = users.create(Role.EMPLOYEE);
         long id = journal(owner);

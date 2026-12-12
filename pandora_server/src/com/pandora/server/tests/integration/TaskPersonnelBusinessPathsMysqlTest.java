@@ -229,6 +229,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         beginTest();
         World w = world(true);
         long taskId = createTask(w.employee(), "handover-depart-race", List.of(w.employee().id()));
+        approveTaskForHandover(w, taskId);
         String path = "/api/tasks/" + taskId + "/handover-requests";
         JsonNode submitted = ok(post(path).header("Authorization", token(w.employee())),
                 Map.of("targetResponsibleUserId", w.head().id(), "idempotencyKey", "race-" + suffix));
@@ -265,6 +266,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         beginTest();
         World w = world(true);
         long taskId = createTask(w.employee(), "handover-gates-departure", List.of(w.employee().id()));
+        approveTaskForHandover(w, taskId);
         long initialVersions = jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId);
         long initialRevision = notificationRevision(taskId);
         String path = "/api/tasks/" + taskId + "/handover-requests";
@@ -302,7 +304,7 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         JsonNode approved = ok(post(path + "/" + secondId + "/review").header("Authorization", token(w.lead())),
                 Map.of("decision", "ACCEPT"));
         assertThat(approved.path("responsibleUserId").asLong()).isEqualTo(w.head().id());
-        assertThat(approved.path("status").asText()).isEqualTo("PENDING_REVIEW");
+        assertThat(approved.path("status").asText()).isEqualTo("IN_PROGRESS");
         assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, taskId)).isEqualTo(initialVersions + 1);
         assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code=?", Long.class, taskId, "TASK_HANDOVER_REQUEST")).isEqualTo(2);
         assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code=?", Long.class, taskId, "TASK_HANDOVER_REVIEW")).isEqualTo(5);
@@ -1615,6 +1617,11 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         assertThat(terminate(taskId, w.employee()).path("status").asText()).isEqualTo("TO_BE_CLOSED");
         assertThat(review(taskId, w.lead(), "ACCEPT").path("status").asText()).isEqualTo("CLOSED");
         return taskId;
+    }
+
+    protected void approveTaskForHandover(World world, long taskId) throws Exception {
+        assertThat(review(taskId, world.lead(), "ACCEPT").path("status").asText())
+                .isEqualTo("IN_PROGRESS");
     }
 
     protected long createTask(Person actor, String label, List<Long> assignees) throws Exception {
