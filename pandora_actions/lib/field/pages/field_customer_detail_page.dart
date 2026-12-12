@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/time/business_time.dart';
 import '../../core/ui/cheerful_art.dart';
 import '../../core/ui/cheerful_sketch_border.dart';
 import '../../core/ui/field_page_frame.dart';
 import '../../core/ui/page_header.dart';
 import '../../core/ui/paper_button.dart';
 import '../../core/ui/paper_card.dart';
+import '../../core/ui/paper_date_time_field.dart';
+import '../../core/ui/paper_fields.dart';
 import '../../core/ui/paper_icon.dart';
 import '../features/customer/customer_detail_controller.dart';
 import '../features/customer/customer_list_controller.dart';
@@ -234,6 +237,28 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
     unawaited(_page.loadNext());
   }
 
+  Future<void> _create() async {
+    final customerId = widget.customer.customerId;
+    final generation = widget.customer.generation;
+    if (customerId == null || widget.customer.accessLost) return;
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (_) => _LiaisonCreateDialog(
+        customer: widget.customer,
+        customerId: customerId,
+      ),
+    );
+    if (!mounted ||
+        created != true ||
+        widget.customer.customerId != customerId ||
+        widget.customer.generation != generation) {
+      return;
+    }
+    // 成功新增：回到第一页刷新时间轴，让新记录按服务端排序落到正确位置。
+    _page.reset();
+    await _page.loadNext();
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _page,
@@ -241,7 +266,24 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
-        Text('对接记录', style: Theme.of(context).textTheme.titleMedium),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '对接记录',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            PaperButton(
+              key: const ValueKey('liaison-create-entry'),
+              label: '新增',
+              variant: PaperButtonVariant.secondary,
+              cartoon: true,
+              height: 32,
+              onPressed: _page.busy ? null : () => unawaited(_create()),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         for (var index = 0; index < _page.items.length; index++)
           _timelineRow(index),
@@ -470,6 +512,147 @@ class _LiaisonRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LiaisonCreateDialog extends StatefulWidget {
+  const _LiaisonCreateDialog({
+    required this.customer,
+    required this.customerId,
+  });
+
+  final CustomerDetailController customer;
+  final int customerId;
+
+  @override
+  State<_LiaisonCreateDialog> createState() => _LiaisonCreateDialogState();
+}
+
+class _LiaisonCreateDialogState extends State<_LiaisonCreateDialog> {
+  final _form = GlobalKey<FormState>();
+  final _content = TextEditingController();
+  late final BusinessTime _time;
+  late final int _generation;
+  late DateTime _liaisonAt;
+  bool _saving = false;
+  String? _failedMessage;
+
+  /// 能查看该客户的人均可新增；失权、切客户、换账号（generation 变化）后失效。
+  bool get _eligible =>
+      widget.customer.generation == _generation &&
+      widget.customer.customerId == widget.customerId &&
+      !widget.customer.accessLost;
+
+  @override
+  void initState() {
+    super.initState();
+    _time = BusinessTime.fromEnvironment();
+    _generation = widget.customer.generation;
+    _liaisonAt = _time.nowWall();
+  }
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_eligible) return;
+    if (_form.currentState?.validate() != true) return;
+    setState(() {
+      _saving = true;
+      _failedMessage = null;
+    });
+    try {
+      await widget.customer.repository.createCustomerLiaison(
+        widget.customerId,
+        liaisonAt: _time.toInstant(_liaisonAt),
+        content: _content.text.trim(),
+      );
+      if (!mounted) return;
+      // scope 未变才回报成功并触发刷新；否则只关闭失效弹窗，不污染时间轴。
+      if (_eligible) {
+        Navigator.of(context).pop(true);
+      } else {
+        Navigator.of(context).pop(false);
+      }
+    } catch (failure) {
+      if (!mounted || !_eligible) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        Navigator.of(context).pop(false);
+        widget.customer.handleFailure(failure);
+        return;
+      }
+      setState(() {
+        _saving = false;
+        _failedMessage = '新增对接失败，请重试';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.customer,
+      builder: (context, _) => AlertDialog(
+        title: const Text('新增对接'),
+        scrollable: true,
+        content: !_eligible
+            ? const Text('客户对接权限已失效')
+            : Form(
+                key: _form,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PaperDateTimeField(
+                      key: const ValueKey('liaison-create-at'),
+                      dateTime: _liaisonAt,
+                      label: '对接时间',
+                      enabled: !_saving,
+                      onChanged: (value) =>
+                          setState(() => _liaisonAt = value),
+                    ),
+                    const SizedBox(height: 12),
+                    PaperTextField(
+                      key: const ValueKey('liaison-create-content'),
+                      controller: _content,
+                      label: '对接正文',
+                      enabled: !_saving,
+                      minLines: 3,
+                      maxLines: 6,
+                      counterText:
+                          '${_content.text.runes.length}/${CustomerFieldLimits.liaisonContent}',
+                      validator: (value) =>
+                          CustomerFieldLimits.liaisonContentError(value ?? ''),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    if (_failedMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _failedMessage!,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          if (_eligible)
+            TextButton(
+              key: const ValueKey('liaison-create-save'),
+              onPressed: _saving ? null : _save,
+              child: const Text('保存'),
+            ),
+        ],
       ),
     );
   }

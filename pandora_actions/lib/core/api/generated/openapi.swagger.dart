@@ -1544,6 +1544,49 @@ abstract class Openapi extends ChopperService {
   ///
   ///@param Authorization
   ///@param id
+  Future<chopper.Response<ApiResponseCustomerLiaison>>
+  apiCustomersIdLiaisonsPost({
+    String? authorization,
+    required int? id,
+    required CustomerLiaisonCreateRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerLiaison,
+      () => ApiResponseCustomerLiaison.fromJsonFactory,
+    );
+
+    return _apiCustomersIdLiaisonsPost(
+      authorization: authorization?.toString(),
+      id: id,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  @POST(path: '/api/customers/{id}/liaisons', optionalBody: true)
+  Future<chopper.Response<ApiResponseCustomerLiaison>>
+  _apiCustomersIdLiaisonsPost({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Body() required CustomerLiaisonCreateRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'createLiaison',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
   ///@param page
   ///@param size
   Future<chopper.Response<ApiResponsePageResultCustomerUserGrantView>>
@@ -6918,6 +6961,73 @@ extension $ApiResponseCustomerImportResultExtension
     Wrapped<bool?>? success,
   }) {
     return ApiResponseCustomerImportResult(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerLiaison {
+  const ApiResponseCustomerLiaison({this.data, this.error, this.success});
+
+  factory ApiResponseCustomerLiaison.fromJson(Map<String, dynamic> json) =>
+      _$ApiResponseCustomerLiaisonFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerLiaisonToJson;
+  Map<String, dynamic> toJson() => _$ApiResponseCustomerLiaisonToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerLiaison? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCustomerLiaisonFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerLiaison &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerLiaisonExtension on ApiResponseCustomerLiaison {
+  ApiResponseCustomerLiaison copyWith({
+    CustomerLiaison? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerLiaison(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerLiaison copyWithWrapped({
+    Wrapped<CustomerLiaison?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerLiaison(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -13522,6 +13632,74 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
       content: (content != null ? content.value : this.content),
       customerId: (customerId != null ? customerId.value : this.customerId),
       id: (id != null ? id.value : this.id),
+      liaisonAt: (liaisonAt != null ? liaisonAt.value : this.liaisonAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerLiaisonCreateRequest {
+  const CustomerLiaisonCreateRequest({
+    required this.content,
+    required this.liaisonAt,
+  });
+
+  factory CustomerLiaisonCreateRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerLiaisonCreateRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerLiaisonCreateRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerLiaisonCreateRequestToJson(this);
+
+  @JsonKey(name: 'content')
+  final String content;
+  @JsonKey(name: 'liaisonAt')
+  final DateTime liaisonAt;
+  static const fromJsonFactory = _$CustomerLiaisonCreateRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerLiaisonCreateRequest &&
+            (identical(other.content, content) ||
+                const DeepCollectionEquality().equals(
+                  other.content,
+                  content,
+                )) &&
+            (identical(other.liaisonAt, liaisonAt) ||
+                const DeepCollectionEquality().equals(
+                  other.liaisonAt,
+                  liaisonAt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(content) ^
+      const DeepCollectionEquality().hash(liaisonAt) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerLiaisonCreateRequestExtension
+    on CustomerLiaisonCreateRequest {
+  CustomerLiaisonCreateRequest copyWith({
+    String? content,
+    DateTime? liaisonAt,
+  }) {
+    return CustomerLiaisonCreateRequest(
+      content: content ?? this.content,
+      liaisonAt: liaisonAt ?? this.liaisonAt,
+    );
+  }
+
+  CustomerLiaisonCreateRequest copyWithWrapped({
+    Wrapped<String>? content,
+    Wrapped<DateTime>? liaisonAt,
+  }) {
+    return CustomerLiaisonCreateRequest(
+      content: (content != null ? content.value : this.content),
       liaisonAt: (liaisonAt != null ? liaisonAt.value : this.liaisonAt),
     );
   }

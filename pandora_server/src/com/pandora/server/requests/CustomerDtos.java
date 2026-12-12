@@ -324,6 +324,17 @@ public final class CustomerDtos {
             String content) {
     }
 
+    /** 新增客户对接记录；作者来自认证身份，不接受客户端指定 author/id 字段。 */
+    @Schema(name = "CustomerLiaisonCreateRequest")
+    public record CustomerLiaisonCreateRequest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "业务对接时刻，UTC 毫秒，带 Z 的 ISO 日期时间")
+            Instant liaisonAt,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 4000,
+                    description = "trim 后必填，最多 4000 个 Unicode 码点")
+            String content) {
+    }
+
     /**
      * 编辑已存在客户授权的请求体（三态收回时间）。
      *

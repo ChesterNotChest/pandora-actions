@@ -239,6 +239,20 @@
         },
         "type": "object"
       },
+      "ApiResponseCustomerLiaison": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerLiaison"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseCustomerUserGrantView": {
         "properties": {
           "data": {
@@ -1080,6 +1094,7 @@
               "CUSTOMER_CREATE",
               "CUSTOMER_IMPORT",
               "CUSTOMER_UPDATE",
+              "CUSTOMER_LIAISON_CREATE",
               "MEMBERSHIP_CREATE",
               "MEMBERSHIP_UPDATE",
               "CUSTOMER_MEMBERSHIP_ADD",
@@ -1886,6 +1901,25 @@
           "content",
           "customerId",
           "id",
+          "liaisonAt"
+        ],
+        "type": "object"
+      },
+      "CustomerLiaisonCreateRequest": {
+        "properties": {
+          "content": {
+            "description": "trim 后必填，最多 4000 个 Unicode 码点",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "liaisonAt": {
+            "description": "业务对接时刻，UTC 毫秒，带 Z 的 ISO 日期时间",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
           "liaisonAt"
         ],
         "type": "object"
@@ -6171,6 +6205,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponsePageResultCustomerLiaison"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      },
+      "post": {
+        "operationId": "createLiaison",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerLiaisonCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerLiaison"
                 }
               }
             },

@@ -25,6 +25,7 @@ enum AuditAction {
   customerUserRemove('CUSTOMER_USER_REMOVE', '移除客户关联人员'),
   customerTaskBind('CUSTOMER_TASK_BIND', '关联客户任务'),
   customerTaskUnbind('CUSTOMER_TASK_UNBIND', '解除客户任务关联'),
+  customerLiaisonCreate('CUSTOMER_LIAISON_CREATE', '新增客户对接'),
   employeeContractCreate('EMPLOYEE_CONTRACT_CREATE', '新增劳动合同'),
   employeeContractDisable('EMPLOYEE_CONTRACT_DISABLE', '停用劳动合同'),
   employeeContractUpload('EMPLOYEE_CONTRACT_UPLOAD', '上传劳动合同附件'),

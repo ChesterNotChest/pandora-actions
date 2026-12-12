@@ -4,6 +4,28 @@ Spec: [spec.md](spec.md)
 
 ## Current Mapping
 
+### Requirement: 可查看客户的人员新增对接记录
+
+#### Scenario: 有效关联人员新增并读取
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createLiaisonContract
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createPersistsAndEchoes
+- Assertion scope: 创始人与有效关联员工可新增，返回六字段；正文 trim 后完整保存，作者取认证身份，成功审计只有一条。
+
+#### Scenario: 失权拒绝与认证作者
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createLiaisonContract
+- Assertion scope: 无授权及撤销后提交被拒绝；客户端作者或记录标识无法覆盖认证作者和服务端标识。
+
+#### Scenario: 正文与时间校验
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createLiaisonContract
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createPersistsAndEchoes
+- Assertion scope: 空白、超长、缺失时刻及亚毫秒输入拒绝；合法多行及 Unicode 码点边界完整落库。
+
 ### Requirement: 对接记录读取沿用客户详情授权
 
 #### Scenario: 创始人与普通关联读取

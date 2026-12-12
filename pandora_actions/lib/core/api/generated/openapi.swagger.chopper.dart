@@ -1277,6 +1277,40 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseCustomerLiaison>> _apiCustomersIdLiaisonsPost({
+    String? authorization,
+    required int? id,
+    required CustomerLiaisonCreateRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'createLiaison',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/${id}/liaisons');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseCustomerLiaison, ApiResponseCustomerLiaison>(
+      $request,
+    );
+  }
+
+  @override
   Future<Response<ApiResponsePageResultCustomerUserGrantView>>
   _apiCustomersIdUsersGet({
     String? authorization,

@@ -60,6 +60,8 @@ enum AuditLogItemAction {
   customerImport('CUSTOMER_IMPORT'),
   @JsonValue('CUSTOMER_UPDATE')
   customerUpdate('CUSTOMER_UPDATE'),
+  @JsonValue('CUSTOMER_LIAISON_CREATE')
+  customerLiaisonCreate('CUSTOMER_LIAISON_CREATE'),
   @JsonValue('MEMBERSHIP_CREATE')
   membershipCreate('MEMBERSHIP_CREATE'),
   @JsonValue('MEMBERSHIP_UPDATE')

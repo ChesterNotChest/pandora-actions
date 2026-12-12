@@ -23,6 +23,11 @@ final class CustomerDetailController extends ChangeNotifier {
 
   bool get canManage => _isFounder && view != null && !accessLost;
 
+  /// 当前 scope 代次：每次 [open]（含同一客户换账号）都会递增。
+  ///
+  /// 供弹窗/异步回调在写入前、返回后与刷新前以原始代次为准做迟到结果隔离。
+  int get generation => _generation;
+
   bool _current(int generation) => !_disposed && generation == _generation;
 
   /// Invoke on route target or authenticated viewer changes.
@@ -139,6 +144,7 @@ final class CustomerDetailController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _generation++;
     super.dispose();
   }
 }

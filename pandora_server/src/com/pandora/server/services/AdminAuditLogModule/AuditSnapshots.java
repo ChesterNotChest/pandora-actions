@@ -4,6 +4,7 @@ import com.pandora.server.schema.Comment;
 import com.pandora.server.schema.Customer;
 import com.pandora.server.schema.CustomerUser;
 import com.pandora.server.schema.Department;
+import com.pandora.server.schema.Liaison;
 import com.pandora.server.schema.Goal;
 import com.pandora.server.schema.Journal;
 import com.pandora.server.schema.Task;
@@ -179,6 +180,21 @@ public final class AuditSnapshots {
                 .put("canViewNoWinCount", relation.isCanViewNoWinCount())
                 .put("revokeAt", relation.getRevokeAt() == null
                         ? null : relation.getRevokeAt().toString());
+    }
+
+    /** 客户对接记录快照：只保留标识、时刻与有界正文摘要，不落正文长文。 */
+    public static AuditSnapshot liaison(Liaison liaison) {
+        if (liaison == null) {
+            return AuditSnapshot.empty();
+        }
+        String contentSummary = summary(liaison.getContent());
+        AuditSnapshot snapshot = AuditSnapshot.empty()
+                .put("liaisonId", liaison.getId())
+                .put("customerId", liaison.getCustomerId())
+                .put("authorUserId", liaison.getAuthorUserId())
+                .put("liaisonAt", text(liaison.getLiaisonAt()))
+                .put("contentSummary", contentSummary);
+        return contentSummary == null ? snapshot : snapshot.markTruncated();
     }
 
     /** 成员关系（部门成员/团队成员）的前后快照。 */

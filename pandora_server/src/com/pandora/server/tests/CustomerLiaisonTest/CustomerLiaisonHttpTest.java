@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -356,6 +358,95 @@ public class CustomerLiaisonHttpTest {
         }
         assertTrue(secondPage.path("items").get(0).path("content").asText()
                 .startsWith("目标记录"));
+    }
+
+    @Test
+    @DisplayName("新增对接记录：权限、失权、作者防伪、字段边界与成功回显")
+    void createLiaisonContract() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact employee = users.create(Role.EMPLOYEE);
+        PermissionEvaluator.UserFact unrelated = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "新增记录客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+
+        // 成功回显：创始人创建，正文 trim，作者固定为认证操作者。
+        String liaisonAt = "2026-12-01T10:20:30.123Z";
+        JsonNode created = data(mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"" + liaisonAt + "\",\"content\":\"  第一条正文  \"}"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
+                "liaisonAt", "content"), propertyNames(created));
+        assertEquals(customerId, created.path("customerId").asLong());
+        assertEquals(founder.id(), created.path("authorUserId").asLong());
+        assertEquals(authorName(founder.id()), created.path("authorName").asText());
+        assertEquals(liaisonAt, created.path("liaisonAt").asText());
+        assertEquals("第一条正文", created.path("content").asText());
+        assertTrue(created.path("id").asLong() > 0);
+
+        // 作者防伪：请求体携带 authorUserId/id 被忽略，作者仍是关联员工本人。
+        JsonNode authored = data(mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(employee))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"" + liaisonAt
+                                + "\",\"content\":\"员工记录\",\"authorUserId\":"
+                                + founder.id() + ",\"id\":999999}"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(employee.id(), authored.path("authorUserId").asLong());
+        assertEquals(authorName(employee.id()), authored.path("authorName").asText());
+        assertEquals("员工记录", authored.path("content").asText());
+        assertTrue(authored.path("id").asLong() > 0);
+        assertTrue(authored.path("id").asLong() != 999999);
+
+        // 权限：无关系的员工即使能解析客户也不可新增。
+        mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(unrelated))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"" + liaisonAt + "\",\"content\":\"越权\"}"))
+                .andExpect(status().isForbidden());
+
+        // 失权：撤销后即时拒绝。
+        mvc.perform(delete("/api/customers/" + customerId + "/users/" + employee.id())
+                        .header("Authorization", users.authorization(founder)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(employee))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"" + liaisonAt + "\",\"content\":\"已失权\"}"))
+                .andExpect(status().isForbidden());
+
+        // 字段边界：liaisonAt 缺失、内容空、超 4000 码点、亚毫秒时刻均拒绝。
+        mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"缺时间\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertTrue(propertyNames(
+                        body(result).path("error").path("fields")).contains("liaisonAt")));
+        mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"" + liaisonAt + "\",\"content\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertTrue(propertyNames(
+                        body(result).path("error").path("fields")).contains("content")));
+        mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"" + liaisonAt + "\",\"content\":\""
+                                + "x".repeat(4001) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertTrue(propertyNames(
+                        body(result).path("error").path("fields")).contains("content")));
+        mvc.perform(post("/api/customers/" + customerId + "/liaisons")
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"2026-12-01T10:20:30.1234Z\",\"content\":\"亚毫秒\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(result -> assertTrue(propertyNames(
+                        body(result).path("error").path("fields")).contains("body")));
     }
 
     private JsonNode data(MvcResult result) {

@@ -4,6 +4,28 @@ Spec: [spec.md](spec.md)
 
 ## Current Mapping
 
+### Requirement: 客户详情新增对接记录
+
+#### Scenario: 新增成功刷新列表
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接：能查看客户者均可见入口、静态校验并成功刷新
+- Assertion scope: 非创始人的有效关联员工也有新增入口；时间和正文提交，成功后关闭弹窗并刷新首页时间轴。
+
+#### Scenario: 校验与失败保留
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接：能查看客户者均可见入口、静态校验并成功刷新
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接失败保留草稿并提示
+- Assertion scope: 空白、超长正文在前端拒绝；合法正文 trim 后提交；失败保留正文供重试。
+
+#### Scenario: 失权或切换隔离
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接失权后关闭弹窗并标记权限失效
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接同客户换账号后弹窗失效且迟到结果不污染
+- Assertion scope: 服务端拒绝后关闭操作并清退客户内容；同一客户切换账号后，旧请求结果不刷新新会话的时间轴。
+
 ### Requirement: 客户详情原位编辑且非创始人只读
 
 #### Scenario: 原位编辑和只读身份
