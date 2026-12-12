@@ -115,3 +115,8 @@ logs/
 # 但它们【只能】是本地文件 —— 一旦入库就会推到远端，而私钥泄露不可收回，
 # 只能换钥匙让所有人重配。这两条规则是防止误提交的唯一屏障，不要删。
 *ssh*
+
+# Local EMAS SDK input bundle and credentials/document sidecar
+OneSDK-2026-12-11-10-24-33.zip
+sdk_doc
+emas_app_secret
