@@ -22,3 +22,80 @@
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+## Review Record — Round 2 (2026-12-12)
+
+- Change: add-load-test-notifications-journals
+- Reviewer: Independent fresh-context Anvil reviewer (round 2; separate from the plan author; read-only)
+- Access: read-only; this file is the only write. No plan/spec/test-plan/tasks changes, no implementation, no load test, no production configuration.
+- Reviewed plan: proposal.md, design.md, test-plan.md (skip_specs: true, no delta specs); tasks.md was cross-checked only for whether the Round 1 finding was absorbed, not for task completion. Baseline: Pandora后端压力测试方案.md 必需项.
+- Anvil contract: `openspec status --change ... --json` reports `schemaName: anvil`; the review artifact permits only `VERDICT: APPROVE` or `VERDICT: REVISE`, so this round's request-changes outcome is recorded as `REVISE`.
+- Prior record: review.md:3-24 (Reviewer review_load, VERDICT: APPROVE). Its only finding at review.md:20 requested 200/304 sample counts and latency plus continuous notification injection.
+- Historical disposition: partially absorbed. tasks.md:6 now requires "持续注入新增通知并按 200、304 分列样本量及延迟", but test-plan.md:9 still says only "分列列表和计数" and design.md:15 does not require the 200/304 split. The plan-level gap therefore remains and is carried into Blocking 1; this round does not rely on the Round 1 verdict.
+- Repository sync: default-proxy fetch failed in this DSH session; the coordinating session then completed direct `git -c http.proxy= fetch --all --prune`. Verified `origin/test/backend-performance-plans` is `63b0a4f57a2fe4d685bb8396d7d657c8e9f7a61f`, matching reviewed HEAD `63b0a4f5`; `origin/dev` is `bb6ae1ca8e816a495be443405fc31d8603062f20`.
+- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after checking unchanged assertions, or external run/log changes alone, does not invalidate this review.
+- Scope limit: planning only. Implementation, task completion, test execution, and archive readiness are out of scope.
+
+## Findings — Round 2
+
+### Blocking
+
+- **Blocking 1 — 通知轮询节奏与 10 分钟采样窗不匹配，200/304 分列无法落地。** Pandora后端压力测试方案.md:31、52 要求按真实轮询频率分别统计 200/304；design.md:13-15 将通知定义为"按部署版本节奏"，同时把持续场景固定为预热 1 分钟、采样 10 分钟；test-plan.md:9 只要求"分列列表和计数"。当前仓库部署的后台检查约 15 分钟一次（pandora_actions/lib/field/features/notifications/background/background_notification_workmanager.dart:21；openspec/specs/frontend--field-background-notifications/spec.md:5 也接受约 15 分钟延迟），未发现每分钟前台轮询。按 50 人完美错峰估算，10 分钟内聚合仅约 33 次通知请求，单 VU 至多 1 次；不错峰则 304 样本为 0，无法计算 200/304 各自的 P95、RPS 和错误率。tasks.md:6 虽补了 200/304 分列，但没有回流到被审的 test-plan/design；"集中回前台"也没有突发人数和时间窗。修正：明确目标版本与精确节奏（15 分钟后台检查、回前台/列表加载分别定义）；把通知采样窗扩到至少 2～3 个轮询周期（如 30～45 分钟），或新增独立的轮询/突发场景；给出"集中回前台"的人数和时间窗；在 test-plan 的 Assertion scope 与报表中分别列出 200/304 的样本数、延迟、RPS、错误率，并要求 304 校验同一 ETag 且无正文、200 校验新内容和新 ETag。
+
+- **Blocking 2 — 通知数据基线、注入与重置未定义。** Pandora后端压力测试方案.md:31、52 要求为各账号准备不同历史数量并对比接口/数据库速率；design.md:13 只写"预置不同长度通知历史"，test-plan.md:9 写"注入已知未读通知"和"未读数与预置增量一致"，tasks.md:5 也只写"预置未读增量、通知历史"。计划没有给出历史长度、账号到历史桶的映射、未读基数、注入通道或重置/清理方法。通知没有公开创建端点（NotificationController.java 只有 GET/PUT/DELETE）；直接写 notification/notification_user 还必须满足目标可见性和外键，否则 NotificationRepository.java:25-101 的收件谓词会把行过滤掉，页面 total 和未读数不会包含注入数据。design.md:19 的"各档恢复数据基线"没有恢复顺序，因此"未读数与预置增量一致"不可核对。修正：在 design 增加数据基线表（账号/角色、历史桶如 0/20/100/500、页大小 20、未读数、目标类型、每次注入量），说明 seed 与 reset 机制（SQL 脚本需列出 notification、notification_user 及目标表字段和清理顺序；或使用业务 API 生成事件），并在每档开始前用列表 total 和 unread-count 验证基线；报表按历史桶分组。
+
+- **Blocking 3 — 日志场景的空白前置条件、各档基线与计时不可执行。** test-plan.md:11-13 只写"对当日空白记录调用 PUT /api/journals/daily，按人回读日期和内容"，没有断言调用前确实没有当日日志。JournalWriter.java:151-163 对已存在的当日日志会在 24 小时编辑窗内执行更新并返回 200，因此复用账号或未重置时测试会静默测到 update 而不是 create；D-1/D-2 已存在日志返回 409，也不会被"日期和内容"断言覆盖。10/30/50 三档若复用同一批账号，第二档起不可能再"创建一次"，与 design.md:13 的"每人错峰写一次日志"及 design.md:19 的"每档恢复数据基线"冲突。基线还要求模拟下班集中写入并记录实际批次窗口（Pandora后端压力测试方案.md:22、53），而 design 只写"错峰"，test-plan 没有批次窗口；也没有说明重复更新是否单列。修正：定义每档独立账号/可写日池或可执行的 reset/seed；PUT 前用 GET /api/journals?creatorId&start&end（或 DB）断言空白，PUT 后断言 200、new id、date/content，且同日仅一行；明确写入是集中批次（给出人数和秒数）还是混合内错峰；create-only 与 update 分开定义，update 若纳入则用 PUT /api/journals/{id} 并单列指标；回读 GET 不计入写入 P95。
+
+- **Blocking 4 — 报表定义缺方案必需字段和交付位置。** design.md:15 只列并发人数、样本数、平均耗时、P95、RPS、错误率；基线结果表还要求"有效采样时长"和"错误类型"（Pandora后端压力测试方案.md:69-73），正文还要求记录环境/版本/数据基线及异常原因（同文件:23、37）。tasks.md:13 只说"汇总……对照报告"，没有报告路径、责任人、格式；proposal.md:23 只说报告保存脱敏统计。计划没有 200/304 分列；test-plan.md:17 虽写"合并两组设施同窗口记录"，但没有定义同窗口的时间字段、运行编号和关联键。修正：在 design/tasks 明确报告产物路径与责任人，字段至少包含场景/接口、并发、有效采样时长、样本数（含 200/304/列表/计数）、平均、P95、RPS、错误率、错误类型、环境/版本/数据基线、异常与复测；说明整体 P95 用原始样本、设施证据按同一运行编号和时间窗合并，并对照 200/304 窗口的数据库查询速率和耗时（Pandora后端压力测试方案.md:52），以及原始记录的脱敏与保留方式。
+
+### Non-blocking
+
+- test-plan.md:9 / design.md:15：304 仅适用于 GET /api/notifications 列表，未读数端点没有条件请求。NotificationController.java:49 的 /unread-count 没有 If-None-Match/ETag，NotificationConditionalGetFilter.java:32-42 也只包裹 /api/notifications。建议明确写成"列表 200/304 分列，未读数只统计 200"；否则 JMX 若把 If-None-Match 发给未读数会永远得到 200，报表口径错误。
+
+- design.md:13 / test-plan.md:9："首页"和"完整查询键"未定义，ETag 断言也不完整。建议固定 page=0&size=20&filter=ALL&category=ALL（或列出要覆盖的组合），按账号+查询键保存 ETag；304 断言同一 ETag 且无正文，200 断言 ETag 与注入前不同且正文包含新通知，不要只写"新 ETag"。
+
+- design.md:13-15 / test-plan.md:9-17：范围边界有一处含混。design.md:14 写"集中登录"，design.md:15 又列登录 P95 阈值，但模块 B 的 test-plan 只覆盖任务、通知、日志；登录按基线属于模块 A。建议说明模块 B 只消费模块 A 的登录批次时间窗，不自行施加登录负载，或删除该阈值。另 design.md:13"每人错峰写一次日志"与基线"重复更新单列"（Pandora后端压力测试方案.md:22）未对齐：若本轮只测创建，应明确 update 不在范围；若测 update，应单列。
+
+- design.md:13 / test-plan.md:17：mixed 组的任务请求变体和比例未定义（只写每 15 秒浏览任务），test-plan 只要求"各组均有样本"。这不足以说明混合负载与单项的可比性，也无法保证通知/日志组达到可计算 P95 的样本量。建议固定 mixed 的任务查询变体（默认页/常用筛选/深页之一或轮换）、通知轮询与日志写入的实际比例和批次，并给出每组预期样本数下限；至少说明"记录实际比例"如何落到报表。
+
+## Verdict — Round 2
+
+VERDICT: REVISE
+
+---
+
+# 同步 dev 后的补充审查 — 2026-12-12
+
+## Review Record
+
+- 同步方向：`dev → test/backend-performance-plans`，PR #134 保持独立交付。
+- 同步基线：`origin/dev` 为 `b4f32bfe16c639248119e7a26e531647734e10c5`，已包含 PR #131 与 PR #135；合并记录为 `c01692af`，原始计划提交 `63b0a4f5` 保留。
+- 当前依据：`openspec/specs/standard--conditional-read/spec.md`、`openspec/specs/frontend--field-calendar/spec.md`、`openspec/specs/frontend--field-background-notifications/spec.md`，以及下列实际实现。
+- 本段补充主线新增行为对计划的影响；上轮列出的数据基线、采集通道、报表和执行步骤缺口继续按原意见修订。
+
+## Findings
+
+### Blocking
+
+1. **部署版本的通知节奏已经变化，应更新上轮的采样窗口判断。**
+   - 依据：`background_notification_workmanager.dart` 的 `foregroundNotificationFrequency = Duration(minutes: 1)`、`backgroundNotificationFrequency = Duration(minutes: 15)`，以及 `field_app.dart` 的前台定时器与恢复检查；主规格为 `frontend--field-background-notifications`。PR #131 已加入前台每分钟检查、恢复立即检查及互斥协调。
+   - 上轮 Blocking 1 中“未发现每分钟前台轮询”的快照观察由本段更新。修改 `design.md`、`test-plan.md` 与 `tasks.md` 1.2：明确前台每分钟、后台约 15 分钟、集中恢复三个独立场景及人数/错峰窗口。前台场景可沿用 10 分钟稳态窗；后台如保留，应安排覆盖多次实际后台检查的窗口并列出预期样本。采样量按各组实际请求核对，避免前后台同时施压而重复计入同一用户。
+   - `GET /api/notifications` 列表分列 200/304；`GET /api/notifications/unread-count` 保持普通 200 指标。每组明确实际调用的端点和频率，集中恢复单列批次起止。
+
+2. **混合组应复用模块 A 的任务条件轮询，通知也应覆盖提前 304 的成本变化。**
+   - 依据：`standard--conditional-read / 服务端只在完整授权表示上判定条件读取` 与 `客户端只在实际轮询且有缓存时发送条件请求`；实现为 `NotificationConditionalGetFilter`、`ConditionalReadGate` 和 `ConditionalReadRevisions`。
+   - 修正 `design.md` 的“每 15 秒浏览任务”和 `tasks.md` 1.3：实际周期轮询先普通 GET 建立表示，后续携带该查询的 ETag；主动浏览/刷新使用普通 GET。复用 A 的角色、查询/分页、缓存及 sample label 约定。
+   - `test-plan.md` 的 notifications/mixed 分开映射首读、稳定无变化、持续有变化三个阶段；分别检查任务和通知的 200/304 正文、ETag、权限过滤与计数。读态、个人删除和人员/权限变化均可能使当前表示失效，采样窗内变更通过现有业务路径完成；数据种入与恢复安排在采样窗外，随后重新预热。
+   - 通知稳定 304 会跳过完整列表读取，仍保留认证、必要权限和共享修订检查。把接口速率、列表查询次数、修订/授权 SQL、CPU/分配及 200/304 分组交付两组设施关联；登录、写入和两类列表的样本分别统计，整体 P95 用原始样本合并。
+
+## 任务状态核对
+
+- 本 change 的 tasks 1.1～1.3、2.1～2.3 共 6 项仍待实施。当前已交付计划文档；performance/ 对应脚本、采集文档、试跑及分档证据尚未产生，保留现有未勾选状态。
+- 主线 `optimize-app-polling-conditional-get` 已归档，12 项完成标记随本次同步保留；`task-tags-handover-notification-timing` 的 Android 真机复验 3.3 保持待办。
+- test-plan 的勾选按具体检查与断言映射核对；本 change 尚待创建的 performance/ 检查保留未勾选。
+
+## Verdict
+
+VERDICT: REVISE

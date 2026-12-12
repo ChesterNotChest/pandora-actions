@@ -22,3 +22,73 @@
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# Plan Review — 2026-12-12 独立复审
+
+> 本段是本轮独立审查结论；以上内容为历史记录，按原样保留。本次审查未运行负载测试、未修改生产配置、未实现或改动任何计划文件。
+
+## Review Record
+
+- Change: add-load-test-http-jvm
+- Reviewer: Independent fresh-context Anvil reviewer（本轮复审会话；未参与该计划编写）
+- Access: read-only；本文件是唯一写入。未改 proposal/design/test-plan/tasks，未实现脚本，未运行负载测试，未改生产配置。
+- Reviewed plan: proposal.md、design.md、test-plan.md、.openspec.yaml（`skip_specs: true`，无 delta specs）。对照基线：`Pandora后端压力测试方案.md`；Anvil 规则：`openspec/schemas/anvil/schema.yaml`、`templates/review.md`、`templates/test-plan.md`。
+- Context read: `tasks.md`（仅核对历史意见吸收与计划—任务一致性，不评判任务完成）；只读核对可执行性的源码/配置：`pandora_server/src/resources/application.yml`、`deploy/deploy-dev.sh`、`pandora_server/pom.xml`；并确认当前 worktree 无 `performance/` 目录。未运行负载测试或改生产配置。
+- Workspace precondition: `git fetch --all --prune` 成功；HEAD `63b0a4f5` 与 `origin/test/backend-performance-plans` 一致，`origin/dev` 为 `bb6ae1ca`。审查基于该快照。
+- Prior review disposition: 既有非阻塞建议（`design.md:13` 登录批次可能短于 5 秒，建议补采批次前后进程 CPU 时间差）已落入 `tasks.md:7` 的 1.3（“短登录批次补采前后进程 CPU 时间差”），视为已吸收到任务；但 `design.md:13` 仍只写每 5 秒采样，`test-plan.md:13` 也未写该补采口径，设计与断言范围未同步，见非阻塞项。既有 `VERDICT: APPROVE` 是历史结论，不是本轮结论。
+- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after checking unchanged assertions, or external run/log changes alone, does not invalidate this review.
+- Scope limit: planning only. Implementation, task completion, test execution, and archive readiness are out of scope.
+
+## Findings
+
+### Blocking
+
+- **`design.md:13`、`test-plan.md:8-13`、`tasks.md:5-7`：采集来源与检查定位没有落成可执行、可核对的机械检查。** `design.md:13` 只写“测试环境现有容器指标、JMX 和系统监控每 5 秒采样”，没有列出每个指标的具体 MBean/属性、容器/主机命令、实例范围、采样失败时的替代或缺失标记；`test-plan.md:8,12` 的 `performance/runtime.md::http`、`::jvm` 是计划创建 Markdown 文档的章节，不是现有测试或精确命令，且两行 `[ ]` 没有 Coverage note 说明尚未创建；这不符合 Anvil 对每行须为具体 test/check 或精确机械检查的要求（`openspec/schemas/anvil/schema.yaml:306-314`）。当前仓库的 management 只暴露 `health,info`（`pandora_server/src/resources/application.yml:82-90`），仓库内可见的部署脚本 `deploy/deploy-dev.sh:67-75` 启动应用容器时也没有 JMX 或 GC 日志参数，因此“现有 JMX/容器指标/系统监控”仍是未验证假设；尤其 5 秒轮询的 JMX 计数没有暂停事件时间戳，无法满足 `test-plan.md:13` 的“标出暂停与延迟重叠区间”，排队和超时的具体来源也未绑定；基线 `Pandora后端压力测试方案.md:16,62-63` 要求线程、CPU、堆、进程内存、GC 时序及降载后的积压/延迟对照，当前没有把这些要求绑定到具体来源。修正：在 design 增加“指标来源/属性/采样间隔/实例/缺失处理”表，明确 GC 事件时间戳采用 GC 日志、JFR 或 GC 通知并给出参数；在 test-plan 把每行改为可执行命令/脚本或写清 runtime.md 的具体核对步骤和输入，未创建时补 Coverage note；在 tasks 1.1 增加采集可用性预检和替代方案。
+- **`design.md:5,14`、`test-plan.md:9,13`、`tasks.md:7,12`：缺少与 A/B 负载样本的连接键、分档和计时边界，无法把资源时序与接口延迟对齐。** `design.md:14` 对 A/B 交接只写了“模块 A 提供账号和会话约定”和“两组设施同步采集模块 A、B 的流量”，没有写模块 B 的通知/日志/混合场景脚本标签与运行窗口，也没有定义 10/30/50 与低/典型/高档的映射；`design.md:5` 只说统一运行编号、版本、数据基线、并发档和采样起止时间，没有 UTC/对时方式、采样时间戳来源，也没有标记每档开始、预热结束、降载时点和登录批次的起止；`test-plan.md:9,13` 的“接口 P95”“登录与混合窗口”因此没有可核对的事务/样本标签。基线 `Pandora后端压力测试方案.md:20-23,65` 要求四 change 共用运行编号、场景名、并发档、采样起止时间并统一压测工具/应用日志/数据库监控时间。修正：定义 A/B 交接清单（run ID、场景/事务标签、数据基线、档位时间表）和 10=低、30=典型、50=高；写明 UTC/时钟源、对时/偏移记录、每档开始/预热结束/降载/批次起止的采集方法；把这些字段加入 design、test-plan 断言范围和 tasks。
+- **`design.md:5,18`、`tasks.md:5,12-13`：数据基线和运行清单未定义，分档资源证据不可复现。** 设计只说“使用...数据基线”和“各档恢复数据基线”，没有写员工/组织/任务/通知历史/日志量的目标值或分布、快照/恢复命令、每档恢复确认人；tasks 1.1 只“核查...”，2.2 只记录样本量/响应时间/吞吐/错误率，2.3 只“按运行编号整理脱敏证据”。基线 `Pandora后端压力测试方案.md:20-22,37,40` 要求模块 A 先确定目标数据量，记录代码提交、部署配置、机器规格、连接池配置、员工数、组织分布、任务量、通知历史量和日志量，并在各档之间恢复同一基线。没有这些，无法判断资源差异来自并发还是数据。修正：在 design 增加运行清单/数据基线小节，列出精确计数与分布、恢复/校验步骤、每档执行人，并记录 commit、部署配置、压测工具及配置、机器规格、实例数、堆/线程/池配置；在 tasks 1.1/2.2/2.3 增加产出和核对项。
+- **`design.md:15`、`tasks.md:12-13`、`test-plan.md:9,13`：样本与报表定义不足以填写验收表。** 设计列了并发人数、样本数、平均、P95、RPS、错误率，但缺少基线 `Pandora后端压力测试方案.md:69` 的“有效采样时长”和“错误类型”，也没有 `:23` 的“整体 P95 从原始样本计算，避免平均各接口 P95”、错误率分母、样本剔除/分组合并、按实例聚合，以及原始记录保留/脱敏边界；tasks 2.3 的“异常及复测记录”没有字段。修正：定义报表模板字段（场景/接口、VU、有效采样时长（排除预热/夹具）、样本数、平均、P95 原始样本计算（分接口/整体，按实例合并）、吞吐、错误率分母、错误类型（HTTP 状态/业务码/超时/断言；合法 304 成功）、异常/复测），并明确原始记录、脱敏和归档位置；另注明登录批次按 10/30/50 个样本计算 P95 时接近最大值，不与 10 分钟稳态任务的 P95 直接横比。
+
+### Non-blocking
+
+- **`design.md:13`、`test-plan.md:13`：历史建议只在任务中吸收，设计与断言范围未同步。** `tasks.md:7` 已加入短登录批次前后进程 CPU 时间差，但 `design.md:13` 仍只描述每 5 秒采样，`test-plan.md:13` 只写“进程及主机 CPU”，没有写 CPU 时间差或批次前后补采。建议在 design 决策和 jvm 断言范围补一句，避免实现按 design 漏掉短批次。
+- **`design.md:15`：304 成功和通知 300 ms 阈值属于模块 B 的验收口径，设施 B 只应把它们作为共享输入/参考。** 建议标注为跨 change 共享或移到模块 B 设计，避免本 change 的范围蔓延到通知业务断言。
+
+## Verdict
+
+VERDICT: REVISE
+
+---
+
+# 同步 dev 后的补充审查 — 2026-12-12
+
+## Review Record
+
+- 同步方向：`dev → test/backend-performance-plans`，PR #134 保持独立交付。
+- 同步基线：`origin/dev` 为 `b4f32bfe16c639248119e7a26e531647734e10c5`，已包含 PR #131 与 PR #135；合并记录为 `c01692af`，原始计划提交 `63b0a4f5` 保留。
+- 当前依据：`openspec/specs/standard--conditional-read/spec.md`、`openspec/specs/frontend--field-calendar/spec.md`、`openspec/specs/frontend--field-background-notifications/spec.md`，以及下列实际实现。
+- 本段补充主线新增行为对计划的影响；上轮列出的数据基线、采集通道、报表和执行步骤缺口继续按原意见修订。
+
+## Findings
+
+### Blocking
+
+1. **HTTP/JVM 对照需要按完整读取与提前 304 划分负载。**
+   - 依据：`standard--conditional-read / 无变化提前返回且跳过完整读取`；实现为 `ConditionalReadGate` 和 `NotificationConditionalGetFilter`。任务/通知稳定命中会跳过列表查询、关联组装、排序分页及 JSON 序列化，认证、必要权限和修订检查仍占用请求处理资源。
+   - 修改 `design.md` 的采样关联决策、`test-plan.md` 的 http/jvm 断言和 `tasks.md` 1.2/1.3：消费模块 A/B 的完整读取、稳定 304、变更后完整重算标签，按同一 run ID、角色、查询/分页、数据量和并发档关联 P95、线程/排队、CPU、堆/进程内存和 GC。分别列样本数和 200/304；原接口完整读取阈值继续适用，优化后的轮询指标单列实测。
+   - 在参数清单记录条件请求占比、实际请求节奏、有效采样窗口及恢复触发；当前任务月视图为 15 秒轮询，通知前台每分钟、后台约 15 分钟，并有恢复立即检查。用这些实际节奏组装混合负载，保留集中登录和日志写入的独立计时。
+
+2. **资源基线需包含服务端表示索引的冷/热状态。**
+   - 依据：`ConditionalRepresentationIndex` 为单实例 1024 项有界 LRU；`NotificationConditionalGetFilter` 在完整重算后也可能因表示相同返回 304。
+   - 在 `design.md`、`tasks.md` 1.1/2.1 的基线与采集清单加入访问实例、缓存查询集合及预热完成时刻。将冷启动/重启后的首轮与稳定窗口分开记录；与设施 A 对齐完整列表调用和修订 SQL，明确资源样本对应的是提前命中还是完整重算。线程和 JVM 指标继续从原计划明确的实际采集源读取。
+
+## 任务状态核对
+
+- 本 change 的 tasks 1.1～1.3、2.1～2.3 共 6 项仍待实施。当前已交付计划文档；performance/ 对应脚本、采集文档、试跑及分档证据尚未产生，保留现有未勾选状态。
+- 主线 `optimize-app-polling-conditional-get` 已归档，12 项完成标记随本次同步保留；`task-tags-handover-notification-timing` 的 Android 真机复验 3.3 保持待办。
+- test-plan 的勾选按具体检查与断言映射核对；本 change 尚待创建的 performance/ 检查保留未勾选。
+
+## Verdict
+
+VERDICT: REVISE

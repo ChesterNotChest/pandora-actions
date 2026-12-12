@@ -22,3 +22,97 @@
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# Plan Review — 2026-12-12 独立复审
+
+## Review Record
+
+- Change: add-load-test-mysql-hikari
+- Reviewer: 独立、全新上下文的 Anvil 审查者，未参与本计划编写。
+- Access: 只读走审，本文件为审查产物；审查期间未实施压测或修改环境配置。
+- Reviewed plan: proposal.md、design.md、test-plan.md、.openspec.yaml，并核对 tasks.md 的范围与对应关系。基线为 `Pandora后端压力测试方案.md`。可执行性依据包括 application.yml、application-test.yml、application-prod.yml、application-dev.yml、pom.xml、deploy/init-ecs.sh、scripts/ci/runner_mysql_preflight.sh 和相关仓储查询。
+- Historical review: 原记录为 APPROVE，阻塞与非阻塞项均为空；本次独立复查发现以下缺口。原记录保留，当前结论为 REVISE。
+- Workspace precondition: 协调会话已成功执行直接连接的 `git -c http.proxy= fetch --all --prune`；初审快照为 `63b0a4f57a2fe4d685bb8396d7d657c8e9f7a61f`，当时 dev 为 `bb6ae1ca8e816a495be443405fc31d8603062f20`。最新同步影响见后文。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 发生语义变化后需复审；核对未变断言后重新计算勾选，以及外部运行记录变化，保持原审查范围。
+- Scope limit: 计划审查，实施完成情况另按实际产物核对。
+
+## Findings
+
+### Blocking
+
+1. **MySQL 采集源尚未落实，当前部署关闭了 Performance Schema。**
+   - `design.md:13` 依赖 Performance Schema 起止快照和 5 秒采样；`test-plan.md:9` 要求 SQL digest、锁等待、死锁、主机磁盘 I/O 和日志事务耗时。`tasks.md:5` 未核查开关、consumers 或 history 表。
+   - `deploy/init-ecs.sh:138` 以 `--performance-schema=OFF` 启动 MySQL 8.4，`:41` 说明了 640 MB 容器约束；`scripts/ci/runner_mysql_preflight.sh:77-83` 核查 data_lock_waits/data_locks，尚未核查摘要和事务历史表。
+   - history_long 是环形缓冲，5 秒采样间隔内可能覆盖历史；当前缺少容量、消费和溢出判定。事务历史表没有提供死锁计数，文件 I/O 与主机磁盘 I/O 也需分别确定来源。
+   - 修正：在 tasks 1.1 核查 `@@performance_schema`、setup_consumers/setup_instruments、具体 SELECT 权限、语句/事务 history_long 容量和 `@@max_connections`。在独立测试环境明确开启方案及内存/重启影响，或明确慢日志、应用计时等替代来源与缺失项。事务耗时应选用能覆盖窗口的缓冲/消费频率或聚合源，并定义覆盖丢失的识别方式；死锁明确采用 `Innodb_deadlocks`/`SHOW ENGINE INNODB STATUS` 等实际来源，主机磁盘 I/O 明确采用系统采集来源。
+
+2. **HikariCP 指标通道未接线。**
+   - `design.md:13` 称“现有连接池监控”，`test-plan.md:13` 要求 active、idle、pending、获取耗时与超时；`tasks.md:7` 尚未安排采集通道。
+   - application.yml:82-90 暴露 health/info；test、prod 配置只设置池参数，未启用 metrics 暴露、register-mbeans 或 HikariPoolMXBean 读取。pom.xml 存在 Actuator 依赖，仍需落实指标访问配置。
+   - 修正：在独立性能测试配置中选择受控的 metrics 或 Hikari JMX，列出 `hikaricp.connections.active/idle/pending/acquire/timeout/max` 等实际名称、读取命令、间隔和访问控制，并在正式运行前验证样本。若选择其他来源，同样给出精确定位与样本。保留生产配置现状。
+
+3. **数据基线和目标连接配置未定义。**
+   - `design.md:5,14,19` 提到共用与恢复数据基线，但未定义数据内容、准备/恢复/验证步骤；tasks 2.1 也未安排基线核对。总方案:20,22,37 要求统一运行编号、合成账号/角色、员工与组织分布、任务/通知/日志量、部署配置和机器规格。
+   - application-test 池上限 5、min 1；prod 上限 30、min 5、timeout 5000 ms；dev 上限 10、min 2、timeout 10000 ms。ECS 初始化还设置 MySQL max_connections=50。应明确本轮目标配置，并在每档记录实际值。
+   - 修正：增加基线清单，包含 commit、profile、数据库实例/版本/配置、max_connections、Hikari max/min/timeout/pool name、机器规格、账号/角色/组织、三类数据数量与夹具标识、重置/验证步骤；四份计划引用同一基线。选定测试配置，在独立测试环境覆盖所需参数，并在报告标明所测配置。
+
+4. **执行阶段到 SQL 的映射及异常判据缺失。**
+   - 总方案:22,60 要求依次执行任务筛选、通知、日志写入，再执行混合负载；当前 `design.md:14` 和 `test-plan.md:9` 未引用输入脚本/线程组和阶段边界，混合窗口内无法归因 SQL 摘要。
+   - 应显式对接 `add-load-test-auth-tasks/test-plan.md` 的 task-list 与 `add-load-test-notifications-journals/test-plan.md` 的 notifications/journal/mixed；当前“接近上限”“持续等待”等还缺持续时间与输出判据。EXPLAIN 也需要可执行语句及参数，digest 占位文本不足以直接执行。
+   - 修正：按 run ID 定义阶段、档位、脚本/线程组、起止时间及 digest 到场景的映射，写明快照和差值 SQL、语句参数来源。定义参考判据及连续窗口，例如耗时前 N 摘要、每次扫描行、锁等待增量、死锁增量、active/max 比例、pending 持续时间和 timeout 增量，并交付查询成本/写入竞争/存储延迟的定位结论。待定阈值标明参考性质，部分覆盖写入 Coverage note。
+
+5. **时钟关联、样本和百分位口径缺失。**
+   - `design.md:5` 与 `test-plan.md:9,13` 未给出时钟源、时区、对时偏移以及 Performance Schema TIMER_START/TIMER_END 到墙上时间的映射；总方案:65 要求关联压测工具、应用和数据库采样时间，并标记分档、预热结束和降载。
+   - `design.md:15,19` 未定义有效样本、P95 算法、预热/夹具剔除、缺失样本和按实例聚合；总方案:23 要求整体 P95 从原始样本计算。
+   - 修正：定义时区/对时/偏移、数据库快照时刻和相对计时锚点、JMeter/应用时间戳及阶段边界。按场景/档位报告请求数、有效样本数、平均、原始样本 P95 与整体合并口径；DB/pool 记录预期采样数量（10 分钟、每 5 秒约 120 次）、缺失处理和实例聚合。
+
+6. **分档 SQL/pool 结果表、责任及检查步骤未落实。**
+   - proposal.md:9 承诺分档结果表，design.md:9 指定 performance/database.md；tasks 2.2 主要记录接口指标，2.3 未列设施 A 的表字段、单位、缺失标记和异常/正常范围结论。
+   - test-plan 的 performance/database.md::mysql/pool 仍指向待创建的文档章节，需补具体核对步骤/SQL或脚本定位，并注明待创建状态。
+   - 修正：在 tasks 安排结果模板与交付，明确 run ID、档位、场景/检查、阶段/窗口、样本数、digest/语句、次数、总/平均/P95 耗时及单位、扫描/返回行、锁等待/死锁/文件 I/O、pool 各指标/上限、基线/阈值、状态、缺失原因和结论。将实际 SQL/脚本或精确核对步骤映射到 test-plan，并把同 run ID 的证据交付模块 B。
+
+### Non-blocking
+
+- design.md:15 复制了登录 2 s、任务 1 s、通知 300 ms、日志 1 s 和错误率目标。总方案:23 由模块 B 汇总接口报告；设施 A 应把这些作为同窗口关联输入，验收集中于 SQL/pool 数据及定位依据。
+
+## Verdict
+
+VERDICT: REVISE
+
+
+---
+
+# 同步 dev 后的补充审查 — 2026-12-12
+
+## Review Record
+
+- 同步方向：`dev → test/backend-performance-plans`，PR #134 保持独立交付。
+- 同步基线：`origin/dev` 为 `b4f32bfe16c639248119e7a26e531647734e10c5`，已包含 PR #131 与 PR #135；合并记录为 `c01692af`，原始计划提交 `63b0a4f5` 保留。
+- 当前依据：`openspec/specs/standard--conditional-read/spec.md`、`openspec/specs/frontend--field-calendar/spec.md`、`openspec/specs/frontend--field-background-notifications/spec.md`，以及下列实际实现。
+- 本段补充主线新增行为对计划的影响；上轮列出的数据基线、采集通道、报表和执行步骤缺口继续按原意见修订。
+
+## Findings
+
+### Blocking
+
+1. **SQL/连接池采集需要识别提前 304 及修订元数据的读写。**
+   - 依据：`ConditionalReadGate.vector`、`ConditionalReadRevisions.snapshot`、`ConditionalReadRevisions.Pending.beforeCommit` 和 `NotificationConditionalGetFilter.doFilterInternal`。稳定命中先完成认证/必要权限并读取 `conditional_read_revision`，随后跳过任务或通知的完整列表查询；实际业务写入在同事务内推进相关 scope，同事务同 scope 合并递增。
+   - 修改 `design.md` 的来源与关联表、`test-plan.md` 的 mysql/pool 断言，以及 `tasks.md` 1.2/1.3：对接 A/B 的普通 200、稳定 304 和失效后重算标签，分别统计完整列表/关联 SQL、认证/权限 SQL、修订 SELECT/UPDATE 及连接获取/等待。稳定命中组应能直接核对列表查询次数下降；事务耗时包含修订更新。报告同时记录接口请求数和各类 SQL 数量。
+   - 当前修订 scope 为共享的 tasks、notifications、authorization。其他资源上的同 scope 提交也可能触发完整重算；返回表示相同时响应仍可为 304。纯无变化组保持相关写入冻结，混合组记录实际提交及窗口，分开分析稳定命中和失效重算，并观察修订行的锁等待/事务耗时。
+
+2. **缓存预热与数据注入步骤需要对齐最新实现。**
+   - 依据：`ConditionalRepresentationIndex` 为单实例 1024 项有界索引；索引缺失、重启、淘汰或修订失效时重新走完整表示计算。HTTP 304 既可能来自提前命中，也可能来自完整计算后的相同正文。
+   - 在 `design.md`、`tasks.md` 1.1/2.1 和对接清单中记录实例数、访问路由、账号/查询/分页集合、预热结束及冷/热状态；将首次建立、稳定命中、失效后重算与 DB 采样关联。
+   - 基线 seed/reset 在采样窗外完成，随后重新建立服务端表示和客户端 ETag；采样窗内通知注入、任务/人员/权限及读态变化通过既有业务路径触发对应修订。使用现有 V67 迁移后的测试库，预检确认 `conditional_read_revision` 三个 scope 存在。沿用原定独立环境与数据规模。
+
+## 任务状态核对
+
+- 本 change 的 tasks 1.1～1.3、2.1～2.3 共 6 项仍待实施。当前已交付计划文档；performance/ 对应脚本、采集文档、试跑及分档证据尚未产生，保留现有未勾选状态。
+- 主线 `optimize-app-polling-conditional-get` 已归档，12 项完成标记随本次同步保留；`task-tags-handover-notification-timing` 的 Android 真机复验 3.3 保持待办。
+- test-plan 的勾选按具体检查与断言映射核对；本 change 尚待创建的 performance/ 检查保留未勾选。
+
+## Verdict
+
+VERDICT: REVISE
