@@ -487,10 +487,11 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::跳入不在第一页的旧记录`
+  - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::客户对接通知owner不符丢弃不导航`
   - [ ] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
   - [ ] `pandora_actions/test/api_field/notification_api_repository_test.dart::通知详情解析customerId与targetId`
-- Assertion scope: 通知对应记录不在第一页时，用 customerId+liaisonId 请求 `GET /api/customers/{customerId}/liaisons/{liaisonId}` 定位展示，不依赖逐页扫描，也不只打开客户而漏掉目标；契约测试断言生成方法路径、响应 CustomerLiaison 解析与 `customerId/targetId` 来源；解析测试断言 `NotificationItem.customerId` 来自 Detail，`targetId` 仍为 liaisonId。
-- Coverage note: 三测试均未创建；`notificationItemFromJson` 必须解析 `customerId`，Detail 的 `targetId` 仍为 liaisonId；`CustomerRepository.loadCustomerLiaison` 及其 fake 需同步新增；后台 payload 仅通知 id，点击详情重新拉取，不要求 snapshot 增加 customerId。
+- Assertion scope: 通知对应记录不在第一页时，用 customerId+targetId(liaisonId) 请求 `GET /api/customers/{customerId}/liaisons/{liaisonId}` 定位展示，不依赖逐页扫描，也不只打开客户而漏掉目标；冷/热点击先校验 `ownerUserId` 与当前账号，不一致丢弃且不导航；契约测试断言生成方法路径、响应 CustomerLiaison 解析与 `customerId/targetId` 来源；解析测试断言 `NotificationItem.customerId` 来自 Detail，`targetId` 仍为 liaisonId。
+- Coverage note: 三测试均未创建；`notificationItemFromJson` 必须解析 `customerId`，Detail 的 `targetId` 仍为 liaisonId；`CustomerRepository.loadCustomerLiaison` 及其 fake 需同步新增；EMAS payload 固定 `ownerUserId:notificationId`，冷/热启动先校验账号一致，Detail 重新拉取 customerId+targetId；账号不符丢弃不导航；不要求 snapshot 增加 customerId。
 
 #### Scenario: 目标客户无权时收束
 

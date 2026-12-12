@@ -137,10 +137,18 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::热点击进入既有通知详情`
+  - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::engine已附着但监听器未安装时保留槽待监听器就绪后一次消费`
+  - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::启动读取与事件读取并发时最多一个取得payload`
   - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::热点击后原生槽为空且下一次启动不再导航`
-  - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::热点击导航成功后Dart pending清空`
+  - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::热点击导航成功后清空DartPending`
   - [ ] adb 设备检查：应用前台时点击通知，`MainActivity` 不重建、进入既有详情
-- Assertion scope: `onNewIntent`/事件通道投递后，bridge 读取并立即清空原生 `pending_tap`；Dart 内存 pending 在导航成功后才清空；随后冷启动读取原生槽为空，不重复导航。不新增页面。
+- Assertion scope: `onNotificationOpened` 先持久写槽；Flutter bootstrap 安装 listener 后主动 `consumePendingTap` 一次，回收监听前事件；运行时事件也调用同一确认读取；native 仅在 Dart 确认时原子清槽，启动读取/事件读取并发至多一个取得 payload，Dart 对同一 payload 只导航一次。session 未恢复时 Dart 只在内存保留，导航成功后才清空 Dart pending；随后冷启动读取原生槽为空，不重复导航。不新增页面。
+
+#### Scenario: 监听器安装前事件丢失后主动回收
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::监听器安装前事件丢失后主动回收`
+- Assertion scope: `onNotificationOpened` 已持久写槽但事件在 listener 安装前丢失；bootstrap 安装后主动 `consumePendingTap` 一次取得并原子清槽，随后只导航一次，不永久卡住。
 
 #### Scenario: 账号不一致丢弃
 
@@ -152,7 +160,7 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::重复投递只消费一次`
-- Assertion scope: 冷/热路径同时投递或连续点击时只产生一次导航；冷启动 `consumePendingTap` 读取后清空原生槽，热点击 bridge 投递后清空原生槽，Dart 导航成功后清空内存 pending；下一次启动不再导航。
+- Assertion scope: 冷/热路径同时投递或连续点击时只产生一次导航；冷启动 `consumePendingTap` 原子读取并清空原生槽；热点击 bridge 只投递事件、不直接清槽，原生槽在 Dart 确认（ack）前必须保持可取，Dart 收到事件后调用同一 `consumePendingTap` 原子读取并清槽；Dart 导航成功后才清空内存 pending；下一次启动不再导航。测试须断言 ack 前槽仍保留、ack 后为空且只导航一次。
 
 ### Requirement: 旧后台检查机制完全移除
 
@@ -171,6 +179,12 @@
 - Test/check:
   - [ ] adb 设备检查：卸载旧包 `com.example.pandora_actions` 后安装新包 `com.pandora.actions`；确认旧包已不存在，登录后检查新包的 JobScheduler 记录无周期后台通知任务，通知记录使用 `work_updates`
 - Assertion scope: 新包安装验收先卸载旧包，随旧包清除其 WorkManager/JobScheduler 任务与应用数据；新包无周期后台通知任务，系统通知由 EMAS/厂商通道展示。
+
+#### Scenario: 旧包已登录设备切换到新包
+
+- Test/check:
+  - [ ] adb 设备检查：旧包 `com.example.pandora_actions` 已登录且周期轮询已注册时，执行 `adb uninstall com.example.pandora_actions`；确认 `adb shell pm list packages | rg com.example.pandora_actions` 无结果、`adb shell dumpsys jobscheduler | rg com.example.pandora_actions` 无旧任务、`adb shell dumpsys notification --noredact | rg com.example.pandora_actions` 无旧通知；再安装 `com.pandora.actions`，重新登录并确认服务端账号业务数据可见、仅 EMAS 绑定
+- Assertion scope: 旧包必须卸载且包记录消失，旧周期任务停止、旧通知清除、旧本地假数据丢弃；新包独立安装后需重新登录，业务数据从服务端按账号读取，新包只运行 EMAS；不读取/迁移旧包状态。
 
 #### Scenario: 代码审查无旧路径
 

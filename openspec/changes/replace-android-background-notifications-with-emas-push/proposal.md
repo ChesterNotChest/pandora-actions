@@ -24,7 +24,7 @@
 - **系统通知改由服务端触发 EMAS PushV2**：后端在通知事件与收件关系事务**提交后**，按实际收件人逐个调用 EMAS PushV2（`PushTask.Target.Type=ACCOUNT`），标题/正文复用现有事件文案，通过 `Notification.Android.ExtParameters` 附加 `payload=<ownerUserId>:<notificationId>`；推送失败只记录日志，不回滚业务、不重试循环、不建立投递表。
 - **点击复用既有通知详情**：原生 `MessageReceiver.onNotificationOpened` 把 payload 存入一次性待消费槽并唤醒/复用 `MainActivity`；Flutter 侧等待 session 恢复和 router ready 后校验账号，进入既有 `/notifications/:id`。冷启动、热启动、进程被杀后点击走同一条链，不新增页面或导航分支。
 - **中国大陆厂商通道**：接入 EMAS 4.0.1 主 SDK、厂商公共组件及小米/华为/荣耀/OPPO/vivo/魅族扩展包；配置各厂商初始化/元数据与 `PushPopupActivity` 辅助弹窗；服务端 PushV2 使用 `Notification.Android.ChannelId` 和 `Notification.Android.VendorChannelActivity`。覆盖 EMAS 官方支持的大陆厂商集合；只有小米、荣耀、vivo 的厂商原生版本在 4.0.1 发布说明中明确列出，其余不写未经确认的版本号。
-- **完全删除旧机制**：移除 WorkManager 周期任务、后台 poller/state/session、`flutter_local_notifications`、通知基线/分页 scan/verify、本地通知发布/取消、相关测试与 Android instrumentation；不保留轮询回退、`androidx.work` 运行时、开关或双写。新包安装前卸载旧包 com.example.pandora_actions，随旧包清除旧任务与应用数据；新代码不读取旧状态。
+- **完全删除旧机制**：移除 WorkManager 周期任务、后台 poller/state/session、`flutter_local_notifications`、通知基线/分页 scan/verify、本地通知发布/取消、相关测试与 Android instrumentation；不保留轮询回退、`androidx.work` 运行时、开关或双写。新包安装前卸载旧包 `com.example.pandora_actions`，随旧包清除旧任务、旧通知与本地假数据；新包 `com.pandora.actions` 作为独立安装需重新登录，业务数据保持在服务端按账号读取，新代码不读取/迁移旧状态。
 - **保留既有业务语义与 UX**：通知事件、收件人计算、已读/未读、待处理/结果、个人删除、权限校验、通知列表/详情/目标入口均不变；仍只请求标准 `POST_NOTIFICATIONS`，不新增应用内开关、状态说明或设置页；通知页界面不变。
 - **规划状态**：本文件是待实施计划，不写实现代码；实施阶段删除 `workmanager`/`flutter_local_notifications` 时必须执行 `flutter pub get` 让 `pubspec.lock` 自然更新，并断言 lock 不再包含旧依赖。提交/推送/PR 按用户授权执行，不属于规划内容。
 

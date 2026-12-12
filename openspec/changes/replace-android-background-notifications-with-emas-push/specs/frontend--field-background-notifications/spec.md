@@ -81,7 +81,7 @@ Android 客户端 SHALL 在有效登录会话（登录成功或恢复会话）�
 
 ### Requirement: 通知点击复用既有详情路由
 
-系统推送 SHALL 携带 `payload=<ownerUserId>:<notificationId>` 以及可选的同值扩展字段。客户端 SHALL 在收到 `onNotificationOpened` 后把 payload 存入一次性待消费槽；冷启动 SHALL 先保留 payload，等现有 session 恢复和 router ready 后再校验；热启动 SHALL 走同一 pending 链。只有当前登录账号与 payload 的 `ownerUserId` 一致时才 SHALL 消费一次并进入既有 `/notifications/:id`；账号不符、payload 非法或 session 恢复后仍无登录时 SHALL 丢弃，不显示旧账号内容。MUST NOT 新增并列详情页、推送专用列表或绕过现有详情权限校验的入口。
+系统推送 SHALL 携带 `payload=<ownerUserId>:<notificationId>` 以及可选的同值扩展字段。客户端 SHALL 先把 payload 持久写入一次性待消费槽。Flutter bootstrap 安装监听后 SHALL 主动调用 `consumePendingTap()` 一次，回收监听前事件；运行时事件 SHALL 调用同一读取确认。native SHALL 仅在 Dart 确认读取时原子清槽；重复读取最多一个取得 payload，Dart 对同一 payload 只导航一次。冷启动 SHALL 等待 session/router ready 后再校验；热启动走同一链。仅当前账号与 owner 一致才 SHALL 消费一次并进入既有 `/notifications/:id`；不符、非法或无 session SHALL 丢弃。MUST NOT 新增并列详情页或绕过权限。
 
 #### Scenario: 冷启动等待会话恢复
 
@@ -91,7 +91,12 @@ Android 客户端 SHALL 在有效登录会话（登录成功或恢复会话）�
 #### Scenario: 热启动复用同一链
 
 - **WHEN** 应用在前台或后台运行，用户点击通知
-- **THEN** `onNotificationOpened` 投递 payload，Flutter 在校验当前账号后进入既有详情，不重复创建页面或重复消费
+- **THEN** `onNotificationOpened` 投递 payload；engine 已附着但 Dart listener 尚未安装时原生槽保留，listener ready/确认读取后才清空并只导航一次；Flutter 校验当前账号后进入既有详情，不重复创建页面或重复消费
+
+#### Scenario: 监听器安装前事件丢失后主动回收
+
+- **WHEN** `onNotificationOpened` 已把 payload 写入槽，但事件在 Dart 安装监听前发出并丢失
+- **THEN** Flutter bootstrap 安装监听后主动调用 `consumePendingTap()` 一次取得并原子清空槽；随后只导航一次，不因没有事件回调而永久卡住
 
 #### Scenario: 账号不一致丢弃
 
@@ -116,6 +121,11 @@ Android 客户端 MUST NOT 再使用 WorkManager 周期任务、`flutter_local_n
 
 - **WHEN** 登录并保持应用运行，执行系统任务/作业检查
 - **THEN** 不存在 `pandora.notifications.periodic` 或任何由本应用注册的周期后台通知任务
+
+#### Scenario: 旧包已登录设备切换到新包
+
+- **WHEN** 设备已安装旧包 `com.example.pandora_actions` 且已登录、周期轮询已注册，现卸载旧包并安装新包 `com.pandora.actions`
+- **THEN** 旧包必须卸载且包记录消失，旧 WorkManager/JobScheduler 任务停止，旧系统通知清除，旧本地假数据随旧包应用数据丢弃；新包作为独立安装只运行 EMAS，用户重新登录后按服务端账号数据恢复业务数据并重新绑定推送账号；不读取或迁移旧包状态
 
 #### Scenario: 代码审查无旧路径
 

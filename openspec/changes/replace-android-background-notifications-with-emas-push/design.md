@@ -190,7 +190,7 @@ class PandoraApplication : Application() {
 ```
 
 - 4.x 厂商通道（除 FCM）**只保证 `onNotificationOpened`**，不保证 `onNotification`/`onMessage`/`onNotificationRemoved`。实现使用 `onNotificationOpened(Context, String, String, Map<String, String>)` 签名，从 `extraMap` 读取点击目标；不得依赖“通知到达”回调做业务。
-- `applicationId` 必须与 EMAS 控制台登记包名一致；本计划明确实施 `namespace`/`applicationId = "com.pandora.actions"`。当前未提交的改名不能作为完成依据；实施后以构建 APK 的 applicationId 与 `adb shell pm list packages` 为准，不能凭旧测试字符串或控制台占位配置冒充。
+- `applicationId` 必须与 EMAS 控制台登记包名一致；工作区未提交的 Android 改动（含 `namespace`/`applicationId = "com.pandora.actions"`）是用户已确认的实现前提，本计划以该新包方案为基线。实施验收仍以构建 APK 的 applicationId 与 `adb shell pm list packages` 为准，不能只凭源码字符串或控制台占位配置。
 - 不新增前台服务、常驻通知、精确闹钟、忽略电池优化；旧 `ic_stat_notification` 与 `res/raw/keep.xml` 的 keep 规则一并删除。
 
 ### D4：Flutter 注册、账号绑定、权限与生命周期
@@ -235,9 +235,10 @@ MethodChannel 合同：
 ```
 
 - `payload` 是唯一权威；`notificationId`/`ownerUserId` 仅便于排查。格式复用旧 `BackgroundNotificationTapTarget` 的 owner:id 形式，但只接收**新 EMAS receiver** 从系统通知 `extraMap` 传入的 payload；旧 WorkManager/local plugin 的 pending payload 不读取、不恢复。
-- `PandoraMessageReceiver.onNotificationOpened(context, title, summary, extraMap)`：读取 `extraMap["payload"]`，写入 `SharedPreferences("pandora_emas_push")` 的 `pending_tap`（覆盖旧值），再以 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP` 启动 `MainActivity`。engine 已附着时，`EmasPushBridge.deliverTap(payload)` 立即读取并清空原生 `pending_tap` 后发送事件；engine 未附着时保留原生槽，等 Dart 启动后 `consumePendingTap()` 读取并清空。
+- `PandoraMessageReceiver.onNotificationOpened(context, title, summary, extraMap)`：读取 `extraMap["payload"]`，写入 `SharedPreferences("pandora_emas_push")` 的 `pending_tap`（覆盖旧值），再以 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP` 启动 `MainActivity`。engine 已附着时，`EmasPushBridge.deliverTap(payload)` **只发送事件，不立即清原生槽**；Dart listener 安装并收到事件后才调用 `consumePendingTap()` 读取并清空，确保 listener 尚未安装时 payload 不丢。engine 未附着时同样保留原生槽，等 Dart 启动后 `consumePendingTap()` 读取并清空。
 - `MainActivity` 保持 `singleTop`；`onNewIntent` 调用 bridge 投递；`configureFlutterEngine` 建立 MethodChannel。冷启动时 Dart 主动 `consumePendingTap()`（读取后立即清空原生槽），不依赖 Intent 生命周期。
-- Dart `NotificationPushTaps`：`hold(payload)` 在内存保留；`consume(currentUserId, sessionRestored)` 在 session 未恢复时继续保留，只有匹配账号并成功导航后才清空 Dart pending；恢复后仍无 session、payload 非法或 owner 不符才丢弃。原生槽的读取清空与 Dart 内存清空是两阶段，热点击不会在下一次冷启动重复消费。
+- Dart `NotificationPushTaps`：Flutter bootstrap 安装事件监听后主动调用 `consumePendingTap()` 一次，回收监听安装前已发出/可能丢失的事件；运行时收到事件后调用同一读取确认方法。`consumePendingTap` 由 native 原子读取并清槽，重复启动读取/事件读取最多一个取得 payload；Dart 对同一 payload 只导航一次。读取后 `hold(payload)` 在内存保留；`consume(currentUserId, sessionRestored)` 在 session 未恢复时继续保留，只有匹配账号并成功导航后才清空 Dart pending；恢复后仍无 session、payload 非法或 owner 不符才丢弃。原生槽只在 Dart 确认读取后清空，engine 已附着但 listener 尚未安装时不会丢失。
+- 新包切换不迁移旧包槽/payload：新包首次安装只读取自己 `pandora_emas_push` 命名空间；payload 格式始终为 `ownerUserId:notificationId`，详情再取 customerId/targetId。
 - `FieldApp` 在 session 恢复和 router ready 后消费；导航前复核当前 `_session` 与 `_router` 仍是同一账号，再 `router.go('/notifications/$id')`；导航成功后才清空 Dart pending。不新增详情页或深链分支。
 - 厂商通道点击由 `PushPopupActivity` 中转后统一进入 `onNotificationOpened`；自有通道同样走该回调。若进程被杀，`pending_tap` 在下次 Dart 启动时消费，保证冷启动不丢。
 - 已展示的通知无法由服务端可靠撤回；个人删除/失权后用户仍可能点到旧通知。点击后详情请求按现有权限返回 `FORBIDDEN`/不可用，客户端按既有错误处理，不显示旧正文；这是 provider 推送与本地可取消通知的明确差异。
@@ -451,6 +452,6 @@ pandora:
 
 ## Migration / Rollout
 
-- 新包安装：applicationId 改为 `com.pandora.actions`，安装前执行 `adb uninstall com.example.pandora_actions` 并确认旧包已不存在；卸载随旧包清除其 WorkManager/JobScheduler 任务及假数据，再安装新 APK。新包无 WorkManager 运行时，不读取旧状态。验收检查新包的任务与通知记录。
+- 新包安装：applicationId 改为 `com.pandora.actions`，安装前执行 `adb uninstall com.example.pandora_actions` 并确认旧包已不存在；卸载随旧包清除其 WorkManager/JobScheduler 任务、旧系统通知及本地假数据，再安装新 APK。新包作为独立安装需重新登录，业务数据保持在服务端并按账号读取；新包无 WorkManager 运行时，不读取/迁移旧状态。验收检查新包的包名、任务、通知、重新登录与 EMAS 绑定。
 - 服务端先以 `EMAS_PUSH_ENABLED=false` 发布 Noop 版本，部署配置齐全后再把同一变量设为 `true`；客户端与后端可独立发布，不要求同一时刻。
 - 回滚：关闭 `EMAS_PUSH_ENABLED` 即停止服务端推送；客户端不回退到轮询。若必须回滚客户端，只能回滚 APK，不恢复已删除的 WorkManager 代码。

@@ -5,16 +5,16 @@
 - Change: review-customer-liaison-by-founder
 - Reviewer: 独立最终复审（只读；仅写 review.md）
 - Access: read-only; this file is the only write
-- Reviewed increment: `design.md` D9/D13、`proposal.md`、`tasks.md` 2.1/2.4/3.7/4.5/6.3、`test-plan.md` 的 push 映射；同 PR `replace-android-background-notifications-with-emas-push` 的 design D6 接线、tasks 5.3、test-plan 13 事件；两份 delta 的交叉一致性。
-- Verification basis: 当前工作树最终计划文本及上一轮已核实源码/测试基础；按主代理说明未全仓重查、未重跑 strict/diff、未执行实现或测试；未读取凭据文件。
-- Previous non-blocking handoff verified cleared:
-  - 本 change 的 design/proposal/tasks/test-plan 已不再引用 `background_notification_poller.dart`、`NotificationConditionalGetFilter`、`conditional:true`、`BackgroundNotificationSnapshot` 或本地通知派生；D9 明确员工 `CUSTOMER_LIAISON_REQUESTED` 与审核结果 `CUSTOMER_LIAISON_APPROVED/REJECTED` 统一走同 PR 的 `NotificationPushScheduler`/adapter，逐实际收件人一次，不另建 infra。
-  - 创始人免审查 fast-forward 到 `APPROVED`，不产生三事件、不建立收件关系、不推送；回滚/重放/关系刷新不推送；payload 仍为 `ownerUserId:notificationId`，点击后重取 Detail 的 `customerId + liaisonId`，不依赖本地快照或后台轮询。
-  - `test-plan.md` 的四个待新增 push locator（`customerLiaisonRequestPushesSavedRecipients`、`founderSelfReviewDoesNotPublishOrPush`、`customerLiaisonResultPushesAuthorOnly`、`customerLiaisonRollbackReplayRefreshDoesNotPush`）均为合法 Java 方法名，tasks 2.1/2.4/3.7/4.5 已分别覆盖；其余新增测试均有任务对应。
-  - 本 change 的三枚举与 `CUSTOMER_LIAISON` 目标仍由本 delta 保留；EMAS 的 13 事件参数化已包含 `CUSTOMER_LIAISON_REQUESTED/APPROVED/REJECTED`，未改为独立推送路径，也未删除/改写该三枚举。
-- Cross-change check: `move-customer-excel-import-to-web` 管理员仅获导入写权限、普通客户读取不扩大，与本 change 无冲突；`replace-android-background-notifications-with-emas-push` 的 after-commit 合同与本 change 的 create/review 接线一致，未发现 delta 冲突。
-- Cross-review note: EMAS 的 13 事件 locator `13个新建事件均按实际收件人推送` 在 EMAS review 中已标记为非法 Java 方法名并需改名；本 change 自身的四条 push locator 有效，不因该问题改变本 change 的结论。
-- Invalidation scope: 任何 requirement、scenario、design decision、scenario mapping、test/check locator、Assertion scope、Coverage note 或推送/事件语义的改动均使本结论失效。
+- Reviewed increment: PR #133 中与本 change 相关的 payload/详情定位一致性、owner mismatch 测试覆盖、跨 change proposal 收尾，以及 review 中 Java locator note。
+- Verification basis: 有界读取本 change 的 `proposal.md`、`design.md` D9/D13、`tasks.md` 2.1/2.4/3.7/4.5/6.3、`test-plan.md` 相关通知段落，以及同 PR EMAS change 的 D5/13 事件/test-plan；未全仓重查、未重跑 strict/diff、未执行实现或测试；未读取凭据文件。
+- Final checks:
+  - **payload 与定位一致：通过。** `proposal.md:35`、`tasks.md:49`（6.3）、`test-plan.md:493-494` 统一为：payload 固定 `ownerUserId:notificationId`；冷/热点击先校验当前账号与 owner，一致后再打开 `/notifications/:id`；Detail 重新请求取得 `customerId` 与 `targetId(liaisonId)`，用单条接口 `GET /api/customers/{customerId}/liaisons/{liaisonId}` 定位；owner 不符丢弃且不导航；不依赖本地通知快照或后台轮询。
+  - **owner mismatch 覆盖：通过。** `test-plan.md:490` 已列待新增 `notification_push_tap_test.dart::客户对接通知owner不符丢弃不导航`，与 `tasks.md:49` 的验证要求和 `proposal.md:35` 一致；同一场景的 `test-plan.md:493` Assertion scope 明确账号不符不导航。
+  - **跨 change 交接：通过。** `proposal.md:36` 最后一句明确“不新建独立通知推送 infra，三事件接入同 PR 的 EMAS 通用 after-commit 调度”；与 EMAS D6 的 `CustomerLiaisonService.create/review` 接线一致，无冲突。
+  - **review note 修正：通过。** 本 review 已把 EMAS 的 13 事件 locator 记为合法方法名 `allThirteenNewEventsPushToSavedRecipients`；本 change 自身的四条 push locator 均为合法 Java 方法名，且 tasks 2.1/2.4/3.7/4.5 有对应。
+  - 本 change 的三枚举仍由本 delta 保留；EMAS 13 事件参数化已包含 `CUSTOMER_LIAISON_REQUESTED/APPROVED/REJECTED`，未删除/改写三枚举，也未新建独立推送路径。
+- Cross-change check: `move-customer-excel-import-to-web` 管理员仅获导入写权限、普通客户读取不扩大，与本 change 无冲突；`replace-android-background-notifications-with-emas-push` 的 after-commit 合同与本 change 的 create/review 接线一致。
+- Invalidation scope: 任何 requirement、scenario、design decision、scenario mapping、test/check locator、Assertion scope 或 payload/账号校验语义的改动均使本结论失效。
 - Scope limit: planning only；实现、任务完成、测试执行、同 PR 合并顺序与 archive readiness 不在本次结论内。
 
 ## Findings

@@ -46,7 +46,7 @@
 
 - [ ] 6.1 扩展 `NotificationItem`/解析：增加可空 `customerId`，`notificationItemFromJson` 读取 Detail.customerId，`request/informational/settled/stateLabel` 识别三事件；验证：`frontend--field-notification / 客户对接审核通知展示与分类 / 请求与结果分类展示`、`/ 已处理未读仍计未读` 与 `notification_api_repository_test.dart::通知详情解析customerId与targetId` 通过。
 - [ ] 6.2 扩展通知详情导航：CUSTOMER_LIAISON 请求显示「前往处理」进入客户详情审核区，结果显示「查看客户」；用 `customerId+liaisonId` 请求单条接口定位，不逐页扫描；验证：`frontend--field-notification / 详情下方快捷进入当前合法目标 / 客户对接请求进入处理`、`/ 客户对接结果进入查看客户`、`/ 客户对接通知定位历史记录 / 跳入不在第一页的旧记录` 与 `/ 目标客户无权时收束` 通过。
-- [ ] 6.3 明确定义 EMAS 点击链路：payload 仅账号+通知 id；点击后进入既有通知详情，重新拉取 Detail 的 `customerId` 与 `liaisonId`，再调用单条对接接口定位；不引入后台轮询、条件读取、本地通知快照或本地通知派生。验证：`notification_push_tap_test.dart`/通知详情解析测试覆盖 owner:id、customerId+liaisonId 重新读取；不依赖本地快照。
+- [ ] 6.3 明确定义 EMAS 点击链路：payload 固定 `ownerUserId:notificationId`；冷/热启动先校验当前账号与 owner 一致，再打开 `/notifications/:id`，Detail 重新请求得到 `customerId` 与 `targetId(liaisonId)`，用单条接口定位；账号不匹配丢弃且不导航；不引入后台轮询、条件读取、本地通知快照或本地通知派生。验证：`notification_push_tap_test.dart`/通知详情解析测试覆盖 owner:id、账号不符不导航、customerId+liaisonId 重新读取；不依赖本地快照。
 
 ## 7. 集成验证与交付
 
