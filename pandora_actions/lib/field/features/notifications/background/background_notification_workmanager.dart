@@ -11,6 +11,7 @@ import 'package:pandora_actions/core/runtime/client_endpoint.dart';
 import '../../../navigation/field_routes.dart';
 import '../notification_repository.dart';
 import 'background_notification_poller.dart';
+import 'background_notification_poll_lock.dart';
 import 'background_notification_session.dart';
 import 'background_notification_state_store.dart';
 
@@ -19,6 +20,10 @@ const String backgroundNotificationUniqueName =
     'pandora.notifications.periodic';
 const String backgroundNotificationTaskName = 'pandora.notifications.poll';
 const Duration backgroundNotificationFrequency = Duration(minutes: 15);
+const Duration foregroundNotificationFrequency = Duration(minutes: 1);
+typedef BackgroundNotificationLock = Future<void Function()?> Function(
+  String ownerUserId,
+);
 const String backgroundNotificationChannelId = 'work_updates';
 const String backgroundNotificationChannelName = '工作通知';
 const String backgroundNotificationChannelDescription = '后台检查发现的新工作通知';
@@ -471,12 +476,17 @@ class BackgroundNotifications {
     VoidCallback? clearConditionalCache,
   }) async {
     if (previousUserId == null || previousUserId == nextUserId) return;
-    await stopAndClear(
-      ownerUserId: previousUserId,
-      notificationPlatform: notificationPlatform,
-      store: store,
-      clearConditionalCache: clearConditionalCache,
-    );
+    final release = await _waitForBackgroundNotificationLock(previousUserId);
+    try {
+      await stopAndClear(
+        ownerUserId: previousUserId,
+        notificationPlatform: notificationPlatform,
+        store: store,
+        clearConditionalCache: clearConditionalCache,
+      );
+    } finally {
+      release();
+    }
   }
 
   static void _report(String message, Object error, StackTrace stackTrace) {
@@ -523,6 +533,7 @@ Future<bool> executeBackgroundNotificationTask(
   BackgroundNotificationPlatform? notificationPlatform,
   BackgroundNotificationStateStore? store,
   SessionStore sessionStore = const SecureSessionStore(),
+  BackgroundNotificationLock acquireLock = tryBackgroundNotificationLock,
   Future<BackgroundNotificationSession?> Function({
     required Uri apiBaseUrl,
     required String ownerUserId,
@@ -545,13 +556,51 @@ Future<bool> executeBackgroundNotificationTask(
       apiBaseUrl.host.isEmpty) {
     return false;
   }
+  final release = await acquireLock(owner);
+  if (release == null) return true;
   try {
-    await target.initialize(onPayload: (_) {});
-  } on Object {
-    return false;
-  }
-  try {
-    if (!await target.notificationsEnabled()) {
+    try {
+      await target.initialize(onPayload: (_) {});
+    } on Object {
+      return false;
+    }
+    try {
+      if (!await target.notificationsEnabled()) {
+        if (await _ownsCurrentCapability(
+          ownerUserId: owner,
+          enableGeneration: generation,
+          sessionStore: sessionStore,
+          stateStore: stateStore,
+        )) {
+          await BackgroundNotifications.stopAndClear(
+            ownerUserId: owner,
+            notificationPlatform: target,
+            store: stateStore,
+          );
+        }
+        return true;
+      }
+    } on Object {
+      return false;
+    }
+
+    BackgroundNotificationSession? session;
+    try {
+      if (sessionFactory != null) {
+        session = await sessionFactory(
+          apiBaseUrl: apiBaseUrl,
+          ownerUserId: owner,
+          enableGeneration: generation,
+        );
+      } else {
+        session = await BackgroundNotificationSession.open(
+          apiBaseUrl: apiBaseUrl,
+          ownerUserId: owner,
+          enableGeneration: generation,
+          store: sessionStore,
+        );
+      }
+    } on BackgroundNotificationStop {
       if (await _ownsCurrentCapability(
         ownerUserId: owner,
         enableGeneration: generation,
@@ -566,93 +615,61 @@ Future<bool> executeBackgroundNotificationTask(
       }
       return true;
     }
-  } on Object {
-    return false;
-  }
-
-  BackgroundNotificationSession? session;
-  try {
-    if (sessionFactory != null) {
-      session = await sessionFactory(
-        apiBaseUrl: apiBaseUrl,
+    if (session == null) {
+      if (await _ownsCurrentCapability(
         ownerUserId: owner,
         enableGeneration: generation,
-      );
-    } else {
-      session = await BackgroundNotificationSession.open(
-        apiBaseUrl: apiBaseUrl,
-        ownerUserId: owner,
-        enableGeneration: generation,
-        store: sessionStore,
-      );
-    }
-  } on BackgroundNotificationStop {
-    if (await _ownsCurrentCapability(
-      ownerUserId: owner,
-      enableGeneration: generation,
-      sessionStore: sessionStore,
-      stateStore: stateStore,
-    )) {
-      await BackgroundNotifications.stopAndClear(
-        ownerUserId: owner,
-        notificationPlatform: target,
-        store: stateStore,
-      );
-    }
-    return true;
-  }
-  if (session == null) {
-    if (await _ownsCurrentCapability(
-      ownerUserId: owner,
-      enableGeneration: generation,
-      sessionStore: sessionStore,
-      stateStore: stateStore,
-    )) {
-      await BackgroundNotifications.stopAndClear(
-        ownerUserId: owner,
-        notificationPlatform: target,
-        store: stateStore,
-      );
-    }
-    return true;
-  }
-
-  final currentSession = session;
-  final poller = BackgroundNotificationPoller(
-    gateway: currentSession,
-    stateStore: stateStore,
-    presenter: target,
-    ownerUserId: owner,
-    enableGeneration: generation,
-    canPublish: (state) async {
-      final durable = await stateStore.read(owner);
-      return durable != null &&
-          durable.enableGeneration == generation &&
-          durable.enabled &&
-          await currentSession.verifyOwner();
-    },
-  );
-  try {
-    final result = await poller.poll();
-    if (result.mustDisable &&
-        await _ownsCurrentCapability(
+        sessionStore: sessionStore,
+        stateStore: stateStore,
+      )) {
+        await BackgroundNotifications.stopAndClear(
           ownerUserId: owner,
-          enableGeneration: generation,
-          sessionStore: sessionStore,
-          stateStore: stateStore,
-        )) {
-      await BackgroundNotifications.stopAndClear(
-        ownerUserId: owner,
-        notificationPlatform: target,
-        store: stateStore,
-      );
+          notificationPlatform: target,
+          store: stateStore,
+        );
+      }
+      return true;
     }
-    return true;
-  } on Object catch (error, stackTrace) {
-    BackgroundNotifications._report('后台通知检查失败', error, stackTrace);
-    return false;
+
+    final currentSession = session;
+    final poller = BackgroundNotificationPoller(
+      gateway: currentSession,
+      stateStore: stateStore,
+      presenter: target,
+      ownerUserId: owner,
+      enableGeneration: generation,
+      canPublish: (state) async {
+        final durable = await stateStore.read(owner);
+        return durable != null &&
+            durable.enableGeneration == generation &&
+            durable.enabled &&
+            await currentSession.verifyOwner();
+      },
+    );
+    try {
+      final result = await poller.poll();
+      if (result.mustDisable &&
+          await _ownsCurrentCapability(
+            ownerUserId: owner,
+            enableGeneration: generation,
+            sessionStore: sessionStore,
+            stateStore: stateStore,
+          )) {
+        await BackgroundNotifications.stopAndClear(
+          ownerUserId: owner,
+          notificationPlatform: target,
+          store: stateStore,
+        );
+      }
+      return true;
+    } on Object catch (error, stackTrace) {
+      BackgroundNotifications._report('后台通知检查失败', error, stackTrace);
+      return false;
+    } finally {
+      currentSession.dispose();
+    }
   } finally {
-    currentSession.dispose();
+    release();
   }
 }
 
@@ -678,6 +695,14 @@ Future<bool> _ownsCurrentCapability({
   }
 }
 
+Future<void Function()> _waitForBackgroundNotificationLock(String owner) async {
+  while (true) {
+    final release = await tryBackgroundNotificationLock(owner);
+    if (release != null) return release;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+}
+
 /// 随登录会话运行；只有系统权限请求，不暴露应用内开关或页面状态。
 class BackgroundNotificationSessionCoordinator {
   BackgroundNotificationSessionCoordinator({
@@ -689,6 +714,7 @@ class BackgroundNotificationSessionCoordinator {
     this.clock,
     this.clearConditionalCache,
     this.currentOwnerUserId,
+    this.acquireLock = tryBackgroundNotificationLock,
   });
 
   final BackgroundNotificationPlatform platform;
@@ -699,6 +725,9 @@ class BackgroundNotificationSessionCoordinator {
   final DateTime Function()? clock;
   final VoidCallback? clearConditionalCache;
   final String? Function()? currentOwnerUserId;
+  final BackgroundNotificationLock acquireLock;
+  Timer? _lockRetry;
+  bool _foregroundPaused = false;
   bool _busy = false;
   bool _enabled = false;
   bool _disposed = false;
@@ -730,8 +759,12 @@ class BackgroundNotificationSessionCoordinator {
   );
 
   /// 登录成功或恢复会话后调用，首次只请求一次系统权限。
-  Future<void> start({bool requestPermission = true}) async {
+  Future<void> start({
+    bool requestPermission = true,
+    bool checkNow = false,
+  }) async {
     if (_busy ||
+        (checkNow && _foregroundPaused) ||
         !_current(_intent) ||
         apiBaseUrl == null ||
         apiBaseUrl!.isEmpty) {
@@ -739,6 +772,7 @@ class BackgroundNotificationSessionCoordinator {
     }
     final intent = ++_intent;
     _busy = true;
+    void Function()? release;
     try {
       var allowed = await platform.notificationsEnabled();
       if (!_current(intent)) return;
@@ -753,25 +787,30 @@ class BackgroundNotificationSessionCoordinator {
         allowed = allowed && await platform.notificationsEnabled();
       }
       if (!_current(intent)) return;
+      release = await acquireLock(ownerUserId);
+      if (!_current(intent) || (checkNow && _foregroundPaused)) return;
+      if (release == null) {
+        _lockRetry?.cancel();
+        _lockRetry = Timer(const Duration(milliseconds: 250), () {
+          if (_current(intent) && !_foregroundPaused) {
+            unawaited(start(requestPermission: false, checkNow: checkNow));
+          }
+        });
+        return;
+      }
       var state = await stateStore.read(ownerUserId);
       if (!_current(intent)) return;
       if (!allowed) {
-        if (_enabled || state != null) await stop();
+        if (_enabled || state != null) await _stopLocked();
         return;
       }
       if (state?.baselineCompleted == true) {
         _generation = state!.enableGeneration;
         if (_enabled && state.enabled) {
           // 网络失败或预算耗尽留下的进度，前台恢复只补偿一轮。
-          if (!requestPermission &&
-              (state.hasPendingProgress ||
-                  (state.lastAttemptAt != null &&
-                      (state.lastCompletedAt == null ||
-                          state.lastAttemptAt!.isAfter(
-                            state.lastCompletedAt!,
-                          ))))) {
+          if (checkNow) {
             final result = await _poller().poll();
-            if (_current(intent) && result.mustDisable) await stop();
+            if (_current(intent) && result.mustDisable) await _stopLocked();
           }
           return;
         }
@@ -800,14 +839,18 @@ class BackgroundNotificationSessionCoordinator {
       await stateStore.write(state);
       if (!_current(intent)) return;
       _enabled = true;
+      if (checkNow) {
+        final result = await _poller().poll();
+        if (_current(intent) && result.mustDisable) await _stopLocked();
+      }
     } on BackgroundNotificationStop catch (stopReason) {
       if (_current(intent) &&
           stopReason.reason != BackgroundNotificationStopReason.stateChanged) {
-        await stop();
+        if (release != null) await _stopLocked();
       }
     } on AppFailure catch (failure) {
       if (_current(intent) && failure.kind == FailureKind.forbidden) {
-        await stop();
+        if (release != null) await _stopLocked();
       }
       BackgroundNotifications._report(
         '后台通知自动启动失败',
@@ -817,14 +860,36 @@ class BackgroundNotificationSessionCoordinator {
     } on Object catch (error, stackTrace) {
       BackgroundNotifications._report('后台通知自动启动失败', error, stackTrace);
     } finally {
+      release?.call();
       _busy = false;
     }
   }
 
-  /// 不重复请求权限；无基线或临时失败时仅重试一次，无定时忙等待。
-  Future<void> resume() => start(requestPermission: false);
+  Future<void> resume() {
+    allowForeground();
+    return start(requestPermission: false, checkNow: true);
+  }
+
+  void allowForeground() => _foregroundPaused = false;
+
+  void pauseForeground() {
+    _foregroundPaused = true;
+    _lockRetry?.cancel();
+    _lockRetry = null;
+  }
 
   Future<void> stop() async {
+    _intent++;
+    pauseForeground();
+    final release = await _waitForBackgroundNotificationLock(ownerUserId);
+    try {
+      await _stopLocked();
+    } finally {
+      release();
+    }
+  }
+
+  Future<void> _stopLocked() async {
     _intent++;
     _enabled = false;
     final cancel = _serializePlatformOperation(
@@ -857,6 +922,7 @@ class BackgroundNotificationSessionCoordinator {
   /// 销毁前台协调器不撤销已注册的后台工作。
   void dispose() {
     _disposed = true;
+    pauseForeground();
     _intent++;
   }
 }

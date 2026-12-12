@@ -83,7 +83,9 @@ class TaskHandoverPersonnelMysqlTest extends TaskPersonnelBusinessPathsMysqlTest
     @Test void 交接完成后按新负责人检查() throws Exception {
         beginTest(); World w = world(true);
         long transferred = createTask(w.employee(), "handover-new-owner", List.of(w.employee().id()));
+        approveTaskForHandover(w, transferred);
         long remaining = createTask(w.employee(), "handover-still-owned", List.of(w.employee().id()));
+        approveTaskForHandover(w, remaining);
         String path = "/api/tasks/"+transferred+"/handover-requests";
         var submitted = ok(post(path).header("Authorization",token(w.employee())),
                 Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","new-owner-"+transferred));
@@ -175,6 +177,7 @@ class TaskHandoverPersonnelMysqlTest extends TaskPersonnelBusinessPathsMysqlTest
     @Test void 检查与新增责任并发() throws Exception {
         beginTest(); World w=world(true);
         long task=createTask(w.employee(),"target-depart-race",List.of(w.employee().id()));
+        approveTaskForHandover(w, task);
         String path="/api/tasks/"+task+"/handover-requests";
         var submitted=ok(post(path).header("Authorization",token(w.employee())),
                 Map.of("targetResponsibleUserId",w.head().id(),"idempotencyKey","target-race-"+task));

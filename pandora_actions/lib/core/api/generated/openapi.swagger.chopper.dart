@@ -3047,6 +3047,44 @@ final class _$Openapi extends Openapi {
 
   @override
   Future<Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsOrderPut({
+    String? authorization,
+    required String? targetType,
+    required int? targetId,
+    required TagOrderRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'reorder',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/targets/${targetType}/${targetId}/tags/order',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'PUT',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseListTagView, ApiResponseListTagView>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseListTagView>>
   _apiTargetsTargetTypeTargetIdTagsTagIdDelete({
     String? authorization,
     required String? targetType,

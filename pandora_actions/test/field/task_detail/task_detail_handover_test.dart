@@ -123,6 +123,29 @@ void main() {
     );
     expect(all.map((e) => e.person!.id), ['u4']);
   });
+  testWidgets('待审核时只关闭新申请', (tester) async {
+    final repository = HandoverFake(
+      buildView(status: TaskStatus.pendingReview),
+    );
+    await pumpPage(tester, repository: repository);
+    expect(find.text('申请交接'), findsNothing);
+    expect(repository.requests, isEmpty);
+    final reviewer = HandoverFake(
+      buildView(
+        status: TaskStatus.pendingReview,
+        viewerRole: TaskViewerRole.other,
+      ).copyWith(
+        handover: const TaskHandover(
+          id: 3,
+          target: TaskPerson(id: '2', name: '接交人'),
+          reviewEligible: true,
+        ),
+      ),
+    );
+    await pumpPage(tester, repository: reviewer);
+    expect(find.text('同意交接'), findsOneWidget);
+    expect(find.text('驳回交接'), findsOneWidget);
+  });
   testWidgets('提交后仍显示原负责人', (tester) async {
     final repo = HandoverFake(
       buildView(
