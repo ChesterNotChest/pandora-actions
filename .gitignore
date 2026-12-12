@@ -21,17 +21,11 @@ LOCAL-NOTES.md
 /.codex/
 /.tmp-*
 
-# 本机 AI 工具集成：保留本地使用，不提交到仓库。
-/.agents/
-/.codex/
-/.tmp-*
-
 # ── 原始需求与 Q&A（暂不入库） ────────────────────────────────
 # 需求过程资料，尚未定稿。过早入库会让过程稿被当成结论，
 # 待收敛后再择要提炼进 OpenSpec。
 # 用通配而非写死日期：新增的日期目录会自动命中，不必回来补规则。
 *原始需求与Q&A/
-/*原始需求与Q&A*.pdf
 /*原始需求与Q&A*.pdf
 
 # ── Dart / Flutter ─────────────────────────────────────────────
@@ -50,6 +44,9 @@ target/
 *.ear
 hs_err_pid*
 replay_pid*
+# 虚拟机异常退出产生的本地 core dump。
+/pandora_server/core.[0-9]*
+/pandora_actions/core.[0-9]*
 
 # Maven Wrapper 的 jar 属于工程的一部分，需要提交（例外规则必须在忽略规则之后）
 !**/.mvn/wrapper/maven-wrapper.jar
@@ -65,9 +62,10 @@ dist/
 .ci-artifacts/
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
 
 # 本地验收截图与账号样例，不属于源码或 CI 输入。
-/outputs/
 /accounts(1).md
 
 # ── 管理端 Web 构建产物 ────────────────────────────────────────

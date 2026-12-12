@@ -86,6 +86,9 @@ import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
                 + "UNIQUE (username))"
 })
 public class UserSearchSqliteTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
 
     private static final String DATABASE_URL =
             "jdbc:sqlite:file:user-search-" + UUID.randomUUID() + "?mode=memory&cache=shared";

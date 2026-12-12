@@ -3158,6 +3158,7 @@ final class _$Openapi extends Openapi {
   @override
   Future<Response<ApiResponsePageResultTaskSummaryResponse>> _apiTasksGet({
     String? authorization,
+    String? ifNoneMatch,
     List<String>? status,
     String? keyword,
     String? rangeStart,
@@ -3198,6 +3199,7 @@ final class _$Openapi extends Openapi {
     };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
+      if (ifNoneMatch != null) 'If-None-Match': ifNoneMatch,
     };
     final Request $request = Request(
       'GET',

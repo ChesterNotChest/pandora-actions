@@ -61,9 +61,17 @@ public class TaskController {
         return ApiResponse.ok(taskService.create(actorId(token), request));
     }
 
+    @io.swagger.v3.oas.annotations.responses.ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "OK",
+                    headers = @io.swagger.v3.oas.annotations.headers.Header(name = "ETag", description = "当前任务分页表示的强 ETag", schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string"))),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "304", description = "Not Modified，If-None-Match 匹配且无正文",
+                    content = @io.swagger.v3.oas.annotations.media.Content,
+                    headers = @io.swagger.v3.oas.annotations.headers.Header(name = "ETag", description = "当前任务分页表示的强 ETag", schema = @io.swagger.v3.oas.annotations.media.Schema(type = "string")))
+    })
     @GetMapping
     public ApiResponse<PageResult<TaskSummaryResponse>> list(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch,
             @RequestParam(required = false) List<TaskStatus> status,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String rangeStart,

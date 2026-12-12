@@ -28,6 +28,11 @@ import java.util.stream.Collectors;
 
 @Service
 public class DepartmentService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+    private void invalidateAuthorization() {
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.AUTHORIZATION);
+    }
     private final DepartmentRepository departments;
     private final UserFacts users;
     private final PermissionService permissions;
@@ -111,6 +116,7 @@ public class DepartmentService {
     public DepartmentDetail readDepartment(Integer id) { view(); return detail(requireEnabledDepartment(id)); }
     @Transactional
     public DepartmentDetail createDepartment(CreateDepartmentRequest request) {
+        invalidateAuthorization();
         var auditActor=current.currentOperator();
         var failure=AuditEvent.failure(auditActor.id(),AuditAction.DEPARTMENT_CREATE,null,AuditSnapshot.empty());
         try {
@@ -125,6 +131,7 @@ public class DepartmentService {
     }
     @Transactional
     public DepartmentDetail updateDepartment(Integer id, UpdateDepartmentRequest request) {
+        invalidateAuthorization();
         var auditActor=current.currentOperator();
         var failure=AuditEvent.failure(auditActor.id(),AuditAction.DEPARTMENT_UPDATE,id==null?null:id.longValue(),AuditSnapshot.empty());
         try {

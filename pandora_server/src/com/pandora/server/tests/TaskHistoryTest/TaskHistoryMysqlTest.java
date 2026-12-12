@@ -334,7 +334,9 @@ public class TaskHistoryMysqlTest {
     // 基础名称“历史原文”和时间 at(8)/at(10) 由 create() 经 TaskFixture.createRequest 生成，编辑时间 at(9)/at(11) 由 edit() 经 TaskFixture.editRequest 生成；request() 复用 source 的版本号和令牌。
     @Test void restoreAppendsVersionAndOneSafeAudit() {
         long id=create(); edit(id,"第二版");
+        long revisionBefore = jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class);
         var source=oldest(id); var restored=history.restore(admin,id,request(source,false,false));
+        assertEquals(revisionBefore + 1, jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class));
         assertEquals(3,count(id)); assertEquals("历史原文",restored.snapshot().name());
         assertEquals(source.version().id(),restored.version().sourceVersionId());
         assertEquals(3,restored.version().version()); assertFalse(restored.canRestore());
@@ -347,7 +349,9 @@ public class TaskHistoryMysqlTest {
     // 基础名称/时间在 create() 经 TaskFixture.createRequest 生成，编辑时间在 edit() 经 TaskFixture.editRequest 生成；request() 使用首次 oldest() 的版本号和令牌。
     @Test void staleTokenRejectsWithoutPartialWrite() {
         long id=create(); edit(id,"第二版"); var source=oldest(id); edit(id,"并发编辑");
+        long revisionBefore = jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class);
         var ex=assertThrows(BusinessException.class,()->history.restore(admin,id,request(source,false,false)));
+        assertEquals(revisionBefore, jdbc.queryForObject("select revision from conditional_read_revision where scope='tasks'", Long.class));
         assertEquals("STATE_CONFLICT",ex.code()); assertEquals(3,count(id));
         assertEquals("并发编辑",oldestCurrentName(id));
         assertEquals(0,jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_RESTORE' and success=true",Integer.class,id));
@@ -1052,6 +1056,9 @@ public class TaskHistoryMysqlTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     public static class Beans {
+        @Bean com.pandora.server.services.shared.ConditionalReadRevisions conditionalReadRevisions(JdbcTemplate jdbc) {
+            return new com.pandora.server.services.shared.ConditionalReadRevisions(jdbc);
+        }
         @Bean com.pandora.server.services.NotificationModule.OrganizationFactCorrection factCorrection() {
             return mock(com.pandora.server.services.NotificationModule.OrganizationFactCorrection.class);
         }

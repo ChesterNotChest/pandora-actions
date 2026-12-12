@@ -27,6 +27,11 @@ import com.pandora.server.schema.Tag;
 @Service
 public class TagService {
     @Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+    private void invalidateTaskReads() {
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS);
+    }
+    @Autowired
     private com.pandora.server.services.TaskModule.TaskWriteDepartmentLock taskWriteLock;
     private final TagRepository tags;
     private final TagTargetRepository tagTargets;
@@ -97,6 +102,7 @@ public class TagService {
             AuditSnapshot before = AuditSnapshots.tag(tag);
             failure = failure.withBefore(before);
             tag.edit(clean.content(), clean.colorTagHex());
+            invalidateTaskReads();
             try { tags.flush(); }
             catch (org.springframework.dao.DataIntegrityViolationException failureEx) {
                 throw duplicate(failureEx);
@@ -118,6 +124,7 @@ public class TagService {
             AuditSnapshot before = AuditSnapshots.tag(tag);
             failure = failure.withBefore(before);
             tag.disable(); tagTargets.disableRelations(id);
+            invalidateTaskReads();
             audit.record(actor.id(), AuditAction.TAG_DISABLE, id,
                     before, AuditSnapshots.tag(tag));
         } catch (RuntimeException ex) {
@@ -168,8 +175,9 @@ public class TagService {
             // 跨业务日或权限变化时仍按目标修改资格拒绝，事务回滚标记变更。
             targets.require(actor, type, id, true, false);
             // 任务标签属于编辑：集合真的变了就重新判定；原样重放不改变状态。
-            if (changed && type == TargetType.TASK && taskReview != null) {
-                taskReview.afterEdit(id,actor.id());
+            if (changed && type == TargetType.TASK) {
+                invalidateTaskReads();
+                if (taskReview != null) taskReview.afterEdit(id,actor.id());
             }
             // 修正编排末位（D8）：任务标签实际变更经统一端口刷新收件关系（受影响人员由端口定位）。
             if (changed && type == TargetType.TASK && factCorrection != null) {
@@ -205,10 +213,13 @@ public class TagService {
             throw new BusinessException("STATE_CONFLICT", 409, "已选标签发生变化，请刷新后重试",
                     Map.of("tagIds", "已选标签发生变化"));
         }
+        boolean changed = false;
         for (int index = 0; index < tagIds.size(); index++) {
+            changed |= active.get(tagIds.get(index)).getSelectionOrder() != index + 1L;
             active.get(tagIds.get(index)).reorder(index + 1L);
         }
         targets.require(actor, type, id, true, false);
+        if (changed && type == TargetType.TASK) invalidateTaskReads();
         return tagTargets.forTargets(type, List.of(id)).getOrDefault(id, List.of());
     }
 

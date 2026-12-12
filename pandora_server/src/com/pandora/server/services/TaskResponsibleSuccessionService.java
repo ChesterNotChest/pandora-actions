@@ -28,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class TaskResponsibleSuccessionService implements TaskResponsibleSuccession {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
 
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -93,6 +95,7 @@ public class TaskResponsibleSuccessionService implements TaskResponsibleSuccessi
         if (updated == 0) {
             throw ApiException.stateConflict("任务负责人已被其他事务改变，顺延未生效");
         }
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS);
         // 负责人已实际变化；同事务只追加一条不可变版本。版本失败会回滚上面的更新。
         if (handovers != null) handovers.lockPendingByTaskId(taskId).ifPresent(h -> h.invalidate(java.time.Instant.now()));
         versions.record(triggerActorId, AuditAction.TASK_RESPONSIBLE_SUCCESSION, taskId, null);

@@ -106,6 +106,9 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
                 + "UNIQUE (task_id, user_id), UNIQUE (user_id, display_order))"
 })
 public class TaskUpcomingHomeSqliteTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
 
     private static final long ADMIN = 1L;
     private static final long TEAM_LEAD = 4L;

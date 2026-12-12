@@ -72,6 +72,9 @@ import com.pandora.server.repositories.UserTeamRepository.UserTeamMembershipAdap
                 + "user_id BIGINT NOT NULL, display_order INTEGER, disabled BOOLEAN NOT NULL DEFAULT 0)"
 })
 public class OrganizationPersonnelSqliteTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
     static final Path FILE=file();static Path file(){try{return Files.createTempFile("organization-personnel-",".sqlite");}catch(Exception e){throw new IllegalStateException(e);}}
     @DynamicPropertySource static void database(DynamicPropertyRegistry r){r.add("spring.datasource.url",()->"jdbc:sqlite:"+FILE.toString().replace('\\','/')+"?busy_timeout=10000");r.add("spring.datasource.driver-class-name",()->"org.sqlite.JDBC");}
     @Autowired UserRepository users;@Autowired DepartmentRepository departments;@Autowired TeamRepository teams;

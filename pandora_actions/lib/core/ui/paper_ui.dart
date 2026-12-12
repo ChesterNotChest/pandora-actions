@@ -45,7 +45,9 @@ export 'load_coordinator.dart'
     show
         LoadCancelled,
         LoadCoordinator,
+        LoadNoChange,
         LoadPhase,
+        LoadReadIntent,
         LoadRequest,
         LoadResult,
         LoadTimeout;

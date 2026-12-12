@@ -92,6 +92,9 @@ import com.pandora.server.requests.TaskSearchPerson;
                 + "UNIQUE (task_id, user_id), UNIQUE (user_id, display_order))"
 })
 public class TaskSearchSqliteTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
 
     private static final String DATABASE_URL =
             "jdbc:sqlite:file:task-search-" + UUID.randomUUID() + "?mode=memory&cache=shared";

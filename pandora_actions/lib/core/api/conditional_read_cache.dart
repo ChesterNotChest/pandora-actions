@@ -48,10 +48,14 @@ class ConditionalReadCache {
       while (_entries.length > capacity) {
         final oldest = _entries.keys.first;
         _entries.remove(oldest);
-        _epochs.remove(oldest);
       }
     }
     return true;
+  }
+
+  /// 在请求结束后释放代次；不得移除同一 key 上更新的在途请求。
+  void finishRequest(String key, ConditionalReadToken token) {
+    if (isCurrent(key, token)) _epochs.remove(key);
   }
 
   void clear() {

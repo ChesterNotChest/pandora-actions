@@ -82,6 +82,8 @@ public class TagServiceTest {
 
     @Test
     void reorderPersistsAndValidates() {
+        var revisions = mock(com.pandora.server.services.shared.ConditionalReadRevisions.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "revisions", revisions);
         var owner = actor(1, Role.EMPLOYEE);
         for (var type : TargetType.values()) {
             var first = new TagTarget(12, type, 5, 1);
@@ -100,7 +102,10 @@ public class TagServiceTest {
             assertEquals(2, first.getSelectionOrder());
             assertTrue(removed.isDisabled());
             assertEquals(3, removed.getSelectionOrder());
+            assertEquals(listed, service.reorder(owner, type, 5, List.of(18L, 12L)));
         }
+        verify(revisions).mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS);
+        org.mockito.Mockito.verifyNoMoreInteractions(revisions);
     }
 
     @Test
