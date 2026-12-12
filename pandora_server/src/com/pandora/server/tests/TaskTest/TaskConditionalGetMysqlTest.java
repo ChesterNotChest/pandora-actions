@@ -229,6 +229,59 @@ class TaskConditionalGetMysqlTest {
         }
     }
 
+    @Test void taskTagReorderInvalidatesRepresentationAndThenRevalidates() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var founder = users.create(Role.FOUNDER);
+        long taskId = tasks.create(owner.id(), users.inDepartment(owner.id(), TaskFixture.createRequest(
+                "tag-order-" + UUID.randomUUID(), TaskFixture.at(1), TaskFixture.at(5)))).task().id();
+        var firstTag = tags.create(founder, new TagWrite("reorder-a-" + UUID.randomUUID(), "#123456"));
+        var secondTag = tags.create(founder, new TagWrite("reorder-b-" + UUID.randomUUID(), "#654321"));
+        try {
+            tags.mark(owner, TargetType.TASK, taskId, firstTag.tagId(), true);
+            tags.mark(owner, TargetType.TASK, taskId, secondTag.tagId(), true);
+
+            String auth = users.authorization(founder);
+            String creator = Long.toString(owner.id());
+            var first = http.perform(get("/api/tasks?page=0&size=20").param("creatorId", creator)
+                    .header("Authorization", auth)).andReturn().getResponse();
+            assertEquals(200, first.getStatus());
+            String etag = first.getHeader("ETag");
+            assertNotNull(etag);
+            java.util.List<Number> initialOrder = com.jayway.jsonpath.JsonPath.read(
+                    first.getContentAsString(), "$.data.items[0].tags[*].tagId");
+            assertEquals(java.util.List.of(firstTag.tagId(), secondTag.tagId()),
+                    initialOrder.stream().map(Number::longValue).toList());
+
+            long revisionBefore = jdbc.queryForObject(
+                    "select revision from conditional_read_revision where scope='tasks'", Long.class);
+            tags.reorder(owner, TargetType.TASK, taskId,
+                    java.util.List.of(secondTag.tagId(), firstTag.tagId()));
+            assertEquals(revisionBefore + 1, jdbc.queryForObject(
+                    "select revision from conditional_read_revision where scope='tasks'", Long.class));
+
+            var changed = http.perform(get("/api/tasks?page=0&size=20").param("creatorId", creator)
+                    .header("Authorization", auth).header("If-None-Match", etag)).andReturn().getResponse();
+            assertEquals(200, changed.getStatus());
+            String changedEtag = changed.getHeader("ETag");
+            assertNotNull(changedEtag);
+            assertNotEquals(etag, changedEtag);
+            java.util.List<Number> reordered = com.jayway.jsonpath.JsonPath.read(
+                    changed.getContentAsString(), "$.data.items[0].tags[*].tagId");
+            assertEquals(java.util.List.of(secondTag.tagId(), firstTag.tagId()),
+                    reordered.stream().map(Number::longValue).toList());
+
+            var stable = http.perform(get("/api/tasks?page=0&size=20").param("creatorId", creator)
+                    .header("Authorization", auth).header("If-None-Match", changedEtag))
+                    .andReturn().getResponse();
+            assertEquals(304, stable.getStatus());
+            assertEquals(changedEtag, stable.getHeader("ETag"));
+            assertEquals("", stable.getContentAsString());
+        } finally {
+            tags.delete(founder, firstTag.tagId());
+            tags.delete(founder, secondTag.tagId());
+        }
+    }
+
     @Test void changedTaskDeadlineUpdatesOrderAndEtag() throws Exception {
         var owner = users.create(Role.EMPLOYEE);
         var founder = users.create(Role.FOUNDER);

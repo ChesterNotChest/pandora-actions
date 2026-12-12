@@ -52,6 +52,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::teamAssignmentAdvancesAuthorizationOncePerChange
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::permissionConfigurationAdvancesAuthorizationAndRemainsIdempotent
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagChangeInvalidatesRepresentation
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagReorderInvalidatesRepresentationAndThenRevalidates
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::personnelChangeInvalidatesTaskIndexWithoutTaskWrite
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation
@@ -82,6 +83,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedTaskDeadlineUpdatesOrderAndEtag
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagChangeInvalidatesRepresentation
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::taskTagReorderInvalidatesRepresentationAndThenRevalidates
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::changedAssigneesInvalidateTaskRepresentation
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationConditionalHttpMysqlTest.java::newAndDeletedNotificationsUpdateTotalAndOrder
   - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskConditionalGetMysqlTest.java::departmentArchiveChangesAuthorizedTaskRepresentation

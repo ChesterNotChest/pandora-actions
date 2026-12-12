@@ -213,10 +213,13 @@ public class TagService {
             throw new BusinessException("STATE_CONFLICT", 409, "已选标签发生变化，请刷新后重试",
                     Map.of("tagIds", "已选标签发生变化"));
         }
+        boolean changed = false;
         for (int index = 0; index < tagIds.size(); index++) {
+            changed |= active.get(tagIds.get(index)).getSelectionOrder() != index + 1L;
             active.get(tagIds.get(index)).reorder(index + 1L);
         }
         targets.require(actor, type, id, true, false);
+        if (changed && type == TargetType.TASK) invalidateTaskReads();
         return tagTargets.forTargets(type, List.of(id)).getOrDefault(id, List.of());
     }
 
