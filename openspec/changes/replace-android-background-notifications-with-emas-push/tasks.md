@@ -56,7 +56,7 @@
 ## 8. 评审、提交与归档边界
 
 - [x] 8.1 由 Codex（独立评审）审阅 proposal/design/spec delta/test-plan/tasks；作者不自行写 `review.md`、不伪造 APPROVE；评审意见导致计划变化时先修订并重新评审。验证：`review.md` 由评审方生成并通过；未通过前不进入实现。
-- [ ] 8.2 用户截图/计划审核通过后，按用户授权执行实现、提交、推送与 PR；本计划阶段先不修改实现代码、主规格、`pubspec.lock`。验证：实现前 `git status` 仅包含本变更规划文件；提交/推送/PR 仅在用户授权后执行。
+- [x] 8.2 用户明确授权后，完成实现、提交、推送并建立 PR #137（目标 `dev`，待审）。验证：PR #137 状态为 OPEN，分支为 `feat/replace-android-background-notifications-with-emas-push`。
 - [x] 8.3 实现完成并通过独立 verify 后，按官方 sync/archive 流程同步主规格，并明确重建/替换三个 main capability test-plan sidecar：
   - `openspec/specs/frontend--field-background-notifications/test-plan.md`
   - `openspec/specs/frontend--field-notification/test-plan.md`
