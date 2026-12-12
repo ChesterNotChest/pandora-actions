@@ -35,6 +35,7 @@ const _headers = [
   '订单状态',
   '下单时间',
   '支付状态',
+  '会员名称',
 ];
 
 Uint8List _workbook(List<String> headers, Map<String, String> data) {
@@ -71,8 +72,9 @@ Uint8List _workbook(List<String> headers, Map<String, String> data) {
 }
 
 const _row = {
-  'B': ' 测试客户 ',
-  'D': '不应显示的备注',
+  'B': '旧用户',
+  'U': '旧会员',
+  'D': ' 测试客户 ',
   'E': '123456789.10',
   'F': '12',
   'G': '3',
@@ -182,7 +184,7 @@ CustomerImportRow _draftRow(
   String amount,
 ) {
   final parsed = parseCustomerImportWorkbook(
-    _workbook(_headers, {..._row, 'B': name, 'C': expiry, 'E': amount}),
+    _workbook(_headers, {..._row, 'D': name, 'C': expiry, 'E': amount}),
   ).single;
   return CustomerImportRow(
     number: number,
@@ -465,9 +467,97 @@ void main() {
       throwsFormatException,
     );
     expect(
-      () => parseCustomerImportWorkbook(_workbook([..._headers, '用户名称'], _row)),
+      () => parseCustomerImportWorkbook(_workbook([..._headers, '会员备注'], _row)),
       throwsFormatException,
     );
+  });
+
+  test('会员备注映射名称而非备注', () {
+    final row = parseCustomerImportWorkbook(
+      _workbook([..._headers, '用户名称'], _row),
+    ).single;
+    final customer = customerImportPayload(row, null)['customer'] as Map;
+    expect(customer['name'], '测试客户');
+    expect(customer.containsKey('notes'), isFalse);
+    for (final value in ['   ', '🐱' * 129]) {
+      final invalid = parseCustomerImportWorkbook(
+        _workbook(_headers, {..._row, 'D': value}),
+      ).single;
+      expect(invalid.errors.keys, ['会员备注']);
+    }
+    expect(
+      parseCustomerImportWorkbook(
+        _workbook(_headers, {..._row, 'D': '🐱' * 128}),
+      ).single.errors,
+      isEmpty,
+    );
+  });
+
+  test('会员备注相同会员名称不同合组', () {
+    final first = parseCustomerImportWorkbook(_workbook(_headers, _row)).single;
+    final other = parseCustomerImportWorkbook(
+      _workbook(_headers, {
+        ..._row,
+        'U': '其他',
+        'B': '另一人',
+        'D': '测试客户',
+        'C': '2028-01-01',
+      }),
+    ).single;
+    expect(selectCustomerImportRows([first, other], {}).winners, [other]);
+  });
+
+  test('会员名称相同会员备注不同分开', () {
+    final first = _draftRow(4, 'A', '2027-01-01', '10');
+    final other = _draftRow(5, 'a', '2028-01-01', '10');
+    expect(selectCustomerImportRows([first, other], {}).winners, [
+      first,
+      other,
+    ]);
+  });
+
+  testWidgets('重选非法表头保留原草稿与可恢复错误', (tester) async {
+    var headers = _headers;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomerImportPage(
+          pickFile: () async => XFile.fromData(
+            _workbook(headers, _row),
+            name: 'fixture.xlsx',
+            path: 'fixture.xlsx',
+          ),
+          parseFile: (bytes) async => parseCustomerImportWorkbook(bytes),
+          gateway: _ImportGateway(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('测试客户'), findsOneWidget);
+    headers = _headers.where((h) => h != '会员备注').toList();
+    await tester.tap(find.text('重新选择 Excel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('缺少必需列：会员备注'), findsOneWidget);
+    expect(find.text('测试客户'), findsOneWidget);
+    headers = _headers;
+    await tester.tap(find.text('重新选择 Excel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('缺少必需列'), findsNothing);
+  });
+
+  testWidgets('会员备注不落入客户备注列', (tester) async {
+    final gateway = _ImportGateway(mixedResults: true);
+    await _openDraft(tester, gateway, [
+      _draftRow(4, '客户甲', '2028-01-01', '20'),
+      _draftRow(5, '客户乙', '2028-01-01', '30'),
+    ]);
+    await tester.tap(find.text('预览'));
+    await tester.pumpAndSettle();
+    expect(find.text('客户甲'), findsOneWidget);
+    expect(find.text('客户乙'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('原备注'), findsOneWidget);
+    expect(find.text('会员名称'), findsNothing);
+    expect(find.text('用户名称'), findsNothing);
   });
 
   test('精确金额空日期与UTC墙钟', () {
@@ -484,7 +574,7 @@ void main() {
     final row = parseCustomerImportWorkbook(
       _workbook(_headers, {
         ..._row,
-        'B': '',
+        'D': '',
         'C': '2026-02-30',
         'E': '-0.001',
         'F': '1.5',
@@ -526,7 +616,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第 4 行 · 测试客户'), findsOneWidget);
     expect(find.textContaining('活动参与次数：需填写'), findsOneWidget);
-    expect(find.text('不应显示的备注'), findsNothing);
+    expect(find.text('旧用户'), findsNothing);
     expect(find.text('预览'), findsNothing);
     expect(find.text('提交'), findsNothing);
     await tester.tap(find.byType(BackButton).last);

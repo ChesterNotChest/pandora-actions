@@ -5,7 +5,7 @@ import 'package:xml/xml.dart';
 
 const customerImportMaxBytes = 5 * 1024 * 1024;
 const customerImportHeaders = [
-  '用户名称',
+  '会员备注',
   '会员到期日',
   '会员权益已省金额',
   '活动参与次数',
