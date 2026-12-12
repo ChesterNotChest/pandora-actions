@@ -110,7 +110,7 @@ class BackendApi {
       );
     }
     final client = httpClient ?? createTransportClient();
-    return BackendApi._(
+    final api = BackendApi._(
       baseUrl: baseUrl!,
       token: () => runtime.session.session?.token,
       onUnauthorized: null,
@@ -133,6 +133,19 @@ class BackendApi {
         }
       },
     );
+    var currentSession = runtime.session.session;
+    void onSessionChanged() {
+      final next = runtime.session.session;
+      if (!identical(currentSession, next)) {
+        currentSession = next;
+        api.clearConditionalCache();
+      }
+    }
+
+    runtime.session.addListener(onSessionChanged);
+    api._detachSessionListener = () =>
+        runtime.session.removeListener(onSessionChanged);
+    return api;
   }
 
   BackendApi._({
@@ -163,6 +176,7 @@ class BackendApi {
   final bool _ownsHttpClient;
   final _conditionalCache = ConditionalReadCache();
   String? _cacheAuthorization;
+  void Function()? _detachSessionListener;
   final void Function(AppFailure failure, String? usedAuthorization)?
   _runtimeSessionFailure;
 
@@ -302,6 +316,8 @@ class BackendApi {
       rethrow;
     } on Object catch (error, stackTrace) {
       throw AppFailure.from(error, stackTrace);
+    } finally {
+      _conditionalCache.finishRequest(key, token);
     }
   }
 
@@ -428,6 +444,8 @@ class BackendApi {
 
   /// 释放本类自行创建的底层 HTTP 客户端；注入的客户端由调用方管理。
   void close() {
+    _detachSessionListener?.call();
+    _detachSessionListener = null;
     clearConditionalCache();
     if (_ownsHttpClient) {
       _httpClient.close();

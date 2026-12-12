@@ -20,6 +20,7 @@ public class TagTarget {
     public long getTargetId() { return targetId; }
     public TargetType getTargetType() { return targetType; }
     public long getSelectionOrder() { return selectionOrder; }
+    public void reorder(long order) { selectionOrder = order; }
     public boolean isDisabled() { return disabled; }
     public void disable() { disabled = true; }
     public void restore(long order) { disabled = false; selectionOrder = order; }

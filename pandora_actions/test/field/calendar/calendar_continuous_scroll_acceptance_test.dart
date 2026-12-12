@@ -321,7 +321,10 @@ class _OverlappingRangeRepository extends FakeCalendarRepository {
   int januaryReads = 0;
 
   @override
-  Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async {
     if (query.start == DateTime.utc(2025, 12, 29)) {
       januaryReads++;
       return CalendarTaskPage(

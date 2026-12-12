@@ -32,7 +32,10 @@ class _DeferredPersonCalendarRepository extends FakeCalendarRepository {
   final List<Completer<void>> pending = <Completer<void>>[];
 
   @override
-  Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async {
     if (delay) {
       final Completer<void> gate = Completer<void>();
       pending.add(gate);

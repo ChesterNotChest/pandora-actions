@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class PermissionService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
     private final RolePermissionRepository repository;
     private final CurrentActorPort actors;
     private final UserFactsPort users;
@@ -64,7 +66,8 @@ public class PermissionService {
         } catch (IllegalArgumentException ex) {
             throw BusinessException.invalid("permissionEntityName", "权限实体取值无效");
         }
-        repository.insertIfAbsent(role.name(), rule.entityName(), rule.operation().name(), rule.resource().name());
+        int inserted = repository.insertIfAbsent(role.name(), rule.entityName(), rule.operation().name(), rule.resource().name());
+        if (inserted > 0 && revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.AUTHORIZATION);
         RolePermission existing = repository.findActive(role, rule.operation().name(), rule.resource().name())
                 .orElseThrow(BusinessException::conflict);
         if (!existing.getPermissionEntityName().equals(rule.entityName())) {

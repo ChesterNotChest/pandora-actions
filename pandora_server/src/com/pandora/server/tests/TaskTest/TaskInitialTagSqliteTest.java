@@ -115,6 +115,9 @@ import com.pandora.server.schema.Tag;
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class TaskInitialTagSqliteTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
 
     private static final long EMPLOYEE = 5L;
     private static final String DATABASE_URL = "jdbc:sqlite:file:task-initial-tags-"

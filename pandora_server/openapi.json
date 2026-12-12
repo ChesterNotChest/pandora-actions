@@ -3842,6 +3842,18 @@
         },
         "type": "object"
       },
+      "TagOrderRequest": {
+        "properties": {
+          "tagIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "TagView": {
         "properties": {
           "colorTagHex": {
@@ -8624,6 +8636,67 @@
         ]
       }
     },
+    "/api/targets/{targetType}/{targetId}/tags/order": {
+      "put": {
+        "operationId": "reorder",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TASK",
+                "JOURNAL"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseListTagView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "tag-controller"
+        ]
+      }
+    },
     "/api/targets/{targetType}/{targetId}/tags/{tagId}": {
       "delete": {
         "operationId": "remove",
@@ -8755,6 +8828,14 @@
             }
           },
           {
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "status",
             "required": false,
@@ -8880,7 +8961,28 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "当前任务分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified，If-None-Match 匹配且无正文",
+            "headers": {
+              "ETag": {
+                "description": "当前任务分页表示的强 ETag",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
           }
         },
         "tags": [

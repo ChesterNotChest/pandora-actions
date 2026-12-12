@@ -81,6 +81,34 @@ public class TagServiceTest {
     }
 
     @Test
+    void reorderPersistsAndValidates() {
+        var revisions = mock(com.pandora.server.services.shared.ConditionalReadRevisions.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "revisions", revisions);
+        var owner = actor(1, Role.EMPLOYEE);
+        for (var type : TargetType.values()) {
+            var first = new TagTarget(12, type, 5, 1);
+            var second = new TagTarget(18, type, 5, 2);
+            var removed = new TagTarget(20, type, 5, 3);
+            removed.disable();
+            when(tagTargets.lockRelations(type, 5)).thenReturn(List.of(first, second, removed));
+            assertEquals(400, status(() -> service.reorder(owner, type, 5, List.of(12L, 12L))));
+            assertEquals(409, status(() -> service.reorder(owner, type, 5, List.of(12L, 20L))));
+            assertEquals(1, first.getSelectionOrder());
+
+            var listed = List.of(new TagView(18L, "B", "#123456"), new TagView(12L, "A", "#234567"));
+            when(tagTargets.forTargets(type, List.of(5L))).thenReturn(Map.of(5L, listed));
+            assertEquals(listed, service.reorder(owner, type, 5, List.of(18L, 12L)));
+            assertEquals(1, second.getSelectionOrder());
+            assertEquals(2, first.getSelectionOrder());
+            assertTrue(removed.isDisabled());
+            assertEquals(3, removed.getSelectionOrder());
+            assertEquals(listed, service.reorder(owner, type, 5, List.of(18L, 12L)));
+        }
+        verify(revisions).mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS);
+        org.mockito.Mockito.verifyNoMoreInteractions(revisions);
+    }
+
+    @Test
     void failedEditKeepsImmutableActualOldSnapshotAfterEntityMutation() {
         var audit = mock(com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.class);
         var audited = new TagService(repository, tagTargets, targets, audit, null);

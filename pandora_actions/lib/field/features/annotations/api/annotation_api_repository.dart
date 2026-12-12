@@ -7,7 +7,8 @@ import '../../../api/field_api.dart';
 import '../../../api/field_api_mapping.dart';
 import '../annotation_repository.dart';
 
-class AnnotationApiRepository implements AnnotationRepository {
+class AnnotationApiRepository
+    implements AnnotationRepository, TargetTagOrderRepository {
   AnnotationApiRepository(this.api);
   final FieldApi api;
   @override
@@ -86,6 +87,29 @@ class AnnotationApiRepository implements AnnotationRepository {
         targetType: type == AnnotationTarget.task
             ? enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType.task
             : enums.ApiTargetsTargetTypeTargetIdTagsGetTargetType.journal,
+      ),
+    );
+    return FieldApiMapping.decodeList(
+      raw ?? const [],
+      gen.TagView.fromJson,
+      '已选标签',
+    ).map(_tag).toList();
+  }
+
+  @override
+  Future<List<TagLabel>> reorder(
+    AnnotationTarget type,
+    int id,
+    List<int> tags,
+  ) async {
+    final raw = await api.invoke(
+      (client, auth) => client.apiTargetsTargetTypeTargetIdTagsOrderPut(
+        authorization: auth,
+        targetId: id,
+        targetType: type == AnnotationTarget.task
+            ? enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType.task
+            : enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType.journal,
+        body: gen.TagOrderRequest(tagIds: tags),
       ),
     );
     return FieldApiMapping.decodeList(

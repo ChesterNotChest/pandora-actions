@@ -3,6 +3,11 @@ package com.pandora.server.tests.NotificationTest;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.TaskService;
+import com.pandora.server.services.OrganizationPersonnelService;
+import com.pandora.server.services.TeamService;
+import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.shared.ConditionalReadRevisions;
+import com.pandora.server.requests.CreateTeamRequest;
 import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import org.junit.jupiter.api.AfterEach;
@@ -18,6 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 
 import java.util.UUID;
 
@@ -49,8 +57,14 @@ public class NotificationConditionalHttpMysqlTest {
 
     @Autowired MockMvc http;
     @Autowired TaskService tasks;
+    @Autowired OrganizationPersonnelService personnel;
+    @Autowired TeamService teams;
+    @Autowired PermissionService permissions;
+    @Autowired ConditionalReadRevisions revisions;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManagerFactory entityManagerFactory;
 
     @BeforeEach void enableDatabaseIdentities() { users.enableDatabaseIdentities(jdbc); }
     @AfterEach void cleanupDatabaseIdentities() { users.cleanupDatabase(); }
@@ -64,6 +78,94 @@ public class NotificationConditionalHttpMysqlTest {
     private long request(long task) {
         return jdbc.queryForObject(
                 "select active_request_notification_id from task where id=?", Long.class, task);
+    }
+
+    private long revision(String scope) {
+        return jdbc.queryForObject("select revision from conditional_read_revision where scope=?", Long.class, scope);
+    }
+
+    @Test
+    @DisplayName("任务和通知真实写入同事务推进对应修订，重复标读不推进")
+    void businessWritesAdvanceRevisions() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var reviewer = users.create(Role.FOUNDER);
+        long beforeTask = revision("tasks");
+        long beforeNotification = revision("notifications");
+        long notification = request(task(owner.id()));
+        assertEquals(beforeTask + 1, revision("tasks"));
+        assertEquals(beforeNotification + 1, revision("notifications"));
+        String auth = users.authorization(reviewer);
+        http.perform(put("/api/notifications/" + notification + "/read").header("Authorization", auth))
+                .andExpect(status().isOk());
+        long afterRead = revision("notifications");
+        assertEquals(beforeNotification + 2, afterRead);
+        http.perform(put("/api/notifications/" + notification + "/read").header("Authorization", auth))
+                .andExpect(status().isOk());
+        assertEquals(afterRead, revision("notifications"));
+    }
+
+    @Test
+    @DisplayName("人员状态变化递增授权修订，重复操作不递增")
+    void personnelChangesAdvanceAuthorizationRevision() {
+        var admin = users.create(Role.ADMIN);
+        var employee = users.create(Role.EMPLOYEE);
+        long before = revision("authorization");
+        personnel.disable(admin, employee.id());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.disable(admin, employee.id());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.restore(admin, employee.id());
+        assertEquals(before + 2, revision("authorization"));
+    }
+
+    @Test
+    void departmentLeaderAppointmentAdvancesAuthorizationOncePerChange() {
+        var admin = users.create(Role.ADMIN);
+        var employee = users.create(Role.EMPLOYEE);
+        Integer department = jdbc.queryForObject("select department_id from app_user where user_id=?", Integer.class, employee.id());
+        long before = revision("authorization");
+        personnel.appointDepartmentLeader(admin, department, employee.id());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.appointDepartmentLeader(admin, department, employee.id());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.clearDepartmentLeader(admin, department);
+        assertEquals(before + 2, revision("authorization"));
+    }
+
+    @Test
+    void teamAssignmentAdvancesAuthorizationOncePerChange() {
+        var admin = users.create(Role.ADMIN);
+        var employee = users.create(Role.EMPLOYEE);
+        users.actAs(admin);
+        Integer department = jdbc.queryForObject("select department_id from app_user where user_id=?", Integer.class, employee.id());
+        var team = teams.createTeam(new CreateTeamRequest("test-team-" + UUID.randomUUID(), department));
+        long before = revision("authorization");
+        personnel.assignTeam(admin, employee.id(), team.teamId());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.assignTeam(admin, employee.id(), team.teamId());
+        assertEquals(before + 1, revision("authorization"));
+        personnel.clearTeam(admin, employee.id());
+        assertEquals(before + 2, revision("authorization"));
+    }
+
+    @Test
+    void permissionConfigurationAdvancesAuthorizationAndRemainsIdempotent() {
+        String entity = "stp:edit:cust";
+        int existing = jdbc.queryForObject("select count(*) from role_permission where role_name='EMPLOYEE' and operation_name='edit' and resource_name='cust'", Integer.class);
+        org.junit.jupiter.api.Assumptions.assumeTrue(existing == 0, "需要未配置该权限的隔离测试库");
+        long before = revision("authorization");
+        try {
+            permissions.configure(Role.EMPLOYEE, entity);
+            assertEquals(before + 1, revision("authorization"));
+            permissions.configure(Role.EMPLOYEE, entity);
+            assertTrue(revision("authorization") >= before + 1);
+            assertEquals(1, jdbc.queryForObject("select count(*) from role_permission where role_name='EMPLOYEE' and permission_entity_name=?", Integer.class, entity));
+        } finally {
+            new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(status -> {
+                int deleted = jdbc.update("delete from role_permission where role_name='EMPLOYEE' and permission_entity_name=?", entity);
+                if (deleted > 0) revisions.mark(ConditionalReadRevisions.Scope.AUTHORIZATION);
+            });
+        }
     }
 
     private MvcResult page(String authorization, String ifNoneMatch) throws Exception {
@@ -103,6 +205,9 @@ public class NotificationConditionalHttpMysqlTest {
         long notification = request(task(owner.id()));
         String auth = users.authorization(reviewer);
 
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
         MvcResult first = page(auth, null);
         assertEquals(200, first.getResponse().getStatus());
         assertEquals(1, first.getResponse().getContentAsString().split("\"id\":" + notification).length - 1,
@@ -111,9 +216,14 @@ public class NotificationConditionalHttpMysqlTest {
         assertTrue(first.getResponse().getHeader("Cache-Control").contains("no-cache"));
         assertVary(first);
         String etag = etag(first);
+        assertTrue(statistics.getQueryStatistics(NotificationRepository.INBOX_COUNT).getExecutionCount() > 0,
+                "首次读取必须记录通知列表查询");
+        statistics.clear();
 
         MvcResult exact = page(auth, etag);
         assertRevalidated(exact, etag);
+        assertEquals(0, statistics.getQueryStatistics(NotificationRepository.INBOX_COUNT).getExecutionCount(),
+                "稳定命中不得再次执行完整通知列表查询");
 
         MvcResult weakList = page(auth, "\"not-current\", W/" + etag);
         assertRevalidated(weakList, etag);
@@ -125,6 +235,68 @@ public class NotificationConditionalHttpMysqlTest {
         assertEquals(200, invalid.getResponse().getStatus());
         assertEquals(etag(invalid), etag, "非法条件不匹配时仍返回当前表示");
         assertFalse(invalid.getResponse().getContentAsString().isEmpty());
+    }
+
+    @Test
+    void newAndDeletedNotificationsUpdateTotalAndOrder() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var reviewer = users.create(Role.FOUNDER);
+        long older = request(task(owner.id()));
+        String auth = users.authorization(reviewer);
+        MvcResult first = page(auth, null);
+        assertEquals(1, jsonPathTotal(first));
+        String firstEtag = etag(first);
+        long newer = request(task(owner.id()));
+        MvcResult added = page(auth, firstEtag);
+        assertEquals(200, added.getResponse().getStatus());
+        assertNotEquals(firstEtag, etag(added));
+        assertEquals(2, jsonPathTotal(added));
+        java.util.List<Number> ids = com.jayway.jsonpath.JsonPath.read(
+                added.getResponse().getContentAsString(), "$.data.items[*].id");
+        assertEquals(java.util.List.of(newer, older), ids.stream().map(Number::longValue).toList());
+        http.perform(delete("/api/notifications/" + newer).header("Authorization", auth))
+                .andExpect(status().isOk());
+        MvcResult deleted = page(auth, etag(added));
+        assertEquals(200, deleted.getResponse().getStatus());
+        assertEquals(1, jsonPathTotal(deleted));
+        java.util.List<Number> remaining = com.jayway.jsonpath.JsonPath.read(
+                deleted.getResponse().getContentAsString(), "$.data.items[*].id");
+        assertEquals(java.util.List.of(older), remaining.stream().map(Number::longValue).toList());
+    }
+
+    @Test
+    void personalDeleteChangesTotalAndInvalidatesOldEtag() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        var reviewer = users.create(Role.FOUNDER);
+        long notification = request(task(owner.id()));
+        String auth = users.authorization(reviewer);
+        MvcResult first = page(auth, null);
+        String before = etag(first);
+        assertEquals(1, jsonPathTotal(first));
+        http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                "/api/notifications/" + notification).header("Authorization", auth))
+                .andExpect(status().isOk());
+        MvcResult changed = page(auth, before);
+        assertEquals(200, changed.getResponse().getStatus());
+        assertNotEquals(before, etag(changed));
+        assertEquals(0, jsonPathTotal(changed));
+    }
+
+    @Test
+    void unrelatedTaskWriteRecomputesUnchangedNotificationRepresentation() throws Exception {
+        var owner = users.create(Role.EMPLOYEE);
+        users.create(Role.FOUNDER);
+        var other = users.create(Role.EMPLOYEE);
+        String auth = users.authorization(owner);
+        String before = etag(page(auth, null));
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        task(other.id());
+        statistics.clear();
+        MvcResult unchanged = page(auth, before);
+        assertRevalidated(unchanged, before);
+        assertTrue(statistics.getQueryStatistics(NotificationRepository.INBOX_COUNT).getExecutionCount() > 0,
+                "无关任务写入后应重新计算通知表示");
     }
 
     @Test
@@ -180,6 +352,7 @@ public class NotificationConditionalHttpMysqlTest {
     void visibilityChangeReturns200WithNewRepresentation() throws Exception {
         var owner = users.create(Role.EMPLOYEE);
         var reviewer = users.create(Role.FOUNDER);
+        var admin = users.create(Role.ADMIN);
         long task = task(owner.id());
         tasks.review(reviewer.id(), task, ReviewDecision.ACCEPT);
         String auth = users.authorization(owner);
@@ -189,8 +362,8 @@ public class NotificationConditionalHttpMysqlTest {
         assertTrue(first.getResponse().getContentAsString().contains("\"total\":1"));
         String beforeEtag = etag(first);
 
-        jdbc.update("update department set status='DISABLED' "
-                + "where dept_id=(select department_id from task where id=?)", task);
+        Integer department = jdbc.queryForObject("select department_id from task where id=?", Integer.class, task);
+        personnel.archiveDepartment(admin, department);
         try {
             MvcResult changed = page(auth, beforeEtag);
             assertEquals(200, changed.getResponse().getStatus());

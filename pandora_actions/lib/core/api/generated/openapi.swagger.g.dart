@@ -3625,6 +3625,18 @@ Map<String, dynamic> _$SummaryToJson(Summary instance) => <String, dynamic>{
   'username': instance.username,
 };
 
+TagOrderRequest _$TagOrderRequestFromJson(Map<String, dynamic> json) =>
+    TagOrderRequest(
+      tagIds:
+          (json['tagIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          [],
+    );
+
+Map<String, dynamic> _$TagOrderRequestToJson(TagOrderRequest instance) =>
+    <String, dynamic>{'tagIds': instance.tagIds};
+
 TagView _$TagViewFromJson(Map<String, dynamic> json) => TagView(
   colorTagHex: json['colorTagHex'] as String?,
   content: json['content'] as String?,

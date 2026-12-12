@@ -161,6 +161,9 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class OrganizationTaskNotificationSqliteTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.pandora.server.services.shared.ConditionalReadRevisions revisions;
+
 
     private static final String DATABASE_URL = "jdbc:sqlite:file:abc-integration-"
             + UUID.randomUUID() + "?mode=memory&cache=shared&busy_timeout=10000";

@@ -194,6 +194,7 @@ class CalendarTaskPage {
     required this.tasks,
     required this.hasMore,
     this.total,
+    this.notModified = false,
   });
 
   final List<CalendarTask> tasks;
@@ -203,6 +204,7 @@ class CalendarTaskPage {
 
   /// 可选总数；未知时为 `null`，不推算。
   final int? total;
+  final bool notModified;
 
   static const CalendarTaskPage empty = CalendarTaskPage(
     tasks: <CalendarTask>[],

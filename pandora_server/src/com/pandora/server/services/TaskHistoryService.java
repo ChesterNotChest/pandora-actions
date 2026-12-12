@@ -22,6 +22,8 @@ import com.pandora.server.requests.TaskHistoryDtos;
 @Service
 public class TaskHistoryService {
     private final TaskHistoryOperations operations;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
     public TaskHistoryService(TaskHistoryOperations operations) { this.operations = operations; }
     @Transactional(readOnly=true)
     public PageResult<TaskHistoryTask> tasks(UserFact actor,String keyword,int page,int size) {
@@ -49,6 +51,7 @@ public class TaskHistoryService {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public TaskHistoryDetail restore(UserFact actor,long taskId,TaskHistoryRestoreRequest request) {
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.TASKS);
         return operations.restore(actor,taskId,request);
     }
 }

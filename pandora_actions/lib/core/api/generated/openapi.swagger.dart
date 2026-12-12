@@ -3665,6 +3665,58 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param targetType
   ///@param targetId
+  Future<chopper.Response<ApiResponseListTagView>>
+  apiTargetsTargetTypeTargetIdTagsOrderPut({
+    String? authorization,
+    required enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType?
+    targetType,
+    required int? targetId,
+    required TagOrderRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseListTagView,
+      () => ApiResponseListTagView.fromJsonFactory,
+    );
+
+    return _apiTargetsTargetTypeTargetIdTagsOrderPut(
+      authorization: authorization?.toString(),
+      targetType: targetType?.value?.toString(),
+      targetId: targetId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
+  @PUT(
+    path: '/api/targets/{targetType}/{targetId}/tags/order',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseListTagView>>
+  _apiTargetsTargetTypeTargetIdTagsOrderPut({
+    @Header('Authorization') String? authorization,
+    @Path('targetType') required String? targetType,
+    @Path('targetId') required int? targetId,
+    @Body() required TagOrderRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'reorder',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["tag-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param targetType
+  ///@param targetId
   ///@param tagId
   Future<chopper.Response<ApiResponseListTagView>>
   apiTargetsTargetTypeTargetIdTagsTagIdDelete({
@@ -3768,6 +3820,7 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param If-None-Match
   ///@param status
   ///@param keyword
   ///@param rangeStart
@@ -3783,6 +3836,7 @@ abstract class Openapi extends ChopperService {
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
   apiTasksGet({
     String? authorization,
+    String? ifNoneMatch,
     List<String>? status,
     String? keyword,
     String? rangeStart,
@@ -3803,6 +3857,7 @@ abstract class Openapi extends ChopperService {
 
     return _apiTasksGet(
       authorization: authorization?.toString(),
+      ifNoneMatch: ifNoneMatch?.toString(),
       status: status,
       keyword: keyword,
       rangeStart: rangeStart,
@@ -3820,6 +3875,7 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param If-None-Match
   ///@param status
   ///@param keyword
   ///@param rangeStart
@@ -3836,6 +3892,7 @@ abstract class Openapi extends ChopperService {
   Future<chopper.Response<ApiResponsePageResultTaskSummaryResponse>>
   _apiTasksGet({
     @Header('Authorization') String? authorization,
+    @Header('If-None-Match') String? ifNoneMatch,
     @Query('status') List<String>? status,
     @Query('keyword') String? keyword,
     @Query('rangeStart') String? rangeStart,
@@ -20890,6 +20947,48 @@ extension $SummaryExtension on Summary {
 }
 
 @JsonSerializable(explicitToJson: true)
+class TagOrderRequest {
+  const TagOrderRequest({this.tagIds});
+
+  factory TagOrderRequest.fromJson(Map<String, dynamic> json) =>
+      _$TagOrderRequestFromJson(json);
+
+  static const toJsonFactory = _$TagOrderRequestToJson;
+  Map<String, dynamic> toJson() => _$TagOrderRequestToJson(this);
+
+  @JsonKey(name: 'tagIds', defaultValue: <int>[])
+  final List<int>? tagIds;
+  static const fromJsonFactory = _$TagOrderRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TagOrderRequest &&
+            (identical(other.tagIds, tagIds) ||
+                const DeepCollectionEquality().equals(other.tagIds, tagIds)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(tagIds) ^ runtimeType.hashCode;
+}
+
+extension $TagOrderRequestExtension on TagOrderRequest {
+  TagOrderRequest copyWith({List<int>? tagIds}) {
+    return TagOrderRequest(tagIds: tagIds ?? this.tagIds);
+  }
+
+  TagOrderRequest copyWithWrapped({Wrapped<List<int>?>? tagIds}) {
+    return TagOrderRequest(
+      tagIds: (tagIds != null ? tagIds.value : this.tagIds),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class TagView {
   const TagView({this.colorTagHex, this.content, this.tagId});
 
@@ -25536,6 +25635,111 @@ apiTargetsTargetTypeTargetIdTagsGetTargetTypeNullableListFromJson(
       .map(
         (e) =>
             apiTargetsTargetTypeTargetIdTagsGetTargetTypeFromJson(e.toString()),
+      )
+      .toList();
+}
+
+String? apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeNullableToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType?
+  apiTargetsTargetTypeTargetIdTagsOrderPutTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsOrderPutTargetType?.value;
+}
+
+String? apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeToJson(
+  enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType
+  apiTargetsTargetTypeTargetIdTagsOrderPutTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsOrderPutTargetType.value;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType
+apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsOrderPutTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType? defaultValue,
+]) {
+  return enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value == apiTargetsTargetTypeTargetIdTagsOrderPutTargetType,
+          ) ??
+      defaultValue ??
+      enums
+          .ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType
+          .swaggerGeneratedUnknown;
+}
+
+enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType?
+apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeNullableFromJson(
+  Object? apiTargetsTargetTypeTargetIdTagsOrderPutTargetType, [
+  enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsOrderPutTargetType == null) {
+    return null;
+  }
+  return enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType.values
+          .firstWhereOrNull(
+            (e) =>
+                e.value == apiTargetsTargetTypeTargetIdTagsOrderPutTargetType,
+          ) ??
+      defaultValue;
+}
+
+String apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeExplodedListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType>?
+  apiTargetsTargetTypeTargetIdTagsOrderPutTargetType,
+) {
+  return apiTargetsTargetTypeTargetIdTagsOrderPutTargetType
+          ?.map((e) => e.value!)
+          .join(',') ??
+      '';
+}
+
+List<String> apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeListToJson(
+  List<enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType>?
+  apiTargetsTargetTypeTargetIdTagsOrderPutTargetType,
+) {
+  if (apiTargetsTargetTypeTargetIdTagsOrderPutTargetType == null) {
+    return [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsOrderPutTargetType
+      .map((e) => e.value!)
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType>
+apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsOrderPutTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType>? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsOrderPutTargetType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsOrderPutTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeFromJson(
+          e.toString(),
+        ),
+      )
+      .toList();
+}
+
+List<enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType>?
+apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeNullableListFromJson(
+  List? apiTargetsTargetTypeTargetIdTagsOrderPutTargetType, [
+  List<enums.ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType>? defaultValue,
+]) {
+  if (apiTargetsTargetTypeTargetIdTagsOrderPutTargetType == null) {
+    return defaultValue;
+  }
+
+  return apiTargetsTargetTypeTargetIdTagsOrderPutTargetType
+      .map(
+        (e) => apiTargetsTargetTypeTargetIdTagsOrderPutTargetTypeFromJson(
+          e.toString(),
+        ),
       )
       .toList();
 }
