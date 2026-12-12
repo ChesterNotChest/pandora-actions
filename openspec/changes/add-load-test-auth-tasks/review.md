@@ -93,3 +93,59 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: REVISE
+
+---
+
+# 修订计划独立复审 — 2026-12-12
+
+## Review Record
+
+- Change: add-load-test-auth-tasks
+- Reviewer: 独立 Anvil 评审，未参与方案修订。
+- Access: 只读，唯一写入为本评审记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，交叉核对 tasks.md 和历次 review；无 delta specs。基线 origin/dev b4f32bfe。
+- Invalidation scope: 需求、场景、设计、映射、检查定位、断言范围或 Coverage note 的语义变动使结论失效。仅重新核对未变动的勾选或外部运行结果不影响本结论。
+- Scope limit: 仅评审计划。实现、任务完成标记、测试执行和归档就绪均在范围之外。
+
+## Findings
+
+### Blocking
+
+- `design.md:25–33`、`test-plan.md:26–30` 为负责人深页同时规定 `page=2/last=false` 与 `page=29/last=true`，后者目前放在 Coverage note，不能作为同一映射的确定断言。将角色页码和 last 合并进唯一矩阵，并把同 ETag/空正文、独占窗口列表 SQL 为 0、变更后重算的断言放入 Assertion scope 或对应检查。
+
+### Non-blocking
+
+- 登录本人探测、任务数据规模及原始报表记录已补齐。
+
+## Verdict
+
+VERDICT: REVISE
+
+
+---
+
+# 阻塞项修订后的独立复审 — 2026-12-12
+
+## Review Record
+
+- Change: add-load-test-auth-tasks
+- Reviewer: 独立 Anvil 评审，未参与方案修订。
+- Access: 只读，唯一写入为本评审记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，交叉核对 tasks.md 与前一轮阻塞项；无 delta specs。基线 origin/dev b4f32bfe。
+- Invalidation scope: 需求、场景、设计、映射、检查定位、断言范围或 Coverage note 的语义变动使结论失效。
+- Scope limit: 仅评审计划。实现、任务状态、测试执行和归档就绪均在范围之外。
+- Resolved: `design.md:25–35` 与 `test-plan.md:26–32` 对齐员工第 2 页和负责人第 29 页，两组均断言末页；条件读取断言已列明同 ETag、空正文、独占窗口列表 SQL 为零及变更后的新正文与 ETag。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- None.
+
+## Verdict
+
+VERDICT: APPROVE

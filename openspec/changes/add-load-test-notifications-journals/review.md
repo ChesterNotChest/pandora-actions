@@ -99,3 +99,59 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: REVISE
+
+---
+
+# 修订计划独立复审 — 2026-12-12
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 独立 Anvil 评审，未参与方案修订。
+- Access: 只读，唯一写入为本评审记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，交叉核对 tasks.md 和历次 review；无 delta specs。基线 origin/dev b4f32bfe。
+- Invalidation scope: 需求、场景、设计、映射、检查定位、断言范围或 Coverage note 的语义变动使结论失效。仅重新核对未变动的勾选或外部运行结果不影响本结论。
+- Scope limit: 仅评审计划。实现、任务完成标记、测试执行和归档就绪均在范围之外。
+
+## Findings
+
+### Blocking
+
+- `design.md:25–31`、`test-plan.md:27–31` 仍把普通未读数请求归入三种真实轮询。`background_notification_poller.dart:186–316` 每次调度最多读取 8 个分页请求，依次扫描和复核，未调用独立未读数接口。若已追加真实模型，去掉相冲突的旧规则，同步明确三种真实轮询、独立未读数探测、500 条桶完成所需调度次数以及超过单实例表示索引时的区分口径。
+
+### Non-blocking
+
+- 三个调度节奏、日志创建前置与写后回读、报表路径已明确。
+
+## Verdict
+
+VERDICT: REVISE
+
+
+---
+
+# 阻塞项修订后的独立复审 — 2026-12-12
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 独立 Anvil 评审，未参与方案修订。
+- Access: 只读，唯一写入为本评审记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，交叉核对 tasks.md 与前一轮阻塞项；无 delta specs。基线 origin/dev b4f32bfe。
+- Invalidation scope: 需求、场景、设计、映射、检查定位、断言范围或 Coverage note 的语义变动使结论失效。
+- Scope limit: 仅评审计划。实现、任务状态、测试执行和归档就绪均在范围之外。
+- Resolved: `design.md:25–33` 与 `test-plan.md:29–36` 将后台三次唤醒限定为进度检查，500 条历史的完整扫描与复核在前台至少七次稳定唤醒验证；未读数作为独立探测，1024 项容量和淘汰重算单列。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- None.
+
+## Verdict
+
+VERDICT: APPROVE

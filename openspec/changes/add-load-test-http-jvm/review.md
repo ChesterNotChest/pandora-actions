@@ -92,3 +92,30 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: REVISE
+
+---
+
+# 修订计划独立复审 — 2026-12-12
+
+## Review Record
+
+- Change: add-load-test-http-jvm
+- Reviewer: 独立 Anvil 评审，未参与方案修订。
+- Access: 只读，唯一写入为本评审记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，交叉核对 tasks.md 和历次 review；无 delta specs。基线 origin/dev b4f32bfe。
+- Invalidation scope: 需求、场景、设计、映射、检查定位、断言范围或 Coverage note 的语义变动使结论失效。仅重新核对未变动的勾选或外部运行结果不影响本结论。
+- Scope limit: 仅评审计划。实现、任务完成标记、测试执行和归档就绪均在范围之外。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- `design.md:25–31` 和 `test-plan.md:17–25` 补齐隔离测试采集源、短登录 CPU 差值、GC 暂停、独立机械检查与采集点数。建议把不同采样窗口的预期点数和复测字段加入 `performance/runtime.md`，便于运行时核对。
+
+## Verdict
+
+VERDICT: APPROVE

@@ -116,3 +116,59 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: REVISE
+
+---
+
+# 修订计划独立复审 — 2026-12-12
+
+## Review Record
+
+- Change: add-load-test-mysql-hikari
+- Reviewer: 独立 Anvil 评审，未参与方案修订。
+- Access: 只读，唯一写入为本评审记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，交叉核对 tasks.md 和历次 review；无 delta specs。基线 origin/dev b4f32bfe。
+- Invalidation scope: 需求、场景、设计、映射、检查定位、断言范围或 Coverage note 的语义变动使结论失效。仅重新核对未变动的勾选或外部运行结果不影响本结论。
+- Scope limit: 仅评审计划。实现、任务完成标记、测试执行和归档就绪均在范围之外。
+
+## Findings
+
+### Blocking
+
+- `design.md:25–31`、`test-plan.md:17–25` 虽新增原始语句 P95 来源，但预检仅启用 digest 和事务 history，未启用/验证 `events_statements_history_long` 消费者、语句计时及缓冲容纳能力，也无 P_S 相对计时映射到 UTC 采样窗的方法。将语句/事务消费配置及两者容量预检、窗口采集边界与丢失识别写入机械检查，并在 Assertion scope 绑定指标与判定。
+
+### Non-blocking
+
+- Hikari 指标输入、active/max、超时和获取耗时增量，以及 SQL 分类已明确。
+
+## Verdict
+
+VERDICT: REVISE
+
+
+---
+
+# 阻塞项修订后的独立复审 — 2026-12-12
+
+## Review Record
+
+- Change: add-load-test-mysql-hikari
+- Reviewer: 独立 Anvil 评审，未参与方案修订。
+- Access: 只读，唯一写入为本评审记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，交叉核对 tasks.md 与前一轮阻塞项；无 delta specs。基线 origin/dev b4f32bfe。
+- Invalidation scope: 需求、场景、设计、映射、检查定位、断言范围或 Coverage note 的语义变动使结论失效。
+- Scope limit: 仅评审计划。实现、任务状态、测试执行和归档就绪均在范围之外。
+- Resolved: `design.md:25–31` 与 `test-plan.md:21–25` 补齐语句和事务消费者及计时配置、历史容量预检、UTC 边界标记与缺失处理，明确用窗口内原始语句计算 P95。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- None.
+
+## Verdict
+
+VERDICT: APPROVE
