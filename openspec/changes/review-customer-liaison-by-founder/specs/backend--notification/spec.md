@@ -4,7 +4,7 @@
 
 ### Requirement: 任务审核与查看型事件具有明确分类
 
-事件类型 SHALL 保留原有六类任务审核事件，以及专用交接请求 `TASK_HANDOVER_REQUESTED`、`TASK_COMMENT_CREATED`、`JOURNAL_COMMENT_CREATED`、`TASK_ASSIGNED`，并新增客户对接审核事件 `CUSTOMER_LIAISON_REQUESTED`、`CUSTOMER_LIAISON_APPROVED`、`CUSTOMER_LIAISON_REJECTED`。历史 `TASK_CONTENT_UPDATED` 可继续读取但 SHALL NOT 新发。目标类型为 TASK、JOURNAL、CUSTOMER_LIAISON；JOURNAL 仅用于日志评论通知，CUSTOMER_LIAISON 仅用于客户对接审核通知。原两类审核申请、新增交接申请及员工客户对接审核请求为待处理请求，原四类审核结果与客户对接通过/驳回为结果告知，交接结论只按交接专用合同记录审计而不套用这四类结果，评论和新增关联为查看型告知。结果及查看型 SHALL 使用 NOT_REQUIRED、canProcess=false，不将阅读当作处理；创始人免审查通过不得伪造待处理请求或其他审核人，也不产生客户对接请求/结果通知。评论通知 SHALL 关联 commentId，跳转目标为该评论所属任务或日志。
+事件类型 SHALL 保留原有六类任务审核事件，以及专用交接请求 `TASK_HANDOVER_REQUESTED`、`TASK_COMMENT_CREATED`、`JOURNAL_COMMENT_CREATED`、`TASK_ASSIGNED`，并新增客户对接审核事件 `CUSTOMER_LIAISON_REQUESTED`、`CUSTOMER_LIAISON_APPROVED`、`CUSTOMER_LIAISON_REJECTED`。历史 `TASK_CONTENT_UPDATED` 可继续读取但 SHALL NOT 新发。目标类型为 TASK、JOURNAL、CUSTOMER_LIAISON；JOURNAL 仅用于日志评论通知，CUSTOMER_LIAISON 仅用于客户对接审核通知。
 
 #### Scenario: 请求与结果配对
 
@@ -18,14 +18,17 @@
 
 #### Scenario: 通知 CHECK 容纳 CUSTOMER_LIAISON 目标与事件
 
-- **WHEN** V67 迁移执行后，向 `notification` 表插入 CUSTOMER_LIAISON 目标及 `CUSTOMER_LIAISON_REQUESTED/APPROVED/REJECTED` 事件，或插入非法目标/事件组合（含 `TASK` 目标配 `CUSTOMER_LIAISON_REQUESTED/APPROVED`）
+- **WHEN** V67.1（`V67_1__customer_liaison_review.sql`）迁移执行后，向 `notification` 表插入 CUSTOMER_LIAISON 目标及 `CUSTOMER_LIAISON_REQUESTED/APPROVED/REJECTED` 事件，或插入非法目标/事件组合（含 `TASK` 目标配 `CUSTOMER_LIAISON_REQUESTED/APPROVED`）
 - **THEN** `ck_notification_type`/`ck_notification_event`/`ck_notification_target_event` 放行 CUSTOMER_LIAISON 与三事件组合，历史 TASK/JOURNAL 组合仍被约束；`ck_notification_target_event` 的 TASK 分支使用任务事件显式全集而非 `event_type <> JOURNAL_COMMENT_CREATED`，上述跨目标组合仍被 CHECK 拒绝
+
+#### Scenario: 补充约束原条款
+
+- **WHEN** 审查该能力的实现与运行结果
+- **THEN** 原两类审核申请、新增交接申请及员工客户对接审核请求为待处理请求，原四类审核结果与客户对接通过/驳回为结果告知，交接结论只按交接专用合同记录审计而不套用这四类结果，评论和新增关联为查看型告知。结果及查看型 SHALL 使用 NOT_REQUIRED、canProcess=false，不将阅读当作处理；创始人免审查通过不得伪造待处理请求或其他审核人，也不产生客户对接请求/结果通知。评论通知 SHALL 关联 commentId，跳转目标为该评论所属任务或日志。
 
 ### Requirement: 接收规则复用权威权限与关系事实
 
-通知收件关系建立/刷新 SHALL 固定分两步：第一步，按 `targetType + targetId` 调用资源共用查看权限，做纯粹的权限判断；第二步，仅在资源查看通过的人员中按 `eventType` 做纯粹的事件相关性细筛。在职、去重、既有评论作者排除与个人删除规则在对应事件内执行。通知模块 MUST NOT 另行维护审核角色白名单、职位层级、组织上下级或任务/日志/客户查看矩阵。任务审核资格 SHALL 只读调用 `backend--role-permission`/`backend--task` 的当前唯一审核人解析；客户对接审核请求候选 SHALL 只读调用客户 `cust edit=mng` 的当前在职创始人，且请求只由员工新增 `PENDING` 发布；结果候选为该记录作者。在职、当前任务负责人、有效任务关联与历史评论者 SHALL 来自既有事实。细筛不能授予资源权限；后续权限规则调整 MUST NOT 需要同步修改通知内的第二套规则。
-
-既有新增关联事件 `TASK_ASSIGNED` SHALL 同样先判断任务查看权，再仅以本次合法新增的关联人为候选，沿用其差异与作者排除合同；不广播给所有可查看任务的人。
+通知收件关系建立/刷新 SHALL 固定分两步：第一步，按 `targetType + targetId` 调用资源共用查看权限，做纯粹的权限判断；第二步，仅在资源查看通过的人员中按 `eventType` 做纯粹的事件相关性细筛。在职、去重、既有评论作者排除与个人删除规则在对应事件内执行。通知模块 MUST NOT 另行维护审核角色白名单、职位层级、组织上下级或任务/日志/客户查看矩阵。
 
 #### Scenario: 权限规则变化与候选完整性
 
@@ -45,6 +48,13 @@
 | 日志评论 | 日志创建人、该日志历史评论者 |
 | 客户对接审核请求 | 当前在职且满足客户 `cust edit=mng` 的创始人 |
 | 客户对接审核结果 | 该对接记录作者，且作者仍对客户有查看权 |
+
+#### Scenario: 补充约束原条款
+
+- **WHEN** 审查该能力的实现与运行结果
+- **THEN** 任务审核资格 SHALL 只读调用 `backend--role-permission`/`backend--task` 的当前唯一审核人解析；客户对接审核请求候选 SHALL 只读调用客户 `cust edit=mng` 的当前在职创始人，且请求只由员工新增 `PENDING` 发布；结果候选为该记录作者。在职、当前任务负责人、有效任务关联与历史评论者 SHALL 来自既有事实。细筛不能授予资源权限；后续权限规则调整 MUST NOT 需要同步修改通知内的第二套规则。
+
+既有新增关联事件 `TASK_ASSIGNED` SHALL 同样先判断任务查看权，再仅以本次合法新增的关联人为候选，沿用其差异与作者排除合同；不广播给所有可查看任务的人。
 
 ### Requirement: 通知组合筛选在分页前执行
 

@@ -10,7 +10,7 @@
 
 **Goals:**
 - 员工新增进入 `PENDING`，仅作者+创始人可见，创始人显式审核后 `APPROVED`（全客户查看权者可见）或 `REJECTED`（仍作者+创始人可见）；创始人自己新增的记录按「免审查」处理：由本人在创建事务内完成审核并 fast-forward 到 `APPROVED`，写入 `reviewerUserId=作者`、`reviewedAt=免审查完成时刻`，不进入待审队列、不产生审核请求或结果通知。免审查是创始人本人完成的实际审核，不改变 `APPROVED` 终态与真实审核字段。
-- 既有 `liaison` 行在 V67 迁移时回填 `status=APPROVED`；历史行没有审核事实，`reviewerUserId/reviewedAt` 保持 NULL，不伪造审核人。
+- 既有 `liaison` 行在 V67.1（`V67_1__customer_liaison_review.sql`）迁移时回填 `status=APPROVED`；历史行没有审核事实，`reviewerUserId/reviewedAt` 保持 NULL，不伪造审核人。
 - 复用既有请求式通知（CUSTOMER_LIAISON 目标 + 三事件），仅员工 `PENDING` 请求投创始人，结果投作者（作者仍看权时）；新建事件统一接入同 PR 的 EMAS after-commit 系统提示。
 - 处理幂等/竞态回滚/单条审计，通知创建与业务同事务；创始人自建与免审查同一请求只写一条创建审计，显式审核才写审核审计。
 - 前端紧凑状态 + 创始人审核按钮 + 通知落点。
@@ -23,12 +23,12 @@
 
 ## Decisions
 
-### D1 最小字段、可选理由与 V67 迁移
+### D1 最小字段、可选理由与 V67.1 迁移（`V67_1__customer_liaison_review.sql`）
 `liaison` 新增：`status`（`VARCHAR(16)`，`NOT NULL DEFAULT 'APPROVED'`，`CHECK (status IN ('PENDING','APPROVED','REJECTED'))`，约束名 `ck_liaison_status`）、`reviewer_user_id`（可空 `BIGINT`）、`reviewed_at`（可空 `DATETIME(3)`）、`review_comment`（可空 `TEXT`）。`status` 默认 `APPROVED`：既有行经 `UPDATE liaison SET status='APPROVED'` 显式固化（历史记录迁移成已通过）；历史行没有审核事实，`reviewer_user_id/reviewed_at` 保持空，不伪造审核人。现有 JDBC 插入 fixture 省略新列时落默认值仍通过，但该路径只代表历史/迁移默认状态，API 创建不得依赖默认值绕过审核分流，也不得用来断言创始人免审查；新增测试需要 `PENDING/REJECTED` 或创始人免审查终态时使用显式传 status/reviewer 的 insert 重载（不修改既有默认路径）。`reviewer_user_id/reviewed_at` 的字段语义：`PENDING` 时为空；创始人免审查和创始人显式审核后的 `APPROVED/REJECTED` 均非空，分别写真实审核人与审核完成时刻。`reviewed_at` 是审核发生时刻，不是用户填写的 `liaisonAt`；创始人免审查在同一创建事务内完成，故 `reviewedAt` 取该次创建/免审查时刻。`review_comment` 免审查时为 NULL。既有 `authorName` 投影与排序 `liaisonAt DESC, id DESC` 不变。由于历史行允许 `APPROVED + reviewer NULL`，本变更不为 `status` 与 reviewer 的非空关系增加数据库 CHECK；新写入路径和测试保证除历史行与 `PENDING` 外 reviewer 字段非空。
 
 `review_comment` 是本变更独立引入的可选字段，不是「复用任务审核理由」：任务审核请求 `TaskReviewRequest` 只有 `decision` 与 `requestNotificationId`，没有自由理由字段。审核请求体只接受 `decision`（`ACCEPT|REJECT`）与可选 `reviewComment`；`reviewComment` 经 trim 后为空则存 NULL，非空最长 2000 码点。响应 DTO 的 `reviewComment` 使用 `@JsonInclude(JsonInclude.Include.NON_NULL)`，null 时键不存在；通知的 `resolutionReason` 仍只表示「同意/驳回」，自由理由仅落在 `review_comment` 列。
 
-V67 SHALL 同时 drop 并 recreate 三个既有 CHECK，来源分别是 V40 的 `ck_notification_type`、V40 的 `ck_notification_target_event`、V54 的 `ck_notification_event`（V54 只替换了事件集合，目标/事件组合约束仍在 V40）：
+V67.1 SHALL 同时 drop 并 recreate 三个既有 CHECK，来源分别是 V40 的 `ck_notification_type`、V40 的 `ck_notification_target_event`、V54 的 `ck_notification_event`（V54 只替换了事件集合，目标/事件组合约束仍在 V40）：
 
 - `ck_notification_type`：`target_type IN ('TASK','JOURNAL','CUSTOMER_LIAISON')`（V40 现仅 TASK/JOURNAL）；
 - `ck_notification_event`：在 V54 集合上追加 `CUSTOMER_LIAISON_REQUESTED/APPROVED/REJECTED`；

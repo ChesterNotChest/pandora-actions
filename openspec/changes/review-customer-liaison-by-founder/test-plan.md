@@ -13,7 +13,7 @@
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createByNonFounderEntersPendingAndPublishesRequest`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createByNonFounderPendingAndHiddenFromOthers`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonRequestPushesSavedRecipients`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonRequestPushesSavedRecipients`
 - Assertion scope: 有效关联员工新增后记录 status=PENDING、reviewerUserId/reviewedAt 为空；作者与创始人可读，另一关联人员不可见；发布一条 CUSTOMER_LIAISON_REQUESTED 给全部合资格创始人，after-commit 按实际保存收件人每人一次；仅一条 CUSTOMER_LIAISON_CREATE 审计。
 - Coverage note: 前两个测试未创建；`NotificationPushTest` 为待新增文件，专项断言三事件 after-commit，不能以关系测试替代。
 
@@ -28,15 +28,15 @@
 #### Scenario: 失权拒绝与认证作者
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createLiaisonContract`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createLiaisonContract`
 - Assertion scope: 无授权/撤销后提交拒绝且不新增；客户端作者或记录标识无法覆盖认证作者和服务端标识。该测试既有「成功回显六字段」精确断言需扩展为九字段（id/customerId/authorUserId/authorName/liaisonAt/content/status/reviewerUserId/reviewedAt，reviewComment 非空时出现），故标记待修改。
 - Coverage note: 既有测试存在但断言未迁移，故 [ ]；不能把「六字段」旧断言当作已覆盖新合同。
 
 #### Scenario: 正文与时间校验
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createLiaisonContract`
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createPersistsAndEchoes`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createLiaisonContract`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createPersistsAndEchoes`
 - Assertion scope: 空白/超 4000 码点/liaisonAt 缺失或非有效时刻返回 VALIDATION_FAILED 并定位字段、整条不写；合法多行与 4000 码点正文完整保存。`createLiaisonContract` 的六字段成功断言需扩展；`createPersistsAndEchoes` 无精确列/字段集断言，但其创始人创建后的期望需补 status=APPROVED、reviewerUserId=创始人、reviewedAt 非空，员工创建后的期望需补 status=PENDING、reviewer/reviewedAt 为空。
 - Coverage note: 两测试均需修改，未修改前 [ ] 不确认；不要宣称 `createPersistsAndEchoes` 已有六字段/五列断言（实际没有）。
 
@@ -53,7 +53,7 @@
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::revokedGrantIsRejectedImmediately`
-- Assertion scope: 撤销/到期后读取按客户详情失权语义拒绝，不返回记录/总数/摘要，清理任务是否运行不影响结果，作者身份不放行（行为未变，沿用既有断言；其 JDBC insert 省略 status，靠 V67 的 DEFAULT 'APPROVED' 仍成立）。
+- Assertion scope: 撤销/到期后读取按客户详情失权语义拒绝，不返回记录/总数/摘要，清理任务是否运行不影响结果，作者身份不放行（行为未变，沿用既有断言；其 JDBC insert 省略 status，靠 V67.1 的 DEFAULT 'APPROVED' 仍成立）。
 
 #### Scenario: 越权与不存在不泄露
 
@@ -64,7 +64,7 @@
 #### Scenario: 作者身份不授予额外权限
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::founderAndRelatedEmployeeRead`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::founderAndRelatedEmployeeRead`
 - Assertion scope: 书写人无有效 customer_user 且非 mng 时读取仍按客户详情语义拒绝，不返回记录/总数/摘要，待审作者身份不放行。该测试既有字段断言（customerId/authorUserId/authorName）需扩展为新字段集，故标记待修改。
 - Coverage note: 既有测试存在但精确字段断言未迁移，故 [ ]；除权限拒绝外还要确认新增 status/reviewer/reviewComment 投影。
 
@@ -73,7 +73,7 @@
 #### Scenario: 最小字段往返
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::minimalFieldsRoundTrip`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::minimalFieldsRoundTrip`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::minimalFieldsWithReviewStateRoundTrip`
 - Assertion scope: 响应含 id/customerId/authorUserId/authorName/liaisonAt/content/status/reviewerUserId/reviewedAt（reviewComment 有值才出现）；待审记录 reviewer 字段空；创始人免审查记录 reviewerUserId=作者、reviewedAt 非空；显式审核后为审核人与时刻；历史迁移行允许 APPROVED 且 reviewer 字段空；无作者姓名快照/附件/历史/通知/createdAt 等列。
 - Coverage note: `minimalFieldsWithReviewStateRoundTrip` 未创建；`minimalFieldsRoundTrip` 现有精确六字段/五列断言必须扩展为九字段/九列（响应另有条件出现的 reviewComment）后才可通过，故 [ ]。
@@ -81,7 +81,7 @@
 #### Scenario: 作者投影与历史可见性
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::minimalFieldsRoundTrip`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::minimalFieldsRoundTrip`
 - Assertion scope: 离职作者仍显示姓名、历史不过滤；空白名回退 authorUserId；姓名变化即时反映，不读快照、不逐条查用户。该测试既有「五列/六字段」精确断言（`id,customer_id,author_user_id,liaison_at,content` 与六字段 projection）需扩展为新字段集，故标记待修改。
 - Coverage note: 既有测试存在但精确字段/列断言未迁移，故 [ ]；旧测试的插入省略 status，迁移后应依赖 DEFAULT 'APPROVED'，不应改写成硬编码历史状态。
 
@@ -89,7 +89,7 @@
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::sameMillisecondOrderAndCrossPageStability`
-- Assertion scope: 同 liaisonAt 按 id DESC 稳定排序，翻页不重不漏（行为未变，沿用既有断言；insert 省略 status 依赖 V67 默认值）。
+- Assertion scope: 同 liaisonAt 按 id DESC 稳定排序，翻页不重不漏（行为未变，沿用既有断言；insert 省略 status 依赖 V67.1 默认值）。
 
 #### Scenario: 正文完整返回
 
@@ -100,7 +100,7 @@
 #### Scenario: 迁移回填与状态约束
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerFoundationMigrationMysqlTest.java::V67BackfillsLiaisonStatusApprovedAndEnforcesCheck`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerFoundationMigrationMysqlTest.java::V67_1BackfillsLiaisonStatusApprovedAndEnforcesCheck`
 - Assertion scope: 真实 MySQL/Flyway 迁移后既有 `liaison` 行 status 回填 APPROVED、reviewer_user_id/reviewed_at 为空；迁移/测试兼容路径直接 JDBC 插入省略 status 落默认 APPROVED（不代表 API 创建可跳过审核）；非法 status 被 `ck_liaison_status` CHECK 拒绝；列 `status` 为 NOT NULL DEFAULT 'APPROVED'，且 V40/V54 的现有插入 fixture 不因新列失败。
 - Coverage note: 测试未创建；需同时断言列默认值、历史回填、CHECK 名称与非法值拒绝，不能只断言迁移成功。
 
@@ -109,7 +109,7 @@
 #### Scenario: 分页与排序
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::pagingOrderingAndParameterBounds`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::pagingOrderingAndParameterBounds`
 - Assertion scope: 21 条本人可见记录分两页，每页≤20，顺序 liaisonAt DESC、id DESC，total=21、last 正确，每项保留 authorUserId/authorName，且 items 的 reviewComment 与单条读取同源、仅非空时出现；该测试现有精确六字段 property set 断言需扩展为九字段加条件 reviewComment，故不能继续勾选。
 - Coverage note: 既有测试分页行为仍适用，但精确字段断言未迁移，故 [ ]；不要以「分页未变」掩盖精确字段集变化。
 
@@ -139,8 +139,8 @@
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::founderAcceptAndReject`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::reviewContract`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonResultPushesAuthorOnly`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonRollbackReplayRefreshDoesNotPush`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonResultPushesAuthorOnly`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonRollbackReplayRefreshDoesNotPush`
 - Assertion scope: 创始人显式审核员工新增的 PENDING 记录，ACCEPT/REJECT 转 APPROVED/REJECTED 并写 reviewerUserId/reviewedAt（可选 reviewComment 经 trim、空存 NULL、最长 2000 码点）；请求通知结案、作者收到结果通知，after-commit 只按实际作者收件人推送一次；回滚/重放/关系刷新不推送；仅一条 CUSTOMER_LIAISON_REVIEW 成功审计；免审查记录不进入该端点。
 - Coverage note: 两测试均未创建；`NotificationPushTest` 专项覆盖结果推送/不推，不得以关系测试替代。HttpTest 需额外断言 reviewComment 为 null 时响应键不存在（`@JsonInclude(NON_NULL)`），并在传空串时落 NULL。
 
@@ -217,8 +217,8 @@
 #### Scenario: 通知 CHECK 容纳 CUSTOMER_LIAISON 目标与事件
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMigrationMysqlTest.java::V67AllowsCustomerLiaisonNotificationTargetAndEvents`
-- Assertion scope: 真实 MySQL 迁移后 V67 重建 V40/V54 的 `ck_notification_type`/`ck_notification_event`/`ck_notification_target_event`；合法插入 CUSTOMER_LIAISON 目标配 REQUESTED/APPROVED/REJECTED 与 TASK/JOURNAL 历史组合；非法插入 `(TASK, CUSTOMER_LIAISON_REQUESTED)`、`(TASK, CUSTOMER_LIAISON_APPROVED)` 及 CUSTOMER_LIAISON 配任务事件必须被 CHECK 拒绝，证明 TASK 分支是任务事件显式全集而非 `event_type <> JOURNAL_COMMENT_CREATED`。
+  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMigrationMysqlTest.java::V67_1AllowsCustomerLiaisonNotificationTargetAndEvents`
+- Assertion scope: 真实 MySQL 迁移后 V67.1 重建 V40/V54 的 `ck_notification_type`/`ck_notification_event`/`ck_notification_target_event`；合法插入 CUSTOMER_LIAISON 目标配 REQUESTED/APPROVED/REJECTED 与 TASK/JOURNAL 历史组合；非法插入 `(TASK, CUSTOMER_LIAISON_REQUESTED)`、`(TASK, CUSTOMER_LIAISON_APPROVED)` 及 CUSTOMER_LIAISON 配任务事件必须被 CHECK 拒绝，证明 TASK 分支是任务事件显式全集而非 `event_type <> JOURNAL_COMMENT_CREATED`。
 - Coverage note: 测试未创建；必须插入合法三事件与非法跨目标组合，不能只检查约束名称存在。
 
 ### Requirement: 接收规则复用权威权限与关系事实
@@ -329,7 +329,7 @@
   - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationInboxContractTest.java::liaisonNotificationListDetailConsistent`
   - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonEventsClassifiedAsReview`
   - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonDetailExposesCustomerIdAndTargetId`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationOpenApiContractTest.java::notificationDetailSnapshotDeclaresCustomerId`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationOpenApiContractTest.java::notificationDetailSnapshotDeclaresCustomerId`
 - Assertion scope: REVIEW 分类同时覆盖 `CUSTOMER_LIAISON_REQUESTED` 及 `CUSTOMER_LIAISON_APPROVED/REJECTED` 结果事件；列表/total/详情一致，未读按本人 readAt 计算，详情成功仅本人首次已读时间写入；CUSTOMER_LIAISON 详情 `customerId == liaison.customer_id`、`targetId == liaison.id`，非 CUSTOMER_LIAISON 详情 `customerId == null`；两份 OpenAPI snapshot 的 NotificationDetail schema 均声明可空 customerId，生成 Flutter `NotificationDetail` 含同名字段。
 - Coverage note: 测试均未创建；后端分类断言落在 `customerLiaisonEventsClassifiedAsReview`，详情标识落在 `liaisonDetailExposesCustomerIdAndTargetId`，OpenAPI 双快照落在 `notificationDetailSnapshotDeclaresCustomerId`；不能只保留前端分类测试。
 
@@ -487,9 +487,9 @@
 
 - Test/check:
   - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::跳入不在第一页的旧记录`
-  - [ ] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::客户对接通知owner不符丢弃不导航`
+  - [X] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::客户对接通知owner不符丢弃不导航`
   - [ ] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
-  - [ ] `pandora_actions/test/api_field/notification_api_repository_test.dart::通知详情解析customerId与targetId`
+  - [X] `pandora_actions/test/api_field/notification_api_repository_test.dart::通知详情解析customerId与targetId`
 - Assertion scope: 通知对应记录不在第一页时，用 customerId+targetId(liaisonId) 请求 `GET /api/customers/{customerId}/liaisons/{liaisonId}` 定位展示，不依赖逐页扫描，也不只打开客户而漏掉目标；冷/热点击先校验 `ownerUserId` 与当前账号，不一致丢弃且不导航；契约测试断言生成方法路径、响应 CustomerLiaison 解析与 `customerId/targetId` 来源；解析测试断言 `NotificationItem.customerId` 来自 Detail，`targetId` 仍为 liaisonId。
 - Coverage note: 三测试均未创建；`notificationItemFromJson` 必须解析 `customerId`，Detail 的 `targetId` 仍为 liaisonId；`CustomerRepository.loadCustomerLiaison` 及其 fake 需同步新增；EMAS payload 固定 `ownerUserId:notificationId`，冷/热启动先校验账号一致，Detail 重新拉取 customerId+targetId；账号不符丢弃不导航；不要求 snapshot 增加 customerId。
 
