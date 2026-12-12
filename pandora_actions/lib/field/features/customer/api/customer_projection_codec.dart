@@ -59,6 +59,12 @@ abstract final class CustomerProjectionCodec {
       authorName: _string(data, 'authorName'),
       liaisonAt: _instant(data, 'liaisonAt'),
       content: _string(data, 'content'),
+      status:
+          CustomerLiaisonStatus.tryParse(_optionalString(data, 'status')) ??
+          (throw const FormatException('Invalid customer liaison status')),
+      reviewerUserId: _optionalInt(data, 'reviewerUserId'),
+      reviewedAt: _optionalInstant(data, 'reviewedAt'),
+      reviewComment: _optionalString(data, 'reviewComment'),
     );
   }
 
@@ -113,6 +119,12 @@ abstract final class CustomerProjectionCodec {
   static int _int(Map<String, Object?> data, String field) {
     final value = data[field];
     if (value is int) return value;
+    throw FormatException('Invalid customer field: $field');
+  }
+
+  static int? _optionalInt(Map<String, Object?> data, String field) {
+    final value = data[field];
+    if (value == null || value is int) return value as int?;
     throw FormatException('Invalid customer field: $field');
   }
 

@@ -85,7 +85,7 @@ public class CustomerLiaisonHttpTest {
             assertTrue(authorId == unrelated.id() || authorId == admin.id());
             assertEquals(authorName(authorId), item.path("authorName").asText());
             assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                    "liaisonAt", "content"), propertyNames(item));
+                    "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(item));
         }
 
         JsonNode founderSecond = data(mvc.perform(get("/api/customers/" + second + "/liaisons")
@@ -104,7 +104,7 @@ public class CustomerLiaisonHttpTest {
         assertEquals(2, adminFirst.path("total").asLong());
         for (JsonNode item : adminFirst.path("items")) {
             assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                    "liaisonAt", "content"), propertyNames(item));
+                    "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(item));
         }
 
         mvc.perform(get("/api/customers/" + second + "/liaisons")
@@ -265,7 +265,7 @@ public class CustomerLiaisonHttpTest {
             assertTrue(item.path("liaisonAt").asText()
                     .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"));
             assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                    "liaisonAt", "content"), propertyNames(item));
+                    "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(item));
         }
 
         JsonNode max = data(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
@@ -378,12 +378,16 @@ public class CustomerLiaisonHttpTest {
                         .content("{\"liaisonAt\":\"" + liaisonAt + "\",\"content\":\"  第一条正文  \"}"))
                 .andExpect(status().isOk()).andReturn());
         assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                "liaisonAt", "content"), propertyNames(created));
+                "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(created));
         assertEquals(customerId, created.path("customerId").asLong());
         assertEquals(founder.id(), created.path("authorUserId").asLong());
         assertEquals(authorName(founder.id()), created.path("authorName").asText());
         assertEquals(liaisonAt, created.path("liaisonAt").asText());
         assertEquals("第一条正文", created.path("content").asText());
+        assertEquals("APPROVED", created.path("status").asText());
+        assertEquals(founder.id(), created.path("reviewerUserId").asLong());
+        assertFalse(created.path("reviewedAt").isNull());
+        assertTrue(created.path("reviewComment").isMissingNode());
         assertTrue(created.path("id").asLong() > 0);
 
         // 作者防伪：请求体携带 authorUserId/id 被忽略，作者仍是关联员工本人。
@@ -397,6 +401,9 @@ public class CustomerLiaisonHttpTest {
         assertEquals(employee.id(), authored.path("authorUserId").asLong());
         assertEquals(authorName(employee.id()), authored.path("authorName").asText());
         assertEquals("员工记录", authored.path("content").asText());
+        assertEquals("PENDING", authored.path("status").asText());
+        assertTrue(authored.path("reviewerUserId").isNull());
+        assertTrue(authored.path("reviewedAt").isNull());
         assertTrue(authored.path("id").asLong() > 0);
         assertTrue(authored.path("id").asLong() != 999999);
 

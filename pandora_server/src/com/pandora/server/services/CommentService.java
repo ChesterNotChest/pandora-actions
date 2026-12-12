@@ -82,6 +82,7 @@ public class CommentService {
         return switch (type) {
             case TASK -> AuditRelatedType.TASK;
             case JOURNAL -> AuditRelatedType.JOURNAL;
+            case CUSTOMER_LIAISON -> throw BusinessException.invalid("targetType", "目标类型不支持");
         };
     }
     private static CommentView view(Comment c, Map<Long, String> names) {

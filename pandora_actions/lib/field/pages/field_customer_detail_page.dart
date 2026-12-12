@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/errors/app_failure.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/time/business_time.dart';
 import '../../core/ui/cheerful_art.dart';
@@ -24,10 +25,12 @@ class FieldCustomerDetailPage extends StatefulWidget {
     required this.controller,
     required this.onBack,
     this.buildManagement,
+    this.liaisonId,
   });
 
   final CustomerDetailController controller;
   final VoidCallback onBack;
+  final int? liaisonId;
   final Widget Function(CustomerDetailController)? buildManagement;
 
   @override
@@ -123,8 +126,9 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                         build(controller),
                     if (!editing)
                       _LiaisonSection(
-                        key: ObjectKey(view),
+                        key: ObjectKey((view, widget.liaisonId)),
                         customer: controller,
+                        focusLiaisonId: widget.liaisonId,
                       ),
                   ],
                 ),
@@ -212,9 +216,14 @@ class _CustomerFacts extends StatelessWidget {
 }
 
 class _LiaisonSection extends StatefulWidget {
-  const _LiaisonSection({super.key, required this.customer});
+  const _LiaisonSection({
+    super.key,
+    required this.customer,
+    this.focusLiaisonId,
+  });
 
   final CustomerDetailController customer;
+  final int? focusLiaisonId;
 
   @override
   State<_LiaisonSection> createState() => _LiaisonSectionState();
@@ -230,11 +239,33 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
         ),
       );
   final Set<int> _expanded = <int>{};
+  CustomerLiaison? _focused;
+  bool _focusUnavailable = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_page.loadNext());
+    final focus = widget.focusLiaisonId;
+    if (focus != null) unawaited(_loadFocus(focus));
+  }
+
+  Future<void> _loadFocus(int liaisonId) async {
+    final customerId = widget.customer.customerId;
+    if (customerId == null) return;
+    try {
+      final item = await widget.customer.repository.loadCustomerLiaison(
+        customerId,
+        liaisonId,
+      );
+      if (mounted && widget.customer.customerId == customerId) {
+        setState(() => _focused = item);
+      }
+    } catch (_) {
+      if (mounted && widget.customer.customerId == customerId) {
+        setState(() => _focusUnavailable = true);
+      }
+    }
   }
 
   Future<void> _create() async {
@@ -285,9 +316,31 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
           ],
         ),
         const SizedBox(height: 8),
+        if (_focused case final focused?) ...[
+          _LiaisonTimelineRow(
+            key: ValueKey('liaison-focused-${focused.id}'),
+            item: focused,
+            dateLabel: _liaisonDateText(focused.liaisonAt),
+            expanded: true,
+            onTap: () {},
+            onAccept:
+                widget.customer.canManage &&
+                    focused.status == CustomerLiaisonStatus.pending
+                ? () => unawaited(_review(focused, decision: 'ACCEPT'))
+                : null,
+            onReject:
+                widget.customer.canManage &&
+                    focused.status == CustomerLiaisonStatus.pending
+                ? () => unawaited(_review(focused, decision: 'REJECT'))
+                : null,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (_focusUnavailable) const Text('对接记录不可用或无权查看'),
         for (var index = 0; index < _page.items.length; index++)
-          _timelineRow(index),
+          if (_focused?.id != _page.items[index].id) _timelineRow(index),
         if (_page.items.isEmpty &&
+            _focused == null &&
             _page.error == null &&
             !_page.busy &&
             _page.hasLoadedPage)
@@ -320,6 +373,9 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
     final isLastOfLocalDay =
         index == items.length - 1 ||
         date != _liaisonDateText(items[index + 1].liaisonAt);
+    final canReview =
+        widget.customer.canManage &&
+        item.status == CustomerLiaisonStatus.pending;
     return _LiaisonTimelineRow(
       key: ValueKey('liaison-timeline-${item.id}'),
       item: item,
@@ -328,7 +384,62 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
       onTap: () => setState(() {
         if (!_expanded.remove(item.id)) _expanded.add(item.id);
       }),
+      onAccept: canReview
+          ? () => unawaited(_review(item, decision: 'ACCEPT'))
+          : null,
+      onReject: canReview
+          ? () => unawaited(_review(item, decision: 'REJECT'))
+          : null,
     );
+  }
+
+  Future<void> _review(CustomerLiaison item, {required String decision}) async {
+    final customerId = widget.customer.customerId;
+    final generation = widget.customer.generation;
+    if (customerId == null || widget.customer.accessLost) return;
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => _LiaisonReviewDialog(
+        decision: decision,
+        customerName: widget.customer.view?.name ?? '客户',
+      ),
+    );
+    if (reason == null ||
+        !mounted ||
+        widget.customer.customerId != customerId ||
+        widget.customer.generation != generation) {
+      return;
+    }
+    try {
+      final updated = await widget.customer.repository.reviewCustomerLiaison(
+        customerId,
+        item.id,
+        decision: decision,
+        reviewComment: reason.trim().isEmpty ? null : reason.trim(),
+      );
+      if (!mounted ||
+          widget.customer.customerId != customerId ||
+          widget.customer.generation != generation) {
+        return;
+      }
+      if (_focused?.id == updated.id) {
+        setState(() => _focused = updated);
+      }
+      _page.reset();
+      await _page.loadNext();
+    } catch (failure) {
+      if (!mounted) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        widget.customer.handleFailure(failure);
+        return;
+      }
+      final message =
+          failure is AppFailure && failure.kind == FailureKind.conflict
+          ? '该对接记录已被处理，请刷新后重试'
+          : '审核失败，请重试';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   @override
@@ -345,6 +456,8 @@ class _LiaisonTimelineRow extends StatelessWidget {
     required this.dateLabel,
     required this.expanded,
     required this.onTap,
+    this.onAccept,
+    this.onReject,
   });
 
   final CustomerLiaison item;
@@ -353,6 +466,8 @@ class _LiaisonTimelineRow extends StatelessWidget {
   final String? dateLabel;
   final bool expanded;
   final VoidCallback onTap;
+  final VoidCallback? onAccept;
+  final VoidCallback? onReject;
 
   static const double _railWidth = 64;
   static const double _railGap = 4;
@@ -437,7 +552,13 @@ class _LiaisonTimelineRow extends StatelessWidget {
           ),
           const SizedBox(width: _railGap),
           Expanded(
-            child: _LiaisonRow(item: item, expanded: expanded, onTap: onTap),
+            child: _LiaisonRow(
+              item: item,
+              expanded: expanded,
+              onTap: onTap,
+              onAccept: onAccept,
+              onReject: onReject,
+            ),
           ),
         ],
       ),
@@ -450,11 +571,15 @@ class _LiaisonRow extends StatelessWidget {
     required this.item,
     required this.expanded,
     required this.onTap,
+    this.onAccept,
+    this.onReject,
   });
 
   final CustomerLiaison item;
   final bool expanded;
   final VoidCallback onTap;
+  final VoidCallback? onAccept;
+  final VoidCallback? onReject;
 
   static const double _gapOffset = 21;
 
@@ -498,6 +623,21 @@ class _LiaisonRow extends StatelessWidget {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  Text(
+                    item.status.label,
+                    key: ValueKey('liaison-status-${item.id}'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: switch (item.status) {
+                        CustomerLiaisonStatus.pending =>
+                          theme.colorScheme.tertiary,
+                        CustomerLiaisonStatus.approved =>
+                          theme.colorScheme.primary,
+                        CustomerLiaisonStatus.rejected =>
+                          theme.colorScheme.error,
+                      },
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -509,12 +649,79 @@ class _LiaisonRow extends StatelessWidget {
                     ? TextOverflow.visible
                     : TextOverflow.ellipsis,
               ),
+              if (onAccept != null && onReject != null) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton(
+                      key: ValueKey('liaison-accept-${item.id}'),
+                      onPressed: onAccept,
+                      child: const Text('接受'),
+                    ),
+                    TextButton(
+                      key: ValueKey('liaison-reject-${item.id}'),
+                      onPressed: onReject,
+                      child: const Text('驳回'),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _LiaisonReviewDialog extends StatefulWidget {
+  const _LiaisonReviewDialog({
+    required this.decision,
+    required this.customerName,
+  });
+
+  final String decision;
+  final String customerName;
+
+  @override
+  State<_LiaisonReviewDialog> createState() => _LiaisonReviewDialogState();
+}
+
+class _LiaisonReviewDialogState extends State<_LiaisonReviewDialog> {
+  final _comment = TextEditingController();
+  bool get _accept => widget.decision == 'ACCEPT';
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(_accept ? '接受对接记录' : '驳回对接记录'),
+    scrollable: true,
+    content: TextField(
+      key: const ValueKey('liaison-review-comment'),
+      controller: _comment,
+      minLines: 2,
+      maxLines: 4,
+      maxLength: 2000,
+      decoration: const InputDecoration(labelText: '审核理由（可选）', hintText: '可留空'),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(null),
+        child: const Text('取消'),
+      ),
+      FilledButton(
+        key: const ValueKey('liaison-review-confirm'),
+        onPressed: () => Navigator.of(context).pop(_comment.text),
+        child: Text(_accept ? '确认接受' : '确认驳回'),
+      ),
+    ],
+  );
 }
 
 class _LiaisonCreateDialog extends StatefulWidget {
@@ -613,8 +820,7 @@ class _LiaisonCreateDialogState extends State<_LiaisonCreateDialog> {
                       dateTime: _liaisonAt,
                       label: '对接时间',
                       enabled: !_saving,
-                      onChanged: (value) =>
-                          setState(() => _liaisonAt = value),
+                      onChanged: (value) => setState(() => _liaisonAt = value),
                     ),
                     const SizedBox(height: 12),
                     PaperTextField(

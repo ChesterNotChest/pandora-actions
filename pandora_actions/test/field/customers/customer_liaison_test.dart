@@ -36,7 +36,11 @@ class _Repository implements CustomerRepository {
   _Repository({required this.loadLiaisons, this.createLiaison});
 
   final _LiaisonLoader loadLiaisons;
-  final Future<void> Function(int customerId, DateTime liaisonAt, String content)?
+  final Future<void> Function(
+    int customerId,
+    DateTime liaisonAt,
+    String content,
+  )?
   createLiaison;
 
   @override
@@ -72,14 +76,26 @@ CustomerLiaison _liaison(
   String authorName = '王敏',
   String? content,
   DateTime? liaisonAt,
-}) => (
-  id: id,
-  customerId: customerId,
-  authorUserId: authorUserId,
-  authorName: authorName,
-  liaisonAt: liaisonAt ?? DateTime(2026, 1, 2, 3, 4),
-  content: content ?? '对接内容 $id',
-);
+  CustomerLiaisonStatus status = CustomerLiaisonStatus.approved,
+}) {
+  final at = liaisonAt ?? DateTime(2026, 1, 2, 3, 4);
+  return (
+    id: id,
+    customerId: customerId,
+    authorUserId: authorUserId,
+    authorName: authorName,
+    liaisonAt: at,
+    content: content ?? '对接内容 $id',
+    status: status,
+    reviewerUserId: status == CustomerLiaisonStatus.pending
+        ? null
+        : authorUserId,
+    reviewedAt: status == CustomerLiaisonStatus.pending
+        ? null
+        : at.add(const Duration(minutes: 1)),
+    reviewComment: null,
+  );
+}
 
 CustomerPage<CustomerLiaison> _page(
   List<CustomerLiaison> items, {

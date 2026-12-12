@@ -2,7 +2,10 @@ package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.CustomerLiaisonRepository.CustomerLiaisonRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.services.CustomerModule.CustomerOperations;
+import com.pandora.server.schema.Liaison;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.schema.Notification;
@@ -26,6 +29,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
@@ -44,8 +48,13 @@ public class NotificationDeliveryRulesTest {
     private final TaskUserRepository associations = mock(TaskUserRepository.class);
     private final JournalRepository journals = mock(JournalRepository.class);
     private final CommentRepository comments = mock(CommentRepository.class);
+    private final CustomerLiaisonRepository liaisons = mock(CustomerLiaisonRepository.class);
+    private final CustomerOperations customers = mock(CustomerOperations.class);
     private final NotificationDeliveryRules rules =
             new NotificationDeliveryRules(facts, permissions, targetAccess, tasks, associations, journals, comments);
+    private final NotificationDeliveryRules customerRules =
+            new NotificationDeliveryRules(facts, permissions, targetAccess, tasks, associations,
+                    journals, comments, liaisons, customers);
 
     private static final Instant NOW = Instant.parse("2026-11-22T01:00:00Z");
 
@@ -145,6 +154,42 @@ public class NotificationDeliveryRulesTest {
 
         // 时点候选不可重算：派生不做候选判定，既有未删除关系（调用方核验）即历史凭据。
         assertTrue(rules.deliverable(6L, assigned));
+    }
+
+    @Test void customerLiaisonRequestOnlyCurrentFounderAndResultOnlyAuthor() {
+        Liaison pending = Liaison.pending(71L, 7L, NOW.minusSeconds(60), "待审");
+        ReflectionTestUtils.setField(pending, "id", 301L);
+        Notification request = Notification.customerLiaisonRequest(301L, "客户对接记录",
+                7L, "作者", NOW.minusSeconds(60), "请求");
+        Notification result = Notification.customerLiaisonResult(
+                NotificationEventType.CUSTOMER_LIAISON_APPROVED, 301L, "客户对接记录",
+                13L, "创始人", NOW, 401L, "通过");
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        UserFact author = new UserFact(7L, Role.EMPLOYEE);
+        active(13L);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        active(7L);
+        when(targetAccess.canView(any(UserFact.class), any(TargetType.class), anyLong()))
+                .thenReturn(true);
+        when(liaisons.findById(301L)).thenReturn(Optional.of(pending));
+        when(customers.canManage(founder)).thenReturn(true);
+
+        assertTrue(customerRules.deliverable(13L, request));
+        assertFalse(customerRules.deliverable(7L, request));
+        assertTrue(customerRules.deliverable(7L, result));
+        assertFalse(customerRules.deliverable(13L, result));
+
+        // 处理后请求对当前创始人仍可见，只是 canProcess 由 render 判定。
+        pending.review(13L, NOW, true, null);
+        assertTrue(customerRules.deliverable(13L, request));
+    }
+
+    @Test void customerLiaisonTargetUnavailableIsDenied() {
+        when(targetAccess.canView(any(UserFact.class), any(TargetType.class), anyLong()))
+                .thenReturn(false);
+        Notification request = Notification.customerLiaisonRequest(301L, "客户对接记录",
+                7L, "作者", NOW, "请求");
+        assertFalse(customerRules.deliverable(13L, request));
     }
 
     @Test void departedOrBlindRecipientsAreDenied() {

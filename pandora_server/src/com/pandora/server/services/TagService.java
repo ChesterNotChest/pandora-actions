@@ -227,6 +227,7 @@ public class TagService {
         return switch (type) {
             case TASK -> AuditTargetType.TASK;
             case JOURNAL -> AuditTargetType.JOURNAL;
+            case CUSTOMER_LIAISON -> throw BusinessException.invalid("targetType", "目标类型不支持");
         };
     }
 

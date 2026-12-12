@@ -5,8 +5,11 @@ import com.pandora.server.services.TaskModule.TaskReviewerResolver;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.CustomerLiaisonRepository.CustomerLiaisonRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.services.CustomerModule.CustomerOperations;
+import com.pandora.server.schema.Liaison;
 import com.pandora.server.repositories.TaskRepository.TaskHandoverRepository;
 import com.pandora.server.schema.TaskHandoverRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,11 +64,23 @@ public class NotificationDeliveryRules {
     private final TaskUserRepository associations;
     private final JournalRepository journals;
     private final CommentRepository comments;
+    private final CustomerLiaisonRepository liaisons;
+    private final CustomerOperations customers;
 
+    /** 兼容既有任务/评论测试；生产装配使用下方完整构造器。 */
     public NotificationDeliveryRules(UserFactsPort facts, TaskPermission permissions,
                                      TargetAccess targetAccess, TaskRepository tasks,
                                      TaskUserRepository associations, JournalRepository journals,
                                      CommentRepository comments) {
+        this(facts, permissions, targetAccess, tasks, associations, journals, comments, null, null);
+    }
+
+    @Autowired
+    public NotificationDeliveryRules(UserFactsPort facts, TaskPermission permissions,
+                                     TargetAccess targetAccess, TaskRepository tasks,
+                                     TaskUserRepository associations, JournalRepository journals,
+                                     CommentRepository comments, CustomerLiaisonRepository liaisons,
+                                     CustomerOperations customers) {
         this.facts = facts;
         this.permissions = permissions;
         this.targetAccess = targetAccess;
@@ -73,6 +88,8 @@ public class NotificationDeliveryRules {
         this.associations = associations;
         this.journals = journals;
         this.comments = comments;
+        this.liaisons = liaisons;
+        this.customers = customers;
     }
 
     /**
@@ -111,6 +128,19 @@ public class NotificationDeliveryRules {
         }
 
         // 第二步：按事件类型做纯相关性细筛；细筛不授予资源权限。
+        if (type == TargetType.CUSTOMER_LIAISON) {
+            Liaison liaison = liaisons == null ? null : liaisons.findById(targetId).orElse(null);
+            if (liaison == null || customers == null) return false;
+            if (eventType == NotificationEventType.CUSTOMER_LIAISON_REQUESTED) {
+                // 请求候选只认当前在职且 cust edit=mng 的创始人；处理后仍可见。
+                return customers.canManage(actor.get());
+            }
+            if (eventType == NotificationEventType.CUSTOMER_LIAISON_APPROVED
+                    || eventType == NotificationEventType.CUSTOMER_LIAISON_REJECTED) {
+                return liaison.getAuthorUserId() == user;
+            }
+            return false;
+        }
         if (eventType.request()) {
             Task task = type == TargetType.TASK
                     ? tasks.findById(targetId).orElse(null) : null;

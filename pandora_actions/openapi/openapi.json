@@ -1095,6 +1095,7 @@
               "CUSTOMER_IMPORT",
               "CUSTOMER_UPDATE",
               "CUSTOMER_LIAISON_CREATE",
+              "CUSTOMER_LIAISON_REVIEW",
               "MEMBERSHIP_CREATE",
               "MEMBERSHIP_UPDATE",
               "CUSTOMER_MEMBERSHIP_ADD",
@@ -1893,6 +1894,30 @@
             "description": "UTC 毫秒，响应固定带 Z 和 3 位小数",
             "format": "date-time",
             "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "PENDING/APPROVED/REJECTED",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "reviewerUserId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "审核人；PENDING 与历史行可为空"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "审核完成时刻；不是 liaisonAt"
+          },
+          "reviewComment": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "可选审核理由；空值省略键"
           }
         },
         "required": [
@@ -2999,7 +3024,10 @@
               "TASK_COMMENT_CREATED",
               "JOURNAL_COMMENT_CREATED",
               "TASK_ASSIGNED",
-              "TASK_CONTENT_UPDATED"
+              "TASK_CONTENT_UPDATED",
+              "CUSTOMER_LIAISON_REQUESTED",
+              "CUSTOMER_LIAISON_APPROVED",
+              "CUSTOMER_LIAISON_REJECTED"
             ],
             "type": "string"
           },
@@ -3061,6 +3089,11 @@
           },
           "title": {
             "type": "string"
+          },
+          "customerId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "客户对接目标的客户 id；其他目标为 null"
           }
         },
         "type": "object"
@@ -3092,7 +3125,10 @@
               "TASK_COMMENT_CREATED",
               "JOURNAL_COMMENT_CREATED",
               "TASK_ASSIGNED",
-              "TASK_CONTENT_UPDATED"
+              "TASK_CONTENT_UPDATED",
+              "CUSTOMER_LIAISON_REQUESTED",
+              "CUSTOMER_LIAISON_APPROVED",
+              "CUSTOMER_LIAISON_REJECTED"
             ],
             "type": "string"
           },
@@ -4492,6 +4528,27 @@
           "teamName"
         ],
         "type": "object"
+      },
+      "CustomerLiaisonReviewRequest": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ],
+            "description": "ACCEPT 或 REJECT"
+          },
+          "reviewComment": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "trim 后空存 NULL，最多 2000 码点"
+          }
+        },
+        "required": [
+          "decision"
+        ]
       }
     }
   },
@@ -11177,6 +11234,112 @@
         "summary": "分配到团队普通成员栈",
         "tags": [
           "organization-personnel-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/liaisons/{liaisonId}": {
+      "get": {
+        "operationId": "getLiaison",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "liaisonId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerLiaison"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/liaisons/{liaisonId}/review": {
+      "post": {
+        "operationId": "reviewLiaison",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "liaisonId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerLiaisonReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerLiaison"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
         ]
       }
     }

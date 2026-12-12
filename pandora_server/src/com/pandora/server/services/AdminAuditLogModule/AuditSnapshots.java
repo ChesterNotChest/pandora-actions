@@ -193,8 +193,24 @@ public final class AuditSnapshots {
                 .put("customerId", liaison.getCustomerId())
                 .put("authorUserId", liaison.getAuthorUserId())
                 .put("liaisonAt", text(liaison.getLiaisonAt()))
-                .put("contentSummary", contentSummary);
+                .put("contentSummary", contentSummary)
+                .put("status", name(liaison.getStatus()))
+                .put("reviewerUserId", liaison.getReviewerUserId())
+                .put("reviewedAt", text(liaison.getReviewedAt()));
         return contentSummary == null ? snapshot : snapshot.markTruncated();
+    }
+
+    /**
+     * 显式审核专用白名单：只有 liaisonId/decision/reviewerUserId 三键。
+     *
+     * <p>不得复用 {@link #liaison(Liaison)}，后者会写入正文摘要与作者标识。
+     */
+    public static AuditSnapshot liaisonReview(long liaisonId, String decision,
+                                              long reviewerUserId) {
+        return AuditSnapshot.empty()
+                .put("liaisonId", liaisonId)
+                .put("decision", decision)
+                .put("reviewerUserId", reviewerUserId);
     }
 
     /** 成员关系（部门成员/团队成员）的前后快照。 */
