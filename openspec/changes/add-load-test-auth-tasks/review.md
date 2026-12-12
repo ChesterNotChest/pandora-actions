@@ -149,3 +149,39 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# 最新 HEAD 独立复审 — 2026-12-12（本轮）
+
+## Review Record
+
+- Change: add-load-test-auth-tasks
+- Reviewer: 当前会话的独立 Anvil 评审（fresh context；未参与该计划编写或修订；历史结论不作为本轮结论）
+- Access: 只读；本文件是唯一写入。未改 proposal/design/test-plan/tasks/基线，未实现脚本，未运行负载，未改生产配置。
+- Reviewed plan: proposal.md、design.md、test-plan.md；交叉核对 tasks.md；`.openspec.yaml` 为 `skip_specs: true`，无 delta specs。
+- Snapshot: HEAD `937a7e6d324ef0f35e24f3388ece259f8c0408df`（LinSui-dev，2026-12-12）；`origin/test/backend-performance-plans` 同点；`origin/dev` 为 `03737f5caafb7126c0e087cfc0d0c7e779f4b601`。直接 `git -c http.proxy= fetch --all --prune` 成功。
+- Baseline: `Pandora后端压力测试方案.md`。只读核对源码：`AuthController.java`、`TaskController.java`、`TaskOperations.java`、`TaskRepository.java`、`ConditionalReadGate.java`、`ConditionalRepresentationIndex.java`、`NotificationConditionalGetFilter.java`、`TaskConditionalGetMysqlTest.java`。
+- Prior review disposition: 历史 review 按原样保留。上轮已闭合项包括任务数据规模与角色分布、员工 page=2 与负责人 page=29/last=true、`auth-me-probe`、稳定提前 304 与写入后 200 的分开检查；本轮不重复这些已闭合项。历史末尾的 `VERDICT: APPROVE` 不是本轮结论。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变动使结论失效；仅重算未变断言或外部运行结果变化不影响本结论。
+- Scope limit: 仅计划审查；实现、任务完成、测试执行和归档就绪不在范围。
+
+## Findings
+
+### Blocking
+
+1. **索引缺失/淘汰/重启后的同表示 304 没有可执行检查。**
+   - 依据：`design.md:33` 要求“失效后完整重算（可能仍为 304）”，但 `test-plan.md:30` 只写“修改可见任务后应返回 200、新正文与 ETag”；`test-plan.md:20-26` 的 `task-stable-early` 只覆盖索引命中 304，`task-invalidated-recompute` 只覆盖写入失效后的 200。`ConditionalReadGate.java:23` 创建单实例 1024 项索引，`ConditionalRepresentationIndex.java:45-52` 在容量超出时淘汰；`NotificationConditionalGetFilter.java:73-99` 在无索引时仍会完整计算，再按 `If-None-Match` 返回 304。当前计划无法区分“提前 304”与“完整计算后 304”，也没有证明服务端表示预热/失效后的 SQL 成本。
+   - 修正：在 `design.md` 与 `test-plan.md` 增加独立标签（如 `task-index-miss`/`task-cold`）：同一账号、查询和分页不改数据，用受控重启或确定的容量淘汰移除索引，带原 ETag 重放；断言 304、同 ETag、空正文且列表 SQL > 0（完整重算），与命中的列表 SQL = 0 对照。明确预热的目标键集和实例路由，不要用无关条目填满 1024 项；若另测容量淘汰，使用超过 1024 个不同键并记录实际键数。
+2. **模块 B 要复用的任务月视图条件组在模块 A 中没有定义。**
+   - 依据：`add-load-test-notifications-journals/design.md:27` 和 `test-plan.md:30` 要求“任务月视图按 15 秒周期复用模块 A 的条件组”；但本 change 的 `design.md:29-31` 与 `test-plan.md:20-26` 只定义 `task-default`/`task-filter`/`task-deep` 及首读、稳定、失效标签，没有月视图的 `rangeStart`/`rangeEnd`、`associatedOnly=true`、`status=IN_PROGRESS/TO_BE_CLOSED/CLOSED` 参数或预期 total/ID 集合。实际读取见 `pandora_actions/lib/field/features/calendar/api/calendar_api_repository.dart:163-216` 与 `field_calendar_page.dart:120-121`，与现有 task 标签不是同一查询键。
+   - 修正：在 A 增加 `task-calendar`（或同名）标签，写明完整 `GET /api/tasks` 参数、角色、预期 total/ID/分页以及 200/304/失效阶段，并把它纳入 A 的公共交付；B 的 mixed/月视图明确引用该标签。若改由 B 自行定义，则删除“复用 A”的说法并在 B 补齐参数、数据和断言，不能两端悬空互指。
+
+### Non-blocking
+
+- `test-plan.md:16-30` 同时保留旧 `task-list` 映射和新的 8 个标签；第 26 行把表格塞进 Assertion scope，第 30 行又出现一个没有 Test/check 的 Assertion scope，`task-full` 也没有单列断言。建议合并旧映射、按标签拆分断言并把表格改成简短 prose，以免同一请求被重复计时；不影响本轮实质阻塞判定。
+- `design.md:33` 的报告字段只写 HTTP/业务错误率，未明确基线 `Pandora后端压力测试方案.md:69` 要求的“错误类型”分解（HTTP 状态/业务码/超时/断言）。建议补入报告模板，非阻塞。
+
+## Verdict
+
+VERDICT: REVISE

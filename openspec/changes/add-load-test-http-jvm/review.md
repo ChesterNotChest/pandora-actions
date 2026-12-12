@@ -119,3 +119,35 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# 最新 HEAD 独立复审 — 2026-12-12（本轮）
+
+## Review Record
+
+- Change: add-load-test-http-jvm
+- Reviewer: 当前会话的独立 Anvil 评审（fresh context；未参与该计划编写或修订；历史结论不作为本轮结论）
+- Access: 只读；本文件是唯一写入。未改 proposal/design/test-plan/tasks/基线，未实现脚本，未运行负载，未改生产配置。
+- Reviewed plan: proposal.md、design.md、test-plan.md；交叉核对 tasks.md；`.openspec.yaml` 为 `skip_specs: true`，无 delta specs。
+- Snapshot: HEAD `937a7e6d324ef0f35e24f3388ece259f8c0408df`（LinSui-dev，2026-12-12）；`origin/test/backend-performance-plans` 同点；`origin/dev` 为 `03737f5caafb7126c0e087cfc0d0c7e779f4b601`。直接 `git -c http.proxy= fetch --all --prune` 成功。
+- Baseline: `Pandora后端压力测试方案.md`。只读核对源码/配置：`pom.xml`、`application.yml`、`application-prod.yml`、`TaskConditionalGetMysqlTest.java`、`NotificationConditionalGetFilter.java`。
+- Prior review disposition: 上轮的采集来源、JDK/JMX/GC 通路、A/B 对齐键、短登录 CPU 差、冷/稳/降载阶段和原始样本字段已落到 `design.md:25-31` 与 `test-plan.md:18-25`，本轮不重复旧意见；`pom.xml:17` 的 Java 17 支持 `-Xlog:gc*`。历史末尾的 `VERDICT: APPROVE` 不是本轮结论。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变动使结论失效；仅重算未变断言或外部运行结果变化不影响本结论。
+- Scope limit: 仅计划审查；实现、任务完成、测试执行和归档就绪不在范围。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- `test-plan.md:18-21` 的 `bash performance/runtime.sh` 是计划交付，Coverage note 已注明待实现；请在同页把 `performance/runtime.md::http` 与 `performance/runtime.md::jvm` 旧文档行保留为说明而不是运行检查，避免后续把文档章节误记为已执行测试。preflight 应实际校验 `jcmd`/`jstat`（或本地 Attach）、`pidstat`、`vmstat`、`ss` 和目标 PID；缺少时按设计标 N/A。
+- `design.md:27` 的 `同 run ID/实例/标签/角色/查询/并发档` 能支撑 SQL/JVM 关联的输入键；最终 `performance/report.md` 的关联列由模块 B 补齐（见 B change 的本轮意见）。本 change 的 `runtime.md` 应在每个窗口记录实际采样点数、采样失败、GC 日志起止和原始文件引用，非阻塞。
+- `design.md:25` 已把 `-Xlog:gc*` 和 JMX GC 计数分开；请在报告中注明 GC 暂停取自日志事件时间戳、JMX 只作次数/累计时间，避免把 5 秒采样的 CollectionTime 当成单次暂停，非阻塞。
+
+## Verdict
+
+VERDICT: APPROVE

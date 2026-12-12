@@ -155,3 +155,44 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# 最新 HEAD 独立复审 — 2026-12-12（本轮）
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 当前会话的独立 Anvil 评审（fresh context；未参与该计划编写或修订；历史结论不作为本轮结论）
+- Access: 只读；本文件是唯一写入。未改 proposal/design/test-plan/tasks/基线，未实现脚本，未运行负载，未改生产配置。
+- Reviewed plan: proposal.md、design.md、test-plan.md；交叉核对 tasks.md；`.openspec.yaml` 为 `skip_specs: true`，无 delta specs。
+- Snapshot: HEAD `937a7e6d324ef0f35e24f3388ece259f8c0408df`（LinSui-dev，2026-12-12）；`origin/test/backend-performance-plans` 同点；`origin/dev` 为 `03737f5caafb7126c0e087cfc0d0c7e779f4b601`。直接 `git -c http.proxy= fetch --all --prune` 成功。
+- Baseline: `Pandora后端压力测试方案.md`。只读核对源码：`NotificationController.java`、`NotificationConditionalGetFilter.java`、`ConditionalReadGate.java`、`ConditionalRepresentationIndex.java`、`background_notification_workmanager.dart`、`background_notification_poller.dart`、`field_app.dart`、`calendar_api_repository.dart`、`JournalController.java`、`JournalWriteService.java`。
+- Prior review disposition: 已核对并闭合上轮的通知频率与未读数边界：`field_app.dart:151-171` 在 resume 后立即检查并以 1 分钟 timer 继续；`background_notification_workmanager.dart:22-23,868-871` 为后台 15 分钟、恢复立即；`NotificationController.java:35-49` 只有通知列表参与 ETag，`/unread-count` 是普通 200；`background_notification_poller.dart:99-100,202-233` 每轮预算 8，500 条 25 页的扫描+复核 50 次至少需 7 轮。500 条/25 页/50 次/7 轮的算术与页面大小 20 相符，前台 10 分钟窗口按该模型可覆盖扫描与复核。历史末尾的 `VERDICT: APPROVE` 不是本轮结论。
+- Prior review disposition (data/journal): 历史 review 的日志创建前置、写后回读、更新单列和当天唯一性已在 `design.md:27`、`test-plan.md:30` 及 `V6__journals.sql` 的唯一键上落位，本轮不重复旧意见；但通知桶分配、seed 方式和报告关联仍有下文的缺口。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变动使结论失效；仅重算未变断言或外部运行结果变化不影响本结论。
+- Scope limit: 仅计划审查；实现、任务完成、测试执行和归档就绪不在范围。
+
+## Findings
+
+### Blocking
+
+1. **任务月视图引用的模块 A 条件组不存在，跨模块 mixed 场景无法按计划执行。**
+   - 依据：`design.md:27` 与 `test-plan.md:30` 都写“任务月视图按 15 秒周期复用模块 A 的条件组”；但 `add-load-test-auth-tasks/design.md:29-31` 和 `test-plan.md:20-26` 只定义了 `task-default`、`task-filter`、`task-deep` 以及首读/稳定/失效标签，没有月视图的 `rangeStart`、`rangeEnd`、`associatedOnly=true`、`status=IN_PROGRESS/TO_BE_CLOSED/CLOSED` 参数、预期 total/ID 或独立标签。实际 `calendar_api_repository.dart:163-216` 和 `field_calendar_page.dart:120-121` 使用上述查询并在 15 秒周期条件下读取，与 A 现有标签不是同一缓存键。
+   - 修正：由 A 增加 `task-calendar` 标签并交付给 B，或在 B 明确自行定义该标签；两种做法都必须写出完整 `GET /api/tasks` 参数、角色、预期 total/ID/分页、200/304/失效三阶段和首读/预热步骤，并在 B 的 `mixed` 中按该标签关联，不能仅写“复用模块 A 的条件组”。
+2. **稳定无变化组与持续变化组没有分开的样本/事务标签，200 与 304 的结果不可比较。**
+   - 依据：`design.md:25-27` 要求稳定组冻结相关写入、变化组每分钟生成一条可见通知；但 `test-plan.md:22-30` 只有 `notifications-foreground`、`notifications-background`、`notifications-resume`、`notification-unread-count` 等标签，单个 `notifications-foreground` 的 Assertion scope 同时要求 304（同 ETag、空正文）和新增后的 200（新正文、新 ETag）。这样 304 与 200 的样本数、P95、吞吐和错误率会被合并在同一标签，无法按“无变化稳定命中”和“失效后重算”比较，也无法把“304 无正文”与“200 新正文”的断言明确绑定到各自路径。
+   - 修正：新增独立标签（如 `notifications-stable` 与 `notifications-changing`，或 `notifications-stable-early` 与 `notifications-invalidated-recompute`）；稳定标签冻结写入，变化标签每分钟注入一条并记录业务写入时刻；分别断言 304/同 ETag/空正文和 200/新正文/新 ETag，分列样本数、P95、吞吐与错误率。后台与恢复标签继续只做预算内进度检查。
+3. **`performance/report.md` 没有定义 SQL、HikariCP、JVM/CPU 的关联表和报告字段。**
+   - 依据：`design.md:27-29` 只写“关联两组设施证据”“报告保存脱敏 JTL/CSV...”，`test-plan.md:30` 的 `mixed` 只写“合并两组设施同窗口记录，用原始样本计算整体 P95”；基线 `Pandora后端压力测试方案.md:52-54` 要求在接口变慢时把时间点与连接池、慢 SQL、CPU 指标对齐，`:60-63` 要求记录 SQL、锁、磁盘、线程和 GC 证据，`:69-73` 要求错误类型。当前没有关联键/列定义，A、B 两组设施即使各自产出 `database.md` 和 `runtime.md`，也无法证明最终报告按同一 run ID/标签/窗口合并，SQL/JVM 关联是悬空的。
+   - 修正：在 `design.md` 和 `tasks.md:13` 明确 `performance/report.md` 的窗口关联表：run ID、场景/样本标签、UTC 起止与有效时长、实例/路由、请求数/200/304/均值/P95/RPS/错误率/错误类型、SQL digest/次数/窗口 P95/扫描行/锁等待/死锁、Hikari active/idle/pending/acquire/timeout、CPU/堆/GC 暂停、来源与单位、N/A 原因；要求设施 A/B 的原始文件使用同一 run ID、标签和 UTC 窗口，整体 P95 只用原始样本合并。没有这些列，不能把“接口变慢”归因到 SQL 或 JVM。
+
+### Non-blocking
+
+- `design.md:27` 的 20/100/500 条历史只写“按账号轮转”，未说明每桶账号数、每档总键数以及 50 VU 时是否实际超过单实例 1024 项；`test-plan.md:30` 的“按键集是否超过 1024 项区分稳定命中与淘汰重算”可能因实际键数不足而落空。建议在数据表中写明每桶账号数，并在预热前记录实际键数；若要测淘汰，单列构造超过 1024 个不同键，非阻塞。
+- `design.md:27` 的“种入任务和日志目标各半”没有给出 seed 文件/表/事务顺序，也没有说明目标任务和日志的当前可见性如何保证。建议明确 seed 入口、目标行和恢复顺序，并用列表 total 与 unread-count 在采样前验证；这是数据可执行性的补充，不要求现在实现脚本。
+- `test-plan.md:30` 的 500/25/50/7 计算依赖固定 page size=20 和 requestBudget=8；当前已与 `background_notification_poller.dart:99-100` 相符。建议在报告中记录实际页大小、预算和因 `_busy` 错过的前台 tick，避免把理论 7 轮当成实际完成轮数。
+
+## Verdict
+
+VERDICT: REVISE

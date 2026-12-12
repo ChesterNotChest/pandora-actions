@@ -172,3 +172,35 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# 最新 HEAD 独立复审 — 2026-12-12（本轮）
+
+## Review Record
+
+- Change: add-load-test-mysql-hikari
+- Reviewer: 当前会话的独立 Anvil 评审（fresh context；未参与该计划编写或修订；历史结论不作为本轮结论）
+- Access: 只读；本文件是唯一写入。未改 proposal/design/test-plan/tasks/基线，未实现脚本，未运行负载，未改生产配置。
+- Reviewed plan: proposal.md、design.md、test-plan.md；交叉核对 tasks.md；`.openspec.yaml` 为 `skip_specs: true`，无 delta specs。
+- Snapshot: HEAD `937a7e6d324ef0f35e24f3388ece259f8c0408df`（LinSui-dev，2026-12-12）；`origin/test/backend-performance-plans` 同点；`origin/dev` 为 `03737f5caafb7126c0e087cfc0d0c7e779f4b601`。直接 `git -c http.proxy= fetch --all --prune` 成功。
+- Baseline: `Pandora后端压力测试方案.md`。只读核对源码/配置：`V67__conditional_read_revisions.sql`、`application.yml`、`application-prod.yml`、`application-test.yml`、`deploy/init-ecs.sh`、`TaskRepository.java`、`TaskConditionalGetMysqlTest.java`。
+- Prior review disposition: 上轮的 Performance Schema 开关/消费者、statement 与 transaction history 容量、相对计时锚定、SQL 窗口 P95、Hikari 指标和 active/max 口径已落到 `design.md:25-31` 与 `test-plan.md:21-25`，本轮不重复旧意见。`V67__conditional_read_revisions.sql` 确有三个 scope；`deploy/init-ecs.sh:138` 的 `--performance-schema=OFF` 是既有部署，计划已明确另设测试 MySQL 以 `ON` 启动；`application-prod.yml:19-23` 的池上限 30 和 `application-test.yml:17-20` 的 5 均作为实际配置记录，不把生产配置改名。历史末尾的 `VERDICT: APPROVE` 不是本轮结论。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变动使结论失效；仅重算未变断言或外部运行结果变化不影响本结论。
+- Scope limit: 仅计划审查；实现、任务完成、测试执行和归档就绪不在范围。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- `design.md:27` 只写“从仅环回开放的测试 Actuator metrics 读取”，当前 `application.yml:82-90` 实际只暴露 `health,info`。建议在测试启动参数/采集脚本中写明 `management.endpoints.web.exposure.include` 的测试值、`/actuator/metrics/hikaricp.connections.*` 的精确路径和回环访问方式，并保留 `pool` 标签与 `acquire` 的 SUM/COUNT 单位；这是指标来源的可执行性补充，非阻塞。
+- `design.md:27-31` 的 `events_statements_summary_by_digest` 会混入 `performance_schema`、健康检查和测试夹具 SQL；建议按 `OBJECT_SCHEMA`（及必要的 digest 白/黑名单）限定测试库，并在计算窗口 SQL P95 时排除唯一标记、preflight 和采集自身语句。当前“按隔离的单项标签窗口匹配”仍可执行，故列为非阻塞。
+- `design.md:27` 已把 `data_lock_waits` 与 `Innodb_deadlocks` 分开，但前者是当前等待表、后者是累计计数；建议在报告中分别标注“持续等待点/窗口增量”的采集时刻和丢失条件，避免把一次采样当成整个窗口，非阻塞。
+
+## Verdict
+
+VERDICT: APPROVE
