@@ -13,14 +13,16 @@
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createByNonFounderEntersPendingAndPublishesRequest`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::createByNonFounderPendingAndHiddenFromOthers`
-- Assertion scope: 有效关联员工新增后记录 status=PENDING、reviewerUserId/reviewedAt 为空；作者与创始人可读，另一关联人员不可见；发布一条 CUSTOMER_LIAISON_REQUESTED 给全部合资格创始人；仅一条 CUSTOMER_LIAISON_CREATE 审计。
-- Coverage note: 两个测试均未创建。MysqlTest 覆盖持久化与通知/审计，HttpTest 覆盖 HTTP 可见性与作者固定；不能以旧 `createLiaisonContract` 替代待审可见断言。
+  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonRequestPushesSavedRecipients`
+- Assertion scope: 有效关联员工新增后记录 status=PENDING、reviewerUserId/reviewedAt 为空；作者与创始人可读，另一关联人员不可见；发布一条 CUSTOMER_LIAISON_REQUESTED 给全部合资格创始人，after-commit 按实际保存收件人每人一次；仅一条 CUSTOMER_LIAISON_CREATE 审计。
+- Coverage note: 前两个测试未创建；`NotificationPushTest` 为待新增文件，专项断言三事件 after-commit，不能以关系测试替代。
 
 #### Scenario: 创始人新增按免审查通过
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createByFounderSelfReviewApprovedImmediately`
-- Assertion scope: 创始人新增后记录 status=APPROVED、reviewerUserId=作者本人、reviewedAt 非空且不是用户填写的 liaisonAt、reviewComment 为空；不产生 CUSTOMER_LIAISON_REQUESTED 或结果通知，不建立任何收件关系；所有有客户查看权者可读；仅一条 CUSTOMER_LIAISON_CREATE 审计，其 after 快照含 status/reviewerUserId/reviewedAt，且没有 CUSTOMER_LIAISON_REVIEW。
+  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::founderSelfReviewDoesNotPublishOrPush`
+- Assertion scope: 创始人新增后记录 status=APPROVED、reviewerUserId=作者本人、reviewedAt 非空且不是用户填写的 liaisonAt、reviewComment 为空；不产生 CUSTOMER_LIAISON_REQUESTED 或结果通知，不建立任何收件关系，不推送；所有有客户查看权者可读；仅一条 CUSTOMER_LIAISON_CREATE 审计，其 after 快照含 status/reviewerUserId/reviewedAt，且没有 CUSTOMER_LIAISON_REVIEW。
 - Coverage note: 测试未创建；需与旧 `createPersistsAndEchoes` 区分，不能只断言创建成功，也不能把免审查写成 reviewer 为空或第二条审核审计。
 
 #### Scenario: 失权拒绝与认证作者
@@ -137,8 +139,10 @@
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::founderAcceptAndReject`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::reviewContract`
-- Assertion scope: 创始人显式审核员工新增的 PENDING 记录，ACCEPT/REJECT 转 APPROVED/REJECTED 并写 reviewerUserId/reviewedAt（可选 reviewComment 经 trim、空存 NULL、最长 2000 码点）；请求通知结案、作者收到结果通知；仅一条 CUSTOMER_LIAISON_REVIEW 成功审计；免审查记录不进入该端点。
-- Coverage note: 两测试均未创建；HttpTest 需额外断言 reviewComment 为 null 时响应键不存在（`@JsonInclude(NON_NULL)`），并在传空串时落 NULL。
+  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonResultPushesAuthorOnly`
+  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::customerLiaisonRollbackReplayRefreshDoesNotPush`
+- Assertion scope: 创始人显式审核员工新增的 PENDING 记录，ACCEPT/REJECT 转 APPROVED/REJECTED 并写 reviewerUserId/reviewedAt（可选 reviewComment 经 trim、空存 NULL、最长 2000 码点）；请求通知结案、作者收到结果通知，after-commit 只按实际作者收件人推送一次；回滚/重放/关系刷新不推送；仅一条 CUSTOMER_LIAISON_REVIEW 成功审计；免审查记录不进入该端点。
+- Coverage note: 两测试均未创建；`NotificationPushTest` 专项覆盖结果推送/不推，不得以关系测试替代。HttpTest 需额外断言 reviewComment 为 null 时响应键不存在（`@JsonInclude(NON_NULL)`），并在传空串时落 NULL。
 
 #### Scenario: 非创始人被拒
 

@@ -11,13 +11,13 @@
 **Goals:**
 - 员工新增进入 `PENDING`，仅作者+创始人可见，创始人显式审核后 `APPROVED`（全客户查看权者可见）或 `REJECTED`（仍作者+创始人可见）；创始人自己新增的记录按「免审查」处理：由本人在创建事务内完成审核并 fast-forward 到 `APPROVED`，写入 `reviewerUserId=作者`、`reviewedAt=免审查完成时刻`，不进入待审队列、不产生审核请求或结果通知。免审查是创始人本人完成的实际审核，不改变 `APPROVED` 终态与真实审核字段。
 - 既有 `liaison` 行在 V67 迁移时回填 `status=APPROVED`；历史行没有审核事实，`reviewerUserId/reviewedAt` 保持 NULL，不伪造审核人。
-- 复用既有请求式通知（CUSTOMER_LIAISON 目标 + 三事件），仅员工 `PENDING` 请求投创始人，结果投作者（作者仍看权时）。
+- 复用既有请求式通知（CUSTOMER_LIAISON 目标 + 三事件），仅员工 `PENDING` 请求投创始人，结果投作者（作者仍看权时）；新建事件统一接入同 PR 的 EMAS after-commit 系统提示。
 - 处理幂等/竞态回滚/单条审计，通知创建与业务同事务；创始人自建与免审查同一请求只写一条创建审计，显式审核才写审核审计。
 - 前端紧凑状态 + 创始人审核按钮 + 通知落点。
 
 **Non-Goals:**
 - 不做编辑/重提（重提=重新新增一条新记录）。
-- 不新增推送 infra、审批平台、附件、后台大架构、兼容备份。
+- 不新增独立推送 infra、审批平台、附件、后台大架构、兼容备份；三事件复用 EMAS 通用 after-commit 调度。
 - 不新增权限资源或「Scope」框架；不引入通用平台。
 - 不引入 `createdAt/updatedAt/deletedAt` 通用列（主规格现无此约定，继续不加）。
 
@@ -83,8 +83,16 @@ V67 SHALL 同时 drop 并 recreate 三个既有 CHECK，来源分别是 V40 的 
 ### D8 单条读取定位端点
 新增 `GET /api/customers/{id}/liaisons/{liaisonId}`，校验与列表同源（先客户详情授权，再状态可见性），供通知跳转到不在第一页的历史记录时定位。读取目标 SHALL 先与路径客户做等值绑定：仓储按 `(liaisonId, customerId)` 查询（或查得记录后立即断言 `liaison.customer_id == id`），不匹配一律按 `notFound` 处理，不返回该记录任何字段/正文，也不因路径客户可见而放行跨客户记录。APP 从通知携带 `customerId + liaisonId` 请求该端点展示/定位，不依赖无限扫描分页，也不可只打开客户而漏掉目标。该端点是只读、不写库，不可见、跨客户不匹配或不存在时与列表同源拒绝。
 
-### D9 条件 GET 与后台 poller
-`NotificationConditionalGetFilter` 基于响应正文 SHA-256 生成强 ETag，新请求/结果事件、读态变化、liaison 写都会改变正文即改变 ETag，无需新增失效键；确认新事件进入 REVIEW 分类后列表正文随之变化即可。后台通知 poller 通过 `NotificationRepository.page(conditional:true)` 读取并发布未读项，不按事件类型过滤，故新事件自动发布；但需更新 `NotificationItem` 分类（`request/informational/settled/stateLabel`）识别 `CUSTOMER_LIAISON_REQUESTED` 为请求、`APPROVED/REJECTED` 为结果，并重生成 swagger 枚举（`openapi.enums.swagger.dart` 派生自 openapi.json）。
+### D9 EMAS after-commit 推送
+
+本变更不引入后台轮询、条件读取或本地通知快照；通知仍由请求式接口读取，系统提示统一走同 PR 的 EMAS after-commit 调度。
+
+- 员工 `CustomerLiaisonService.create` 在同一业务事务内发布 `CUSTOMER_LIAISON_REQUESTED`；提交后由通用 after-commit 调度按实际保存的收件关系逐个推送一次。创始人免审查不发布该事件，因此无系统推送。
+- 创始人显式审核员工待审记录时，同一事务发布 `CUSTOMER_LIAISON_APPROVED`/`CUSTOMER_LIAISON_REJECTED` 结果事件；提交后按实际保存的结果收件人（记录作者且仍看权）推送一次。结案请求本身不额外推送。
+- 事务回滚、重放/已存在事件、关系刷新/人事修正不登记推送；不新建投递表、轮询或第二套通知语义。
+- payload 继续只含 `ownerUserId:notificationId`；点击进入既有详情后重新读取详情，使用 `customerId + liaisonId` 定位客户对接记录，不把这两个字段塞进推送 payload，也不依赖已删除的快照。
+- 本变更与 `replace-android-background-notifications-with-emas-push` 必须同 PR 实现：三事件统一调用后者的 `NotificationPushScheduler`/adapter，不新增独立推送 infra；同一 capability 的 delta 只增量保留 `CUSTOMER_LIAISON_*` 三枚举，归档时不得被 EMAS delta 覆盖。
+
 
 ### D10 render 与 canProcess 的 CUSTOMER_LIAISON 分支
 `NotificationOperations.render()` 现对非 TASK 目标一律落到 `journals.find(n.getTargetId())` 判存在性、`process` 以 `task != null` 为前提硬编码任务语义，必须新增 `CUSTOMER_LIAISON` 分支：`NotificationOperations` 注入 `CustomerLiaisonRepository` 与 `CustomerOperations`；存在性 = `liaisons.findById(targetId)` 存在且当前用户可查看该客户；`canProcess` = 事件为请求 ∧ `resolutionState=OPEN` ∧ 对应记录 `status=PENDING` ∧ 本人 `cust edit=mng`；`canVisitTarget` = 记录存在且当前用户可查看该客户；`targetId` = 记录的 `id`（即 liaisonId），`customerId` = 记录的 `customer_id`，非 CUSTOMER_LIAISON 目标 `customerId=null`。否则 CUSTOMER_LIAISON 会被当作日志查找、`canProcess` 恒为 false，前端「前往处理」入口无法出现。`displayBody` 继续用结果事件正文，处理人/时间/结果从 `requestNotificationId` 指向的请求事件读取，兼容既有详情共享字段。
@@ -102,7 +110,7 @@ V67 SHALL 同时 drop 并 recreate 三个既有 CHECK，来源分别是 V40 的 
 - 客户模型/投影/API：`customer_models.dart` 的 `CustomerLiaison` record 增加 `status`、`reviewerUserId`、`reviewedAt`、`reviewComment`（可选）；`customer_projection_codec.dart#liaison` 解析这些字段并处理 null；`customer_api_repository.dart` 的列表/单条/创建解析与审核 API 使用同一模型。
 - `CustomerRepository` 接口增加单条读取与审核方法（如 `loadCustomerLiaison(customerId, liaisonId)`、`reviewCustomerLiaison(customerId, liaisonId, decision, reviewComment?)`），由 `customer_api_repository.dart` 实现；所有测试 fake / 预览 fake（`customer_liaison_test.dart`、`customer_detail_page_test.dart`、`customer_navigation_test.dart`、`customer_visual_preview_test.dart`、`style_preview_support.dart` 等）同步实现新方法，否则编译失败。
 - 客户详情 controller/UI：`field_customer_detail_page.dart` 的 `_LiaisonSection`/`_LiaisonTimelineRow`/`_LiaisonRow`/`_LiaisonCreateDialog` 增加紧凑状态（PENDING/APPROVED/REJECTED）、创始人审核入口（接受/驳回 + 可选理由）与单条定位展示；继续复用 `CustomerPagedController`，不新建分页机制；`customer_detail_controller.dart` 不复制审核状态机。
-- 通知模型/解析/导航/目标定位：`notification_repository.dart#NotificationItem` 增加可空 `customerId`；`notification_api_repository.dart#notificationItemFromJson` 解析 `customerId`；`notification_repository.dart` 的 `request/informational/settled/stateLabel` 识别三事件；`notification_pages.dart` 的详情按钮按 `CUSTOMER_LIAISON` 分流「前往处理/查看客户」，并用 `customerId+liaisonId` 调用单条接口定位。后台通知 payload 仍只携带账号与通知 id，点击后进入通知详情重新拉取 Detail（含 customerId），因此 `BackgroundNotificationSnapshot` 不需要新增 customerId 字段。
+- 通知模型/解析/导航/目标定位：`notification_repository.dart#NotificationItem` 增加可空 `customerId`；`notification_api_repository.dart#notificationItemFromJson` 解析 `customerId`；`notification_repository.dart` 的 `request/informational/settled/stateLabel` 识别三事件；`notification_pages.dart` 的详情按钮按 `CUSTOMER_LIAISON` 分流「前往处理/查看客户」，并用 `customerId+liaisonId` 调用单条接口定位。EMAS 点击 payload 仍只携带账号与通知 id，点击后进入通知详情重新拉取 Detail（含 customerId），不依赖本地通知快照或后台轮询。
 - 生成物：以 `pandora_server/openapi.json` 为唯一真相，复制到 `pandora_actions/openapi/openapi.json`，再重生成 `openapi.swagger.dart`、`openapi.swagger.g.dart`、`openapi.swagger.chopper.dart`、`openapi.enums.swagger.dart`（及生成脚本产出的 `openapi.metadata.swagger.dart`）；`NotificationDetail.customerId`、事件/目标枚举都必须出现在生成模型和两份 snapshot 中。
 - 测试 fixture 迁移：`customer_liaison_test.dart` 的 `_liaison` 构造器和各测试内联 `CustomerLiaison` 字面量、`customer_api_repository_test.dart` 的 JSON fixture、`customer_detail_page_test.dart`/`customer_navigation_test.dart`/`customer_visual_preview_test.dart`/`style_preview_support.dart` 的 fake/repository 返回记录，均需补 `status/reviewerUserId/reviewedAt/reviewComment`（`PENDING` 或历史无审核时 reviewer/at 为 null、comment 省略；创始人免审查和已审核终态 fixture 必须提供真实 reviewer/at，不能把所有 `APPROVED` 都写成空审核人）；通知测试 `notification_*` 的 `NotificationItem` fixture 如构造详情导航，需补 `customerId`。旧 [X] 测试的断言行为不变，但 fixture 未迁移前不可编译/运行，test-plan 以 Coverage note 标明。契约测试需覆盖 `CustomerRepository` 单条/审核实际生成的 Chopper 路径、请求体与响应模型。
 
