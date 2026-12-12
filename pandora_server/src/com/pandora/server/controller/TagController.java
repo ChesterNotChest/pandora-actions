@@ -42,6 +42,15 @@ public class TagController {
                                               @PathVariable TargetType targetType, @PathVariable long targetId) {
         return ApiResponse.ok(tags.selected(permissions.currentActor(token), targetType, targetId));
     }
+    @PutMapping("/targets/{targetType}/{targetId}/tags/order")
+    public ApiResponse<List<TagView>> reorder(@RequestHeader(value="Authorization", required=false) String token,
+            @PathVariable TargetType targetType, @PathVariable long targetId,
+            @RequestBody TagOrderRequest request) {
+        return ApiResponse.ok(tags.reorder(permissions.currentActor(token), targetType, targetId, request.tagIds()));
+    }
+
+    public record TagOrderRequest(List<Long> tagIds) {}
+
     @GetMapping("/targets/{targetType}/{targetId}/tag-editable")
     public ApiResponse<Boolean> editable(@RequestHeader(value="Authorization", required=false) String token,
                                          @PathVariable TargetType targetType, @PathVariable long targetId) {

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as gen;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -21,13 +22,21 @@ import '../calendar_repository.dart';
 /// - `status=IN_PROGRESS`、`status=TO_BE_CLOSED`、`status=CLOSED`：排除审核中与已驳回；
 /// - `associatedOnly=true`：我是有效关联人（包括本人创建）。
 class CalendarApiRepository implements FieldCalendarRepository {
-  CalendarApiRepository(this.api, {BusinessTime? time, this.personScopeId})
-    : time = time ?? BusinessTime.fromEnvironment();
+  CalendarApiRepository(
+    this.api, {
+    BusinessTime? time,
+    this.personScopeId,
+    bool? conditionalReadsEnabled,
+  }) : time = time ?? BusinessTime.fromEnvironment(),
+       conditionalReadsEnabled = !kIsWeb && (conditionalReadsEnabled ?? true);
 
   final FieldApi api;
 
   /// API 时刻与业务日期的统一编解码。
   final BusinessTime time;
+
+  /// Web 始终使用普通 GET；测试可显式模拟平台能力。
+  final bool conditionalReadsEnabled;
 
   /// 目标员工视图：只读取与该人员有有效关联的任务。
   ///
@@ -40,7 +49,11 @@ class CalendarApiRepository implements FieldCalendarRepository {
   static const int maxServerPageSize = 100;
 
   @override
-  Future<CalendarTaskPage> readTasks(CalendarQuery query) async {
+  Future<CalendarTaskPage> readTasks(
+    CalendarQuery query, {
+    bool conditional = false,
+  }) async {
+    conditional = conditional && conditionalReadsEnabled;
     try {
       if (query.limit <= 0 || query.offset < 0) {
         throw AppFailure.malformedResponse(
@@ -64,14 +77,18 @@ class CalendarApiRepository implements FieldCalendarRepository {
       int skip = query.offset % pageSize;
       int lastPageRemaining = 0;
       bool last = false;
+      bool allNotModified = conditional;
 
       while (selected.length < query.limit && !last) {
-        final Map<String, dynamic> data = await _readTaskPage(
+        final result = await _readTaskPage(
           page: page,
           size: pageSize,
           rangeStart: rangeStart,
           rangeEnd: rangeEnd,
+          conditional: conditional,
         );
+        final data = result.data;
+        allNotModified = allNotModified && result.notModified;
         final List<gen.TaskSummaryResponse> items =
             FieldApiMapping.decodeItems<gen.TaskSummaryResponse>(
               data,
@@ -129,6 +146,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
         tasks: List<CalendarTask>.unmodifiable(tasks),
         hasMore: hasMore,
         total: total,
+        notModified: allNotModified,
       );
     } catch (error) {
       throw _failure(error);
@@ -142,11 +160,12 @@ class CalendarApiRepository implements FieldCalendarRepository {
     'CLOSED',
   ];
 
-  Future<Map<String, dynamic>> _readTaskPage({
+  Future<({Map<String, dynamic> data, bool notModified})> _readTaskPage({
     required int page,
     required int size,
     required String rangeStart,
     required String rangeEnd,
+    required bool conditional,
   }) async {
     final String? personId = personScopeId;
     final int? associatedUserId = personId == null
@@ -158,20 +177,43 @@ class CalendarApiRepository implements FieldCalendarRepository {
         developerDetail: '目标人员 id 不是正整数，不能读取关联任务。',
       );
     }
-    final Object? raw = await api.invoke(
-      (client, authorization) => client.apiTasksGet(
-        authorization: authorization,
-        status: _viewStatuses,
-        // 目标视图只带 associatedUserId，互斥的 associatedOnly 保持 null。
-        associatedOnly: associatedUserId == null ? true : null,
-        associatedUserId: associatedUserId,
-        page: page,
-        size: size,
-        rangeStart: rangeStart,
-        rangeEnd: rangeEnd,
-      ),
+    final cacheKey = 'tasks:$rangeStart:$rangeEnd:$personId:$page:$size';
+    final result = conditional
+        ? await api.invokeConditional(
+            cacheKey: cacheKey,
+            request: (client, authorization, etag) => client.apiTasksGet(
+              authorization: authorization,
+              ifNoneMatch: etag,
+              status: _viewStatuses,
+              associatedOnly: associatedUserId == null ? true : null,
+              associatedUserId: associatedUserId,
+              page: page,
+              size: size,
+              rangeStart: rangeStart,
+              rangeEnd: rangeEnd,
+            ),
+          )
+        : null;
+    final Object? raw = conditional
+        ? result!.data
+        : await api.invokeFull(
+            cacheKey: cacheKey,
+            request: (client, authorization) => client.apiTasksGet(
+              authorization: authorization,
+              status: _viewStatuses,
+              // 目标视图只带 associatedUserId，互斥的 associatedOnly 保持 null。
+              associatedOnly: associatedUserId == null ? true : null,
+              associatedUserId: associatedUserId,
+              page: page,
+              size: size,
+              rangeStart: rangeStart,
+              rangeEnd: rangeEnd,
+            ),
+          );
+    return (
+      data: FieldApiMapping.mapOf(raw, 'tasks'),
+      notModified: result?.notModified ?? false,
     );
-    return FieldApiMapping.mapOf(raw, 'tasks');
   }
 
   DateTime _dayOf(DateTime value) => BusinessTime.dateOnly(value);
@@ -356,6 +398,7 @@ class CalendarApiRepository implements FieldCalendarRepository {
       FailureKind.forbidden => CalendarFailureKind.denied,
       FailureKind.unauthorized => CalendarFailureKind.denied,
       FailureKind.timeout => CalendarFailureKind.timeout,
+      FailureKind.network => CalendarFailureKind.network,
       _ => CalendarFailureKind.unknown,
     };
     return CalendarFailure(kind, failure.fieldUserMessage, code: failure.code);

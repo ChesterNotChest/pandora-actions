@@ -14,6 +14,8 @@ import com.pandora.server.services.shared.ApiException;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.shared.BusinessTime;
 import com.pandora.server.services.shared.Paging;
+import com.pandora.server.services.shared.ConditionalReadRevisions;
+import static com.pandora.server.services.shared.ConditionalReadRevisions.Scope.NOTIFICATIONS;
 
 
 import com.pandora.server.services.*;
@@ -49,6 +51,10 @@ public class NotificationOperations {
     private final CommentRepository comments;
     private final NotificationDeliveryRules rules;
     private final JournalAccess journalAccess;
+    @Autowired private ConditionalReadRevisions revisions;
+    private void invalidateNotifications() {
+        if (revisions != null) revisions.mark(NOTIFICATIONS);
+    }
     @Autowired
     public NotificationOperations(NotificationRepository events,NotificationUserRepository inbox,
             TaskRepository tasks,TaskUserRepository associations,UserRepository users,
@@ -86,6 +92,7 @@ public class NotificationOperations {
         }
         Instant at=clock.now();
         Notification event=events.save(new Notification(type,task,actor,name(actor),at,request));
+        invalidateNotifications();
         inbox.saveAll(currentRecipients(task, type).stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
         return event;
     }
@@ -112,7 +119,7 @@ public class NotificationOperations {
         List<NotificationUser> missing=candidates.stream()
                 .filter(id -> inbox.findByNotificationIdAndUserId(event.getId(),id).isEmpty())
                 .map(id -> new NotificationUser(event.getId(),id,at)).toList();
-        if(!missing.isEmpty()) inbox.saveAll(missing);
+        if(!missing.isEmpty()) { inbox.saveAll(missing); invalidateNotifications(); }
     }
     private boolean canView(long user, TargetType type, long target) {
         return facts.findFresh(user).map(actor -> targetAccess.canView(actor,type,target)).orElse(false);
@@ -134,6 +141,7 @@ public class NotificationOperations {
         }
         Notification event=events.save(new Notification(type,targetType.name(),targetId,targetName,revision,
                 actor,name(actor),at,commentId,summary));
+        invalidateNotifications();
         candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
         inbox.saveAll(candidates.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
         return event;
@@ -178,6 +186,7 @@ public class NotificationOperations {
         return approveImmediately(taskId, actor, NotificationEventType.TASK_CLOSED);
     }
     private Notification approveImmediately(long taskId, long actor, NotificationEventType type) {
+        invalidateNotifications();
         Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         Long active=task.getActiveRequestNotificationId();
         if(active!=null) events.findById(active).ifPresent(n -> n.resolve(
@@ -190,6 +199,7 @@ public class NotificationOperations {
     }
     public void request(long taskId,long actor,boolean closing) {
         requireTransaction();
+        invalidateNotifications();
         Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         if(task.getActiveRequestNotificationId()!=null) events.findById(task.getActiveRequestNotificationId()).ifPresent(n ->
                 n.resolve(NotificationResolution.SUPERSEDED,null,null,clock.now(),"已由新的申请替代"));
@@ -209,6 +219,7 @@ public class NotificationOperations {
         }
         Instant at = clock.now();
         Notification event = events.save(Notification.handover(task, actor, name(actor), name(targetUserId), at, handoverRequestId));
+        invalidateNotifications();
         inbox.saveAll(currentRecipients(task, NotificationEventType.TASK_HANDOVER_REQUESTED).stream()
                 .map(id -> new NotificationUser(event.getId(), id, at)).toList());
         return event;
@@ -221,6 +232,7 @@ public class NotificationOperations {
             throw ApiException.stateConflict("通知不属于此交接申请");
         event.resolve(accepted ? NotificationResolution.APPROVED : NotificationResolution.REJECTED,
                 actor, name(actor), clock.now(), accepted ? "同意" : "驳回");
+        invalidateNotifications();
     }
     public void requireHandoverSource(long taskId, long handoverRequestId, Long notificationId, boolean requireOpen) {
         if (notificationId == null) return;
@@ -246,6 +258,7 @@ public class NotificationOperations {
     }
     public void resolve(long taskId,long actor,boolean closing,ReviewDecision decision) {
         requireTransaction();
+        invalidateNotifications();
         Task task=tasks.findById(taskId).orElseThrow(ApiException::taskNotFound);
         Long request=task.getActiveRequestNotificationId();
         Instant at=clock.now();
@@ -369,7 +382,7 @@ public class NotificationOperations {
         // markRead is the atomic first-write-only repository operation. READ_COMMITTED
         // lets a losing update observe the winner's time and current unread count,
         // instead of the pre-update snapshot established by the membership check.
-        inbox.markRead(id,user,clock.now());
+        if (inbox.markRead(id,user,clock.now()) > 0) invalidateNotifications();
         return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
     }
 
@@ -377,7 +390,7 @@ public class NotificationOperations {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
         requireEligible(user,id);
-        inbox.markUnread(id,user);
+        if (inbox.markUnread(id,user) > 0) invalidateNotifications();
         return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
     }
     /** 标读资格与列表、详情同一谓词：资格不符者拒绝，不写读态。 */
@@ -390,7 +403,7 @@ public class NotificationOperations {
         // 个人删除幂等：关系存在时写入本人 deletedAt；关系不存在（含此前已删除）
         // 成功无操作——不报错、不建关系、不改通知事件或其他收件人关系。
         if(inbox.findByNotificationIdAndUserId(id,user).isPresent()) {
-            inbox.hide(id,user,clock.now());
+            if (inbox.hide(id,user,clock.now()) > 0) invalidateNotifications();
         }
         return unread(user);
     }

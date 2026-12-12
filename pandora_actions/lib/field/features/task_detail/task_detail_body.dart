@@ -679,6 +679,7 @@ class TaskDetailBodyState extends State<TaskDetailBody> {
         widget.repository is TaskHandoverRepository &&
         view.isResponsible &&
         view.status != TaskStatus.closed &&
+        view.status != TaskStatus.pendingReview &&
         view.handover == null;
 
     Widget identityCard({

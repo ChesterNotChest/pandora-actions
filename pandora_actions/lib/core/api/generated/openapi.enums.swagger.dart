@@ -616,6 +616,20 @@ enum ApiTargetsTargetTypeTargetIdTagsGetTargetType {
   const ApiTargetsTargetTypeTargetIdTagsGetTargetType(this.value);
 }
 
+enum ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('TASK')
+  task('TASK'),
+  @JsonValue('JOURNAL')
+  journal('JOURNAL');
+
+  final String? value;
+
+  const ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType(this.value);
+}
+
 enum ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),

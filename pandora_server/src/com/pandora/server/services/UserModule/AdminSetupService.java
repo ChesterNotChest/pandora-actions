@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AdminSetupService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
     private static final String SETUP_CODE = "yuyebuhuiting_012";
 
     private final JdbcTemplate jdbc;
@@ -61,6 +63,7 @@ public class AdminSetupService {
             throw BusinessException.conflict();
         }
         jdbc.update("UPDATE admin_setup SET completed_at = UTC_TIMESTAMP(3) WHERE id = 1");
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.AUTHORIZATION);
     }
 
     private boolean lockPending() {

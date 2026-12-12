@@ -53,3 +53,7 @@ abstract interface class AnnotationRepository {
 
 String annotationFailure(Object error) =>
     error is AppFailure ? error.userMessage : '当前操作未完成，请稍后重试。';
+
+abstract interface class TargetTagOrderRepository {
+  Future<List<TagLabel>> reorder(AnnotationTarget type, int id, List<int> tags);
+}

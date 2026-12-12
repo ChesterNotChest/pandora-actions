@@ -7,6 +7,7 @@ import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'tag_labels.dart';
 import '../../navigation/field_page_dependencies.dart';
 import 'annotation_repository.dart';
+import 'tag_drag_item.dart';
 
 /// 附属操作从当前会话的数据源取端口，与目标正文/草稿各自维护状态。
 class CommentSection extends StatefulWidget {
@@ -414,6 +415,41 @@ class _TargetTagSectionState extends State<TargetTagSection> {
   bool _editable = false, _busy = false;
   String? _error;
   int _generation = 0;
+
+  Future<void> _reorder(List<TagLabel> order) async {
+    final repository = _repository;
+    if (!_editable || _busy || repository is! TargetTagOrderRepository) return;
+    final generation = _generation;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final tags = await (repository as TargetTagOrderRepository).reorder(
+        widget.type,
+        widget.targetId,
+        order.map((tag) => tag.id).toList(),
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() => _selected = tags);
+      widget.onChanged?.call();
+    } catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _error = annotationFailure(error));
+      }
+    } finally {
+      if (mounted && generation == _generation) setState(() => _busy = false);
+    }
+  }
+
+  Widget _dragItem(TagLabel tag, Widget child) => TagDragItem(
+    tag: tag,
+    selected: _selected,
+    onReordered: _editable && !_busy && _repository is TargetTagOrderRepository
+        ? _reorder
+        : null,
+    child: child,
+  );
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -547,7 +583,8 @@ class _TargetTagSectionState extends State<TargetTagSection> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final tag in _selected) _journalTagChip(tag, width),
+                  for (final tag in _selected)
+                    _dragItem(tag, _journalTagChip(tag, width)),
                 ],
               );
             },
@@ -557,23 +594,26 @@ class _TargetTagSectionState extends State<TargetTagSection> {
             spacing: 8,
             children: [
               for (final tag in _selected)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Flexible(child: TagLabels(tags: [tag])),
-                    if (_editable)
-                      PaperIconButton(
-                        glyph: PaperGlyph.remove,
-                        semanticLabel: '移除标签 ${tag.content}',
-                        label: '移除',
-                        tooltip: '移除标签 ${tag.content}',
-                        size: 18,
-                        hitSize: 40,
-                        enabled: !_busy,
-                        onPressed: () => _mark(tag, false),
-                      ),
-                  ],
+                _dragItem(
+                  tag,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Flexible(child: TagLabels(tags: [tag])),
+                      if (_editable)
+                        PaperIconButton(
+                          glyph: PaperGlyph.remove,
+                          semanticLabel: '移除标签 ${tag.content}',
+                          label: '移除',
+                          tooltip: '移除标签 ${tag.content}',
+                          size: 18,
+                          hitSize: 40,
+                          enabled: !_busy,
+                          onPressed: () => _mark(tag, false),
+                        ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -616,6 +656,9 @@ class _TargetTagSectionState extends State<TargetTagSection> {
           Expanded(
             child: Tooltip(
               message: tag.content,
+              triggerMode: _editable && _repository is TargetTagOrderRepository
+                  ? TooltipTriggerMode.manual
+                  : null,
               child: Text(
                 tag.content,
                 maxLines: 1,

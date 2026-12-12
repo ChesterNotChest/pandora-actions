@@ -39,6 +39,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('切到日视图后停止轮询', (WidgetTester tester) async {
+    final repository = FakeCalendarRepository();
+    await pumpCalendarPage(tester, repository: repository);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey<String>('calendar-mode-day')));
+    await settle(tester);
+    final afterSwitch = repository.calls;
+    await tester.pump(const Duration(seconds: 30));
+    await settle(tester);
+    expect(repository.calls, afterSwitch, reason: '日视图不参与月视图轮询');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('切到周视图后停止轮询', (WidgetTester tester) async {
     final FakeCalendarRepository repository = FakeCalendarRepository();
     await pumpCalendarPage(tester, repository: repository);

@@ -32,6 +32,8 @@ import java.util.*;
 @Component
 @SuppressWarnings("unused")
 public class OrganizationPersonnelOperations {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pandora.server.services.shared.ConditionalReadRevisions revisions;
     private final UserRepository users;
     private final DepartmentRepository departments;
     private final TeamRepository teams;
@@ -493,6 +495,7 @@ public class OrganizationPersonnelOperations {
         t.setLeaderId(null); teams.save(t);
     }
     private void changed(UserFact actor, Set<Long> people, Set<Integer> departments, Set<Integer> archived) {
+        if (revisions != null) revisions.mark(com.pandora.server.services.shared.ConditionalReadRevisions.Scope.AUTHORIZATION);
         persistence.flush(); persistence.clear();
         repair.repair(new OrganizationResourceRepairPort.Change(actor.id(), people, departments, archived));
     }

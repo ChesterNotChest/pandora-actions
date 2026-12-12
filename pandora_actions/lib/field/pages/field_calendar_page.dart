@@ -121,6 +121,8 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   static const Duration _monthRefreshInterval = Duration(seconds: 15);
   Timer? _monthRefreshTimer;
   bool _monthRefreshing = false;
+  int _monthPollFailures = 0;
+  int _fullRefreshRevision = 0;
 
   CalendarLevel? _deckLevel;
   String? _activeSignature;
@@ -218,6 +220,12 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
   }
 
   void _onControllerChanged() {
+    if (_fullRefreshRevision != _controller.fullRefreshRevision) {
+      _fullRefreshRevision = _controller.fullRefreshRevision;
+      _monthPollFailures = 0;
+      _monthRefreshTimer?.cancel();
+      _monthRefreshTimer = null;
+    }
     // 层级切换（月/周/日）时同步定时器：只有月视图需要定期刷新。
     _syncMonthRefreshTimer();
     if (mounted) setState(() {});
@@ -292,16 +300,22 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     final bool shouldRefresh =
         _scopeVisible &&
         _frameVisibleNow &&
-        _controller.level == CalendarLevel.month;
+        _controller.level == CalendarLevel.month &&
+        !_controller.pollingStopped;
     if (!shouldRefresh) {
       _monthRefreshTimer?.cancel();
       _monthRefreshTimer = null;
+      _monthPollFailures = 0;
       return;
     }
-    _monthRefreshTimer ??= Timer.periodic(
-      _monthRefreshInterval,
-      (_) => unawaited(_refreshVisibleMonth()),
-    );
+    if (_monthRefreshing) return;
+    final seconds = _monthPollFailures == 0
+        ? _monthRefreshInterval.inSeconds
+        : (15 * (1 << _monthPollFailures.clamp(1, 3)));
+    _monthRefreshTimer ??= Timer(Duration(seconds: seconds), () {
+      _monthRefreshTimer = null;
+      unawaited(_refreshVisibleMonth());
+    });
   }
 
   Future<void> _refreshVisibleMonth() async {
@@ -309,12 +323,17 @@ class FieldCalendarPageState extends State<FieldCalendarPage>
     if (!_scopeVisible || !_frameVisibleNow) return;
     if (_controller.level != CalendarLevel.month) return;
     _monthRefreshing = true;
+    final refreshRevision = _controller.fullRefreshRevision;
     try {
-      await _controller.refresh();
+      final success = await _controller.poll();
+      if (refreshRevision == _controller.fullRefreshRevision) {
+        _monthPollFailures = success ? 0 : (_monthPollFailures + 1).clamp(1, 3);
+      }
     } catch (_) {
       // 定时刷新失败保留现有内容；页面自己的读取反馈负责展示失败与重试。
     } finally {
       _monthRefreshing = false;
+      if (mounted) _syncMonthRefreshTimer();
     }
   }
 
