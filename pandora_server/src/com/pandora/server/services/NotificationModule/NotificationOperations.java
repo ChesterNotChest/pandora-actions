@@ -1,11 +1,13 @@
 package com.pandora.server.services.NotificationModule;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.CustomerLiaisonRepository.CustomerLiaisonRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.CustomerModule.CustomerOperations;
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.TagTargetModule.TargetAccess;
@@ -51,21 +53,39 @@ public class NotificationOperations {
     private final CommentRepository comments;
     private final NotificationDeliveryRules rules;
     private final JournalAccess journalAccess;
+    private final NotificationPushScheduler pushScheduler;
+    private final CustomerLiaisonRepository liaisons;
+    private final CustomerOperations customerAccess;
     @Autowired private ConditionalReadRevisions revisions;
     private void invalidateNotifications() {
         if (revisions != null) revisions.mark(NOTIFICATIONS);
     }
+    /** 兼容既有单元测试的构造器；生产由下方完整构造器注入。 */
+    public NotificationOperations(NotificationRepository events,NotificationUserRepository inbox,
+            TaskRepository tasks,TaskUserRepository associations,UserRepository users,
+            UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
+            JournalRepository journals,TargetAccess targetAccess,CommentRepository comments,
+            NotificationDeliveryRules rules,JournalAccess journalAccess,
+            NotificationPushScheduler pushScheduler) {
+        this(events, inbox, tasks, associations, users, facts, permissions, clock, journals,
+                targetAccess, comments, rules, journalAccess, pushScheduler, null, null);
+    }
+
     @Autowired
     public NotificationOperations(NotificationRepository events,NotificationUserRepository inbox,
             TaskRepository tasks,TaskUserRepository associations,UserRepository users,
             UserFactsPort facts,TaskPermission permissions,BusinessTime clock,
             JournalRepository journals,TargetAccess targetAccess,CommentRepository comments,
             NotificationDeliveryRules rules,
-            JournalAccess journalAccess) {
+            JournalAccess journalAccess,
+            NotificationPushScheduler pushScheduler,
+            CustomerLiaisonRepository liaisons,
+            CustomerOperations customerAccess) {
         this.journals=journals;this.targetAccess=targetAccess;this.comments=comments;
         this.events=events;this.inbox=inbox;this.tasks=tasks;this.associations=associations;
         this.users=users;this.facts=facts;this.permissions=permissions;this.clock=clock;
-        this.rules=rules;this.journalAccess=journalAccess;
+        this.rules=rules;this.journalAccess=journalAccess;this.pushScheduler=pushScheduler;
+        this.liaisons=liaisons;this.customerAccess=customerAccess;
     }
     private static void requireTransaction() {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
@@ -93,8 +113,16 @@ public class NotificationOperations {
         Instant at=clock.now();
         Notification event=events.save(new Notification(type,task,actor,name(actor),at,request));
         invalidateNotifications();
-        inbox.saveAll(currentRecipients(task, type).stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
+        List<NotificationUser> saved=currentRecipients(task, type).stream()
+                .map(id -> new NotificationUser(event.getId(),id,at)).toList();
+        inbox.saveAll(saved);
+        // 只有新建事件登记系统推送；重放/关系刷新走上面的 existing 分支，不推送。
+        pushScheduler.scheduleAfterCommit(event, recipientsOf(saved));
         return event;
+    }
+
+    private static List<Long> recipientsOf(List<NotificationUser> saved) {
+        return saved.stream().map(NotificationUser::getUserId).distinct().toList();
     }
     /**
      * 按事件类型重算收件候选，统一消费 B 的权威事实：
@@ -143,7 +171,10 @@ public class NotificationOperations {
                 actor,name(actor),at,commentId,summary));
         invalidateNotifications();
         candidates.removeIf(id -> id==actor || !canView(id,targetType,targetId));
-        inbox.saveAll(candidates.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList());
+        List<NotificationUser> saved=candidates.stream().map(id -> new NotificationUser(event.getId(),id,at)).toList();
+        inbox.saveAll(saved);
+        // 只在新建事件时登记推送：已存在事件（历史/重放）不补推送、不改关系。
+        pushScheduler.scheduleAfterCommit(event, recipientsOf(saved));
         return event;
     }
     /** Caller holds the existing target lock; commenting never changes task request metadata.
@@ -220,10 +251,79 @@ public class NotificationOperations {
         Instant at = clock.now();
         Notification event = events.save(Notification.handover(task, actor, name(actor), name(targetUserId), at, handoverRequestId));
         invalidateNotifications();
-        inbox.saveAll(currentRecipients(task, NotificationEventType.TASK_HANDOVER_REQUESTED).stream()
-                .map(id -> new NotificationUser(event.getId(), id, at)).toList());
+        List<NotificationUser> saved = currentRecipients(task, NotificationEventType.TASK_HANDOVER_REQUESTED).stream()
+                .map(id -> new NotificationUser(event.getId(), id, at)).toList();
+        inbox.saveAll(saved);
+        // 只有新建交接请求事件推送；接受/驳回只更新原事件（resolveHandover），不推送。
+        pushScheduler.scheduleAfterCommit(event, recipientsOf(saved));
         return event;
     }
+    /** 当前业务时刻；客户对接服务复用同一时钟。 */
+    public Instant now() {
+        return clock.now();
+    }
+
+    /**
+     * 员工新增待审对接记录：向全部当前在职且 cust edit=mng 的创始人发布一条请求，
+     * 事务提交后由通用调度逐人推送。创始人免审查不调用本方法。
+     */
+    public void customerLiaisonRequested(Liaison liaison, long actor) {
+        requireTransaction();
+        String actorName=name(actor);
+        Instant at=clock.now();
+        String targetName="客户对接记录";
+        Notification event=events.save(Notification.customerLiaisonRequest(liaison.getId(),
+                targetName, actor, actorName, at, actorName+"提交了客户对接记录，等待审核"));
+        invalidateNotifications();
+        List<NotificationUser> saved=new ArrayList<>();
+        if (customerAccess != null) {
+            for (Long founder : facts.idsWithRoles(EnumSet.of(Role.FOUNDER))) {
+                boolean eligible=facts.findFresh(founder)
+                        .filter(customerAccess::canManage).isPresent();
+                if (eligible) saved.add(new NotificationUser(event.getId(), founder, at));
+            }
+        }
+        inbox.saveAll(saved);
+        pushScheduler.scheduleAfterCommit(event, recipientsOf(saved));
+    }
+
+    /**
+     * 创始人显式审核：结案原请求并向仍看权的作者发布一条结果事件。
+     * 请求结案本身不额外登记推送，只有新结果事件走 after-commit。
+     */
+    public Notification customerLiaisonReviewed(Liaison liaison, long actor, boolean accepted,
+                                                 String reviewComment) {
+        requireTransaction();
+        Notification request=events.findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(
+                "CUSTOMER_LIAISON", liaison.getId(), 0L,
+                NotificationEventType.CUSTOMER_LIAISON_REQUESTED)
+                .orElseThrow(() -> ApiException.stateConflict("客户对接请求通知已失效"));
+        Instant at=clock.now();
+        String actorName=name(actor);
+        String reason=accepted?"同意":"驳回";
+        request.resolve(accepted?NotificationResolution.APPROVED:NotificationResolution.REJECTED,
+                actor, actorName, at, reason);
+        NotificationEventType type=accepted?NotificationEventType.CUSTOMER_LIAISON_APPROVED
+                :NotificationEventType.CUSTOMER_LIAISON_REJECTED;
+        String summary=actorName+(accepted?"通过了":"驳回了")+"客户对接记录"
+                +(reviewComment==null?"":"："+reviewComment);
+        Notification result=events.save(Notification.customerLiaisonResult(type, liaison.getId(),
+                "客户对接记录", actor, actorName, at, request.getId(), summary));
+        result.recordProcessor(actor, actorName, at, reason);
+        invalidateNotifications();
+        List<NotificationUser> saved=new ArrayList<>();
+        if (customerAccess != null) {
+            boolean authorCanView=facts.findFresh(liaison.getAuthorUserId())
+                    .filter(a -> customerAccess.canView(a, liaison.getCustomerId())).isPresent();
+            if (authorCanView) {
+                saved.add(new NotificationUser(result.getId(), liaison.getAuthorUserId(), at));
+            }
+        }
+        inbox.saveAll(saved);
+        pushScheduler.scheduleAfterCommit(result, recipientsOf(saved));
+        return result;
+    }
+
     public void resolveHandover(long notificationId, long handoverRequestId, long actor, boolean accepted) {
         requireTransaction();
         Notification event = events.findById(notificationId).orElseThrow(() -> ApiException.stateConflict("交接通知已失效"));
@@ -292,7 +392,10 @@ public class NotificationOperations {
             case ALL -> EnumSet.allOf(NotificationEventType.class);
             case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,NotificationEventType.TASK_HANDOVER_REQUESTED,
                     NotificationEventType.TASK_REVIEW_APPROVED,NotificationEventType.TASK_REVIEW_REJECTED,
-                    NotificationEventType.TASK_CLOSED,NotificationEventType.TASK_CLOSE_REJECTED);
+                    NotificationEventType.TASK_CLOSED,NotificationEventType.TASK_CLOSE_REJECTED,
+                    NotificationEventType.CUSTOMER_LIAISON_REQUESTED,
+                    NotificationEventType.CUSTOMER_LIAISON_APPROVED,
+                    NotificationEventType.CUSTOMER_LIAISON_REJECTED);
             case COMMENT -> EnumSet.of(NotificationEventType.TASK_COMMENT_CREATED,NotificationEventType.JOURNAL_COMMENT_CREATED);
             case UPDATE -> EnumSet.of(NotificationEventType.TASK_ASSIGNED,NotificationEventType.TASK_CONTENT_UPDATED);
         };
@@ -300,10 +403,13 @@ public class NotificationOperations {
         boolean comment=category==EventCategory.ALL || category==EventCategory.COMMENT;
         boolean update=category==EventCategory.ALL || category==EventCategory.UPDATE;
         List<NotificationEventType> requestTypes=List.of(NotificationEventType.TASK_REVIEW_REQUESTED,
-                NotificationEventType.TASK_CLOSE_REQUESTED,NotificationEventType.TASK_HANDOVER_REQUESTED);
+                NotificationEventType.TASK_CLOSE_REQUESTED,NotificationEventType.TASK_HANDOVER_REQUESTED,
+                NotificationEventType.CUSTOMER_LIAISON_REQUESTED);
         List<NotificationEventType> resultTypes=List.of(NotificationEventType.TASK_REVIEW_APPROVED,
                 NotificationEventType.TASK_REVIEW_REJECTED,NotificationEventType.TASK_CLOSED,
-                NotificationEventType.TASK_CLOSE_REJECTED);
+                NotificationEventType.TASK_CLOSE_REJECTED,
+                NotificationEventType.CUSTOMER_LIAISON_APPROVED,
+                NotificationEventType.CUSTOMER_LIAISON_REJECTED);
         List<NotificationEventType> taskCommentTypes=List.of(NotificationEventType.TASK_COMMENT_CREATED);
         List<NotificationEventType> updateTypes=List.of(NotificationEventType.TASK_ASSIGNED,
                 NotificationEventType.TASK_CONTENT_UPDATED);
@@ -341,7 +447,10 @@ public class NotificationOperations {
                 view.kind()==TaskPermission.TaskViewScope.Kind.OWNER,
                 view.kind()==TaskPermission.TaskViewScope.Kind.SELF_ANY,
                 view.departmentId()==null?-1:view.departmentId(),
-                view.teamMemberIds().isEmpty()?List.of(-1L):view.teamMemberIds(),user);
+                view.teamMemberIds().isEmpty()?List.of(-1L):view.teamMemberIds(),
+                customerAccess != null && customerAccess.viewAll(actor.get()),
+                customerAccess != null && customerAccess.canManage(actor.get()),
+                clock.now(),user);
         long total=events.countInbox(query);
         // 合法大页码也必须用长整型计算窗口；超出总数时不发起取页，避免 int 偏移溢出。
         long offset=(long)page*size;
@@ -417,20 +526,49 @@ public class NotificationOperations {
     private Detail render(Notification n,Instant readAt,long user) {
         TargetType targetType=TargetType.valueOf(n.getTargetType());
         Task task=targetType==TargetType.TASK?tasks.findById(n.getTargetId()).orElse(null):null;
-        boolean exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
+        Liaison liaison=null;
+        Long customerId=null;
+        boolean exists;
+        if (targetType==TargetType.CUSTOMER_LIAISON) {
+            liaison=liaisons==null?null:liaisons.findById(n.getTargetId()).orElse(null);
+            if (liaison != null) {
+                long targetCustomerId=liaison.getCustomerId();
+                customerId=targetCustomerId;
+                exists=customerAccess != null && facts.findFresh(user)
+                        .map(actor -> customerAccess.canView(actor, targetCustomerId))
+                        .orElse(false);
+            } else {
+                exists=false;
+            }
+        } else {
+            exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
+        }
         if(exists && n.getCommentId()!=null) exists=comments.contains(targetType,n.getTargetId(),n.getCommentId());
         String availability=exists?"AVAILABLE":"UNAVAILABLE";
         String masked=!exists?"相关内容已不可用":null;
         Notification handling=n.getRequestNotificationId()==null?n:events.findById(n.getRequestNotificationId()).orElse(n);
-        boolean current=exists && task!=null && n.getEventType().request() && n.getResolutionState()==NotificationResolution.OPEN
+        boolean current=false;
+        if (exists && targetType==TargetType.CUSTOMER_LIAISON) {
+            current = n.getEventType()==NotificationEventType.CUSTOMER_LIAISON_REQUESTED
+                    && n.getResolutionState()==NotificationResolution.OPEN
+                    && liaison.getStatus()==LiaisonStatus.PENDING;
+        } else if (exists && task!=null) {
+            current = n.getEventType().request() && n.getResolutionState()==NotificationResolution.OPEN
                 && Objects.equals(task.getActiveRequestNotificationId(),n.getId())
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
-        if (exists && task != null && n.getEventType() == NotificationEventType.TASK_HANDOVER_REQUESTED) {
-            current = rules.currentRequestReviewer(n).isPresent();
+            if (n.getEventType() == NotificationEventType.TASK_HANDOVER_REQUESTED) {
+                current = rules.currentRequestReviewer(n).isPresent();
+            }
         }
-        boolean process=current && permissions.currentReviewer(task)
-                .filter(reviewer -> reviewer == user).isPresent();
+        boolean process;
+        if (targetType==TargetType.CUSTOMER_LIAISON) {
+            process=current && customerAccess != null && facts.findFresh(user)
+                    .map(customerAccess::canManage).orElse(false);
+        } else {
+            process=current && task!=null && permissions.currentReviewer(task)
+                    .filter(reviewer -> reviewer == user).isPresent();
+        }
         // 处理事实只来自共享请求记录上的真实快照；历史缺失保持缺失，
         // 不以通知作者或发生时间猜测、补造处理人/时间/结果。
         return new Detail(n.getId(),n.getEventType(),exists?n.getTitle():masked,exists?displayBody(n):masked,
@@ -440,9 +578,11 @@ public class NotificationOperations {
                 exists?handling.getProcessorNameSnapshot():null,
                 exists?handling.getProcessedAt():null,
                 exists?handling.getResolutionReason():null,exists,process,
-                exists&&n.getEventType().request()?n.getId():null,exists?n.getCommentId():null);
+                exists&&n.getEventType().request()?n.getId():null,exists?n.getCommentId():null,
+                exists?customerId:null);
     }
-    private String displayBody(Notification n) {
+    /** 系统通知与应用内详情共用同一正文：结果事件用统一文案，其余用事件摘要。 */
+    public static String displayBody(Notification n) {
         String unified=n.getEventType().resultBody(n.getTargetNameSnapshot());
         return unified!=null?unified:n.getBodySummary();
     }

@@ -73,6 +73,39 @@ public class Notification {
         this.commentId = commentId; this.title = type.title(); this.bodySummary = summary;
         this.resolutionState = NotificationResolution.NOT_REQUIRED;
     }
+
+    /**
+     * 客户对接审核请求专用工厂：OPEN、无请求引用、revision=0。
+     *
+     * <p>不把请求塞进通用查看型构造器，避免错误地得到 NOT_REQUIRED。
+     */
+    public static Notification customerLiaisonRequest(long liaisonId, String targetName,
+                                                      long actor, String actorName, Instant at,
+                                                      String summary) {
+        if (actor <= 0) throw new IllegalArgumentException("invalid actor");
+        Notification event = new Notification(NotificationEventType.CUSTOMER_LIAISON_REQUESTED,
+                "CUSTOMER_LIAISON", liaisonId, targetName, 0, actor, actorName, at, null, summary);
+        event.resolutionState = NotificationResolution.OPEN;
+        event.requestNotificationId = null;
+        return event;
+    }
+
+    /** 客户对接审核结果专用工厂：NOT_REQUIRED、引用请求事件、revision=0。 */
+    public static Notification customerLiaisonResult(NotificationEventType type, long liaisonId,
+                                                     String targetName, long actor,
+                                                     String actorName, Instant at,
+                                                     long requestNotificationId, String summary) {
+        if (type != NotificationEventType.CUSTOMER_LIAISON_APPROVED
+                && type != NotificationEventType.CUSTOMER_LIAISON_REJECTED) {
+            throw new IllegalArgumentException("invalid liaison result type");
+        }
+        if (requestNotificationId <= 0) throw new IllegalArgumentException("invalid request notification id");
+        Notification event = new Notification(type, "CUSTOMER_LIAISON", liaisonId, targetName,
+                0, actor, actorName, at, null, summary);
+        event.requestNotificationId = requestNotificationId;
+        event.resolutionState = NotificationResolution.NOT_REQUIRED;
+        return event;
+    }
     public void resolve(NotificationResolution state, Long actor, String name, Instant at, String reason) {
         if (resolutionState != NotificationResolution.OPEN) return;
         resolutionState=state; processedBy=actor; processorNameSnapshot=name; processedAt=at; resolutionReason=reason;
