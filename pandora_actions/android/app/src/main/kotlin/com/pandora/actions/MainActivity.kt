@@ -1,4 +1,4 @@
-package com.example.pandora_actions
+package com.pandora.actions
 
 import io.flutter.embedding.android.FlutterActivity
 
