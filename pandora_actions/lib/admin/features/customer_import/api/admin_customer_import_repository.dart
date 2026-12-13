@@ -1,7 +1,7 @@
-import '../../../core/api/generated/openapi.swagger.dart' as api;
-import '../../../core/errors/app_failure.dart';
-import '../api/admin_api.dart';
-import 'customer_import.dart';
+import '../../../../core/api/generated/openapi.swagger.dart' as api;
+import '../../../../core/errors/app_failure.dart';
+import '../../api/admin_api.dart';
+import '../customer_import.dart';
 
 /// Preserve an omitted notes field separately from an explicit null.
 class _CustomerImportWireRequest extends api.CustomerImportRequest {

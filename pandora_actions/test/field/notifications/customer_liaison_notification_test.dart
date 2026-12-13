@@ -29,7 +29,7 @@ NotificationItem _item({
 );
 
 class _Repository extends NotificationRepository {
-  _Repository(this.item, {this.detailFailure});
+  _Repository(this.item);
   final NotificationItem item;
   AppFailure? detailFailure;
   int reads = 0;

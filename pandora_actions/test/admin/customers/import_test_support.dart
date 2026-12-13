@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/admin/features/customer_import/admin_customer_import_repository.dart';
+import 'package:pandora_actions/admin/features/customer_import/api/admin_customer_import_repository.dart';
 import 'package:pandora_actions/admin/features/customer_import/customer_import.dart';
 import 'package:pandora_actions/admin/features/customer_import/customer_import_page.dart';
 import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';

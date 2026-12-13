@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pandora_actions/admin/features/customer_import/admin_customer_import_repository.dart';
+import 'package:pandora_actions/admin/features/customer_import/api/admin_customer_import_repository.dart';
 
 import '../support/test_admin_api.dart';
 
