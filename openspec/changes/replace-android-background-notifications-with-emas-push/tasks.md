@@ -4,7 +4,7 @@
 
 - [x] 1.1 固定官方依据、`sdk_doc` 与 ZIP 基线：记录 EMAS Android SDK 4.0.1 发布说明（2026-11-13 更新 / 2026-11-12 SDK 更新）、4.x 接入指南、厂商通道/辅助弹窗、4.x 升级指南、账号管理接口的链接与版本；记录 `sdk_doc` 为官方 Android SDK 4.x 指南（示例 4.0.0），用于步骤对齐；确认 `OneSDK-2026-12-11-10-24-33.zip` 文件表仅含 `push 4.0.1`、`els 1.0.0`、`error 1.1.0`、`logger 1.2.0`、`utdid 2.9.0` 五个 AAR。验证：proposal/design 的 ZIP 清单与官方链接一致；不声称 ZIP 含厂商扩展；不读取/复制 `sdk_doc`/ZIP 凭据行或本地凭据文件。
 - [x] 1.2 冻结 provider 与范围：EMAS 4.0.1 主 SDK + third-push + 小米/华为/荣耀/OPPO/vivo/魅族扩展包；服务端使用 PushV2（`com.aliyun:push20160801:2.1.10`）；不做 iOS/Web/FCM/自建长连接/轮询回退。验证：design D1/D2/D6 与实际依赖/配置候选一致；六个厂商均写入本批实现。
-- [ ] 1.3 确认 EMAS 控制台与部署参数归属：AppKey/AppSecret、ECS 实例 RAM 角色（如 `PandoraEcs`）与最小权限 `mpush:PushV2`、厂商平台 AppID/AppKey/Secret、辅助弹窗 Activity、Android 包名。工作区未提交 Android 改动（含 `namespace`/`applicationId = "com.pandora.actions"`）是用户确认的实现前提；以构建 APK 的 applicationId 与安装包为验收。验证：`adb shell pm list packages | rg com.pandora.actions` 与 APK `applicationId` 一致；控制台登记包名一致；客户端参数只经环境变量/本地属性注入，不落版本库；服务端不配置 AccessKey ID/Secret。
+- [ ] 1.3 确认 EMAS 控制台与部署参数归属：AppKey/AppSecret、ECS 实例 RAM 角色（如 `PandoraEcs`）与最小权限 `mpush:PushV2`、厂商平台 AppID/AppKey/Secret、辅助弹窗 Activity、Android 包名。Android `namespace`/`applicationId` 已设置为 `com.pandora.actions`；以构建 APK 的 applicationId 与安装包为验收。验证：`adb shell pm list packages | rg com.pandora.actions` 与 APK `applicationId` 一致；控制台登记包名一致；客户端参数只经环境变量/本地属性注入，不落版本库；服务端不配置 AccessKey ID/Secret。
 - [x] 1.4 固定 ZIP 差异清单：逐项确认 ZIP 提供主 SDK 4.0.1 与四个辅助 AAR，但不提供 `alicloud-android-third-push` 及小米/华为/荣耀/OPPO/vivo/魅族扩展；不把 ZIP 当作完整集成包。验证：design D2 的差异表与实际 ZIP 文件表一致；ZIP 内无接入文档，接入步骤以仓库根目录 `sdk_doc` 和官方 4.x 指南为准，未发现独立于 `sdk_doc` 的额外用户文档。
 
 ## 2. 删除旧原生/后台通知机制
@@ -48,8 +48,8 @@
 ## 7. 测试与设备验证（未执行前不勾选）
 
 - [x] 7.1 新增并运行 Flutter 测试：`emas_push_settings_test.dart`、`notification_push_tap_test.dart`、`notification_return_refresh_test.dart`，更新 `notification_api_repository_test.dart`；覆盖登录/恢复绑定、权限拒绝/恢复、退出/换号、绑定失败重试、冷/热点击、账号不符、重复消费；依 `frontend--field-notification / 会话与返回刷新保持通知上下文 / 处理后逐级返回` 验证真实任务处理返回、PENDING 重取、列表/摘要、滚动与首页未读联动。运行 test-plan 中所有 Flutter locator，执行后勾选。
-- [ ] 7.2 运行 Android instrumentation 与 release 验收：新增 `EmasPushPathTest.kt` 覆盖 Application/Receiver/PopupActivity/厂商元数据/`work_updates` 渠道/无 WorkManager/FGS/精确闹钟/回调签名；执行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`、`./gradlew :app:assembleRelease` 与 `./gradlew :app:connectedDebugAndroidTest`，核对 Maven 只引入 4.0.1 及传递依赖、无 `libs` AAR、APK 含 `libels.so`/`libjnidispatch.so` 与四 ABI、release 混淆和日志配置正确。验证：命令实际通过后勾选。
-- [ ] 7.3 新增并运行后端测试：`NotificationPushTest`、`NotificationPushContractTest`、`EmasPushConfigurationTest`、`NotificationArchiveVisibilityMysqlTest`、`NotificationHierarchyCandidateTest`，在既有 `NotificationOpenApiContractTest` 增加 `notificationPageDeclaresNoPushFields`；依 backend--notification 的对应 scenario 执行 test-plan 全部后端 locator，覆盖 after-commit、回滚、重放、失败隔离、配置、归档/层级、字段映射及 OpenAPI。验证：定向/全量实际执行通过后勾选。
+- [ ] 7.2 运行 Android instrumentation 与 release 验收：新增 `EmasPushPathTest.kt` 覆盖 Application/Receiver/PopupActivity/厂商元数据/`work_updates` 渠道/无 WorkManager/FGS/精确闹钟/回调签名；执行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`、`./gradlew :app:assembleRelease` 与 `./gradlew :app:connectedDebugAndroidTest`，核对 Maven 只引入 4.0.1 及传递依赖、无 `libs` AAR、APK 含 `libels.so`/`libjnidispatch.so` 与四 ABI、release 混淆和日志配置正确。验证：命令实际通过后勾选。已核实（2026-12-12T19:07:40）：`TEST-Pandora_API_36(AVD) - 16-_app-.xml` 的 `EmasPushPathTest` 7/7 通过；release 依赖报告与 APK 构建通过。阻断：APK 仅含 `arm64-v8a`/`armeabi-v7a`/`x86_64` 三 ABI，design 要求四 ABI，故本项保持未勾选。
+- [x] 7.3 新增并运行后端测试：`NotificationPushTest`、`NotificationPushContractTest`、`EmasPushConfigurationTest`、`NotificationArchiveVisibilityMysqlTest`、`NotificationHierarchyCandidateTest`，在既有 `NotificationOpenApiContractTest` 增加 `notificationPageDeclaresNoPushFields`；依 backend--notification 的对应 scenario 执行 test-plan 全部后端 locator，覆盖 after-commit、回滚、重放、失败隔离、配置、归档/层级、字段映射及 OpenAPI。验证：目标后端 locator 实际执行通过；MySQL 相关目标类 21/21 通过。
 - [ ] 7.4 设备验收：本变更使用新 applicationId，先 `adb uninstall com.example.pandora_actions` 并确认旧包不存在、旧包周期任务停止、旧通知清除、旧本地假数据丢弃，再安装 `com.pandora.actions`；新包需重新登录，确认服务端按账号返回业务数据并重新绑定 EMAS。检查新包无周期任务与旧状态读取。小米/华为/荣耀/OPPO/vivo/魅族分别验证注册 token、离线通知、点击详情；验证权限拒绝/恢复/撤销、退出/换号及冷启动点击。保存 adb 日志和设备记录，按 test-plan 的相应 scenario 验收。
 - [x] 7.5 静态与设备验收：源码/依赖无 `workmanager`、`flutter_local_notifications`、`BackgroundNotification*`、`pandora.notifications.periodic`、FGS/exact alarm/battery/FCM 残留；确认旧包已卸载；按 `com.pandora.actions` 过滤 JobScheduler 与通知记录，断言新包无周期后台通知任务、使用 `work_updates`。保存执行结果，执行后勾选。
 
@@ -57,8 +57,8 @@
 
 - [x] 8.1 由 Codex（独立评审）审阅 proposal/design/spec delta/test-plan/tasks；作者不自行写 `review.md`、不伪造 APPROVE；评审意见导致计划变化时先修订并重新评审。验证：`review.md` 由评审方生成并通过；未通过前不进入实现。
 - [x] 8.2 用户明确授权后，完成实现、提交、推送并建立 PR #137（目标 `dev`，待审）。验证：PR #137 状态为 OPEN，分支为 `feat/replace-android-background-notifications-with-emas-push`。
-- [x] 8.3 实现完成并通过独立 verify 后，按官方 sync/archive 流程同步主规格，并明确重建/替换三个 main capability test-plan sidecar：
+- [ ] 8.3 实现完成并通过独立 verify 后，按官方 sync/archive 流程同步主规格，并明确重建/替换三个 main capability test-plan sidecar：
   - `openspec/specs/frontend--field-background-notifications/test-plan.md`
   - `openspec/specs/frontend--field-notification/test-plan.md`
   - `openspec/specs/backend--notification/test-plan.md`
-  验证：三个 sidecar 不再勾选旧 `background_notification_*`/WorkManager 映射，改为本 change 的 EMAS/after-commit 映射；sync/archive 成功；不提前归档、不以计划代替实现。
+  验证：三个 sidecar 不再勾选旧 `background_notification_*`/WorkManager 映射，改为本 change 的 EMAS/after-commit 映射；当前三个 sidecar 已同步，archive 尚未执行。

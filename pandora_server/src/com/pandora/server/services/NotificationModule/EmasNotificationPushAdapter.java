@@ -5,6 +5,7 @@ import com.aliyun.credentials.provider.EcsRamRoleCredentialProvider;
 import com.aliyun.push20160801.models.PushTask;
 import com.aliyun.push20160801.models.PushV2Request;
 import com.aliyun.push20160801.models.PushV2Response;
+import com.aliyun.tea.TeaException;
 import com.aliyun.teaopenapi.models.Config;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -53,7 +54,7 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
                 .setEndpoint(properties.getEndpoint().trim())
                 .setRegionId(properties.getRegionId().trim())
                 .setConnectTimeout(properties.getConnectTimeoutMs())
-                .setReadTimeout(properties.getReadTimeoutMs());
+                .setReadTimeout(properties.getRequestTimeoutMs());
         try {
             return new EmasNotificationPushAdapter(
                     new com.aliyun.push20160801.Client(config), properties.appKeyValue());
@@ -66,7 +67,7 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
         EcsRamRoleCredentialProvider provider = EcsRamRoleCredentialProvider.builder()
                 .roleName(properties.getRoleName().trim())
                 .connectionTimeout(properties.getConnectTimeoutMs())
-                .readTimeout(properties.getReadTimeoutMs())
+                .readTimeout(properties.getRequestTimeoutMs())
                 .build();
         return new Client(provider);
     }
@@ -93,14 +94,57 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
         try {
             response = client.pushV2(request);
         } catch (Exception failure) {
-            // 网络/凭证/参数错误都在这里暴露；由调度器隔离并最多重试一次。
-            throw new IllegalStateException("EMAS PushV2 调用失败: " + failure.getMessage(), failure);
+            String requestId = requestId(failure);
+            String errorCode = errorCode(failure);
+            LOG.warn("EMAS PushV2 调用失败，notificationId={} recipientUserId={} requestId={} errorCode={}",
+                    message.notificationId(), message.recipientUserId(), requestId, errorCode);
+            throw new IllegalStateException(
+                    "EMAS PushV2 调用失败，requestId=" + requestId + ", errorCode=" + errorCode, failure);
         }
         if (response == null || response.getStatusCode() == null || response.getStatusCode() != 200) {
-            LOG.warn("EMAS PushV2 非成功响应，event={} recipient={}",
-                    message.notificationId(), message.recipientUserId());
-            throw new IllegalStateException("EMAS PushV2 返回非成功状态");
+            String requestId = responseRequestId(response);
+            String errorCode = response == null || response.getStatusCode() == null
+                    ? "EMPTY_RESPONSE" : "HTTP_" + response.getStatusCode();
+            LOG.warn("EMAS PushV2 非成功响应，notificationId={} recipientUserId={} requestId={} errorCode={}",
+                    message.notificationId(), message.recipientUserId(), requestId, errorCode);
+            throw new IllegalStateException(
+                    "EMAS PushV2 返回非成功状态，requestId=" + requestId + ", errorCode=" + errorCode);
         }
+    }
+
+    private static String responseRequestId(PushV2Response response) {
+        if (response == null) return null;
+        if (response.getBody() != null && response.getBody().getRequestId() != null) {
+            return response.getBody().getRequestId();
+        }
+        if (response.getHeaders() == null) return null;
+        return response.getHeaders().entrySet().stream()
+                .filter(entry -> "x-acs-request-id".equalsIgnoreCase(entry.getKey()))
+                .map(Map.Entry::getValue)
+                .findFirst().orElse(null);
+    }
+
+    private static String requestId(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            if (current instanceof TeaException tea && tea.getData() != null) {
+                Object value = tea.getData().entrySet().stream()
+                        .filter(entry -> "requestid".equalsIgnoreCase(entry.getKey()))
+                        .map(Map.Entry::getValue)
+                        .findFirst().orElse(null);
+                if (value != null) return String.valueOf(value);
+            }
+        }
+        return null;
+    }
+
+    private static String errorCode(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            if (current instanceof TeaException tea) {
+                if (tea.getCode() != null && !tea.getCode().isBlank()) return tea.getCode();
+                if (tea.getStatusCode() != null) return "HTTP_" + tea.getStatusCode();
+            }
+        }
+        return failure.getClass().getSimpleName();
     }
 
     /**

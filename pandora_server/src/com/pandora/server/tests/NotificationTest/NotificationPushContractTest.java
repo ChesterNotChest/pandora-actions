@@ -2,20 +2,29 @@ package com.pandora.server.tests.NotificationTest;
 
 import com.aliyun.push20160801.models.PushV2Request;
 import com.aliyun.push20160801.models.PushV2Response;
+import com.aliyun.push20160801.models.PushV2ResponseBody;
+import com.aliyun.tea.TeaException;
 import com.pandora.server.services.NotificationModule.EmasNotificationPushAdapter;
 import com.pandora.server.services.NotificationModule.EmasPushProperties;
 import com.pandora.server.services.NotificationModule.NotificationPushMessage;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -61,6 +70,61 @@ public class NotificationPushContractTest {
                 request.getPushTask().getNotification().getAndroid().getVendorChannelActivity());
         assertEquals("{\"payload\":\"7:101\",\"notificationId\":\"101\",\"ownerUserId\":\"7\"}",
                 request.getPushTask().getNotification().getAndroid().getExtParameters());
+
+        PushV2Response rejected = new PushV2Response();
+        rejected.setStatusCode(429);
+        rejected.setBody(new PushV2ResponseBody().setRequestId("request-123"));
+        when(client.pushV2(org.mockito.ArgumentMatchers.any())).thenReturn(rejected);
+        Logger logger = (Logger) LoggerFactory.getLogger(EmasNotificationPushAdapter.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> adapter.push(NotificationPushMessage.of(102L, 7L, "标题", "正文")));
+            assertTrue(failure.getMessage().contains("request-123"));
+            assertTrue(failure.getMessage().contains("HTTP_429"));
+            assertTrue(appender.list.stream().anyMatch(event ->
+                    event.getLevel() == Level.WARN
+                            && event.getFormattedMessage().contains("notificationId=102")
+                            && event.getFormattedMessage().contains("recipientUserId=7")
+                            && event.getFormattedMessage().contains("requestId=request-123")
+                            && event.getFormattedMessage().contains("errorCode=HTTP_429")));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("EMAS异常日志包含请求编号和错误码")
+    void emasExceptionLogContainsRequestIdAndErrorCode() throws Exception {
+        com.aliyun.push20160801.Client client = mock(com.aliyun.push20160801.Client.class);
+        TeaException failure = mock(TeaException.class);
+        when(failure.getData()).thenReturn(Map.of("RequestId", "request-456"));
+        when(failure.getCode()).thenReturn("Forbidden");
+        when(client.pushV2(org.mockito.ArgumentMatchers.any())).thenThrow(failure);
+        EmasNotificationPushAdapter adapter = new EmasNotificationPushAdapter(client, 123456L);
+
+        Logger logger = (Logger) LoggerFactory.getLogger(EmasNotificationPushAdapter.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                    () -> adapter.push(NotificationPushMessage.of(103L, 8L, "标题", "正文")));
+            assertTrue(thrown.getMessage().contains("request-456"));
+            assertTrue(thrown.getMessage().contains("Forbidden"));
+            assertTrue(appender.list.stream().anyMatch(event ->
+                    event.getLevel() == Level.WARN
+                            && event.getFormattedMessage().contains("notificationId=103")
+                            && event.getFormattedMessage().contains("recipientUserId=8")
+                            && event.getFormattedMessage().contains("requestId=request-456")
+                            && event.getFormattedMessage().contains("errorCode=Forbidden")));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
     }
 
     @Test

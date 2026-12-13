@@ -28,10 +28,10 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::rejectResubmitAndCloseCyclesKeepDistinctSharedRequests
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonRequestResultPairing`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonRequestFactoryStateAndResultProcessor`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonRequestResultPairing`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonRequestFactoryStateAndResultProcessor`
 - Assertion scope: 对接新增产生一条 CUSTOMER_LIAISON_REQUESTED（resolutionState=OPEN、requestNotificationId=null）；审核后结案并产生一条 APPROVED/REJECTED（NOT_REQUIRED、requestNotificationId 指向请求、recordProcessor 写真实处理人/时间/结果）；不套任务审核/验收/交接轮次。
-- Coverage note: 两测试均未创建；request/result specialized factory 测试需直接断言不存在可写的 `requestNotificationId` setter，请求事件由工厂置 OPEN、结果事件置 NOT_REQUIRED 并引用请求，且结果事件不会被 `resolve()` 当作开放请求。
+- Coverage note: 两测试均已创建；request/result specialized factory 测试需直接断言不存在可写的 `requestNotificationId` setter，请求事件由工厂置 OPEN、结果事件置 NOT_REQUIRED 并引用请求，且结果事件不会被 `resolve()` 当作开放请求。
 
 #### Scenario: 结果无需再次处理
 
@@ -39,16 +39,16 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::manualReviewWithoutRequestKeepsProcessorMetadata
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMysqlTest.java::automaticManualAndLegacyResultsPreserveRealProcessorMetadata
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonResultNeedsNoProcessing`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonResultNeedsNoProcessing`
 - Assertion scope: 打开通过/驳回结果可读并访问可见客户，无同意/驳回动作；canProcess=false。
-- Coverage note: 测试未创建。
+- Coverage note: 测试已创建。
 
 #### Scenario: 通知 CHECK 容纳 CUSTOMER_LIAISON 目标与事件
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMigrationMysqlTest.java::V67_1AllowsCustomerLiaisonNotificationTargetAndEvents`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationMigrationMysqlTest.java::V67_1AllowsCustomerLiaisonNotificationTargetAndEvents`
 - Assertion scope: 真实 MySQL 迁移后 V67.1 重建 V40/V54 的 `ck_notification_type`/`ck_notification_event`/`ck_notification_target_event`；合法插入 CUSTOMER_LIAISON 目标配 REQUESTED/APPROVED/REJECTED 与 TASK/JOURNAL 历史组合；非法插入 `(TASK, CUSTOMER_LIAISON_REQUESTED)`、`(TASK, CUSTOMER_LIAISON_APPROVED)` 及 CUSTOMER_LIAISON 配任务事件必须被 CHECK 拒绝，证明 TASK 分支是任务事件显式全集而非 `event_type <> JOURNAL_COMMENT_CREATED`。
-- Coverage note: 测试未创建；必须插入合法三事件与非法跨目标组合，不能只检查约束名称存在。
+- Coverage note: 真实 MySQL 8.0.46 执行通过；涵盖合法三事件、非法跨目标组合及迁移后的 CHECK 拒绝。
 
 ### Requirement: 请求按处理权限投递而结果按任务相关性投递
 
@@ -220,9 +220,9 @@ Spec: [spec.md](spec.md)
   - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::resultCandidatesExcludeCommentOnlyParticipants
   - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::commentEventsExcludeAuthorAndKeepCreatorAssociatesAndParticipants
   - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::timePointEventsKeepRelationAsHistoricalCredential
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::customerEditEligibilityChangeAndCandidateIntegrity`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::customerEditEligibilityChangeAndCandidateIntegrity`
 - Assertion scope: 客户编辑资格或查看资格变化后，新事件与读取按当前判断投递；历史事件保留读态，不被通知层复制的角色名单覆盖；修正刷新不补建客户对接请求。
-- Coverage note: 测试未创建；需覆盖 `cust edit=mng` 变化，不应把创始人职位快照当作候选凭据。
+- Coverage note: 测试已创建；需覆盖 `cust edit=mng` 变化，不应把创始人职位快照当作候选凭据。
 
 #### Scenario: 四类事件分别细筛且不扩大查看权
 
@@ -236,9 +236,9 @@ Spec: [spec.md](spec.md)
   - [x] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::sameNumericIdCommentOnJournalDoesNotSatisfyTaskCommentAvailability
   - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::departedOrBlindRecipientsAreDenied
   - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::refreshKeepsAuthorExclusionAndResultCandidatesExcludeCommentOnlyUsers
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::liaisonFineFilterWithoutViewExpansion`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::liaisonFineFilterWithoutViewExpansion`
 - Assertion scope: 先逐人客户查看权判断（`TargetAccess.canView` 的 boolean 客户权限查询），通过者再按事件候选（请求→在职且 cust edit=mng 创始人，结果→作者且仍看权）；CUSTOMER_LIAISON 分支先于通用任务 request 分支；仅有查看权者不因可见收到请求，失权/离职候选不进入集合。
-- Coverage note: 测试未创建；`TargetAccess` 新增 `CustomerLiaisonRepository`（用 `liaisonId` 反查 customerId）与 `CustomerOperations`、`NotificationDeliveryRules` 新增 `CustomerLiaisonRepository`/客户事实依赖、`NotificationOperations` 新增 `CustomerLiaisonRepository`/`CustomerOperations` 会改变直接构造签名。需同步更新 `NotificationDeliveryRulesTest`（`new NotificationDeliveryRules(...)`）、`TagServiceTest`（6 处 `new TargetAccess(...)`）、`TaskHistoryMysqlTest` 的 `targetAccess` bean（约 line 1227）、`OrganizationTaskNotificationSqliteTest`、`InformationalNotificationTest`/`TaskAutomaticApprovalNotificationTest`/`TaskNotificationInboxContractTest`/`TaskNotificationServiceTest`（`new NotificationOperations(...)`）；`custEditMng` 使用专用 `CustomerOperations.canManage`（mng criterion），不能复用它处 `canEdit`。这些现有测试/bean 未补构造参数前无法编译，本场景 [ ] 断言也不能运行。
+- Coverage note: 相关现有测试/bean 的构造参数已同步；此授权细筛由单元测试覆盖；已运行的 MySQL 测试见下方对应场景。`custEditMng` 使用专用 `CustomerOperations.canManage`（mng criterion），不能复用它处 `canEdit`。
 
 ### Requirement: 公共发布与业务变更原子且去重
 
@@ -314,9 +314,10 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonEventsClassifiedAsReview`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonEventsClassifiedAsReviewAndReadFromCurrentFacts`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationInboxContractTest.java::customerLiaisonEventsClassifiedAsReviewOnly`
 - Assertion scope: 既有评论跨页组合行为未变，沿用既有断言；新增测试断言 REVIEW 同时包含 `CUSTOMER_LIAISON_REQUESTED` 与 `CUSTOMER_LIAISON_APPROVED/REJECTED`，COMMENT/UPDATE 不包含，PENDING 只保留 OPEN 且 liaison status=PENDING 的请求。
-- Coverage note: `customerLiaisonEventsClassifiedAsReview` 未创建；后端分类必须直接断言，不能只靠前端 `notification_repository` 测试。
+- Coverage note: `customerLiaisonEventsClassifiedAsReviewAndReadFromCurrentFacts` 在真实 MySQL 8.0.46 验证：pending 请求进入 REVIEW；COMMENT/UPDATE 排除；PENDING 含开放请求；结案后 PENDING 排除该请求，作者 REVIEW 含 APPROVED 结果。`customerLiaisonEventsClassifiedAsReviewOnly` 验证 REVIEW 枚举覆盖 REQUESTED/APPROVED/REJECTED，COMMENT/UPDATE 枚举排除。
 
 #### Scenario: 当前处理权被撤销
 
@@ -445,7 +446,7 @@ Spec: [spec.md](spec.md)
   - [x] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::archivedTaskIsSkippedByCorrectionAndPlainViewRightApplies
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationArchiveVisibilityMysqlTest.java::archivedUnreadRelationExcludedFromInbox`
 - Assertion scope: 归档不触发新事件/推送；既有通知按当前权限排除。
-- Coverage note: 。；不得把它当成已有 locator。
+- Coverage note: `NotificationArchiveVisibilityMysqlTest::archivedUnreadRelationExcludedFromInbox` 在隔离 MySQL 8.0.46 测试库实际通过。
 
 ### Requirement: 人事与任务变化刷新收件关系并保留读态
 
@@ -632,7 +633,7 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::新建事件提交后按收件人推送`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::handoverRequestNewEventPushes`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::handoverResolveDoesNotPush`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::allThirteenNewEventsPushToSavedRecipients`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::allThirteenNewEventsPushToSavedRecipients`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::PushV2请求字段与EMAS合同一致`
 - Assertion scope: after-commit 才调用；每个收件人一次；`PushTask.Target`、`Notification.Android.ChannelId`、`Notification.Android.VendorChannelActivity`、`Notification.Android.ExtParameters`、顶层 `IdempotentToken` 与合同一致；不出现 V1 平铺字段。参数化覆盖现有 10 个事件与同 PR 对接的 3 个事件，共 13 个枚举：`TASK_REVIEW_REQUESTED`、`TASK_REVIEW_APPROVED`、`TASK_REVIEW_REJECTED`、`TASK_CLOSE_REQUESTED`、`TASK_CLOSED`、`TASK_CLOSE_REJECTED`、`TASK_COMMENT_CREATED`、`JOURNAL_COMMENT_CREATED`、`TASK_ASSIGNED`、`TASK_HANDOVER_REQUESTED`、`CUSTOMER_LIAISON_REQUESTED`、`CUSTOMER_LIAISON_APPROVED`、`CUSTOMER_LIAISON_REJECTED`。逐事件按实际收件人断言；创始人免审查不产生三事件、不推送；回滚/重放/关系刷新不推送；即时通过使用 `TASK_REVIEW_APPROVED`，即时完成使用 `TASK_CLOSED`。
 - Coverage note: `NotificationPushTest`、`NotificationPushContractTest`
@@ -663,14 +664,16 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::推送失败不回滚业务`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::端口异常只记录不抛出`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
-- Assertion scope: port 异常或 ECS 元数据/角色不可用时业务已提交、事件/关系/读态不变；异常被隔离，不反向影响 Controller 响应；不进入循环重试，不回退静态 AccessKey。
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::EMAS异常日志包含请求编号和错误码`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::PushV2请求字段与EMAS合同一致`
+- Assertion scope: port 异常或 ECS 元数据/角色不可用时业务已提交、事件/关系/读态不变；异常被隔离，不反向影响 Controller 响应；EMAS 响应与异常路径的 WARN 日志均记录 notificationId、recipientUserId、RequestId 和错误码；不进入循环重试，不回退静态 AccessKey。
 #### Scenario: 服务端凭据使用 ECS RAM 角色
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::PushV2客户端使用ECSRamRoleCredentialProvider`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::配置绑定不含AccessKey字段`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::enabledFalseAssemblesNoopAndDoesNotPush`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::prodDisabledAssemblesNoop`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::enabledTrueStaticConfigMissingFailsStartup`
@@ -689,7 +692,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationOpenApiContractTest.java::notificationPageDeclaresNoPushFields`
-  - [ ] 静态检查：`git diff -- pandora_server/openapi.json pandora_actions/openapi/openapi.json` 无本轮业务字段变化
+  - [X] 静态检查：`git diff -- pandora_server/openapi.json pandora_actions/openapi/openapi.json` 无本轮业务字段变化
 - Assertion scope: Controller/DTO/OpenAPI/DB 迁移无新增；deviceId 不进入业务后端。
 - Coverage note: `notificationPageDeclaresNoPushFields` 由新增测试方法断言，不能把既有 `notificationPageDeclaresConditionalRead` 当作本断言。
 
@@ -698,84 +701,84 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创始人免审查通过不产生待审或结果通知
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::founderSelfReviewNoRequestOrResultNotification`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::founderSelfReviewNoRequestOrResultNotification`
 - Assertion scope: 创始人作为作者新增后记录直接 APPROVED、reviewerUserId=作者、reviewedAt 非空，不产生 CUSTOMER_LIAISON_REQUESTED 或 APPROVED/REJECTED 结果通知，不建立任何收件关系。
-- Coverage note: 测试未创建；需断言 notification 与 notification_user 均无新行，不能把免审查描述成没有审核事实。
+- Coverage note: 测试已创建；需断言 notification 与 notification_user 均无新行，不能把免审查描述成没有审核事实。
 
 #### Scenario: 请求仅全部合资格创始人
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::liaisonRequestOnlyAllEligibleFounders`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::liaisonRequestOnlyAllEligibleFounders`
 - Assertion scope: 员工新增后全部当前在职且 cust edit=mng 的创始人各建请求收件关系，作者/其他关联人员不因可见或书写身份收到，不广播。
-- Coverage note: 测试未创建；需覆盖多名创始人、离职/失格创始人。
+- Coverage note: 测试已创建；需覆盖多名创始人、离职/失格创始人。
 
 #### Scenario: 结果仅作者且按当前查看权
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::liaisonResultOnlyAuthor`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::liaisonResultOnlyAuthor`
 - Assertion scope: 审核后仅作者（仍看权）建结果收件关系，其他关联人员不收；作者读取结果及共享处理信息。
-- Coverage note: 测试未创建。
+- Coverage note: 测试已创建。
 
 #### Scenario: 作者撤权不收结果
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::authorRevokedReceivesNoResult`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::authorRevokedReceivesNoResult`
 - Assertion scope: 作者失权后不建结果收件关系，历史请求关系保留但不进列表/未读/处理入口，不返回目标内容或处理详情。
-- Coverage note: 测试未创建；与 backend--customer-liaison 同名测试分别覆盖通知侧与业务侧，不能互相替代。
+- Coverage note: 测试已创建；与 backend--customer-liaison 同名测试分别覆盖通知侧与业务侧，不能互相替代。
 
 #### Scenario: 普通详情可审不依赖通知关系
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::detailReviewSurvivesPersonalDelete`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::detailReviewSurvivesPersonalDelete`
 - Assertion scope: 创始人个人删请求通知后仍从客户详情审核成功，状态与结果通知正确；个人删除不使详情审核入口失效。
-- Coverage note: 测试未创建。
+- Coverage note: `CustomerLiaisonMysqlTest::detailReviewSurvivesPersonalDelete` 在隔离 MySQL 8.0.46 测试库实际通过。
 
 #### Scenario: 处理后请求仍可见但不可处理
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::processedRequestStillVisibleButNotProcessable`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::processedRequestStillVisibleButNotProcessable`
 - Assertion scope: 一名创始人处理后，另一名仍合资格创始人请求仍进列表/未读（按本人 readAt）、显示已处理结果，但 canProcess=false 不可再次处理。
-- Coverage note: 测试未创建；需同时断言 `requestNotificationId` 共享处理事实与本人读态独立。
+- Coverage note: 测试已创建；需同时断言 `requestNotificationId` 共享处理事实与本人读态独立。
 
 #### Scenario: 评论与标签不接受对接目标
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/TagTest/TagServiceTest.java::commentAndTagRejectLiaisonTarget`
-  - [ ] `pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::commentRejectsLiaisonTarget`
+  - [X] `pandora_server/src/com/pandora/server/tests/TagTest/TagServiceTest.java::commentAndTagRejectLiaisonTarget`
+  - [X] `pandora_server/src/com/pandora/server/tests/CommentTest/CommentAppendOnlyContractTest.java::commentRejectsLiaisonTarget`
 - Assertion scope: 以 CUSTOMER_LIAISON 作评论/标签目标被按 TASK/JOURNAL 合同拒绝，不写评论/标签关系、不把 liaison id 当任务/日志；`CommentService.relatedType()`/`TagService.auditTarget()` 的穷尽 switch 对 CUSTOMER_LIAISON 显式抛「目标类型不支持」，编译期不再接受；`TargetAccess.require/canEdit` 也不落到 Journal 分支。
-- Coverage note: 两测试均未创建；`TagServiceTest` 直接 `new TargetAccess(...)` 的 6 处调用需在构造签名新增 `CustomerOperations` 后同步更新，否则测试先编译失败。
+- Coverage note: 两测试均已创建；`TagServiceTest` 的 `new TargetAccess(...)` 构造调用已随 `CustomerOperations` 依赖同步，测试已通过。
 
 ### Requirement: 客户对接审核请求不参与任务刷新
 
 #### Scenario: 对接请求不随人事任务刷新补建
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::customerLiaisonNotInTaskRequestRefreshScope`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationCorrectionServiceTest.java::customerLiaisonNotInTaskRequestRefreshScope`
 - Assertion scope: `NotificationDeliveryCorrectionService.REQUEST_TYPES` 保持仅任务审核/验收/交接；开放 CUSTOMER_LIAISON_REQUESTED 不进入 refreshForUser/refreshForUsers/refreshOpenRequestsForCurrentEligible/refreshForTask 的补建范围；不产生新通知、不改历史关系/读态/个人删除/处理事实。
-- Coverage note: 测试未创建；依据权威 `backend--notification` 的刷新范围仅为开放审核/验收/交接请求，客户对接请求不加入 TASK request refresh。
+- Coverage note: 测试已创建；依据权威 `backend--notification` 的刷新范围仅为开放审核/验收/交接请求，客户对接请求不加入 TASK request refresh。
 
 ### Requirement: 客户对接审核通知沿用统一读取与筛选
 
 #### Scenario: 读取按当前创始人资格过滤
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonRequestEligibilityReadFromCurrentFacts`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonRequestEligibilityReadFromCurrentFacts`
 - Assertion scope: `InboxQuery` 使用 `viewAllCustomers`/`custEditMng`/`now` 在读取时重算：失去 cust edit=mng 或离职的创始人即使有历史关系也退出列表/total/未读/PENDING；发布时未建关系的当前合格创始人不因读取被补建；历史关系与 readAt 保留；`custEditMng` 由专用 `canManage`（edit=mng）填充，edit=stp 的用户不得成为请求候选。
-- Coverage note: 测试未创建；需同时覆盖 count/page/unread 与 detail 的同一资格，且验证没有写入 notification_user。
+- Coverage note: 在隔离 MySQL 8.0.46 测试库实际通过；测试验证当前资格变化对请求列表读取的影响。
 
 #### Scenario: 列表与详情一致
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationInboxContractTest.java::liaisonNotificationListDetailConsistent`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonEventsClassifiedAsReview`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonDetailExposesCustomerIdAndTargetId`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationInboxContractTest.java::liaisonNotificationListDetailConsistent`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonEventsClassifiedAsReviewAndReadFromCurrentFacts`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::liaisonDetailExposesCustomerIdAndTargetId`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationOpenApiContractTest.java::notificationDetailSnapshotDeclaresCustomerId`
 - Assertion scope: REVIEW 分类同时覆盖 `CUSTOMER_LIAISON_REQUESTED` 及 `CUSTOMER_LIAISON_APPROVED/REJECTED` 结果事件；列表/total/详情一致，未读按本人 readAt 计算，详情成功仅本人首次已读时间写入；CUSTOMER_LIAISON 详情 `customerId == liaison.customer_id`、`targetId == liaison.id`，非 CUSTOMER_LIAISON 详情 `customerId == null`；两份 OpenAPI snapshot 的 NotificationDetail schema 均声明可空 customerId，生成 Flutter `NotificationDetail` 含同名字段。
-- Coverage note: 测试均未创建；后端分类断言落在 `customerLiaisonEventsClassifiedAsReview`，详情标识落在 `liaisonDetailExposesCustomerIdAndTargetId`，OpenAPI 双快照落在 `notificationDetailSnapshotDeclaresCustomerId`；不能只保留前端分类测试。
+- Coverage note: `customerLiaisonEventsClassifiedAsReviewAndReadFromCurrentFacts` 与 `liaisonDetailExposesCustomerIdAndTargetId`、`notificationDetailSnapshotDeclaresCustomerId` 均已实际执行通过；后端分类在隔离 MySQL 8.0.46 测试库验证。
 
 #### Scenario: 目标客户无权时排除
 
 - Test/check:
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::targetCustomerUnauthorizedExcluded`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::targetCustomerUnauthorizedExcluded`
 - Assertion scope: 失权后列表/total/未读排除该条，详情/标读按同一权限拒绝，不返回目标内容/处理详情/本人读态。
-- Coverage note: 测试未创建；需覆盖历史收件关系仍在但当前客户查看权失效的情况。
+- Coverage note: 测试已创建；需覆盖历史收件关系仍在但当前客户查看权失效的情况。

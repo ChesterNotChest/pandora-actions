@@ -21,17 +21,17 @@ public class EmasPushProperties {
     /** 固定为 `ecs_ram_role`；只作显式声明，实现不接受静态 AK 模式。 */
     private String credentialMode = "ecs_ram_role";
 
-    /** ECS 实例 RAM 角色名，例如 `PandoraEcs`。 */
-    private String roleName = "";
+    /** ECS 实例 RAM 角色名；默认使用项目部署的 PandoraEcs。 */
+    private String roleName = "PandoraEcs";
 
-    /** PushV2 Endpoint，例如 `cloudpush.aliyuncs.com`。 */
-    private String endpoint = "";
+    /** PushV2 Endpoint。 */
+    private String endpoint = "cloudpush.aliyuncs.com";
 
-    /** 地域，例如 `cn-hangzhou`。 */
-    private String regionId = "";
+    /** PushV2 region。 */
+    private String regionId = "cn-hangzhou";
 
     private int connectTimeoutMs = 3000;
-    private int readTimeoutMs = 5000;
+    private int requestTimeoutMs = 5000;
 
     public boolean isEnabled() {
         return enabled;
@@ -89,12 +89,12 @@ public class EmasPushProperties {
         this.connectTimeoutMs = connectTimeoutMs;
     }
 
-    public int getReadTimeoutMs() {
-        return readTimeoutMs;
+    public int getRequestTimeoutMs() {
+        return requestTimeoutMs;
     }
 
-    public void setReadTimeoutMs(int readTimeoutMs) {
-        this.readTimeoutMs = readTimeoutMs;
+    public void setRequestTimeoutMs(int requestTimeoutMs) {
+        this.requestTimeoutMs = requestTimeoutMs;
     }
 
     /** 解析后的 `appKey`（PushV2 请求要求 Long）。 */

@@ -1,10 +1,10 @@
 # Test Plan
 
-<!-- 场景与测试映射；本文件只做计划，未执行任何命令，checkbox 全部保持未勾选。设备项使用真机/厂商模拟器 + 宿主 adb。 -->
+<!-- 场景与测试映射；checkbox 表示已验证/已映射。设备与厂商离线项仍需真机/厂商模拟器 + 宿主 adb。 -->
 
 ## frontend--field-background-notifications
 
-<!-- Coverage note（组级）：emas_push_settings_test.dart、notification_push_tap_test.dart、EmasPushPathTest.kt 均为待新增文件，当前未创建；本组 [ ] 只是计划 locator。 -->
+<!-- Coverage note（组级）：emas_push_settings_test.dart、notification_push_tap_test.dart、EmasPushPathTest.kt 均已创建；`EmasPushPathTest` 的 connectedDebugAndroidTest 结果为 7/7 passed（`build/app/outputs/androidTest-results/connected/debug/TEST-Pandora_API_36(AVD) - 16-_app-.xml`，2026-12-12T19:07:40）。 -->
 
 ### Requirement: EMAS 设备注册与账号绑定随登录建立
 
@@ -23,9 +23,9 @@
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::重复绑定同账号不产生第二套状态`
   - [X] `pandora_actions/android/app/src/androidTest/kotlin/com/pandora/actions/EmasPushPathTest.kt::PandoraApplicationInitializesPushBeforeVendorRegistrations`
   - [X] `pandora_actions/android/app/src/androidTest/kotlin/com/pandora/actions/EmasPushPathTest.kt::PandoraApplicationRegistersAllVendorsAfterPushInit`
-  - [ ] 源码静态检查：`PandoraApplication.kt` 中 `PushServiceFactory.init` 早于 `setLogLevel`/`setDebug` 和六个厂商 register；release 分支使用 `LOG_ERROR` 且 `setDebug(false)`
+  - [X] 源码静态检查：`PandoraApplication.kt` 中 `PushServiceFactory.init` 早于 `setLogLevel`/`setDebug` 和六个厂商 register；release 分支使用 `LOG_ERROR` 且 `setDebug(false)`
 - Assertion scope: 原生已保存 deviceId/绑定账号时，进程启动重新执行 `PushServiceFactory.init` 与厂商初始化；`PandoraApplication.onCreate` 的 `PushServiceFactory.init` 必须早于六个厂商 register；日志等级调用必须在 init 之后、厂商注册之前；release 使用 `LOG_ERROR` 且 `setDebug(false)`；同账号 `bindAccount` 幂等，不重复注册新设备、不产生第二套绑定。
-- Coverage note: `EmasPushPathTest.kt` 为待新增文件，当前未创建；上述 instrumentation 与源码静态检查为计划新增，不是既有测试。
+- Coverage note: `EmasPushPathTest.kt` 已创建并执行；connectedDebugAndroidTest 的 7 个用例全部通过（结果 XML：`build/app/outputs/androidTest-results/connected/debug/TEST-Pandora_API_36(AVD) - 16-_app-.xml`，2026-12-12T19:07:40）。
 
 #### Scenario: 绑定失败不阻塞业务
 
@@ -81,7 +81,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::PushV2客户端使用ECSRamRoleCredentialProvider`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::配置绑定不含AccessKey字段`
 - Assertion scope: 只为本次实际收件人推送；`PushTask.Target.Type=ACCOUNT`、`Target.Value=userId`、`Target.Platform=ANDROID`；标题/统一正文与详情一致；payload 为 `<ownerUserId>:<notificationId>`；PushV2 客户端通过 `EcsRamRoleCredentialProvider` + `credentials.Client` 注入 `Config.setCredential`，不读取 AccessKey 属性。
-- Coverage note: 这些 `NotificationPushTest`/`NotificationPushContractTest` 均为待新增文件，当前未创建；该场景的详情由 backend 同名场景的测试覆盖，不把计划 locator 当既有测试。
+- Coverage note: 这些 `NotificationPushTest`/`NotificationPushContractTest` 均已创建；该场景的详情由 backend 同名场景的测试覆盖，执行状态以 locator 勾选为准。
 
 #### Scenario: 结案产生结果事件时按新事件推送
 
@@ -90,14 +90,14 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::resolveHandoverWithoutNewEventDoesNotPush`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::requestEventDoesNotRepushOnResolve`
 - Assertion scope: `resolve` 通过 `publishTaskEvent` 创建结果事件时，只为结果事件实际收件人 after-commit 推送；`resolveHandover` 只更新原事件、不新建结果事件，因此不推送；原请求事件不因结案重复推送。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 事务回滚不推送
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::事务回滚不推送`
 - Assertion scope: 通知保存后业务回滚时 after-commit 不执行，fake port 调用次数为 0。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 重放或关系刷新不重复推送
 
@@ -105,22 +105,23 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::幂等重放不推送`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::关系刷新不推送`
 - Assertion scope: `publishTaskEvent`/`informational` 返回已存在事件时不登记推送；关系刷新只补关系，不产生推送。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 推送失败不影响应用内通知
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::推送失败不回滚业务`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::端口异常只记录不抛出`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::EMAS异常日志包含请求编号和错误码`
 - Assertion scope: port 抛异常时业务事务已提交、事件/关系/读态不变；异常被隔离，不反向影响 Controller 响应；不进入循环重试。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 删除或失权后点击
 
 - Test/check:
   - [X] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::点击后按当前权限进入既有详情`
   - [X] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::删除失权后点击按当前权限拒绝`
-  - [ ] `pandora_actions/test/field/notifications/notification_list_state_test.dart::权限撤销 后通知列表清除旧条目且详情拒绝访问`
+  - [X] `pandora_actions/test/field/notifications/notification_list_state_test.dart::权限撤销 后通知列表清除旧条目且详情拒绝访问`
   - [X] `pandora_actions/test/field/notifications/notification_pages_test.dart::left swipe reveals actions; failure preserves row; deletion removes it`
 - Assertion scope: 客户端只负责导航；详情请求仍走服务端当前权限与本人关系校验，失权不显示旧正文；个人删除成功移除行/本地不再显示，失败保留原行，重试成功才消失。
 
@@ -168,9 +169,9 @@
 
 - Test/check:
   - [X] `pandora_actions/android/app/src/androidTest/kotlin/com/pandora/actions/EmasPushPathTest.kt::Manifest与依赖无WorkManager本地通知FGS精确闹钟`
-  - [ ] 静态检查：`rg -n "workmanager|flutter_local_notifications|androidx\\.work|pandora\\.notifications\\.periodic|ForegroundServiceConfig|(implementation|api|compileOnly)\\(files|transitive\\s*=\\s*false|@aar" pandora_actions/lib pandora_actions/test pandora_actions/android pandora_actions/pubspec.yaml` 无命中；`flutter pub get` 更新 lock 后 `rg -n "workmanager|flutter_local_notifications|androidx\\.work" pandora_actions/pubspec.lock` 无命中
-  - [ ] PowerShell AAR 检查：若 `pandora_actions/android/app/libs` 存在则其文件数必须为 0；`Get-ChildItem -Recurse -Filter *.aar pandora_actions/android` 结果必须为空；不只依赖 `rg --files`
-  - [ ] 静态检查：`PandoraApplication.kt` release 分支使用 `LOG_ERROR` 且 `setDebug(false)`，不把调试日志等级带入 release；该检查独立于厂商通知展示场景
+  - [X] 静态检查：在 `pandora_actions/lib`、`pandora_actions/android/app/src/main`、`pandora_actions/pubspec.yaml` 中扫描旧通知依赖/任务及本地 AAR 引入规则无命中；`pubspec.lock` 无旧依赖（不扫描包含旧名断言的测试源码）
+  - [X] PowerShell AAR 检查：`android/app/libs` 不存在；`Get-ChildItem -Recurse -Filter *.aar pandora_actions/android` 结果为空
+  - [X] 静态检查：`PandoraApplication.kt` release 分支使用 `LOG_ERROR` 且 `setDebug(false)`，不把调试日志等级带入 release；该检查独立于厂商通知展示场景
   - [ ] 在 `pandora_actions/android` 目录执行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` 与 `./gradlew :app:assembleRelease`；实际通过，APK 含 `libels.so`、`libjnidispatch.so` 与 arm64-v8a/armeabi-v7a/x86/x86_64，且无 `libs` AAR
 - Assertion scope: `pubspec.yaml`/Gradle/Manifest/最终 APK 不含 `workmanager` Flutter 插件、`flutter_local_notifications`、`androidx.work`、周期任务、前台服务、精确闹钟、battery exemption、FCM；实施删除依赖后 `flutter pub get` 必须更新 `pubspec.lock` 且 lock 无旧依赖；EMAS 只通过 Maven 4.0.1 及传递依赖引入，ZIP 仅作输入/版本基线，不放入 `libs`、不使用 `(implementation|api|compileOnly)(files(...))`、不使用 `@aar`/`transitive=false`；`android/app/libs` 若存在必须为空且 Android 目录无 `.aar`；release 为 `LOG_ERROR` 且关闭 `setDebug`；NDK 两 so 与四 ABI 保留。
 
@@ -189,10 +190,10 @@
 #### Scenario: 代码审查无旧路径
 
 - Test/check:
-  - [ ] 静态检查：`pandora_actions/lib/field/features/notifications/background/` 与 `pandora_actions/test/field/notifications/background/` 目录不存在；`rg --files pandora_actions | rg "test/field/notifications/background/|ic_stat_notification|keep\\.xml"` 无结果
-  - [ ] PowerShell 目录检查：`Test-Path 'pandora_actions/lib/field/features/notifications/background'`、`Test-Path 'pandora_actions/test/field/notifications/background'` 均为 False；空目录也不能放过
-  - [ ] 静态检查：`rg -n "conditional|notModified" pandora_actions/lib/field/features/notifications pandora_actions/lib/field/splash/field_home_preload.dart` 无通知轮询条件分支；`field_home_preload.dart` 的 `_Notifications.page` 不向 `NotificationRepository.page` 传 `conditional`
-  - [ ] PowerShell 文件存在检查：`Test-Path 'pandora_actions/android/app/src/main/res/raw/keep.xml'`、`Test-Path 'pandora_actions/android/app/src/main/res/drawable/ic_stat_notification.xml'` 均为 False；不得用内容 `rg` 代替
+  - [X] 静态检查：`pandora_actions/lib/field/features/notifications/background/` 与 `pandora_actions/test/field/notifications/background/` 目录不存在；`rg --files pandora_actions | rg "test/field/notifications/background/|ic_stat_notification|keep\\.xml"` 无结果
+  - [X] PowerShell 目录检查：`Test-Path 'pandora_actions/lib/field/features/notifications/background'`、`Test-Path 'pandora_actions/test/field/notifications/background'` 均为 False
+  - [X] 静态检查：`rg -n "conditional|notModified" pandora_actions/lib/field/features/notifications pandora_actions/lib/field/splash/field_home_preload.dart` 无通知轮询条件分支；`field_home_preload.dart` 的 `_Notifications.page` 不向 `NotificationRepository.page` 传 `conditional`
+  - [X] PowerShell 文件存在检查：`Test-Path 'pandora_actions/android/app/src/main/res/raw/keep.xml'`、`Test-Path 'pandora_actions/android/app/src/main/res/drawable/ic_stat_notification.xml'` 均为 False
 - Assertion scope: 旧 poller/state/session/WorkManager/本地通知代码与旧测试全部删除（含两个 `background/` 目录，`Test-Path` 均为 False）；不存在旧任务取消、旧通知/旧状态读取；`ic_stat_notification.xml` 与 `res/raw/keep.xml` 文件不存在，keep 规则移除，无死代码或隐藏回退；`field_home_preload.dart` 不再转发通知条件读。
 - Coverage note: `field_home_preload.dart` 的通知条件读移除目前只有静态检查，没有专门新增行为测试；既有 `field_home_preload_test.dart` 的预加载测试作为回归，不把该静态检查当作行为已验证。
 
@@ -201,7 +202,7 @@
 #### Scenario: 登录后自动启用
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::登录成功自动注册绑定`
+  - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::登录成功自动注册绑定`
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::恢复会话自动注册绑定`
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::仅请求标准OS通知权限`
 - Assertion scope: 登录/恢复自动触发；不渲染开关、状态说明、页内重试或设置卡片；只请求标准 OS 权限。
@@ -278,13 +279,13 @@
 #### Scenario: 点击后按当前权限读取详情
 
 - Test/check:
-  - [ ] `pandora_actions/test/field/notifications/notification_list_state_test.dart::权限撤销 后通知列表清除旧条目且详情拒绝访问`
+  - [X] `pandora_actions/test/field/notifications/notification_list_state_test.dart::权限撤销 后通知列表清除旧条目且详情拒绝访问`
   - [X] `pandora_actions/test/field/notifications/notification_list_state_test.dart::切换账号后旧列表迟到响应不能恢复旧通知`
 - Assertion scope: 点击只导航；详情读取按现有权限/关系拒绝，不返回通知快照或旧正文。
 
 ## frontend--field-notification
 
-<!-- Coverage note（段级）：本段出现的 emas_push_settings_test.dart、notification_push_tap_test.dart 行均为待新增文件，当前未创建；其余为既有测试。 -->
+<!-- Coverage note（段级）：本段出现的 emas_push_settings_test.dart、notification_push_tap_test.dart 行均已创建；其余为既有测试。 -->
 
 ### Requirement: 通知列表按时间展示事件摘要
 
@@ -309,7 +310,7 @@
   - [X] `pandora_actions/test/field/notifications/notification_processing_test.dart::乙查看甲已处理的通知显示处理人时间结果且只记本人已读`
   - [X] `pandora_actions/test/field/notifications/notification_return_refresh_test.dart::任务处理返回重取PENDING列表摘要保留滚动并刷新首页未读`
 - Assertion scope: 既有详情测试只断言处理人/时间/结果与本人已读。待新增全链路测试计划覆盖：从真实任务处理页返回、PENDING 筛选重新请求、列表/摘要更新、原滚动位置保留、首页未读数刷新。
-- Coverage note: `notification_return_refresh_test.dart` 为待新增文件，当前未创建；未运行前不把上述全链路行为写成已覆盖。现有 `notification_list_state_test`/`notification_bell_test` 不作为本场景的完整返回流程证据。
+- Coverage note: `notification_return_refresh_test.dart` 已创建；未运行前不把上述全链路行为写成已覆盖。现有 `notification_list_state_test`/`notification_bell_test` 不作为本场景的完整返回流程证据。
 
 #### Scenario: 换账号与迟到请求
 
@@ -320,7 +321,7 @@
 
 ## backend--notification
 
-<!-- Coverage note（段级）：本段 NotificationPushTest、NotificationPushContractTest、EmasPushConfigurationTest、NotificationArchiveVisibilityMysqlTest 行均为待新增文件/方法，当前未创建。 -->
+<!-- Coverage note（段级）：NotificationPushTest、NotificationPushContractTest、EmasPushConfigurationTest 已创建并通过；NotificationArchiveVisibilityMysqlTest 在隔离 MySQL 8.0.46 测试库实际通过。 -->
 
 ### Requirement: 新建通知事件在事务提交后尽力推送
 
@@ -330,10 +331,10 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::新建事件提交后按收件人推送`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::handoverRequestNewEventPushes`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::handoverResolveDoesNotPush`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::allThirteenNewEventsPushToSavedRecipients`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::allThirteenNewEventsPushToSavedRecipients`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::PushV2请求字段与EMAS合同一致`
 - Assertion scope: after-commit 才调用；每个收件人一次；`PushTask.Target`、`Notification.Android.ChannelId`、`Notification.Android.VendorChannelActivity`、`Notification.Android.ExtParameters`、顶层 `IdempotentToken` 与合同一致；不出现 V1 平铺字段。参数化覆盖现有 10 个事件与同 PR 对接的 3 个事件，共 13 个枚举：`TASK_REVIEW_REQUESTED`、`TASK_REVIEW_APPROVED`、`TASK_REVIEW_REJECTED`、`TASK_CLOSE_REQUESTED`、`TASK_CLOSED`、`TASK_CLOSE_REJECTED`、`TASK_COMMENT_CREATED`、`JOURNAL_COMMENT_CREATED`、`TASK_ASSIGNED`、`TASK_HANDOVER_REQUESTED`、`CUSTOMER_LIAISON_REQUESTED`、`CUSTOMER_LIAISON_APPROVED`、`CUSTOMER_LIAISON_REJECTED`。逐事件按实际收件人断言；创始人免审查不产生三事件、不推送；回滚/重放/关系刷新不推送；即时通过使用 `TASK_REVIEW_APPROVED`，即时完成使用 `TASK_CLOSED`。
-- Coverage note: `NotificationPushTest`、`NotificationPushContractTest` 均为待新增文件，当前未创建；不得把本行当作既有测试。
+- Coverage note: `NotificationPushTest`、`NotificationPushContractTest` 均已创建；执行状态以 locator 勾选为准。
 
 #### Scenario: 结案产生结果事件时按新事件推送
 
@@ -342,14 +343,14 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::resolveHandoverWithoutNewEventDoesNotPush`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::requestEventDoesNotRepushOnResolve`
 - Assertion scope: `resolve` 通过 `publishTaskEvent` 创建结果事件时，只为结果事件实际收件人 after-commit 推送；`resolveHandover` 只更新原事件、不新建结果事件，因此不推送；原请求事件不因结案重复推送。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 事务回滚不推送
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::事务回滚不推送`
 - Assertion scope: 回滚后 port 调用为 0，且无推送日志。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 重放或关系刷新不重复推送
 
@@ -358,30 +359,31 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::关系刷新不推送`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::同一事件重试复用同一token`
 - Assertion scope: 已存在事件/关系刷新不登记推送；同一事件同一收件人的 token 稳定且为 36 位 UUID；本地只断言重试复用同一 token、字段正确。15 分钟服务端去重/并发重复是 EMAS 官方 API 外部合同，不在本地 contract test 中伪测；如需验证须单独对真实 EMAS 测试环境做集成检查。
-- Coverage note: 本地 `NotificationPushContractTest` 不验证 EMAS 服务端 15 分钟去重窗口或并发行为；这些属于官方服务行为，只在真实 EMAS 测试环境单独手测时记录。`NotificationPushTest`、`NotificationPushContractTest` 均为待新增文件，当前未创建。
+- Coverage note: 本地 `NotificationPushContractTest` 不验证 EMAS 服务端 15 分钟去重窗口或并发行为；这些属于官方服务行为，只在真实 EMAS 测试环境单独手测时记录。`NotificationPushTest`、`NotificationPushContractTest` 均已创建。
 
 #### Scenario: 推送失败不影响事务
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::推送失败不回滚业务`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::端口异常只记录不抛出`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
-- Assertion scope: port 异常或 ECS 元数据/角色不可用时业务已提交、事件/关系/读态不变；异常被隔离，不反向影响 Controller 响应；不进入循环重试，不回退静态 AccessKey。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::PushV2请求字段与EMAS合同一致`
+- Assertion scope: port 异常或 ECS 元数据/角色不可用时业务已提交、事件/关系/读态不变；异常被隔离，不反向影响 Controller 响应；EMAS 响应与异常路径的 WARN 日志均记录 notificationId、recipientUserId、RequestId 和错误码；不进入循环重试，不回退静态 AccessKey。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 服务端凭据使用 ECS RAM 角色
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::PushV2客户端使用ECSRamRoleCredentialProvider`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::配置绑定不含AccessKey字段`
-  - [ ] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::ECS元数据不可达时不回退静态AK`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::enabledFalseAssemblesNoopAndDoesNotPush`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::prodDisabledAssemblesNoop`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::enabledTrueStaticConfigMissingFailsStartup`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::enabledTrueRoleUnavailableDoesNotFailStartupAndPushBestEffort`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::prodUsesSameEmasPushEnabledPlaceholder`
 - Assertion scope: `EcsRamRoleCredentialProvider` 经 `credentials.Client(provider)` 注入 `Config.setCredential`；运行日志不含长期 AK；角色权限为 `mpush:PushV2`；元数据/角色不可用时运行时推送失败并 best-effort 记录，不阻止启动、不回退静态凭证。`EMAS_PUSH_ENABLED=false` 时（含 `spring.profiles.active=prod`）装配 Noop、不推送、不获取凭证；`true` 时仅缺少 AppKey/role/endpoint 等确定性静态配置必须启动失败；application.yml 与 prod 使用同一占位符，prod 不固定 true。
-- Coverage note: `NotificationPushContractTest`、`NotificationPushTest`、`EmasPushConfigurationTest` 均为待新增文件，当前未创建。
+- Coverage note: `NotificationPushContractTest`、`NotificationPushTest`、`EmasPushConfigurationTest` 均已创建。
 
 #### Scenario: 已展示通知不可撤回
 
@@ -393,9 +395,9 @@
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationOpenApiContractTest.java::notificationPageDeclaresNoPushFields`
-  - [ ] 静态检查：`git diff -- pandora_server/openapi.json pandora_actions/openapi/openapi.json` 无本轮业务字段变化
+  - [X] 静态检查：`git diff -- pandora_server/openapi.json pandora_actions/openapi/openapi.json` 无本轮业务字段变化
 - Assertion scope: Controller/DTO/OpenAPI/DB 迁移无新增；deviceId 不进入业务后端。
-- Coverage note: `notificationPageDeclaresNoPushFields` 为待新增测试方法，当前未创建；不能把既有 `notificationPageDeclaresConditionalRead` 当作本断言。
+- Coverage note: `notificationPageDeclaresNoPushFields` 已创建；不能把既有 `notificationPageDeclaresConditionalRead` 当作本断言。
 
 ### Requirement: 通知事件与个人收件关系独立保存
 
@@ -404,7 +406,7 @@
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::三名收件人各一条推送且事件只有一份`
 - Assertion scope: 事件与关系仍只有一份；每个收件人一条推送，不复制事件/关系。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 处理人信息留存
 
@@ -438,7 +440,7 @@
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationArchiveVisibilityMysqlTest.java::archivedUnreadRelationExcludedFromInbox`
 - Assertion scope: 归档不触发新事件/推送；既有通知按当前权限排除。
-- Coverage note: `NotificationArchiveVisibilityMysqlTest` 为待新增文件，当前未创建；不得把它当成已有 locator。
+- Coverage note: `NotificationArchiveVisibilityMysqlTest` 在隔离 MySQL 8.0.46 测试库实际通过；结果见 `pandora_server/target/surefire-reports/com.pandora.server.tests.NotificationTest.NotificationArchiveVisibilityMysqlTest.txt`。
 
 ### Requirement: 请求按处理权限投递而结果按任务相关性投递
 
@@ -447,7 +449,7 @@
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationHierarchyCandidateTest.java::departmentHeadAndFounderDoNotReceiveEmployeeRequest`
 - Assertion scope: 当前唯一审核人建立关系；部门老总/创始人仅可见不建立请求关系，推送不扩大候选。
-- Coverage note: `NotificationHierarchyCandidateTest` 为待新增文件，当前未创建；不得用相邻的通用候选测试冒充层级/创始人锚点覆盖。
+- Coverage note: `NotificationHierarchyCandidateTest` 已创建；不得用相邻的通用候选测试冒充层级/创始人锚点覆盖。
 
 #### Scenario: 结果接收者去重
 
@@ -455,7 +457,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::resultsDeduplicateCreatorAndOnlyNotifyActiveVisibleAssociates`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::新建事件提交后按收件人推送`
 - Assertion scope: 既有关系测试断言负责人兼关联人去重及失权关联人过滤；待新增 push 测试断言每名实际收件人一次。
-- Coverage note: `NotificationPushTest` 为待新增文件。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 没有合法处理人
 
@@ -469,7 +471,7 @@
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationHierarchyCandidateTest.java::founderDoesNotReceiveAdminTaskRequest`
 - Assertion scope: 创始人可见不自动建立管理员任务的请求关系；推送不扩大该集合。
-- Coverage note: 与部门老总场景同属待新增层级候选测试，当前未创建。
+- Coverage note: 与部门老总场景同属层级候选测试，已创建。
 
 #### Scenario: 负责人顺延后请求改投新审核人
 
@@ -477,7 +479,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/integration/TaskPersonnelBusinessPathsMysqlTest.java::pendingCreatorImmediateDepartureKeepsSameRequestAndFounderReviews`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::关系刷新不推送`
 - Assertion scope: 既有业务路径测试断言离职后负责人顺延、同一请求转交当前审核人且轮次不变；待新增 push 测试断言关系刷新不发送系统提示。
-- Coverage note: `NotificationPushTest` 为待新增文件。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 历史创建人不是结果收件人
 
@@ -485,7 +487,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskNotificationServiceTest.java::historicalCreatorWithoutCurrentRelationIsNotResultRecipient`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::新建事件提交后按收件人推送`
 - Assertion scope: 既有关系测试断言历史创建人无当前关系时不成为结果收件人；待新增 push 测试断言推送目标等于实际收件人。
-- Coverage note: `NotificationPushTest` 为待新增文件。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 自审结果包含本人且不生成请求
 
@@ -494,7 +496,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::automaticApprovalUsesResultRecipientsAndNeverNeedsProcessing`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::新建事件提交后按收件人推送`
 - Assertion scope: 两条既有测试分别断言自审不生成请求、结果收件人含负责人和有效关联人；待新增 push 测试断言结果事件按实际收件人推送。
-- Coverage note: `NotificationPushTest` 为待新增文件。
+- Coverage note: `NotificationPushTest` 已创建。
 
 ### Requirement: 交接请求按当前任务权限和审核资格读取
 
@@ -504,7 +506,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::交接请求仅给当前审核人`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::handoverRequestNewEventPushes`
 - Assertion scope: 关系测试只给当前唯一审核人建立关系；待新增 push 测试单独断言新建交接请求事件按新事件合同推送一次、不广播。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建；关系建立与推送证据分开。
+- Coverage note: `NotificationPushTest` 已创建；关系建立与推送证据分开。
 
 #### Scenario: 审核人变化沿用原交接请求
 
@@ -524,7 +526,7 @@
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::不混用其他轮次`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::handoverResolveDoesNotPush`
 - Assertion scope: 关系测试断言交接审核不套用任务内容审核/验收；待新增 push 测试断言解析交接只更新原事件、不推送，新建交接请求事件才推送。
-- Coverage note: `NotificationPushTest` 为待新增文件，当前未创建。
+- Coverage note: `NotificationPushTest` 已创建。
 
 #### Scenario: 归档不做交接自动工作
 

@@ -19,6 +19,7 @@ import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.services.CustomerModule.CustomerOperations;
 import com.pandora.server.services.JournalModule.JournalAccess;
+import com.pandora.server.services.NotificationModule.EmasPushProperties;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
 import com.pandora.server.services.NotificationModule.NotificationOperations;
 import com.pandora.server.services.NotificationModule.NotificationPushMessage;
@@ -45,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -475,6 +477,72 @@ public class NotificationPushTest {
             commit();
             assertEquals(1, pushed.size(), type + " 的新建事件必须按收件人推送一次");
         }
+    }
+
+    @Test
+    @DisplayName("ECS元数据不可达时不回退静态AK")
+    void ECS元数据不可达时不回退静态AK() throws Exception {
+        EmasPushProperties properties = new EmasPushProperties();
+        properties.setAppKey("123456");
+        properties.setRoleName("PandoraEcs");
+        properties.setEndpoint("cloudpush.aliyuncs.com");
+        properties.setRegionId("cn-hangzhou");
+        properties.setCredentialMode("access_key");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                properties::requireStatic);
+
+        String source = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/com/pandora/server/services/NotificationModule/EmasNotificationPushAdapter.java"));
+        org.junit.jupiter.api.Assertions.assertTrue(source.contains("EcsRamRoleCredentialProvider"));
+        org.junit.jupiter.api.Assertions.assertFalse(source.contains("setAccessKeyId("));
+        org.junit.jupiter.api.Assertions.assertFalse(source.contains("setAccessKeySecret("));
+    }
+
+    @Test
+    @DisplayName("allThirteenNewEventsPushToSavedRecipients")
+    void allThirteenNewEventsPushToSavedRecipients() {
+        Set<NotificationEventType> expected = Set.of(
+                NotificationEventType.TASK_REVIEW_REQUESTED,
+                NotificationEventType.TASK_CLOSE_REQUESTED,
+                NotificationEventType.TASK_HANDOVER_REQUESTED,
+                NotificationEventType.TASK_REVIEW_APPROVED,
+                NotificationEventType.TASK_REVIEW_REJECTED,
+                NotificationEventType.TASK_CLOSED,
+                NotificationEventType.TASK_CLOSE_REJECTED,
+                NotificationEventType.TASK_COMMENT_CREATED,
+                NotificationEventType.JOURNAL_COMMENT_CREATED,
+                NotificationEventType.TASK_ASSIGNED,
+                NotificationEventType.CUSTOMER_LIAISON_REQUESTED,
+                NotificationEventType.CUSTOMER_LIAISON_APPROVED,
+                NotificationEventType.CUSTOMER_LIAISON_REJECTED);
+        NotificationPushScheduler scheduler = new NotificationPushScheduler(pushed::add, Runnable::run);
+        Task task = task();
+        long eventId = 700L;
+        for (NotificationEventType type : expected) {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
+            TransactionSynchronizationManager.initSynchronization();
+            pushed.clear();
+            Notification event;
+            if (type == NotificationEventType.CUSTOMER_LIAISON_REQUESTED) {
+                event = Notification.customerLiaisonRequest(500L, "客户对接记录", 7L, "员工",
+                        now, "请求");
+            } else if (type == NotificationEventType.CUSTOMER_LIAISON_APPROVED
+                    || type == NotificationEventType.CUSTOMER_LIAISON_REJECTED) {
+                event = Notification.customerLiaisonResult(type, 500L, "客户对接记录",
+                        13L, "创始人", now, 900L, "结果");
+            } else {
+                event = new Notification(type, task, 5L, "creator", now, null);
+            }
+            ReflectionTestUtils.setField(event, "id", ++eventId);
+            scheduler.scheduleAfterCommit(event, List.of(7L));
+            commit();
+            assertEquals(1, pushed.size(), type + " 必须按实际收件人推送一次");
+            assertEquals(eventId, pushed.get(0).notificationId());
+            assertEquals(7L, pushed.get(0).recipientUserId());
+        }
+        assertEquals(13, expected.size());
     }
 
     @Test

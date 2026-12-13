@@ -257,7 +257,7 @@ MethodChannel 合同：
 
 ```java
 EcsRamRoleCredentialProvider provider = EcsRamRoleCredentialProvider.builder()
-        .roleName(props.getRoleName())          // 例如 PandoraEcs；空则按 IMDS 默认角色
+        .roleName(props.getRoleName())          // PandoraEcs；角色名必须非空
         .connectionTimeout((int) props.getConnectTimeoutMs())
         .readTimeout((int) props.getRequestTimeoutMs())
         .build();
@@ -348,7 +348,7 @@ pandora:
       request-timeout-ms: ${EMAS_PUSH_REQUEST_TIMEOUT_MS:5000}
 ```
 
-`application.yml` 与 `application-prod.yml` 都只使用同一占位符 `pandora.push.emas.enabled: ${EMAS_PUSH_ENABLED:false}`；`application-prod.yml` **不得**固定为 `true`。首次部署保持 `EMAS_PUSH_ENABLED=false`（Noop 可启动、不推送），配置齐全后再在部署环境设为 `true`；回滚只需关闭同一变量，即恢复 Noop 并继续服务。`.env.example` 增加 `EMAS_PUSH_APP_KEY`、`EMAS_PUSH_ROLE_NAME` 等空值说明，**不增加 AccessKey ID/Secret**。`application-test.yml` 使用 fake port，不发真实网络。当前 2.1.10 的传递依赖 `tea-openapi 0.3.20` 已由 javadoc 确认提供 `Config.setCredential(com.aliyun.credentials.Client)`，`credentials-java` 的 `Client(AlibabaCloudCredentialsProvider)` 也可接收 `EcsRamRoleCredentialProvider`；因此不把静态 AK 作为备选，也不留该条件为开放决策。
+`application.yml` 与 `application-prod.yml` 都只使用同一占位符 `pandora.push.emas.enabled: ${EMAS_PUSH_ENABLED:false}`；`application-prod.yml` **不得**固定为 `true`。首次部署保持 `EMAS_PUSH_ENABLED=false`（Noop 可启动、不推送），配置齐全后再在部署环境设为 `true`；回滚只需关闭同一变量，即恢复 Noop 并继续服务。`.env.example` 将 `EMAS_PUSH_APP_KEY` 留空并标为部署必填，角色名、Endpoint 和地域采用与 `application.yml` 一致的示例默认值，**不增加 AccessKey ID/Secret**。`application-test.yml` 使用 fake port，不发真实网络。当前 2.1.10 的传递依赖 `tea-openapi 0.3.20` 已由 javadoc 确认提供 `Config.setCredential(com.aliyun.credentials.Client)`，`credentials-java` 的 `Client(AlibabaCloudCredentialsProvider)` 也可接收 `EcsRamRoleCredentialProvider`；因此不把静态 AK 作为备选，也不留该条件为开放决策。
 
 ### D7：文件与组件移动、删除清单
 

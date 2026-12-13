@@ -6,15 +6,16 @@ import com.pandora.server.services.NotificationModule.NotificationPushMessage;
 import com.pandora.server.services.NotificationModule.NotificationPushPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.io.FileSystemResource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -85,12 +86,12 @@ public class EmasPushConfigurationTest {
         try (AnnotationConfigApplicationContext context = context(Map.of(
                 "pandora.push.emas.enabled", "true",
                 "pandora.push.emas.app-key", "123456",
-                "pandora.push.emas.role-name", "PandoraEcs",
                 "pandora.push.emas.endpoint", "cloudpush.aliyuncs.com",
                 "pandora.push.emas.region-id", "cn-hangzhou"))) {
             NotificationPushPort port = context.getBean(NotificationPushPort.class);
             assertEquals("com.pandora.server.services.NotificationModule.EmasNotificationPushAdapter",
                     port.getClass().getName());
+            // 未显式配置 role-name 时使用 design 的 PandoraEcs 默认值。
             // 不在这里真实调用 provider：那会访问 ECS 元数据/公网。
             // 运行时失败路径由 NotificationPushTest 的端口异常与重试用例覆盖。
         }
@@ -100,16 +101,34 @@ public class EmasPushConfigurationTest {
     @DisplayName("prodUsesSameEmasPushEnabledPlaceholder")
     void prodUsesSameEmasPushEnabledPlaceholder() throws Exception {
         String prod = Files.readString(Path.of("src/resources/application-prod.yml"));
-        assertTrue(prod.contains("enabled: ${EMAS_PUSH_ENABLED:false}"),
-                "生产必须与公共配置共用同一开关占位符");
-        assertFalse(prod.contains("pandora.push.emas.enabled: true"),
-                "生产不得硬编码启用推送");
+        assertEquals("${EMAS_PUSH_ENABLED:false}",
+                yamlProperty("src/resources/application-prod.yml", "pandora.push.emas.enabled"));
 
         String shared = Files.readString(Path.of("src/resources/application.yml"));
-        assertTrue(shared.contains("enabled: ${EMAS_PUSH_ENABLED:false}"));
+        assertEquals("${EMAS_PUSH_ENABLED:false}",
+                yamlProperty("src/resources/application.yml", "pandora.push.emas.enabled"));
+        assertTrue(shared.contains("role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}"));
+        assertTrue(shared.contains("endpoint: ${EMAS_PUSH_ENDPOINT:cloudpush.aliyuncs.com}"));
+        assertTrue(shared.contains("region-id: ${EMAS_PUSH_REGION_ID:cn-hangzhou}"));
+        assertTrue(shared.contains("request-timeout-ms: ${EMAS_PUSH_REQUEST_TIMEOUT_MS:5000}"));
+        assertTrue(prod.contains("role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}"));
+        assertTrue(prod.contains("request-timeout-ms: ${EMAS_PUSH_REQUEST_TIMEOUT_MS:5000}"));
 
-        String test = Files.readString(Path.of("src/resources/application-test.yml"));
-        assertTrue(test.contains("enabled: false"), "测试不得访问 EMAS");
+        EmasPushProperties defaults = new EmasPushProperties();
+        assertEquals("PandoraEcs", defaults.getRoleName());
+        assertEquals("cloudpush.aliyuncs.com", defaults.getEndpoint());
+        assertEquals("cn-hangzhou", defaults.getRegionId());
+        assertEquals(5000, defaults.getRequestTimeoutMs());
+
+        assertEquals(Boolean.FALSE,
+                yamlProperty("src/resources/application-test.yml", "pandora.push.emas.enabled"),
+                "测试配置不得启用 EMAS");
+    }
+
+    private Object yamlProperty(String path, String key) throws Exception {
+        return new YamlPropertySourceLoader()
+                .load("contract", new FileSystemResource(Path.of(path)))
+                .get(0).getProperty(key);
     }
 
     @Test
