@@ -1,0 +1,68 @@
+services:
+  db:
+    image: mysql:8.4
+    network_mode: none
+    environment:
+      MYSQL_DATABASE: runtime_test
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_USER: fixture
+      MYSQL_PASSWORD: ${FIXTURE_PASSWORD:?}
+    command: [--innodb-buffer-pool-size=64M, --performance-schema=ON, --skip-log-bin]
+    volumes:
+      - ./metrics.sql:/docker-entrypoint-initdb.d/metrics.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h127.0.0.1"]
+      interval: 2s
+      retries: 60
+  app:
+    image: pandora-runtime-probe
+    network_mode: service:db
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: 127.0.0.1
+      DB_NAME: runtime_test
+      DB_USER: fixture
+      DB_PASSWORD: ${FIXTURE_PASSWORD:?}
+      OSS_BUCKET: runtime-test
+      OSS_REGION: local
+      OSS_ENDPOINT: https://localhost
+      OSS_KEY_PREFIX: runtime
+      OSS_CREDENTIALS_MODE: sts
+      OSS_ACCESS_KEY_ID: unused
+      OSS_ACCESS_KEY_SECRET: unused
+      OSS_SECURITY_TOKEN: unused
+    volumes:
+      - ../../pandora_server/target/server-1.0.0.jar:/server.jar:ro
+      - .:/probe:ro
+      - ${OUT:?}:/out
+    entrypoint:
+      - java
+      - -Xms128m
+      - -Xmx512m
+      - -Xlog:gc*:file=/out/gc.log:utctime,level,tags:filecount=0
+      - -jar
+      - /server.jar
+      - --spring.profiles.active=dev
+      - --spring.jpa.show-sql=false
+      - --logging.level.org.hibernate.SQL=WARN
+      - --logging.level.com.pandora.server=INFO
+      - --server.address=127.0.0.1
+      - --server.tomcat.mbeanregistry.enabled=true
+      - --server.tomcat.threads.max=200
+      - --spring.datasource.hikari.register-mbeans=true
+  load:
+    image: pandora-runtime-load
+    network_mode: service:db
+    depends_on: [app]
+    environment:
+      DB_HOST: 127.0.0.1
+      DB_NAME: runtime_test
+      DB_USER: fixture
+      DB_PASSWORD: ${FIXTURE_PASSWORD:?}
+    volumes:
+      - ../../pandora_server/scripts/legacy-affiliation-preflight.py:/preflight.py:ro
+      - .:/perf:ro
+      - ${OUT:?}:/out
+    entrypoint: [python, -B, -u, load.py]
