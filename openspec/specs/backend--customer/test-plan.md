@@ -66,5 +66,6 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [x] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::sourceOrderAt普通写拒绝且导入可读`
-- Assertion scope: 普通 create/PATCH 带 sourceOrderAt 返回 VALIDATION_FAILED 并定位该字段，整单不写入；导入后预览/读取为 UTC 毫秒，不能被普通编辑改写。
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::创建更新跳过摘要`
+- Assertion scope: 普通 create/PATCH 带 sourceOrderAt 返回 VALIDATION_FAILED 并定位该字段，整单不写入；管理员导入后，由创始人通过普通接口读回 UTC 毫秒，不能被普通编辑改写。
 - Coverage note: 已实现；不重复断言 A 的四个客户字段。

@@ -8,6 +8,8 @@ import 'package:pandora_actions/admin/shell/admin_work_area.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
+import '../../api_admin/support/test_admin_api.dart';
+import '../customers/import_test_support.dart';
 import 'support/admin_shell_test_support.dart';
 
 /// 主规格「管理端登录不按职位拦截」的行为验证。
@@ -96,6 +98,21 @@ void main() {
   });
 
   group('准入不扩大业务权限', () {
+    testWidgets('客户导入FORBIDDEN不触发退出管理端', (tester) async {
+      final session = admittedSession();
+      final backend = MockBackend()
+        ..handler = (_) async => apiFail('FORBIDDEN', '无权', status: 403);
+      await pumpImport(tester, session, backend);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('预览'));
+      await tester.pumpAndSettle();
+      expect(backend.requests.single.url.path, '/api/customers/import/preview');
+      expect(find.text('当前账号无权导入客户。'), findsOneWidget);
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      expect(session.adminSessionActive, isTrue);
+      expect(session.clearAdminSessionCalls, 0);
+      expect(session.reportAdmissionDeniedCalls, 0);
+    });
     testWidgets('获准入的老总与队长也只得到页面上下文，外壳不代发业务动作', (tester) async {
       for (final position in <AdminPosition>[
         AdminPosition.departmentHead,

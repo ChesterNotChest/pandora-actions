@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/admin_app.dart';
 import 'package:pandora_actions/admin/features/audit/audit_repository.dart';
+import 'package:pandora_actions/admin/features/customer_import/admin_customer_import_repository.dart';
+import 'package:pandora_actions/admin/features/customer_import/customer_import_page.dart';
 import 'package:pandora_actions/admin/features/goal/goal_repository.dart';
 import 'package:pandora_actions/admin/features/goal_archive/goal_archive_repository.dart';
 import 'package:pandora_actions/admin/features/home/admin_home_models.dart';
@@ -10,10 +12,11 @@ import 'package:pandora_actions/admin/features/organization/organization_reposit
 import 'package:pandora_actions/admin/features/personnel/personnel_repository.dart';
 import 'package:pandora_actions/admin/shell/admin_page_dependencies.dart';
 
+import '../../api_admin/support/test_admin_api.dart';
 import 'support/admin_shell_test_support.dart';
 
 class _DisposableDependencies extends AdminPageDependencies {
-  _DisposableDependencies()
+  _DisposableDependencies({super.customerImport})
     : super(
         home: _HomeRepository(),
         organization: const UnconnectedOrganizationRepository(),
@@ -52,6 +55,27 @@ class _HomeRepository implements AdminHomeRepository {
 }
 
 void main() {
+  testWidgets('客户导入生产页面绑定使用注入的导入端口', (tester) async {
+    final backend = MockBackend();
+    addTearDown(backend.api.close);
+    final gateway = AdminCustomerImportRepository(backend.api);
+    final dependencies = _DisposableDependencies(customerImport: gateway);
+    await tester.pumpWidget(
+      AdminApp(
+        session: admittedSession(),
+        dependencies: dependencies,
+        initialLocation: '/customer-import',
+      ),
+    );
+    await tester.pumpAndSettle();
+    final page = tester.widget<CustomerImportPage>(
+      find.byType(CustomerImportPage),
+    );
+    expect(page.gateway, same(gateway));
+    expect(backend.requests, isEmpty);
+    expect(find.text('选择 Excel'), findsOneWidget);
+  });
+
   testWidgets('生产页面绑定从 AdminPageDependenciesScope 取得真实端口', (tester) async {
     final dependencies = AdminPageDependencies(
       home: _HomeRepository(),

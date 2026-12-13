@@ -9,6 +9,7 @@ import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.CustomerModule.CustomerOperations;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.shared.BusinessException;
 import jakarta.persistence.EntityManager;
@@ -34,21 +35,19 @@ public class CustomerImportService {
     private static final Instant FIRST_TIMESTAMP = Instant.parse("1000-01-01T00:00:00Z");
     private static final Instant LAST_TIMESTAMP = Instant.parse("9999-12-31T23:59:59.999Z");
     private final CustomerRepository customers;
-    private final CustomerOperations permissions;
     private final AdminAuditRecorder audit;
     private final EntityManager entityManager;
 
-    public CustomerImportService(CustomerRepository customers, CustomerOperations permissions,
+    public CustomerImportService(CustomerRepository customers,
                                  AdminAuditRecorder audit, EntityManager entityManager) {
         this.customers = customers;
-        this.permissions = permissions;
         this.audit = audit;
         this.entityManager = entityManager;
     }
 
     @Transactional(readOnly = true)
     public CustomerImportPreview preview(UserFact actor, CustomerImportRequest request) {
-        permissions.requireEdit(actor);
+        if (!PermissionEvaluator.canEnterAdmin(actor.role())) throw BusinessException.forbidden();
         var results = new ArrayList<CustomerImportPreviewRow>();
         var counts = new EnumMap<ImportStatus, Integer>(ImportStatus.class);
         var names = new HashSet<String>();
@@ -73,7 +72,7 @@ public class CustomerImportService {
     public CustomerImportResult commit(UserFact actor, CustomerImportRequest request) {
         var failure = AuditEvent.failure(actor.id(), AuditAction.CUSTOMER_IMPORT, null, AuditSnapshot.empty());
         try {
-            permissions.requireEdit(actor);
+            if (!PermissionEvaluator.canEnterAdmin(actor.role())) throw BusinessException.forbidden();
             var inputs = new ArrayList<Work>();
             var names = new HashSet<String>();
             for (CustomerImportRow row : rows(request)) {

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/errors/app_failure.dart';
+import '../../shell/admin_session.dart';
 import 'customer_import.dart';
 
 class CustomerImportPage extends StatefulWidget {
@@ -10,14 +11,12 @@ class CustomerImportPage extends StatefulWidget {
     super.key,
     this.pickFile = openCustomerImportFile,
     this.parseFile = parseCustomerImportInBackground,
-    this.gateway,
-    this.onImported,
+    this.gateway = const UnavailableCustomerImportGateway(),
   });
 
   final Future<XFile?> Function() pickFile;
   final Future<List<CustomerImportRow>> Function(Uint8List) parseFile;
-  final CustomerImportGateway? gateway;
-  final VoidCallback? onImported;
+  final CustomerImportGateway gateway;
 
   @override
   State<CustomerImportPage> createState() => _CustomerImportPageState();
@@ -45,6 +44,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
   String? _filename;
   String? _error;
   bool _busy = false;
+  final _horizontal = ScrollController();
   final _excluded = <int>{};
   final _edits = <int, CustomerImportEdits>{};
   Map<int, Map<String, dynamic>> _preview = {};
@@ -54,34 +54,85 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
   List<String> _skippedDetails = const [];
   (int, int)? _activeCell;
 
+  AdminSessionPort? _session;
+  (String?, AdminAdmissionStatus?, AdminPosition?)? _identity;
+  int _generation = 0;
+  bool _forbidden = false;
+
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _choose();
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final session = AdminSessionScope.maybeOf(context)?.session;
+    if (identical(session, _session)) return;
+    _session?.snapshot.removeListener(_sessionChanged);
+    _session = session;
+    session?.snapshot.addListener(_sessionChanged);
+    _resetSession();
   }
 
+  @override
+  void dispose() {
+    _session?.snapshot.removeListener(_sessionChanged);
+    _horizontal.dispose();
+    super.dispose();
+  }
+
+  (String?, AdminAdmissionStatus?, AdminPosition?) get _currentIdentity {
+    final snapshot = _session?.snapshot.value;
+    return (
+      snapshot?.principal?.userId,
+      snapshot?.status,
+      snapshot?.principal?.position,
+    );
+  }
+
+  void _sessionChanged() {
+    if (_identity != _currentIdentity) setState(_resetSession);
+  }
+
+  void _resetSession() {
+    _identity = _currentIdentity;
+    _generation++;
+    _busy = false;
+    _forbidden = false;
+    _result = null;
+    _skippedDetails = const [];
+    _clearDraft();
+  }
+
+  void _clearDraft() {
+    _rows = null;
+    _filename = null;
+    _excluded.clear();
+    _edits.clear();
+    _matches.clear();
+    _activeCell = null;
+    _invalidate();
+  }
+
+  bool _current(int generation) => mounted && generation == _generation;
+
   Future<void> _choose() async {
-    if (_busy) return;
+    if (_busy || _forbidden) return;
+    final generation = _generation;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       final file = await widget.pickFile();
-      if (!mounted || file == null) return;
+      if (!_current(generation) || file == null) return;
       if (!file.name.toLowerCase().endsWith('.xlsx')) {
         throw const FormatException('请选择 .xlsx 文件');
       }
       if (await file.length() > customerImportMaxBytes) {
         throw const FormatException('Excel 文件不能超过 5 MiB');
       }
-      if (!mounted) return;
+      if (!_current(generation)) return;
       final bytes = await file.readAsBytes();
-      if (!mounted) return;
+      if (!_current(generation)) return;
       final rows = await widget.parseFile(bytes);
-      if (!mounted) return;
+      if (!_current(generation)) return;
       setState(() {
         _rows = rows.toList();
         _filename = file.name;
@@ -94,7 +145,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
         _skippedDetails = const [];
       });
     } on Object catch (error) {
-      if (mounted) {
+      if (_current(generation)) {
         setState(
           () => _error = error is FormatException
               ? error.message
@@ -102,7 +153,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (_current(generation)) setState(() => _busy = false);
     }
   }
 
@@ -117,7 +168,8 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     bool commit = false,
   }) async {
     final gateway = widget.gateway;
-    if (gateway == null ||
+    final generation = _generation;
+    if (_forbidden ||
         _busy ||
         selection.conflicts.isNotEmpty ||
         selection.winners.isEmpty) {
@@ -148,7 +200,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     try {
       if (commit) {
         final result = await gateway.commitCustomerImport(payload);
-        if (!mounted) return;
+        if (!_current(generation)) return;
         setState(() {
           _result =
               '已创建 ${result['created']}，已更新 ${result['updated']}，'
@@ -161,18 +213,11 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                 _ => '已跳过',
               }}',
           ];
-          _rows = null;
-          _filename = null;
-          _excluded.clear();
-          _edits.clear();
-          _matches.clear();
-          _activeCell = null;
-          _invalidate();
+          _clearDraft();
         });
-        widget.onImported?.call();
       } else {
         final response = await gateway.previewCustomerImport(payload);
-        if (!mounted) return;
+        if (!_current(generation)) return;
         final entries = (response['rows'] as List).cast<Map<String, dynamic>>();
         final preview = {for (final row in entries) row['row'] as int: row};
         if (preview.length != payload.length ||
@@ -191,8 +236,13 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
         });
       }
     } on Object catch (failure) {
-      if (!mounted) return;
+      if (!_current(generation)) return;
       setState(() {
+        if (failure is AppFailure && failure.kind == FailureKind.forbidden) {
+          _resetSession();
+          _forbidden = true;
+          return;
+        }
         _error = failure is AppFailure ? failure.userMessage : '无法完成导入请求，请重试';
         if (commit) {
           _preview = {};
@@ -212,7 +262,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
         }
       });
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (_current(generation)) setState(() => _busy = false);
     }
   }
 
@@ -232,94 +282,158 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
         _preview.values.every(
           (row) => {'CREATE', 'UPDATE', 'SKIP'}.contains(row['status']),
         );
-    return Dialog.fullscreen(
-      child: Scaffold(
-        appBar: AppBar(
-          leading: BackButton(onPressed: () => Navigator.of(context).pop()),
-          title: const Text('导入客户'),
-        ),
-        body: SafeArea(
+    if (_session?.snapshot.value.isAdmitted == false) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    if (_forbidden) {
+      return const Align(
+        alignment: Alignment.topLeft,
+        child: Text('当前账号无权导入客户。'),
+      );
+    }
+    if (rows == null && _result == null) {
+      return SingleChildScrollView(
+        child: Material(
+          color: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: theme.dividerColor),
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (widget.gateway == null)
-                  const Text('可检查 Excel 内容，当前仅生成本地草稿。'),
+                Text(
+                  '从 Excel 导入客户',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
+                const Text(
+                  '请选择不超过 5 MiB 的 .xlsx 文件。浏览器只读取第一个工作表，确认导入后才会写入客户资料。',
+                ),
+                const SizedBox(height: 20),
+                FilledButton.icon(
                   onPressed: _busy ? null : _choose,
-                  icon: const Icon(Icons.folder_open),
-                  label: Text(rows == null ? '选择 Excel' : '重新选择 Excel'),
+                  icon: const Icon(Icons.upload_file_outlined),
+                  label: const Text('选择 Excel'),
                 ),
                 if (_busy) const LinearProgressIndicator(),
-                if (_result case final result?) Text(result),
-                if (_skippedDetails.isNotEmpty)
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: _skippedDetails.length,
-                      itemBuilder: (_, index) => Text(_skippedDetails[index]),
-                    ),
-                  ),
                 if (_error case final error?)
-                  Text(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                  Text(error, style: TextStyle(color: theme.colorScheme.error)),
+                const Divider(height: 40),
+                Text(
+                  '必需列',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
-                if (rows != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _filename ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '共 ${rows.length} 行，错误 ${rows.where((row) => row.errors.isNotEmpty).length} 行',
-                  ),
-                  if (widget.gateway != null) ...[
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        OutlinedButton(
-                          onPressed: canPreview ? () => _send(selection) : null,
-                          child: const Text('预览'),
-                        ),
-                        FilledButton(
-                          onPressed: canCommit
-                              ? () => _send(selection, commit: true)
-                              : null,
-                          child: const Text('确认导入'),
-                        ),
-                      ],
-                    ),
-                    if (_preview.isNotEmpty)
-                      Text(
-                        '预览：新建 ${_statusCount('CREATE')}，更新 ${_statusCount('UPDATE')}，'
-                        '跳过 ${_statusCount('SKIP')}，冲突 ${_statusCount('CONFLICT')}',
-                      ),
-                  ],
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: rows.isEmpty
-                        ? const Center(child: Text('未发现可导入的数据行'))
-                        : widget.gateway != null
-                        ? _draftTable(rows, selection)
-                        : ListView.separated(
-                            itemCount: rows.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) =>
-                                _row(context, rows[index], selection),
-                          ),
-                  ),
-                ],
+                ),
+                const SizedBox(height: 8),
+                Text(customerImportHeaders.join('、')),
+                const SizedBox(height: 8),
+                Text(
+                  '会员备注将用作客户名称。客户备注可在草稿中单独编辑。',
+                  style: theme.textTheme.bodyMedium,
+                ),
               ],
             ),
           ),
         ),
+      );
+    }
+    return Material(
+      color: Colors.transparent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _choose,
+                icon: const Icon(Icons.folder_open),
+                label: Text(rows == null ? '选择 Excel' : '重新选择 Excel'),
+              ),
+              if (rows != null) ...[
+                OutlinedButton(
+                  onPressed: canPreview ? () => _send(selection) : null,
+                  child: const Text('预览'),
+                ),
+                FilledButton(
+                  onPressed: canCommit
+                      ? () => _send(selection, commit: true)
+                      : null,
+                  child: const Text('确认导入'),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_busy) const LinearProgressIndicator(),
+          if (_result case final result?) Text(result),
+          if (_skippedDetails.isNotEmpty)
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _skippedDetails.length,
+                itemBuilder: (_, index) => Text(_skippedDetails[index]),
+              ),
+            ),
+          if (_error case final error?)
+            Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (rows != null) ...[
+            Wrap(
+              spacing: 16,
+              children: [
+                Text(
+                  _filename ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
+                ),
+                Text(
+                  '共 ${rows.length} 行，错误 ${rows.where((row) => row.errors.isNotEmpty).length} 行',
+                ),
+              ],
+            ),
+            if (_preview.isNotEmpty)
+              Text(
+                '预览：新建 ${_statusCount('CREATE')}，更新 ${_statusCount('UPDATE')}，'
+                '跳过 ${_statusCount('SKIP')}，冲突 ${_statusCount('CONFLICT')}',
+              ),
+
+            const SizedBox(height: 8),
+            Expanded(
+              child: rows.isEmpty
+                  ? const Center(child: Text('未发现可导入的数据行'))
+                  : DefaultTextStyle.merge(
+                      style: const TextStyle(fontSize: 14),
+                      child: Scrollbar(
+                        controller: _horizontal,
+                        thumbVisibility: true,
+                        notificationPredicate: (event) =>
+                            event.metrics.axis == Axis.horizontal,
+                        child: ScrollConfiguration(
+                          behavior: ScrollConfiguration.of(context)
+                              .copyWith(scrollbars: false),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _draftTable(rows, selection),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -370,6 +484,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     CustomerImportSelection selection,
   ) => LayoutBuilder(
     builder: (context, constraints) => SingleChildScrollView(
+      controller: _horizontal,
       scrollDirection: Axis.horizontal,
       child: SizedBox(
         width: _widths.reduce((total, width) => total + width),
@@ -396,18 +511,23 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                       index,
                       Text(
                         title,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                 ],
               ),
             ),
             Expanded(
-              child: ListView.separated(
-                itemCount: rows.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, index) =>
-                    _row(context, rows[index], selection),
+              child: Scrollbar(
+                child: ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) =>
+                      _row(context, rows[index], selection),
+                ),
               ),
             ),
           ],
@@ -459,28 +579,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     if (expiry != null) values[1] = expiry;
     if (values[1].isEmpty) values[1] = '未知';
     if (orderMillis != null) values[5] = _orderTime(orderMillis);
-    if (widget.gateway != null) {
-      return _draftRow(context, row, values, selection);
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '第 ${row.number} 行 · ${values[0]}',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          for (var i = 1; i < customerImportHeaders.length; i++)
-            Text('${customerImportHeaders[i]}：${values[i]}'),
-          for (final error in row.errors.entries)
-            Text(
-              '${error.key}：${error.value}',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
-      ),
-    );
+    return _draftRow(context, row, values, selection);
   }
 
   String _orderTime(int millis) =>
@@ -606,7 +705,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
               child: Text(
                 '库内到期日 ${previousExpiry ?? '未知'} · 库内下单时间 '
                 '${previousOrder is int ? _orderTime(previousOrder) : '未知'}',
-                style: styles.textTheme.bodySmall,
+                style: const TextStyle(fontSize: 14),
               ),
             ),
           if (errors.isNotEmpty)

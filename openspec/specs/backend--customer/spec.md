@@ -2,7 +2,7 @@
 
 ## Purpose
 
-定义客户基础资料及企业或普通类型，以创始人全量维护和其他人员显式自身关联浏览提供一致的客户范围；所有受限字段由服务端在返回前裁剪，不借用组织树或任务审核资格扩大授权。
+定义客户基础资料及企业或普通类型，普通客户接口由创始人全量维护，其他人员按显式关联浏览。管理员仅在客户导入预览和提交时获得专用准入；所有受限字段由服务端在返回前裁剪，不借用组织树或任务审核资格扩大授权。
 
 ## Requirements
 
@@ -44,7 +44,7 @@
 
 ### Requirement: 客户会员日期、权益返利与统计字段
 
-客户 SHALL 新增可空 `membershipExpiresOn`（DATE 日历日）、可空 `benefitsReturnedAmount`（非负 JSON 十进制字符串，最多 16 位整数和 2 位小数）、非负 `activityParticipationCount` 与 `noWinCount`（默认 0）。四项 SHALL 通过现有 `cust` 权限正常维护，不得增加额外写入门槛。金额不使用浮点，到期日不转成时刻。会员身份 SHALL 仅由到期日派生：空日期或早于当前业务日期为非会员，当天及之后为会员；SHALL NOT 新增独立的会员身份数据库字段、接口字段或编辑开关。会员到期 SHALL NOT 改变六项授权 bool，亦不触发客户或授权失效、删除、屏蔽或通知。
+客户 SHALL 新增可空 `membershipExpiresOn`（DATE 日历日）、可空 `benefitsReturnedAmount`（非负 JSON 十进制字符串，最多 16 位整数和 2 位小数）、非负 `activityParticipationCount` 与 `noWinCount`（默认 0）。普通客户新建、读取和编辑 SHALL 沿用现有 `cust` 权限，四项字段维护不得增加额外写入门槛。唯一例外是仅管理员可访问的客户导入 preview 和 commit。预览仅返回 `backend--customer-import` 规定的最小投影，MUST NOT 授予管理员一般客户列表、详情或搜索权限。金额不使用浮点，到期日不转成时刻。会员身份 SHALL 仅由到期日派生：空日期或早于当前业务日期为非会员，当天及之后为会员；SHALL NOT 新增独立的会员身份数据库字段、接口字段或编辑开关。会员到期 SHALL NOT 改变六项授权 bool，亦不触发客户或授权失效、删除、屏蔽或通知。
 
 #### Scenario: 正常维护会员日期、返利与统计
 
@@ -53,7 +53,7 @@
 
 ### Requirement: 客户源订单时间只读元数据
 
-客户 SHALL 新增只读 `sourceOrderAt`（UTC 毫秒），仅由客户 Excel 导入按订单时间推导写入；普通客户新建/编辑 DTO MUST NOT 接受该字段，普通写请求 MUST 返回 VALIDATION_FAILED 并定位该字段且整单不写入。读回为 UTC 毫秒，不能被普通编辑反向改写。该字段是导入判新元数据，不改变既有会员到期日、权益返利和两个统计的维护权限。
+客户 SHALL 新增只读 `sourceOrderAt`（UTC 毫秒），仅由管理员的客户 Excel 导入提交按订单时间推导写入；普通客户新建/编辑 DTO MUST NOT 接受该字段，普通写请求 MUST 返回 VALIDATION_FAILED 并定位该字段且整单不写入。读回为 UTC 毫秒，不能被普通编辑反向改写。该字段是导入判新元数据，不改变既有会员到期日、权益返利和两个统计的维护权限。
 
 #### Scenario: sourceOrderAt 只读
 

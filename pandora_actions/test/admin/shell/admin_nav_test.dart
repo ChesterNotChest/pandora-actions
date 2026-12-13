@@ -10,9 +10,10 @@ import 'support/admin_shell_test_support.dart';
 /// 主规格「导航按业务闭环组织」与「管理端导航提供目标管理入口」的行为验证。
 void main() {
   group('导航按业务闭环分组', () {
-    test('六个条目包含独立任务历史入口，顺序与路径固定', () {
+    test('七个条目包含客户导入与任务历史入口，顺序与路径固定', () {
       expect(AdminNav.items.map((item) => item.id).toList(), <String>[
         'home',
+        'customer-import',
         'personnel',
         'organization',
         'goals',
@@ -21,6 +22,7 @@ void main() {
       ]);
       expect(AdminNav.items.map((item) => item.path).toList(), <String>[
         '/',
+        '/customer-import',
         '/personnel',
         '/org',
         '/goals',
@@ -74,7 +76,7 @@ void main() {
       ]);
       expect(
         AdminNav.groupedItems[AdminNavGroup.overview]!.map((item) => item.id),
-        <String>['home'],
+        <String>['home', 'customer-import'],
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.organization]!.map(
@@ -235,6 +237,17 @@ void main() {
     });
   });
 
+  testWidgets('客户导入入口可进入页面', (tester) async {
+    await pumpAdminApp(tester, session: admittedSession());
+    final tile = find.byKey(
+      const ValueKey<String>('admin-nav-customer-import'),
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AdminNavTile>(tile).selected, isTrue);
+    expect(find.text('测试页面：客户导入'), findsOneWidget);
+  });
+
   group('导航与授权分离', () {
     testWidgets('systemGroupContainsOnlySystemLog', (tester) async {
       await pumpAdminApp(tester, session: admittedSession());
@@ -257,7 +270,7 @@ void main() {
       expect(tester.widget<AdminNavTile>(auditTile).selected, isTrue);
     });
 
-    testWidgets('四个基础条目对五种已认证职位一致可见，系统日志仅管理员可见', (tester) async {
+    testWidgets('五个基础项对四类非管理员职位恰为五条，管理员另含系统日志与任务历史共七项', (tester) async {
       const positions = <AdminPosition>[
         AdminPosition.administrator,
         AdminPosition.founder,
@@ -271,7 +284,16 @@ void main() {
           session: admittedSession(position: position),
         );
         final bool isAdmin = position == AdminPosition.administrator;
-        for (final item in AdminNav.visibleItems(isAdministrator: isAdmin)) {
+        final visible = AdminNav.visibleItems(isAdministrator: isAdmin);
+        expect(visible.map((item) => item.id), [
+          'home',
+          'customer-import',
+          'personnel',
+          'organization',
+          'goals',
+          if (isAdmin) ...['audit', 'task-history'],
+        ]);
+        for (final item in visible) {
           expect(
             find.descendant(
               of: find.byKey(ValueKey<String>('admin-nav-${item.id}')),

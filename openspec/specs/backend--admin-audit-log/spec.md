@@ -187,7 +187,7 @@
 
 ### Requirement: 客户批量导入一次终态审计
 
-系统 SHALL 为客户 Excel 导入使用固定动作码 `CUSTOMER_IMPORT`，目标类型为 `CUSTOMER`，批量目标无单一客户时 targetId SHALL 为空，动作定义 MUST 标记 targetRequired=false。V66 MUST 删除并重建 `ck_business_audit_target_present`，只额外放行 `action_code='CUSTOMER_IMPORT' AND target_type='CUSTOMER' AND target_id IS NULL AND success=TRUE`；其它非 GOAL_HOME 的成功空 target MUST 继续拒绝。一次请求 MUST 只追加一条终态审计，不得按客户拆成多条；成功与业务同事务，失败在原事务回滚后独立追加。详情只含 created/updated/skipped 计数和 Excel 行号范围等有界摘要，不含姓名、联系方式、地址、完整草稿或自由文本。APP/Web 展示同一中文标签“客户批量导入”；历史会员动作标签只读保留。
+系统 SHALL 为客户 Excel 导入使用固定动作码 `CUSTOMER_IMPORT`，目标类型为 `CUSTOMER`，批量目标无单一客户时 targetId SHALL 为空，动作定义 MUST 标记 targetRequired=false。V66 MUST 删除并重建 `ck_business_audit_target_present`，只额外放行 `action_code='CUSTOMER_IMPORT' AND target_type='CUSTOMER' AND target_id IS NULL AND success=TRUE`；其它非 GOAL_HOME 的成功空 target MUST 继续拒绝。一次请求 MUST 只追加一条终态审计，不得按客户拆成多条；成功与业务同事务，失败在原事务回滚后独立追加。详情只含 created/updated/skipped 计数和 Excel 行号范围等有界摘要，不含姓名、联系方式、地址、完整草稿或自由文本。管理端 Web 展示中文标签“客户批量导入”；历史会员动作标签只读保留。
 
 #### Scenario: 成功导入一条审计
 

@@ -22,6 +22,7 @@ class AdminRoutes {
 
   static const String login = '/login';
   static const String home = '/';
+  static const String customerImport = '/customer-import';
   static const String personnel = '/personnel';
   static const String organization = '/org';
   static const String goals = '/goals';
@@ -42,6 +43,7 @@ class AdminRoutes {
   /// 两个外壳；它仍然只由目标管理页的入口进入。
   static const List<String> businessPaths = <String>[
     home,
+    customerImport,
     personnel,
     organization,
     goals,
@@ -61,6 +63,7 @@ class AdminRoutes {
   /// 每条业务路径对应的交付 capability（未接入视图与覆盖记录使用）。
   static const Map<String, String> capabilities = <String, String>{
     home: 'frontend--admin-home',
+    customerImport: 'frontend--admin-customer-import',
     personnel: 'frontend--admin-personnel',
     organization: 'frontend--admin-organization',
     goals: 'frontend--admin-goal',

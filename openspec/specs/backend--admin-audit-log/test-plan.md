@@ -128,6 +128,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditLogApiTest.java::dateRangeUsesShanghaiBusinessDayBoundariesInSql
 - Assertion scope: 日期、操作者关键词、动作、目标类型、结果 AND 生效；items/total/last 同源，稳定排序无重漏；每条带稳定 id、success 与详情；页码/页大小边界与超出末页复用同一筛选集合，超出末页返回空 items 且 last=true。新增服务层直接用例：`success=false,page=2,size=2,total=1` 时只调用一次同筛选 count，不调用 page，total 保持 1 且 last=true。 补充服务层size五点与1、2、16、30、31业务日，核对+08:00左右查询边界和同一success筛选；仓储为Mock，不代表真实SQL日期聚合。 真实MySQL/HTTP补充 2026-10-22 单日边界：21日23:59:59Z 与22日16:00Z 被排除，22日00:00Z/15:59:59Z 被计入，total=2，证明业务日左闭右开由SQL完成。
 
+
 #### Scenario: 按结果筛选
 
 - Test/check:
@@ -155,6 +156,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditLogPagingBoundaryTest.java::dateRangeRejectsReverseAndThirtyTwoDays
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditLogPagingBoundaryTest.java::pageRejectsInvalidPagingBeforeRepository
 - Assertion scope: 只给一端、逆序、超过 31 个业务日、未知 action/targetType 返回 400；`page<0`、`size<1`/`size>100` 返回 400 并定位字段，`size=1`/`size=100` 是可用边界值；不执行无边界查询。 直接服务调用核对逆序/32日及page=-1、size=0/101，返回VALIDATION_FAILED及相应字段，仓储无交互。
+
 
 #### Scenario: 默认范围
 
@@ -220,6 +222,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/integration/AuthenticationPermissionAuditBoundaryTest.java::auditStatsFillsWindowAndSumsDays
 - Assertion scope: 业务日 2026-10-28 时 windowStart=2025-11-03、windowEnd=2026-11-01、days=364；含本周，未来日期 future=true 且计数 0。 Mock额外输入未来一天成功99/失败99，断言future=true且该日success/failed/total均为0，当天2/1计入总数3；不代表真实数据库时区聚合。
 
+
 #### Scenario: 按业务日聚合跨UTC日界
 
 - Test/check:
@@ -282,7 +285,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::创建更新跳过摘要`
-- Assertion scope: 一次多客户导入只增一条 CUSTOMER_IMPORT；targetId 空；详情只含 created/updated/skipped 计数和行号范围；与业务同事务。
+- Assertion scope: 每次管理员批量导入追加一条 CUSTOMER_IMPORT 成功审计，targetId 为空，摘要含 created、updated、skipped 计数，不含样例客户名和电话。
+- Coverage note: 创始人负责建立和读取普通客户，管理员执行导入。此用例未断言行号范围。
 
 #### Scenario: 其它成功空目标仍拒绝
 
@@ -295,8 +299,9 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::任一行失败整单回滚`
-- Assertion scope: 导入冲突或字段失败时业务无部分写入；失败审计在原事务回滚后独立追加，原错误不被审计失败覆盖。
-
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::数据库写入失败回滚已落库的新建和更新`
+- Assertion scope: 冲突、非法字段及数据库写入失败时没有部分写入。主键冲突后原异常仍可见，管理员只有一次失败审计，无成功审计。
+- Coverage note: 未单独注入失败审计本身写入失败的情形。
 ### Requirement: 客户对接审核动作审计
 
 #### Scenario: 成功一次一条终态审计
