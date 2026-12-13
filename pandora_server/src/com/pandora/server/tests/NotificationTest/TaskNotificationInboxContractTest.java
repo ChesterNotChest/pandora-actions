@@ -125,7 +125,7 @@ public class TaskNotificationInboxContractTest {
         when(permission.viewScope(anyLong())).thenReturn(TaskPermission.TaskViewScope.all(2L));
     }
 
-    @Test void customerLiaisonPageAndDetailExposeCustomerIdAndProcessingState() {
+    @Test void liaisonNotificationListDetailConsistent() {
         UserFact founder = new UserFact(13L, Role.FOUNDER);
         Liaison liaison = Liaison.pending(9L, 2L, now.minusSeconds(60), "待审正文");
         ReflectionTestUtils.setField(liaison, "id", 301L);
