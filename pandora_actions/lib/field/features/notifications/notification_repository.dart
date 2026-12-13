@@ -39,12 +39,13 @@ class NotificationItem {
     this.requestId,
     this.commentId,
     this.targetType,
+    this.customerId,
   });
   final int id;
   final String title, summary, eventType, resolution, availability;
   final DateTime occurredAt;
   final DateTime? readAt, processedAt;
-  final int? targetId, requestId, commentId;
+  final int? targetId, requestId, commentId, customerId;
   final String? targetType;
   bool get comment =>
       eventType == 'TASK_COMMENT_CREATED' ||
@@ -59,7 +60,8 @@ class NotificationItem {
   bool get request =>
       eventType == 'TASK_REVIEW_REQUESTED' ||
       eventType == 'TASK_CLOSE_REQUESTED' ||
-      handoverRequest;
+      handoverRequest ||
+      eventType == 'CUSTOMER_LIAISON_REQUESTED';
   bool get handoverRequest => eventType == 'TASK_HANDOVER_REQUESTED';
   bool get settled => request && resolution != 'OPEN';
   String get stateLabel => informational
@@ -74,22 +76,14 @@ class NotificationItem {
 }
 
 class NotificationPageData {
-  const NotificationPageData(
-    this.items,
-    this.last, {
-    this.total,
-    this.notModified = false,
-  });
+  const NotificationPageData(this.items, this.last, {this.total});
 
   final List<NotificationItem> items;
   final bool last;
 
-  /// 服务端完整表示的当前总数。轮询/基线要求真实值；旧构造点可省略，
+  /// 服务端完整表示的当前总数。旧构造点可省略，
   /// 但真实 API 响应缺少合法 `total` 时适配器必须失败而不是猜 0。
   final int? total;
-
-  /// 条件读取是否命中当前缓存（服务端 304）。
-  final bool notModified;
 }
 
 abstract class NotificationRepository extends ChangeNotifier {
@@ -97,7 +91,6 @@ abstract class NotificationRepository extends ChangeNotifier {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   });
   Future<NotificationItem> detail(int id);
   Future<int> unreadCount();
@@ -113,7 +106,6 @@ class UnavailableNotificationRepository extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   }) async => _fail();
   @override
   Future<NotificationItem> detail(int id) async => _fail();

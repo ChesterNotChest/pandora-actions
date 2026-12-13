@@ -83,21 +83,41 @@ public interface NotificationRepository extends Repository<Notification, Long>, 
                           WHERE cJournal.targetType = com.pandora.server.schema.TargetType.JOURNAL
                             AND cJournal.targetId = j.id AND cJournal.creatorId = :user
                             AND cJournal.legacyDisabled = false))))
+                OR (n.targetType = 'CUSTOMER_LIAISON' AND EXISTS (
+                  SELECT l.id FROM Liaison l
+                  WHERE l.id = n.targetId
+                    AND (:viewAllCustomers = true OR EXISTS (
+                      SELECT cu.id FROM CustomerUser cu
+                      WHERE cu.customerId = l.customerId AND cu.userId = :user
+                        AND (cu.revokeAt IS NULL OR cu.revokeAt > :now)))
+                    AND ((n.eventType = com.pandora.server.schema.NotificationEventType.CUSTOMER_LIAISON_REQUESTED
+                          AND :custEditMng = true)
+                      OR (n.eventType IN (com.pandora.server.schema.NotificationEventType.CUSTOMER_LIAISON_APPROVED,
+                                          com.pandora.server.schema.NotificationEventType.CUSTOMER_LIAISON_REJECTED)
+                          AND l.authorUserId = :user))
+                ))
               )
-              AND (:pending = false OR (n.targetType = 'TASK'
-                   AND n.resolutionState = com.pandora.server.schema.NotificationResolution.OPEN
-                   AND n.eventType IN :requestTypes
-                   AND EXISTS (
-                     SELECT t2.id FROM Task t2
-                     WHERE t2.id = n.targetId
-                       AND ((t2.activeRequestNotificationId = n.id AND ((n.eventType = com.pandora.server.schema.NotificationEventType.TASK_REVIEW_REQUESTED
-                             AND t2.status = com.pandora.server.schema.TaskStatus.PENDING_REVIEW)
-                         OR (n.eventType = com.pandora.server.schema.NotificationEventType.TASK_CLOSE_REQUESTED
-                             AND t2.status = com.pandora.server.schema.TaskStatus.TO_BE_CLOSED)))
-                         OR (n.eventType = com.pandora.server.schema.NotificationEventType.TASK_HANDOVER_REQUESTED
-                             AND EXISTS (SELECT h2.id FROM TaskHandoverRequest h2 WHERE h2.id = n.handoverRequestId
-                                 AND h2.taskId = t2.id AND h2.applicantId = t2.responsibleUserId
-                                 AND h2.status = com.pandora.server.schema.TaskHandoverRequest.Status.PENDING))))))
+              AND (:pending = false
+                   OR (n.targetType = 'TASK'
+                       AND n.resolutionState = com.pandora.server.schema.NotificationResolution.OPEN
+                       AND n.eventType IN :requestTypes
+                       AND EXISTS (
+                         SELECT t2.id FROM Task t2
+                         WHERE t2.id = n.targetId
+                           AND ((t2.activeRequestNotificationId = n.id AND ((n.eventType = com.pandora.server.schema.NotificationEventType.TASK_REVIEW_REQUESTED
+                                 AND t2.status = com.pandora.server.schema.TaskStatus.PENDING_REVIEW)
+                             OR (n.eventType = com.pandora.server.schema.NotificationEventType.TASK_CLOSE_REQUESTED
+                                 AND t2.status = com.pandora.server.schema.TaskStatus.TO_BE_CLOSED)))
+                             OR (n.eventType = com.pandora.server.schema.NotificationEventType.TASK_HANDOVER_REQUESTED
+                                 AND EXISTS (SELECT h2.id FROM TaskHandoverRequest h2 WHERE h2.id = n.handoverRequestId
+                                     AND h2.taskId = t2.id AND h2.applicantId = t2.responsibleUserId
+                                     AND h2.status = com.pandora.server.schema.TaskHandoverRequest.Status.PENDING)))))
+                   OR (n.targetType = 'CUSTOMER_LIAISON'
+                       AND n.eventType = com.pandora.server.schema.NotificationEventType.CUSTOMER_LIAISON_REQUESTED
+                       AND n.resolutionState = com.pandora.server.schema.NotificationResolution.OPEN
+                       AND EXISTS (SELECT l2.id FROM Liaison l2
+                                   WHERE l2.id = n.targetId
+                                     AND l2.status = com.pandora.server.schema.LiaisonStatus.PENDING)))
             """;
 
     String INBOX_SELECT = "SELECT n, u.readAt " + INBOX_WHERE
@@ -121,6 +141,7 @@ public interface NotificationRepository extends Repository<Notification, Long>, 
                       boolean viewAll, boolean viewDepartment, boolean viewTeam,
                       boolean viewOwnerOnly, boolean viewSelfAny,
                       Integer viewDepartmentId, Collection<Long> teamMemberIds,
+                      boolean viewAllCustomers, boolean custEditMng, java.time.Instant now,
                       long actorId) {
         public InboxQuery {
             types = List.copyOf(types);
@@ -298,6 +319,9 @@ class NotificationInboxQueriesImpl implements NotificationInboxQueries,
                 .setParameter("viewSelfAny", q.viewSelfAny())
                 .setParameter("viewDepartmentId", q.viewDepartmentId())
                 .setParameter("teamMemberIds", q.teamMemberIds())
+                .setParameter("viewAllCustomers", q.viewAllCustomers())
+                .setParameter("custEditMng", q.custEditMng())
+                .setParameter("now", q.now())
                 .setParameter("actorId", q.actorId());
     }
 }

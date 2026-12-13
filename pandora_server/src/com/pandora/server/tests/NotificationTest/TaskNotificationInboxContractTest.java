@@ -1,13 +1,16 @@
 package com.pandora.server.tests.NotificationTest;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.CustomerLiaisonRepository.CustomerLiaisonRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationRepository;
 import com.pandora.server.repositories.NotificationRepository.NotificationUserRepository;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.services.CustomerModule.CustomerOperations;
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
+import com.pandora.server.services.NotificationModule.NotificationPushScheduler;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.TagTargetModule.TargetAccess;
 import com.pandora.server.services.TaskModule.TaskPermission;
@@ -31,6 +34,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.lang.reflect.Method;
 import java.time.*;
 import java.util.*;
 
@@ -63,13 +67,18 @@ public class TaskNotificationInboxContractTest {
     private final JournalRepository journals = mock(JournalRepository.class);
     private final CommentRepository comments = mock(CommentRepository.class);
     private final JournalAccess journalAccess = mock(JournalAccess.class);
+    private final CustomerLiaisonRepository liaisons = mock(CustomerLiaisonRepository.class);
+    private final CustomerOperations customerAccess = mock(CustomerOperations.class);
     private final Instant now = Instant.parse("2026-11-03T01:00:00Z");
     private final NotificationDeliveryRules rules = new NotificationDeliveryRules(
-            facts, permission, targetAccess, tasks, associations, journals, comments);
-    private final TaskNotificationService service = new TaskNotificationService(new NotificationOperations(events, inbox, tasks,
+            facts, permission, targetAccess, tasks, associations, journals, comments,
+            liaisons, customerAccess);
+    private final NotificationOperations operations = new NotificationOperations(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, targetAccess, comments, rules, journalAccess));
+            journals, targetAccess, comments, rules, journalAccess,
+            new NotificationPushScheduler(message -> {}), liaisons, customerAccess);
+    private final TaskNotificationService service = new TaskNotificationService(operations);
 
     private Task task(long id) {
         Task task = Task.create("任务" + id, "详情", 5L, 100, 5L, now, now.plusSeconds(3600),
@@ -114,6 +123,104 @@ public class TaskNotificationInboxContractTest {
         when(events.requestTargetIdsForUser(anyLong(), anyCollection())).thenReturn(List.of());
         when(journalAccess.scope(any())).thenReturn(new JournalRepository.Scope(2L, false, Set.of()));
         when(permission.viewScope(anyLong())).thenReturn(TaskPermission.TaskViewScope.all(2L));
+    }
+
+    @Test void liaisonNotificationListDetailConsistent() {
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        Liaison liaison = Liaison.pending(9L, 2L, now.minusSeconds(60), "待审正文");
+        ReflectionTestUtils.setField(liaison, "id", 301L);
+        Notification request = Notification.customerLiaisonRequest(301L, "客户对接记录",
+                2L, "员工", now.minusSeconds(60), "客户对接请求");
+        ReflectionTestUtils.setField(request, "id", 501L);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        when(customerAccess.viewAll(founder)).thenReturn(true);
+        when(customerAccess.canManage(founder)).thenReturn(true);
+        when(customerAccess.canView(founder, 9L)).thenReturn(true);
+        when(liaisons.findById(301L)).thenReturn(Optional.of(liaison));
+        when(targetAccess.canView(any(UserFact.class), eq(TargetType.CUSTOMER_LIAISON), eq(301L)))
+                .thenReturn(true);
+        when(events.findById(501L)).thenReturn(Optional.of(request));
+        when(inbox.findByNotificationIdAndUserId(501L, 13L))
+                .thenReturn(Optional.of(relation(501L, 13L, null)));
+        stubInbox(1, new Object[]{request, null});
+
+        var page = service.page(13L, 0, 20, InboxFilter.ALL, EventCategory.REVIEW);
+        assertEquals(1, page.total());
+        assertEquals(501L, page.items().get(0).id());
+
+        var detail = service.detail(13L, 501L);
+        assertEquals(9L, detail.customerId());
+        assertEquals(301L, detail.targetId());
+        assertEquals("CUSTOMER_LIAISON", detail.targetType());
+        assertTrue(detail.canProcess());
+        assertTrue(detail.canVisitTarget());
+
+        request.resolve(NotificationResolution.APPROVED, 13L, "创始人", now, "同意");
+        liaison.review(13L, now, true, null);
+        var processed = service.detail(13L, 501L);
+        assertFalse(processed.canProcess());
+        assertTrue(processed.canVisitTarget());
+    }
+
+    @Test void customerLiaisonEventsClassifiedAsReviewOnly() throws Exception {
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        when(customerAccess.viewAll(founder)).thenReturn(true);
+        when(customerAccess.canManage(founder)).thenReturn(true);
+        when(customerAccess.canView(founder, 9L)).thenReturn(true);
+        stubInbox(0);
+        when(events.countInbox(any())).thenAnswer(invocation -> {
+            Object query = invocation.getArgument(0);
+            capturedTypes = readQueryValue(query, "types", Collection.class);
+            capturedPending = readQueryValue(query, "pending", Boolean.class);
+            capturedViewAllCustomers = readQueryValue(query, "viewAllCustomers", Boolean.class);
+            capturedCustEditMng = readQueryValue(query, "custEditMng", Boolean.class);
+            return 0L;
+        });
+
+        service.page(13L, 0, 20, InboxFilter.ALL, EventCategory.COMMENT);
+        assertFalse(capturedTypes.contains(NotificationEventType.CUSTOMER_LIAISON_REQUESTED));
+        assertFalse(capturedTypes.contains(NotificationEventType.CUSTOMER_LIAISON_APPROVED));
+
+        service.page(13L, 0, 20, InboxFilter.ALL, EventCategory.UPDATE);
+        assertFalse(capturedTypes.contains(NotificationEventType.CUSTOMER_LIAISON_REJECTED));
+
+        service.page(13L, 0, 20, InboxFilter.ALL, EventCategory.REVIEW);
+        assertTrue(capturedTypes.contains(NotificationEventType.CUSTOMER_LIAISON_REQUESTED));
+        assertTrue(capturedTypes.contains(NotificationEventType.CUSTOMER_LIAISON_APPROVED));
+        assertTrue(capturedTypes.contains(NotificationEventType.CUSTOMER_LIAISON_REJECTED));
+
+        service.page(13L, 0, 20, InboxFilter.PENDING, EventCategory.REVIEW);
+        assertTrue(capturedPending);
+        assertTrue(capturedViewAllCustomers);
+        assertTrue(capturedCustEditMng);
+    }
+
+    private Collection<?> capturedTypes;
+    private boolean capturedPending;
+    private boolean capturedViewAllCustomers;
+    private boolean capturedCustEditMng;
+
+    @SuppressWarnings("unchecked")
+    private static <T> T readQueryValue(Object query, String accessor, Class<T> type)
+            throws Exception {
+        Method method = query.getClass().getDeclaredMethod(accessor);
+        method.setAccessible(true);
+        return (T) method.invoke(query);
+    }
+
+    @Test void customerLiaisonDetailDeniedWithoutCurrentCustomerView() {
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        Notification request = Notification.customerLiaisonRequest(301L, "客户对接记录",
+                2L, "员工", now, "客户对接请求");
+        ReflectionTestUtils.setField(request, "id", 501L);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        when(events.findById(501L)).thenReturn(Optional.of(request));
+        when(inbox.findByNotificationIdAndUserId(501L, 13L))
+                .thenReturn(Optional.of(relation(501L, 13L, null)));
+        when(targetAccess.canView(any(UserFact.class), eq(TargetType.CUSTOMER_LIAISON), eq(301L)))
+                .thenReturn(false);
+        assertThrows(ApiException.class, () -> service.detail(13L, 501L));
     }
 
     @Test void pageWithoutFilterDerivesEligibilityAndRendersSummary() {

@@ -1,6 +1,9 @@
 package com.pandora.server.requests;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
+import com.pandora.server.schema.LiaisonStatus;
 import com.pandora.server.schema.CustomerType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import tools.jackson.core.JacksonException;
@@ -303,7 +306,7 @@ public final class CustomerDtos {
                           String contactPhone) {
     }
 
-    /** 对接记录响应六字段；authorName 是读取时投影，不是持久化快照。 */
+    /** 对接记录响应；authorName 是读取时投影，不是持久化快照。 */
     @Schema(name = "CustomerLiaison")
     public record LiaisonItem(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
@@ -321,7 +324,27 @@ public final class CustomerDtos {
             Instant liaisonAt,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 4000,
                     description = "完整正文；不截断、不按 HTML 渲染")
-            String content) {
+            String content,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "PENDING/APPROVED/REJECTED")
+            LiaisonStatus status,
+            @Schema(description = "审核人；PENDING 与历史行可为空")
+            Long reviewerUserId,
+            @Schema(description = "审核完成时刻；不是 liaisonAt")
+            Instant reviewedAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(maxLength = 2000, description = "可选审核理由；空值省略键")
+            String reviewComment) {
+    }
+
+    /** 创始人审核请求：只接受决定与可选理由。 */
+    @Schema(name = "CustomerLiaisonReviewRequest")
+    public record CustomerLiaisonReviewRequest(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "ACCEPT 或 REJECT")
+            ReviewDecision decision,
+            @Schema(maxLength = 2000, description = "trim 后空存 NULL，最多 2000 码点")
+            String reviewComment) {
     }
 
     /** 新增客户对接记录；作者来自认证身份，不接受客户端指定 author/id 字段。 */

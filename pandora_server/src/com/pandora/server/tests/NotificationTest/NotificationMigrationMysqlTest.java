@@ -2,6 +2,9 @@ package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.*;
 import java.util.*;
 import org.flywaydb.core.Flyway;
@@ -65,6 +68,87 @@ public class NotificationMigrationMysqlTest {
             } finally {sql.execute("drop database if exists "+schema);}
         }
     }
+    @Test void V67_1AllowsCustomerLiaisonNotificationTargetAndEvents() throws Exception {
+        String schema=TestDatabaseFixtures.migrationDatabaseName();
+        assertNotEquals(System.getenv("TEST_DB_NAME"),schema);
+        String server="jdbc:mysql://"+System.getenv().getOrDefault("DB_HOST","localhost")+":"
+                +System.getenv().getOrDefault("DB_PORT","3306")+"/";
+        String options="?sslMode=DISABLED&allowPublicKeyRetrieval=true";
+        String user=System.getenv().getOrDefault("DB_USER","root");
+        String password=System.getenv().getOrDefault("DB_PASSWORD","");
+        try(Connection admin=DriverManager.getConnection(server+options,user,password);
+            Statement sql=admin.createStatement()) {
+            sql.execute("drop database if exists "+schema);
+            sql.execute("create database "+schema+" character set utf8mb4");
+            String url=server+schema+options;
+            try {
+                // V49 的组织事实门禁必须由正式离线预检脚本满足；先停在 V48，
+                // 空裁决只作用于本测试专用临时 schema，再继续到 V67.1。
+                migrate(url,user,password,"48");
+                runOrganizationPreflight(schema,user,password);
+                migrate(url,user,password,"67.1");
+                try(Connection connection=DriverManager.getConnection(url,user,password)) {
+                    connection.setAutoCommit(true);
+                    try(Statement rows=connection.createStatement()) {
+                        String insert = "insert into notification(event_type,target_id,target_type,occurred_at,"
+                                + "actor_id,actor_name_snapshot,title,body_summary,target_name_snapshot,"
+                                + "task_revision,resolution_state,created_at) "
+                                + "values ('%s',%d,'%s',now(3),7,'actor','title','body','target',0,'%s',now(3))";
+                        for(String[] event: new String[][]{
+                                {"CUSTOMER_LIAISON_REQUESTED","OPEN"},
+                                {"CUSTOMER_LIAISON_APPROVED","NOT_REQUIRED"},
+                                {"CUSTOMER_LIAISON_REJECTED","NOT_REQUIRED"}}) {
+                            rows.executeUpdate(String.format(insert, event[0], 1,
+                                    "CUSTOMER_LIAISON", event[1]));
+                        }
+                        assertNotEquals(0, assertThrows(SQLException.class, () ->
+                                rows.executeUpdate(String.format(insert,
+                                        "CUSTOMER_LIAISON_REQUESTED", 2, "TASK", "OPEN")))
+                                .getErrorCode());
+                        assertNotEquals(0, assertThrows(SQLException.class, () ->
+                                rows.executeUpdate(String.format(insert,
+                                        "TASK_ASSIGNED", 2, "CUSTOMER_LIAISON", "NOT_REQUIRED")))
+                                .getErrorCode());
+                        rows.executeUpdate("insert into notification(event_type,target_id,target_type,"
+                                + "occurred_at,actor_id,actor_name_snapshot,title,body_summary,"
+                                + "target_name_snapshot,task_revision,resolution_state,created_at,comment_id) "
+                                + "values ('JOURNAL_COMMENT_CREATED',3,'JOURNAL',now(3),7,'actor',"
+                                + "'title','body','target',0,'NOT_REQUIRED',now(3),9)");
+                    }
+                }
+            } finally {sql.execute("drop database if exists "+schema);}
+        }
+    }
+
+    /** 正式离线预检：空库也要先建立裁决状态，V49 才能前向执行。 */
+    private static void runOrganizationPreflight(
+            String schema,String user,String password) throws Exception {
+        Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath();
+        if(root.getFileName().toString().equals("pandora_server")) root=root.getParent();
+        Path decisions=Files.createTempFile("notification-decisions-", ".json");
+        Files.writeString(decisions,"{}",StandardCharsets.UTF_8);
+        try {
+            ProcessBuilder builder=new ProcessBuilder(
+                    System.getenv().getOrDefault("PYTHON","python"),
+                    root.resolve("pandora_server/scripts/legacy-affiliation-preflight.py").toString(),
+                    "--decisions",decisions.toString());
+            builder.environment().put("DB_HOST",
+                    System.getenv().getOrDefault("DB_HOST","localhost"));
+            builder.environment().put("DB_PORT",
+                    System.getenv().getOrDefault("DB_PORT","3306"));
+            builder.environment().put("DB_USER",user);
+            builder.environment().put("DB_PASSWORD",password);
+            builder.environment().put("DB_NAME",schema);
+            builder.redirectErrorStream(true);
+            Process process=builder.start();
+            String output=new String(process.getInputStream().readAllBytes(),StandardCharsets.UTF_8);
+            int code=process.waitFor();
+            assertEquals(0,code,"组织离线预检失败："+output);
+        } finally {
+            Files.deleteIfExists(decisions);
+        }
+    }
+
     private static void migrate(String url,String user,String password,String target) {
         Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration").target(target).load().migrate();
     }

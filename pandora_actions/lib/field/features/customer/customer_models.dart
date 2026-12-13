@@ -28,6 +28,22 @@ enum CustomerType { enterprise, ordinary }
 
 typedef CustomerContact = ({String? contactName, String? contactPhone});
 
+enum CustomerLiaisonStatus {
+  pending('PENDING', '待审核'),
+  approved('APPROVED', '已通过'),
+  rejected('REJECTED', '已驳回');
+
+  const CustomerLiaisonStatus(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static CustomerLiaisonStatus? tryParse(String? value) => CustomerLiaisonStatus
+      .values
+      .where((status) => status.apiValue == value)
+      .firstOrNull;
+}
+
 /// 客户对接记录：服务端返回完整正文与作者投影，折叠只是本地展示状态。
 typedef CustomerLiaison = ({
   int id,
@@ -36,6 +52,10 @@ typedef CustomerLiaison = ({
   String authorName,
   DateTime liaisonAt,
   String content,
+  CustomerLiaisonStatus status,
+  int? reviewerUserId,
+  DateTime? reviewedAt,
+  String? reviewComment,
 });
 
 final class CustomerView {

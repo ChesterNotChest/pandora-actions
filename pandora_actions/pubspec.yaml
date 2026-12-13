@@ -60,8 +60,6 @@ dependencies:
   xml: ^7.1.0
   image_picker_android: ^0.8.13+25
   image_picker_platform_interface: ^2.11.2
-  workmanager: ^0.10.10
-  flutter_local_notifications: ^23.0.4
   ffi: ^2.2.0
   path_provider: ^2.1.6
 

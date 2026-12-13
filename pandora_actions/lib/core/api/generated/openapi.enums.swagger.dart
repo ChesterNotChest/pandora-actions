@@ -62,6 +62,8 @@ enum AuditLogItemAction {
   customerUpdate('CUSTOMER_UPDATE'),
   @JsonValue('CUSTOMER_LIAISON_CREATE')
   customerLiaisonCreate('CUSTOMER_LIAISON_CREATE'),
+  @JsonValue('CUSTOMER_LIAISON_REVIEW')
+  customerLiaisonReview('CUSTOMER_LIAISON_REVIEW'),
   @JsonValue('MEMBERSHIP_CREATE')
   membershipCreate('MEMBERSHIP_CREATE'),
   @JsonValue('MEMBERSHIP_UPDATE')
@@ -274,6 +276,22 @@ enum CustomerImportPreviewRowStatus {
   const CustomerImportPreviewRowStatus(this.value);
 }
 
+enum CustomerLiaisonStatus {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('PENDING')
+  pending('PENDING'),
+  @JsonValue('APPROVED')
+  approved('APPROVED'),
+  @JsonValue('REJECTED')
+  rejected('REJECTED');
+
+  final String? value;
+
+  const CustomerLiaisonStatus(this.value);
+}
+
 enum CustomerSummaryCustomerType {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),
@@ -393,7 +411,13 @@ enum NotificationDetailEventType {
   @JsonValue('TASK_ASSIGNED')
   taskAssigned('TASK_ASSIGNED'),
   @JsonValue('TASK_CONTENT_UPDATED')
-  taskContentUpdated('TASK_CONTENT_UPDATED');
+  taskContentUpdated('TASK_CONTENT_UPDATED'),
+  @JsonValue('CUSTOMER_LIAISON_REQUESTED')
+  customerLiaisonRequested('CUSTOMER_LIAISON_REQUESTED'),
+  @JsonValue('CUSTOMER_LIAISON_APPROVED')
+  customerLiaisonApproved('CUSTOMER_LIAISON_APPROVED'),
+  @JsonValue('CUSTOMER_LIAISON_REJECTED')
+  customerLiaisonRejected('CUSTOMER_LIAISON_REJECTED');
 
   final String? value;
 
@@ -445,7 +469,13 @@ enum NotificationSummaryEventType {
   @JsonValue('TASK_ASSIGNED')
   taskAssigned('TASK_ASSIGNED'),
   @JsonValue('TASK_CONTENT_UPDATED')
-  taskContentUpdated('TASK_CONTENT_UPDATED');
+  taskContentUpdated('TASK_CONTENT_UPDATED'),
+  @JsonValue('CUSTOMER_LIAISON_REQUESTED')
+  customerLiaisonRequested('CUSTOMER_LIAISON_REQUESTED'),
+  @JsonValue('CUSTOMER_LIAISON_APPROVED')
+  customerLiaisonApproved('CUSTOMER_LIAISON_APPROVED'),
+  @JsonValue('CUSTOMER_LIAISON_REJECTED')
+  customerLiaisonRejected('CUSTOMER_LIAISON_REJECTED');
 
   final String? value;
 
@@ -524,6 +554,20 @@ enum TaskSummaryResponseStatus {
   final String? value;
 
   const TaskSummaryResponseStatus(this.value);
+}
+
+enum CustomerLiaisonReviewRequestDecision {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ACCEPT')
+  accept('ACCEPT'),
+  @JsonValue('REJECT')
+  reject('REJECT');
+
+  final String? value;
+
+  const CustomerLiaisonReviewRequestDecision(this.value);
 }
 
 enum ApiCommentsGetTargetType {

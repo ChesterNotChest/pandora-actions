@@ -12,7 +12,7 @@ public final class NotificationDtos {
     public record Detail(long id, NotificationEventType eventType,String title,String summary,Instant occurredAt,
         Instant readAt,NotificationResolution resolutionState,String targetAvailability,
         String targetType,Long targetId,String targetName,Long processedBy,String processorName,
-        Instant processedAt,String resolutionReason,boolean canVisitTarget,boolean canProcess,Long requestNotificationId,Long commentId) {}
+        Instant processedAt,String resolutionReason,boolean canVisitTarget,boolean canProcess,Long requestNotificationId,Long commentId,Long customerId) {}
     @io.swagger.v3.oas.annotations.media.Schema(name="NotificationUnread")
     public record Unread(long unreadCount) {}
     @io.swagger.v3.oas.annotations.media.Schema(name="NotificationRead")

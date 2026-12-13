@@ -135,6 +135,9 @@ void main() {
                 'authorName': '王敏',
                 'liaisonAt': '2026-01-02T03:04:05.678Z',
                 'content': '第一行\n第二行',
+                'status': 'APPROVED',
+                'reviewerUserId': 17,
+                'reviewedAt': '2026-01-02T03:05:05.678Z',
               },
               {
                 'id': 12,
@@ -143,6 +146,9 @@ void main() {
                 'authorName': '李倩',
                 'liaisonAt': '2026-01-01T08:00:00.123Z',
                 'content': '另一条',
+                'status': 'APPROVED',
+                'reviewerUserId': 18,
+                'reviewedAt': '2026-01-01T08:01:00.123Z',
               },
             ],
             'page': 0,
@@ -190,6 +196,56 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('客户对接单条读取与审核走新增契约', () async {
+    final harness = FieldApiTestHarness((request) async {
+      if (request.method == 'GET') {
+        expect(request.url.path, '/api/customers/9/liaisons/11');
+        return jsonResponse({
+          'id': 11,
+          'customerId': 9,
+          'authorUserId': 17,
+          'authorName': '王敏',
+          'liaisonAt': '2026-01-02T03:04:05.678Z',
+          'content': '第一行',
+          'status': 'PENDING',
+        });
+      }
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/customers/9/liaisons/11/review');
+      expect(request.body, contains('"decision":"ACCEPT"'));
+      expect(request.body, contains('"reviewComment":"通过"'));
+      return jsonResponse({
+        'id': 11,
+        'customerId': 9,
+        'authorUserId': 17,
+        'authorName': '王敏',
+        'liaisonAt': '2026-01-02T03:04:05.678Z',
+        'content': '第一行',
+        'status': 'APPROVED',
+        'reviewerUserId': 13,
+        'reviewedAt': '2026-01-03T00:00:00.000Z',
+        'reviewComment': '通过',
+      });
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+
+    final pending = await repository.loadCustomerLiaison(9, 11);
+    expect(pending.status, CustomerLiaisonStatus.pending);
+    expect(pending.reviewerUserId, isNull);
+
+    final approved = await repository.reviewCustomerLiaison(
+      9,
+      11,
+      decision: 'ACCEPT',
+      reviewComment: '通过',
+    );
+    expect(approved.status, CustomerLiaisonStatus.approved);
+    expect(approved.reviewerUserId, 13);
+    expect(approved.reviewComment, '通过');
   });
 
   test('创建前候选只按本人 customer_user 查询', () async {

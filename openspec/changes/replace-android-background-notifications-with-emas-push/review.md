@@ -32,3 +32,45 @@
 ## Verdict
 
 VERDICT: APPROVE
+
+## Follow-up Review Record（2026-12-13，PR #137 正式审查）
+
+- Trigger: GitHub 正式审核 `LinSui-dev` 对 `5542b1cf` 给出 `CHANGES_REQUESTED`（2026-12-13T04:52:00Z），提出两个 P1；本节保留上面的历史 Review Record / APPROVE，不把旧结论复用于本轮增量。
+- Access: 只读核对 PR #137 正式审核正文与两个 P1 涉及的 `field_app.dart`、`emas_push_coordinator.dart`、`EmasPushBridge.kt`、现有测试与 change 文档；本轮按用户授权修改本 change 的实现与测试，不提交、不推送、不评论 PR、不部署。
+- P1-1（换号/恢复未统一排队，重复 start 覆盖在途 Future）：**已修复，待复审。**
+  - `field_app.dart` 新增 `_enqueuePushOperation`，登录、前台 resume、退出、换号都在同一 `_pushTransition` 队列中**入队后**执行；旧账号 `stop()` 不再在入队前提前调用，B 的 start/resume 排在 A 的 stop 之后。
+  - `emas_push_coordinator.dart` 的 `start()` 先登记并由并发调用复用同一个在途 Future；`stop()` 等待该真实 Future，不再被“忙碌即返回”的空 Future 覆盖。
+  - 回归：`field_push_transition_test.dart::A解绑未完成时B登录并resume不提前绑定B` 断言 A 的 `unbind:start` 后、gate 完成前不出现 B 的 bind，gate 完成后首个 B bind 晚于最后一个 `unbind:end` 且最终绑定为 B；`emas_push_settings_test.dart::重复start复用实际在途绑定且stop等待真实bind结束` 断言重复 start 返回同一 Future、bind 未完成时 stop 不结束。
+- P1-2（原生 register 超时/退出/换号后晚回调仍可 bind 旧账号）：**已修复，待复审。**
+  - 新增 `PushBindingGuard.kt`：单调 generation 表示最新意图；register 成功仅在 generation/desired 仍匹配时进入 bind；timeout 作废当前 generation 并清空 desired；已发出的 bind/unbind 迟到成功后按当前 desired 重放（B 已登录则重绑 B，已退出则重解绑），修正操作沿用同一 generation 避免自我作废/无限重试。
+  - `EmasPushBridge.kt` 接入 guard；SDK register/bind/unbind 回调统一派发主线程，与 MethodChannel/timeout 串行；bind/unbind 成功回调先确认 token 仍有效再回复，旧 A 不会假成功并跳过 reconcile；register→bind 沿用同一 generation，不替换 timeout action，避免替换窗口用旧 token 失效；失效分支快速回 `superseded`。
+  - 回归：`PushBindingGuardTest.kt` 9/9 通过，覆盖 register timeout、换号、已发出 bind 迟到成功、stop 后迟到成功、旧 unbind 晚完成重绑 B、timeout 不得作废新操作、修正不自我作废。
+- 定向执行（2026-12-13）：
+  - `flutter test test/field/notifications/push/emas_push_settings_test.dart test/field/notifications/push/field_push_transition_test.dart` → 29/29 passed；随后加入 `emas_push_gateway_test.dart`、`notification_push_tap_test.dart` 四个推送定向文件 → 50/50 passed。
+  - `flutter test test/field/navigation/field_session_isolation_test.dart` → 1/1 passed（FieldApp 会话切换回归）。
+  - `dart analyze` 上述两个测试与三个实现文件 → No issues found。
+  - `gradle :app:testDebugUnitTest --tests "com.pandora.actions.push.PushBindingGuardTest"` → BUILD SUCCESSFUL；结果 XML `tests="9" failures="0" errors="0"`。
+  - `git diff --check` 通过；未重跑全量 Flutter/后端/真实设备测试。
+- 未完成/边界：
+  - 两个 P1 的时序属于静态发现，当前以 Flutter 假网关 + 原生纯状态机回归证明；**未在真实 EMAS SDK/设备上复现** timeout、退出、换号交错，未执行 connectedAndroidTest。
+  - APK ABI 仍为历史记录的 `arm64-v8a`/`armeabi-v7a`/`x86_64` 三种，design 写四种；本轮只报告，不修改 ABI/构建需求，待确认最终支持范围。
+  - 六厂商离线通知、生产 ECS 联调、真实控制台绑定/解绑仍未验证；PR 未提交/推送，等待复审。
+
+VERDICT（本轮增量）: PENDING RE-REVIEW（上面的历史 APPROVE 仅覆盖此前增量；修复者不自行批准）
+
+## 2026-12-13 主代理验收 P1 修复
+
+- Reviewer: Codex。
+- P1-1 已闭合：登录、恢复、退出及换号共用队列；重复 start 复用真实在途 Future。核对了 A 解绑未完成、B 登录并恢复前台的回归及最终绑定顺序。
+- P1-2 已闭合：SDK 回调、MethodChannel 和超时在主线程串行；register 与 bind 沿用同一代际；成功回调先判断有效性，失效的 bind/unbind 成功按最新账号或退出状态修正。验收发现的先回复后判断、register/bind 切换超时窗口已一并修正。
+- 验证：推送定向 Flutter 50 项及会话隔离 1 项通过；Kotlin 9 项通过，桥接代码 compileDebugKotlin 通过；相关 Dart analysis、change strict validate 与 git diff --check 通过。Kotlin 使用本机缓存 Gradle 9.5.1 离线执行。
+- 本轮两个 P1 修复验收通过，提交原 PR 供复审。厂商设备、上线联调继续按现有待办推进，change 保持进行中；APK ABI 范围已由下方用户决策闭合。
+
+VERDICT: APPROVE（本轮 P1 修复）
+
+## 2026-12-13 用户确认 APK 架构范围
+
+- 用户确认：超出当前 Flutter APK 目标范围的架构无需补做，已经完成的实现保留。
+- 验收目标统一为 arm64-v8a、armeabi-v7a、x86_64。设计原先把 SDK 支持的 32 位 x86 也列为 APK 必须输出的要求，现已修正。
+- 已核对现有 release APK 的 ZIP 内容，三种目标均包含 libflutter.so、libels.so、libjnidispatch.so；此项通过检查包内容验收。设备收取、离线通知与点击仍按设备用例验收。
+- 本轮同步 design、tasks、test-plan；实现代码与构建配置保持原样，9.6 已完成，7.2 保留本轮回调修复后的构建及设备验证待办。

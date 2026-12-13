@@ -93,6 +93,38 @@ final class CustomerApiRepository implements CustomerRepository {
   }
 
   @override
+  Future<CustomerLiaison> loadCustomerLiaison(int customerId, int liaisonId) =>
+      _decode(
+        (client, auth) => client.apiCustomersIdLiaisonsLiaisonIdGet(
+          authorization: auth,
+          id: customerId,
+          liaisonId: liaisonId,
+        ),
+        CustomerProjectionCodec.liaison,
+      );
+
+  @override
+  Future<CustomerLiaison> reviewCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
+  }) => _decode(
+    (client, auth) => client.apiCustomersIdLiaisonsLiaisonIdReviewPost(
+      authorization: auth,
+      id: customerId,
+      liaisonId: liaisonId,
+      body: api.CustomerLiaisonReviewRequest(
+        decision: decision == 'ACCEPT'
+            ? enums.CustomerLiaisonReviewRequestDecision.accept
+            : enums.CustomerLiaisonReviewRequestDecision.reject,
+        reviewComment: reviewComment,
+      ),
+    ),
+    CustomerProjectionCodec.liaison,
+  );
+
+  @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int id, {
     required int page,

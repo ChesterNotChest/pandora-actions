@@ -7,6 +7,10 @@ pandora:
     remote:
       # 测试不得访问真实外网；远程适配器由测试显式注入 HTTP 替身验证。
       enabled: false
+  push:
+    emas:
+      # 测试不访问 EMAS、不读取 ECS 元数据；推送端口由测试显式注入替身。
+      enabled: false
 
 spring:
   datasource:
