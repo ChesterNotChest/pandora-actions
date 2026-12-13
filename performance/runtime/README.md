@@ -8,6 +8,26 @@ bash performance/runtime.sh calibrate
 bash performance/runtime.sh measure
 ```
 
+### 复核与交付
+
+下面三项独立检查默认重放仓库内已脱敏的证据，无需启动服务。指定 `performance/.runtime/<run>` 则检查刚采集的本地窗口。预检检查实际回环路由、服务包、采集命令输出、JMX 读值和日志覆盖。HTTP 检查核对每档请求、业务断言、缓存路径、采样间隔与线程计数。JVM 检查核对 CPU、内存、GC 及批次差值。必需通道缺失会报 N/A 和原因并返回非零，需先修复通道再重新采集。
+
+```bash
+bash performance/runtime.sh runtime-preflight
+bash performance/runtime.sh http
+bash performance/runtime.sh jvm
+python -m unittest discover -s performance/runtime
+python performance/runtime/report.py render
+```
+
+重新交付时将两个 run ID 替换成同一版本的校准和正式运行编号。命令只挑选列明的文件，去掉机器标识与 GC 地址行，更新 `performance/evidence/runtime/` 和 `performance/runtime.md`。目录内原始请求记录没有请求头、正文、密码和令牌。每次检查报告中的异常与复测说明是否适用于新一轮。
+
+```bash
+python performance/runtime/report.py publish performance/.runtime/<校准编号> performance/.runtime/<正式编号>
+```
+
+### 采集口径
+
 每次调用首行给出 run ID，工作文件在 `performance/.runtime/<run>/<档位>/`。每档独立启动空 MySQL 8.4，按仓库的 V48、组织预检、后续 Flyway 顺序迁移，核对合成数据和空会话，退出时清理该次 Compose 项目及匿名卷。每轮保持同一个服务包。数据库为一次性测试库，关闭 binlog 以便 V62 创建触发器，启用 performance_schema 记录窗口内表行读取增量。一次性随机口令和会话只在测试中使用。
 
 `observe.sh` 在应用容器用 jcmd、jstat、ss、pidstat 和 vmstat 做实测。Probe.java 通过本地 Attach 连接 PID 1，按端口选择 Tomcat 注册域。JMX 开始及结束快照包围每个窗口，另有每 5 秒定时采集，登录窗口即使短于 5 秒也有差值。仅回环可见的 9191 用于同步标记。以同一 Linux 内核的 UTC 时钟关联 Locust、JVM 和 MySQL。Windows 主机的其他进程不在 vmstat 范围内。

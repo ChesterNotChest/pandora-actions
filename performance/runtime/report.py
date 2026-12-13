@@ -18,8 +18,8 @@ def validate(folder, command):
     print(folder.parent.name, folder.name, command, "OK")
 
 
-def copy_capture(source, dest):
-    for size in ("2", "10", "30", "50"):
+def copy_capture(source, dest, sizes=("2", "10", "30", "50")):
+    for size in sizes:
         directory = source/size
         if not directory.exists():
             continue
@@ -30,18 +30,20 @@ def copy_capture(source, dest):
         for name in FILES:
             lines = (directory/name).read_text().splitlines()
             if name == "gc.log":
-                # Keep event lines, clock bounds and VM version, omit address ranges.
+                # Keep event lines and clock bounds, omit address ranges.
                 lines = [lines[0]] + [line for line in lines[1:-1] if " Pause " in line] + [lines[-1]]
                 name = "gc.txt"
             if name == "pidstat.txt":
                 lines[0] = "Linux pidstat UTC"
+            if name == "preflight.txt":
+                lines = [s.replace("\x00"," ") for s in lines]
             (target/name).write_text("\n".join(s.rstrip() for s in lines).rstrip()+"\n", newline="\n")
     (dest/"version.txt").write_text((source/"version.txt").read_text().strip()+"\n", newline="\n")
 
 
 def main():
     cli = argparse.ArgumentParser()
-    cli.add_argument("command", choices=("runtime-preflight", "http", "jvm", "publish"))
+    cli.add_argument("command", choices=("runtime-preflight", "http", "jvm", "publish", "render"))
     cli.add_argument("runs", type=Path, nargs="*")
     args = cli.parse_args()
     if args.command == "publish":
@@ -56,13 +58,21 @@ def main():
     if not args.runs:
         require([d.name for d in captures] == ["2","10","30","50"], "missing run tiers")
         require(len({(d.parent/"version.txt").read_text().strip() for d in captures}) == 1, "mixed builds")
+        for name in ("network.txt","images.txt","baseline.txt","preflight.txt"):
+            records = [(d/name).read_text().splitlines() for d in captures]
+            if name == "baseline.txt":
+                records = [r[:-1] for r in records]
+            if name == "preflight.txt":
+                records = [r[-1] for r in records]  # SHA-256 and path of the server jar
+            require(all(item == records[0] for item in records), "baseline differs: "+name)
     for directory in captures:
-        if args.command == "publish":
+        if args.command in ("publish","render"):
             validate(directory, "http")
             validate(directory, "jvm")
         else:
             validate(directory, args.command)
-    if args.command == "publish":
+    if args.command in ("publish","render"):
+        require(not args.runs, "render reads the published runs")
         from tables import publish
         publish(ROOT, captures)
 
