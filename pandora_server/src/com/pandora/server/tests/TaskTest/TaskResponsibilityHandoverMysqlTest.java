@@ -130,6 +130,9 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         var tags=jdbc.queryForList("select * from tag_target where target_type='TASK' and target_id=? order by id",f.task());
         long originalRequest=((Number)before.get("active_request_notification_id")).longValue();
         long versions=count("task_version","task_id",f.task());
+        // originalRequest 是创建审核那一轮已处理的请求（交接请求不接管活动请求标识），
+        // 只有仍开放的请求才按当前审核人补建/刷新收件关系，故本轮结论必须让它原样不动。
+        var settledRequestRecipients=jdbc.queryForList("select * from notification_user where notification_id=? order by user_id",originalRequest);
         assertThat(accept(f)).isEqualTo(200);
         var after=jdbc.queryForMap("select * from task where id=?",f.task());
         assertThat(((Number)after.remove("responsible_user_id")).longValue()).isEqualTo(f.world().head().id());
@@ -137,8 +140,7 @@ class TaskResponsibilityHandoverMysqlTest extends TaskPersonnelBusinessPathsMysq
         assertThat(jdbc.queryForList("select * from task_user where task_id=? order by id",f.task())).isEqualTo(associations);
         assertThat(jdbc.queryForList("select * from tag_target where target_type='TASK' and target_id=? order by id",f.task())).isEqualTo(tags);
         assertThat(mvc.perform(get("/api/tasks/"+f.task()).header("Authorization",token(f.world().head()))).andReturn().getResponse().getStatus()).isEqualTo(200);
-        long founderId=jdbc.queryForObject("select user_id from app_user where username='bp_path_founder'",Long.class);
-        assertThat(jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=? and deleted_at is null",Long.class,originalRequest,founderId)).isEqualTo(1);
+        assertThat(jdbc.queryForList("select * from notification_user where notification_id=? order by user_id",originalRequest)).isEqualTo(settledRequestRecipients);
         assertThat(jdbc.queryForObject("select status from task_handover_request where id=?",String.class,f.request())).isEqualTo("APPROVED");
         assertThat(count("task_version","task_id",f.task())).isEqualTo(versions+1);
         assertThat(jdbc.queryForObject("select count(*) from business_audit_log where target_id=? and action_code='TASK_HANDOVER_REVIEW' and success=1",Long.class,f.task())).isEqualTo(1);

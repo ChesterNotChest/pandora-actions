@@ -150,8 +150,14 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         beginTest();
         World w = world(true);
         long task = createTask(w.employee(), "handover-team-disable", List.of(w.employee().id(), w.head().id()));
-        approveTaskForHandover(w, task);
+        // 创建后处于待审核：先驳回取得历史结果事件（REJECTED），再按原内容重提并由团队长通过回到进行中，
+        // 交接申请才具备 IN_PROGRESS 前提。
         ok(post("/api/tasks/" + task + "/review").header("Authorization", token(w.lead())), Map.of("decision", "REJECT"));
+        Map<String, Object> resubmit = new java.util.LinkedHashMap<>(jdbc.queryForMap("select name,detail from task where id=?", task));
+        resubmit.put("startTime", "2026-12-01T09:00:00+08:00");
+        resubmit.put("endTime", "2026-12-02T18:00:00+08:00");
+        ok(post("/api/tasks/" + task + "/resubmit").header("Authorization", token(w.employee())), resubmit);
+        ok(post("/api/tasks/" + task + "/review").header("Authorization", token(w.lead())), Map.of("decision", "ACCEPT"));
         long result = findNotificationId(task, w.head(), "TASK_REVIEW_REJECTED");
         ok(post("/api/comments").header("Authorization", token(w.employee())),
                 Map.of("targetType", "TASK", "targetId", task, "comment", "团队停用前评论"));
