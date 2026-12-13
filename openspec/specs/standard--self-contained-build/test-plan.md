@@ -258,7 +258,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] `pandora_actions/test/field/profile/profile_avatar_test.dart::头像本身是唯一入口并打开选图`
   - [X] `pandora_actions/test/shared/avatar_picker_test.dart::androidPhotoPickerAndGalleryOptions`
-  - [ ] `adb install -r pandora_actions/build/app/outputs/flutter-apk/app-release.apk`
+- [ ] `adb install -r outputs/pandora-dev-<timestamp>.apk`
 - Assertion scope: Widget 用例断言点击头像恰好调用一次选图入口且不进入资料编辑表单；适配器用例断言 Android 平台使用正常 Photo Picker 选项并返回所选字节；`adb install` 只是设备安装步骤。
 - Coverage note: Widget 用例不模拟系统选择器窗口，也不验证选择后的上传；适配器用例不是真机。系统选择器真实打开、选择、返回图片并完成上传没有自动化检查，也未在设备上执行；该 THEN 尚未覆盖。
 
