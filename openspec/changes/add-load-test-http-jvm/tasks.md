@@ -3,8 +3,8 @@
 ## 1. 设施 B准备与实现
 
 - [ ] 1.1 核查容器指标、JMX 与主机采集来源，记录线程上限、核数和堆配置。
-- [ ] 1.2 在 performance/runtime.md 中落实检查。实现 http 检查，对比高档混合与降回低档后三分钟内的线程、队列和请求耗时。
-- [ ] 1.3 实现 jvm 检查，按实例关联 CPU、进程内存、堆使用和 GC 暂停。短登录批次补采前后进程 CPU 时间差。
+- [ ] 1.2 在 performance/runtime.sh 中实现 http 采集；performance/runtime.md 仅作输出报告。对比高档混合与降回低档后三分钟内的线程、队列和请求耗时，已有范围不变。
+- [ ] 1.3 在 performance/runtime.sh 中实现 jvm 采集；performance/runtime.md 仅作输出报告。按实例关联 CPU、进程内存、堆使用和 GC 暂停。短登录批次补采前后进程 CPU 时间差，已有范围不变。
 
 ## 2. 验证与交付
 

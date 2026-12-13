@@ -185,3 +185,35 @@ VERDICT: APPROVE
 ## Verdict
 
 VERDICT: REVISE
+
+---
+
+# DSH 复核及小修 — 2026-12-13（a97fbd9b）
+
+## Review Record
+
+- Change: add-load-test-auth-tasks
+- Reviewer: DSH 复核及小修（非独立 fresh-context；历史独立评审保留在上文；主代理另行复核签结论）
+- 主代理验收：Codex 已逐份复核本轮计划、DSH 修正差异及相关接口/条件读取/任务重审源码；接受本轮修正，计划结论为 LGTM。四份 strict validate 和 git diff --check 通过；后续实施任务保持未勾选。
+- Access: 只读核对计划与 dev 源码；仅修正小型文档遗漏并追加本段，未实现脚本、未执行压测/部署/CI、未改主规格。
+- Reviewed plan: proposal.md、design.md、test-plan.md、tasks.md、.openspec.yaml（`skip_specs: true`，无 delta specs）。
+- Snapshot: HEAD `a97fbd9b1e0d60c5a4fc53f67c6d00a9fc06b62e`；`origin/test/backend-performance-plans` 同点；`origin/dev` 为 `03737f5c`；`git -c http.proxy= -c https.proxy= fetch --all --prune` 成功。
+- Baseline: `Pandora后端压力测试方案.md`。只读核对源码：`TaskController.java`、`TaskRepository.java`、`TaskPermission.java`、`TaskOrganizationFacts.java`、`TaskReviewReopener.java`、`AuthController.java`、`AuthDtos.java`、`ConditionalReadGate.java`、`ConditionalRepresentationIndex.java`、`NotificationConditionalGetFilter.java`、`TaskConditionalGetMysqlTest.java`。
+- Prior review disposition: 上轮两项 Blocking 已闭合：`task-index-miss` 覆盖重启后原 ETag 304 与完整列表 SQL>0／提前 304 SQL=0 对照；`task-calendar-full/stable/changed` 已定义月视图参数、24 条 ID、total/last 和 200/304、变化阶段。本轮另修正三处文档不一致：登录断言精确到 HTTP 200、`success=true`、`data.token` 非空和 `data.user.userId/username`；月视图任务夹具明确写入本人 `task_user` 关联且不额外关联他人任务；`task-calendar-changed` 按 `TaskReviewReopener` 实际行为改为非自审编辑转 `PENDING_REVIEW`、total=23，而不是不成立的“保持集合”。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变动使结论失效；仅重算未变断言或外部运行结果变化不影响本结论。
+- Scope limit: 仅计划审查；实现、任务完成、测试执行和归档就绪不在范围。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- `design.md:31` 已明确每人 60 条任务写入本人有效 `task_user` 且不额外关联他人任务，`task-filter` 的 30 条与负责人 600 条口径可复现；`task-calendar-changed` 选择不含 PERFMATCH 的 IN_PROGRESS，避免影响 `task-filter`。
+- 冷索引检查仍要求执行时固定单实例路由与同一会话令牌；这是运行约束，不阻塞计划。
+
+## Verdict
+
+VERDICT: APPROVE

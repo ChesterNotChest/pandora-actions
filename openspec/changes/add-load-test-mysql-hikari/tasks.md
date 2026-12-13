@@ -3,8 +3,8 @@
 ## 1. 设施 A准备与实现
 
 - [ ] 1.1 确认 MySQL 只读采集权限、池上限和实例标识，准备起止快照与采样记录模板。
-- [ ] 1.2 在 performance/database.md 中落实检查。实现 mysql 检查，按 SQL 摘要计算窗口差值，分析耗时查询的执行计划与锁等待。按实例窗口记录死锁和磁盘 I/O，核对日志写入事务计时来源。
-- [ ] 1.3 实现 pool 检查，将等待时段、超时与数据库事务及接口延迟对齐。
+- [ ] 1.2 在 performance/database.sh 中实现 mysql 采集；performance/database.md 仅作输出报告。按 SQL 摘要计算窗口差值，分析耗时查询的执行计划与锁等待。按实例窗口记录死锁和磁盘 I/O，核对日志写入事务计时来源，已有范围不变。
+- [ ] 1.3 在 performance/database.sh 中实现 pool 采集；performance/database.md 仅作输出报告。将等待时段、超时与数据库事务及接口延迟对齐，已有范围不变。
 
 ## 2. 验证与交付
 

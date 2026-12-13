@@ -16,5 +16,5 @@
 
 1.1 按修订设计恢复数据，核查采集通道、部署基线和路由。1.2、1.3 落实独立标签及断言。2.1 试跑核对冷首轮、预热、稳定和失效组。2.2、2.3 按修订窗口采样，保存原始记录并按同 run ID 交由模块 B 汇总。
 
-- [ ] 2.4 独立实现稳定和变化通知标签，混合组复用 task-calendar-full/stable/changed。
-- [ ] 2.5 performance/report.md 的窗口关联表以 run ID、场景/样本标签、UTC 起止、实例/路由为联合键，并列有效秒数、请求数与 200/304 数、均值/P95 毫秒、RPS、错误率及 HTTP 状态/业务码/超时/断言；SQL digest、次数、窗口 P95 毫秒、扫描行、锁等待采样、死锁增量；Hikari active/idle/pending、acquire 毫秒、timeout 增量；CPU 百分比、堆字节、GC 暂停毫秒。记录指标来源、单位、原始文件和 N/A 原因。两组设施使用同键归档 database.md/runtime.md 及原始记录，无法按标签归属的混合数据按窗口注明共享。整体 P95 从原始有效请求耗时合并计算。
+- [ ] 2.4 独立实现稳定和变化通知标签，稳定组冻结全部共享 scope 写入并固定 page=0&size=20&filter=ALL&category=ALL，变化组每分钟注入一条并记录 UTC；混合组复用 task-calendar-full/stable/changed。
+- [ ] 2.5 performance/report.md 的窗口关联表以 run ID、场景/样本标签、UTC 起止、实例/路由为联合键，并列有效秒数、请求数与 200/304 数、均值/P95 毫秒、RPS、错误率及 HTTP 状态/业务码/超时/断言；SQL digest、次数、窗口 P95 毫秒、扫描行、锁等待采样、死锁增量；Hikari active、max、idle、pending、acquire 毫秒、timeout 增量；CPU 百分比、堆字节、GC 暂停毫秒。记录指标来源、单位、原始文件和 N/A 原因。两组设施使用同键归档 database.md/runtime.md 及原始记录，无法按标签归属的混合数据按窗口注明共享。整体 P95 从原始有效请求耗时合并计算。

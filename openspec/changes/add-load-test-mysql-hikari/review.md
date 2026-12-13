@@ -204,3 +204,35 @@ VERDICT: APPROVE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# DSH 复核及小修 — 2026-12-13（a97fbd9b）
+
+## Review Record
+
+- Change: add-load-test-mysql-hikari
+- Reviewer: DSH 复核及小修（非独立 fresh-context；历史独立评审保留在上文；主代理另行复核签结论）
+- 主代理验收：Codex 已逐份复核本轮计划、DSH 修正差异及相关接口/条件读取/任务重审源码；接受本轮修正，计划结论为 LGTM。四份 strict validate 和 git diff --check 通过；后续实施任务保持未勾选。
+- Access: 只读核对计划与 dev 源码；仅修正小型文档遗漏并追加本段，未实现脚本、未执行压测/部署/CI、未改主规格。
+- Reviewed plan: proposal.md、design.md、test-plan.md、tasks.md、.openspec.yaml（`skip_specs: true`，无 delta specs）。
+- Snapshot: HEAD `a97fbd9b1e0d60c5a4fc53f67c6d00a9fc06b62e`；`origin/test/backend-performance-plans` 同点；`origin/dev` 为 `03737f5c`；`git -c http.proxy= -c https.proxy= fetch --all --prune` 成功。
+- Baseline: `Pandora后端压力测试方案.md`。只读核对源码/配置：`V67__conditional_read_revisions.sql`、`application.yml`、`application-prod.yml`、`application-test.yml`、`deploy/init-ecs.sh`、`TaskRepository.java`、`TaskConditionalGetMysqlTest.java`。
+- Prior review disposition: 上轮 APPROVE；本轮补齐 Hikari `max` 到采集源与报告列，SQL 输出改为 digest/类型、窗口 P95、锁等待采样、死锁窗口增量，与模块 B 的 `performance/report.md` 表对齐；把 `performance/database.md::mysql/pool` 明确为交付文档章节，实际机械检查分别保留 `bash performance/database.sh` 的 preflight/mysql/pool 三项。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变动使结论失效；仅重算未变断言或外部运行结果变化不影响本结论。
+- Scope limit: 仅计划审查；实现、任务完成、测试执行和归档就绪不在范围。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- `management.server.port` 的具体值留给运行清单；测试启动参数、精确 metrics 路径与回环绑定已写明。
+- `data_lock_waits` 采样点与死锁窗口增量已分列；执行时记录漏采和 N/A 条件。
+
+## Verdict
+
+VERDICT: APPROVE

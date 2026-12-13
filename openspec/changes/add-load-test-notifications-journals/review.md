@@ -196,3 +196,35 @@ VERDICT: APPROVE
 ## Verdict
 
 VERDICT: REVISE
+
+---
+
+# DSH 复核及小修 — 2026-12-13（a97fbd9b）
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: DSH 复核及小修（非独立 fresh-context；历史独立评审保留在上文；主代理另行复核签结论）
+- 主代理验收：Codex 已逐份复核本轮计划、DSH 修正差异及相关接口/条件读取/任务重审源码；接受本轮修正，计划结论为 LGTM。四份 strict validate 和 git diff --check 通过；后续实施任务保持未勾选。
+- Access: 只读核对计划与 dev 源码；仅修正小型文档遗漏并追加本段，未实现脚本、未执行压测/部署/CI、未改主规格。
+- Reviewed plan: proposal.md、design.md、test-plan.md、tasks.md、.openspec.yaml（`skip_specs: true`，无 delta specs）。
+- Snapshot: HEAD `a97fbd9b1e0d60c5a4fc53f67c6d00a9fc06b62e`；`origin/test/backend-performance-plans` 同点；`origin/dev` 为 `03737f5c`；`git -c http.proxy= -c https.proxy= fetch --all --prune` 成功。
+- Baseline: `Pandora后端压力测试方案.md`。只读核对源码：`NotificationController.java`、`NotificationConditionalGetFilter.java`、`ConditionalReadGate.java`、`ConditionalRepresentationIndex.java`、`ConditionalReadRevisions.java`、`background_notification_workmanager.dart`、`background_notification_poller.dart`、`field_app.dart`、`calendar_api_repository.dart`、`JournalController.java`、`JournalWriteService.java`。
+- Prior review disposition: 上轮三项 Blocking 已闭合：模块 A 已有 `task-calendar-full/stable/changed`；`notifications-stable` 与 `notifications-changing` 已拆成独立标签；`performance/report.md` 的 SQL/Hikari/JVM 关联列已定义。本轮补齐：stable/changing 固定 `page=0&size=20&filter=ALL&category=ALL`，stable 冻结全部 `tasks/notifications/authorization` 共享 scope 写入并与 changing 分窗；版本基线明确为运行清单记录的 dev commit（当前 dev 仍为 WorkManager 轮询，不预判 EMAS）；报告补 Hikari `max`。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变动使结论失效；仅重算未变断言或外部运行结果变化不影响本结论。
+- Scope limit: 仅计划审查；实现、任务完成、测试执行和归档就绪不在范围。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- 20/100/500 桶与 500/25/50/7 的算术已与 `background_notification_poller.dart` 的 `pageSize=20`、`requestBudget=8` 对齐；1024 项淘汰仍不是本轮默认覆盖，执行时记录实际键数，若要测淘汰需单列构造超过 1024 个不同键。
+- seed 文件/表/事务顺序仍只到“种入顺序”层面；执行时由脚本落实并用 total/unread-count 在窗外核对，不阻塞计划。
+
+## Verdict
+
+VERDICT: APPROVE
