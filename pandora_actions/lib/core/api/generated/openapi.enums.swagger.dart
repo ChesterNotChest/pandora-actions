@@ -195,7 +195,9 @@ enum CommentWriteTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -290,6 +292,20 @@ enum CustomerLiaisonStatus {
   final String? value;
 
   const CustomerLiaisonStatus(this.value);
+}
+
+enum CustomerLiaisonReviewRequestDecision {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ACCEPT')
+  accept('ACCEPT'),
+  @JsonValue('REJECT')
+  reject('REJECT');
+
+  final String? value;
+
+  const CustomerLiaisonReviewRequestDecision(this.value);
 }
 
 enum CustomerSummaryCustomerType {
@@ -556,20 +572,6 @@ enum TaskSummaryResponseStatus {
   const TaskSummaryResponseStatus(this.value);
 }
 
-enum CustomerLiaisonReviewRequestDecision {
-  @JsonValue(null)
-  swaggerGeneratedUnknown(null),
-
-  @JsonValue('ACCEPT')
-  accept('ACCEPT'),
-  @JsonValue('REJECT')
-  reject('REJECT');
-
-  final String? value;
-
-  const CustomerLiaisonReviewRequestDecision(this.value);
-}
-
 enum ApiCommentsGetTargetType {
   @JsonValue(null)
   swaggerGeneratedUnknown(null),
@@ -577,7 +579,9 @@ enum ApiCommentsGetTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -639,7 +643,9 @@ enum ApiTargetsTargetTypeTargetIdTagEditableGetTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -653,7 +659,9 @@ enum ApiTargetsTargetTypeTargetIdTagsGetTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -667,7 +675,9 @@ enum ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -681,7 +691,9 @@ enum ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -695,7 +707,9 @@ enum ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 

@@ -1989,12 +1989,12 @@ CustomerLiaison _$CustomerLiaisonFromJson(Map<String, dynamic> json) =>
       customerId: (json['customerId'] as num).toInt(),
       id: (json['id'] as num).toInt(),
       liaisonAt: DateTime.parse(json['liaisonAt'] as String),
-      status: customerLiaisonStatusNullableFromJson(json['status']),
-      reviewerUserId: (json['reviewerUserId'] as num?)?.toInt(),
+      reviewComment: json['reviewComment'] as String?,
       reviewedAt: json['reviewedAt'] == null
           ? null
           : DateTime.parse(json['reviewedAt'] as String),
-      reviewComment: json['reviewComment'] as String?,
+      reviewerUserId: (json['reviewerUserId'] as num?)?.toInt(),
+      status: customerLiaisonStatusFromJson(json['status']),
     );
 
 Map<String, dynamic> _$CustomerLiaisonToJson(CustomerLiaison instance) =>
@@ -2005,10 +2005,10 @@ Map<String, dynamic> _$CustomerLiaisonToJson(CustomerLiaison instance) =>
       'customerId': instance.customerId,
       'id': instance.id,
       'liaisonAt': instance.liaisonAt.toIso8601String(),
-      'status': customerLiaisonStatusNullableToJson(instance.status),
-      'reviewerUserId': instance.reviewerUserId,
-      'reviewedAt': instance.reviewedAt?.toIso8601String(),
       'reviewComment': instance.reviewComment,
+      'reviewedAt': instance.reviewedAt?.toIso8601String(),
+      'reviewerUserId': instance.reviewerUserId,
+      'status': customerLiaisonStatusToJson(instance.status),
     };
 
 CustomerLiaisonCreateRequest _$CustomerLiaisonCreateRequestFromJson(
@@ -2023,6 +2023,20 @@ Map<String, dynamic> _$CustomerLiaisonCreateRequestToJson(
 ) => <String, dynamic>{
   'content': instance.content,
   'liaisonAt': instance.liaisonAt.toIso8601String(),
+};
+
+CustomerLiaisonReviewRequest _$CustomerLiaisonReviewRequestFromJson(
+  Map<String, dynamic> json,
+) => CustomerLiaisonReviewRequest(
+  decision: customerLiaisonReviewRequestDecisionFromJson(json['decision']),
+  reviewComment: json['reviewComment'] as String?,
+);
+
+Map<String, dynamic> _$CustomerLiaisonReviewRequestToJson(
+  CustomerLiaisonReviewRequest instance,
+) => <String, dynamic>{
+  'decision': customerLiaisonReviewRequestDecisionToJson(instance.decision),
+  'reviewComment': instance.reviewComment,
 };
 
 CustomerSummary _$CustomerSummaryFromJson(Map<String, dynamic> json) =>
@@ -2883,6 +2897,7 @@ NotificationDetail _$NotificationDetailFromJson(Map<String, dynamic> json) =>
       canProcess: json['canProcess'] as bool?,
       canVisitTarget: json['canVisitTarget'] as bool?,
       commentId: (json['commentId'] as num?)?.toInt(),
+      customerId: (json['customerId'] as num?)?.toInt(),
       eventType: notificationDetailEventTypeNullableFromJson(json['eventType']),
       id: (json['id'] as num?)?.toInt(),
       occurredAt: json['occurredAt'] == null
@@ -2907,7 +2922,6 @@ NotificationDetail _$NotificationDetailFromJson(Map<String, dynamic> json) =>
       targetName: json['targetName'] as String?,
       targetType: json['targetType'] as String?,
       title: json['title'] as String?,
-      customerId: (json['customerId'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$NotificationDetailToJson(
@@ -2916,6 +2930,7 @@ Map<String, dynamic> _$NotificationDetailToJson(
   'canProcess': instance.canProcess,
   'canVisitTarget': instance.canVisitTarget,
   'commentId': instance.commentId,
+  'customerId': instance.customerId,
   'eventType': notificationDetailEventTypeNullableToJson(instance.eventType),
   'id': instance.id,
   'occurredAt': instance.occurredAt?.toIso8601String(),
@@ -2934,7 +2949,6 @@ Map<String, dynamic> _$NotificationDetailToJson(
   'targetName': instance.targetName,
   'targetType': instance.targetType,
   'title': instance.title,
-  'customerId': instance.customerId,
 };
 
 NotificationRead _$NotificationReadFromJson(Map<String, dynamic> json) =>
@@ -4112,20 +4126,6 @@ UpdateTeamRequest _$UpdateTeamRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$UpdateTeamRequestToJson(UpdateTeamRequest instance) =>
     <String, dynamic>{'teamName': instance.teamName};
-
-CustomerLiaisonReviewRequest _$CustomerLiaisonReviewRequestFromJson(
-  Map<String, dynamic> json,
-) => CustomerLiaisonReviewRequest(
-  decision: customerLiaisonReviewRequestDecisionFromJson(json['decision']),
-  reviewComment: json['reviewComment'] as String?,
-);
-
-Map<String, dynamic> _$CustomerLiaisonReviewRequestToJson(
-  CustomerLiaisonReviewRequest instance,
-) => <String, dynamic>{
-  'decision': customerLiaisonReviewRequestDecisionToJson(instance.decision),
-  'reviewComment': instance.reviewComment,
-};
 
 ApiProfileAvatarPost$RequestBody _$ApiProfileAvatarPost$RequestBodyFromJson(
   Map<String, dynamic> json,
