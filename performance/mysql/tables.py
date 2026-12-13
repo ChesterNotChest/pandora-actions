@@ -774,7 +774,3 @@ def render(root, captures):
 
 def summary_rows(collected):
     return [row for data in collected for row in data["summary"]]
-
-
-
-

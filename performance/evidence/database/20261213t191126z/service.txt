@@ -1,0 +1,3 @@
+service_jar_name=server-1.0.0.jar
+service_jar_sha256=d39e2d57eb88d2d6d62aa2e4bebf317c7a8cab84b312aa3cb6881808f28b2d04
+service_source_tree=28dfdfc6c8867ad1de9cb4a362a223b59559aec8

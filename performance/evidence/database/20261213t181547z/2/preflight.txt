@@ -1,0 +1,39 @@
+mysql version=8.4.10 performance_schema=1 max_connections=151 statements_history_long_size=50000 transactions_history_long_size=50000 max_sql_text_length=1024 max_digest_length=1024 max_digest_sample_age=60 wait_timeout=28800 transaction_isolation=REPEATABLE-READ
+consumer events_stages_current NO
+consumer events_stages_history NO
+consumer events_stages_history_long NO
+consumer events_statements_cpu NO
+consumer events_statements_current YES
+consumer events_statements_history YES
+consumer events_statements_history_long YES
+consumer events_transactions_current YES
+consumer events_transactions_history YES
+consumer events_transactions_history_long YES
+consumer events_waits_current NO
+consumer events_waits_history NO
+consumer events_waits_history_long NO
+consumer global_instrumentation YES
+consumer statements_digest YES
+consumer thread_instrumentation YES
+instrument enabled=YES timed=YES count=200
+instrument enabled=NO timed=NO count=15
+grant GRANT PROCESS ON *.* TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`data_lock_waits` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`events_statements_current` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`events_statements_history_long` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`events_statements_summary_by_digest` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`events_transactions_current` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`events_transactions_history_long` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`setup_consumers` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`setup_instruments` TO `collector`@`%`
+grant GRANT SELECT ON `performance_schema`.`threads` TO `collector`@`%`
+threads visible=43
+deadlock source=information_schema.INNODB_METRICS name=lock_deadlocks status=enabled start=0
+pool active pool=pandora-prod-pool baseUnit=count VALUE=0.0
+pool idle pool=pandora-prod-pool baseUnit=count VALUE=6.0
+pool pending pool=pandora-prod-pool baseUnit=count VALUE=0.0
+pool max pool=pandora-prod-pool baseUnit=count VALUE=30.0
+pool acquire pool=pandora-prod-pool baseUnit=seconds COUNT=3.0 MAX=0.000609876 TOTAL_TIME=0.001115854
+pool timeout pool=pandora-prod-pool baseUnit=count COUNT=0.0
+collector sampler_thread=228 tick_seconds=5
+timer performance_schema TIMER_* are picoseconds; actuator acquire is a timer (SUM/COUNT), timeout a counter

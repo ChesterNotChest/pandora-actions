@@ -1,0 +1,4 @@
+maximum-pool-size=30
+minimum-idle=5
+connection-timeout=5000
+pool-name=pandora-prod-pool
