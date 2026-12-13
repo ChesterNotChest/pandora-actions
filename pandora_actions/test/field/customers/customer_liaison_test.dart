@@ -118,13 +118,14 @@ Future<CustomerDetailController> _pumpDetail(
   int customerId = 1,
   bool settle = true,
   ThemeData? theme,
+  bool isFounder = false,
 }) async {
   final controller = CustomerDetailController(
     repository,
     isAccessDenied: _isAccessDenied,
   );
   addTearDown(controller.dispose);
-  await controller.open(customerId, isFounder: false);
+  await controller.open(customerId, isFounder: isFounder);
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
@@ -893,6 +894,52 @@ void main() {
     expect(createCalls.single.$3, '新对接内容');
     expect(find.text('新增对接'), findsNothing);
     expect(find.text('新记录'), findsOneWidget);
+  });
+
+  for (final isFounder in [false, true]) {
+    testWidgets(isFounder ? '创始人新增按免审查通过' : '非创始人新增后显示待审', (tester) async {
+      final expected = isFounder
+          ? CustomerLiaisonStatus.approved
+          : CustomerLiaisonStatus.pending;
+      var created = false;
+      final repository = _Repository(
+        loadLiaisons: (_, _, _) async => _page(
+          created ? [_liaison(8, status: expected, content: '本次新增正文')] : [],
+        ),
+        createLiaison: (_, _, content) async {
+          expect(content, '本次新增正文');
+          created = true;
+        },
+      );
+      await _pumpDetail(tester, repository, isFounder: isFounder);
+      await tester.tap(find.byKey(const ValueKey('liaison-create-entry')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('liaison-create-content')),
+        '本次新增正文',
+      );
+      await tester.tap(find.byKey(const ValueKey('liaison-create-save')));
+      await tester.pumpAndSettle();
+      expect(created, isTrue);
+      expect(find.text('新增对接'), findsNothing);
+      final badge = find.byKey(const ValueKey('liaison-status-8'));
+      expect(tester.widget<Text>(badge).data, expected.label);
+    });
+  }
+
+  testWidgets('状态与可见集合', (tester) async {
+    final statuses = CustomerLiaisonStatus.values;
+    final repository = _Repository(
+      loadLiaisons: (_, _, _) async => _page([
+        for (var index = 0; index < statuses.length; index++)
+          _liaison(index + 1, status: statuses[index]),
+      ]),
+    );
+    await _pumpDetail(tester, repository, isFounder: true);
+    for (var index = 0; index < statuses.length; index++) {
+      final badge = find.byKey(ValueKey('liaison-status-${index + 1}'));
+      expect(tester.widget<Text>(badge).data, statuses[index].label);
+    }
   });
 
   testWidgets('新增对接失败保留草稿并提示', (tester) async {

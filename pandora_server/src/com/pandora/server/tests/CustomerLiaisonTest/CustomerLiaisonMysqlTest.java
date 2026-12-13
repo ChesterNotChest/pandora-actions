@@ -328,6 +328,89 @@ public class CustomerLiaisonMysqlTest {
     }
 
     @Test
+    void authorRevokedReceivesNoResult() {
+        var founder = users.create(Role.FOUNDER);
+        var author = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "撤权后审核客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                author.id(), false, false, false, false, null));
+        var pending = liaisons.create(author, customerId, new CustomerDtos.CustomerLiaisonCreateRequest(
+                Instant.parse("2026-12-01T00:00:00Z"), "撤权前提交"));
+        long eventId = jdbc.queryForObject("select id from notification where target_type='CUSTOMER_LIAISON'"
+                + " and target_id=? and event_type='CUSTOMER_LIAISON_REQUESTED'", Long.class, pending.id());
+        customerUsers.remove(founder, customerId, author.id());
+        var denied = assertThrows(com.pandora.server.services.shared.BusinessException.class,
+                () -> liaisons.get(author, customerId, pending.id()));
+        assertEquals("FORBIDDEN", denied.code());
+
+        var approved = liaisons.review(founder, customerId, pending.id(),
+                new CustomerDtos.CustomerLiaisonReviewRequest(
+                        com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT, null));
+        assertEquals(com.pandora.server.schema.LiaisonStatus.APPROVED, approved.status());
+        assertEquals("APPROVED", jdbc.queryForObject("select resolution_state from notification where id=?",
+                String.class, eventId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification_user where notification_id=?"
+                + " and user_id=?", Integer.class, eventId, founder.id()));
+        assertEquals(0, jdbc.queryForObject("select count(*) from notification_user inbox"
+                + " join notification event on event.id=inbox.notification_id"
+                + " where inbox.user_id=? and event.target_type='CUSTOMER_LIAISON' and event.target_id=?",
+                Integer.class, author.id(), pending.id()));
+        assertEquals(1, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and actor_user_id=? and action_code='CUSTOMER_LIAISON_REVIEW' and success=true",
+                Integer.class, customerId, founder.id()));
+    }
+
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void duplicateAndConcurrentReviewAtMostOnce() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "并发审核客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+        var pending = liaisons.create(employee, customerId, new CustomerDtos.CustomerLiaisonCreateRequest(
+                Instant.parse("2026-12-01T00:00:00Z"), "并发审核正文"));
+        var request = new CustomerDtos.CustomerLiaisonReviewRequest(
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT, null);
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.Callable<Boolean> review = () -> {
+            start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            try {
+                assertEquals(com.pandora.server.schema.LiaisonStatus.REJECTED,
+                        liaisons.review(founder, customerId, pending.id(), request).status());
+                return true;
+            } catch (com.pandora.server.services.shared.ApiException error) {
+                assertEquals("该对接记录已处理", error.getMessage());
+                return false;
+            }
+        };
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(review);
+            var second = executor.submit(review);
+            assertTrue(first.get(20, java.util.concurrent.TimeUnit.SECONDS)
+                    != second.get(20, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification where target_type='CUSTOMER_LIAISON'"
+                + " and target_id=? and event_type='CUSTOMER_LIAISON_REJECTED'", Integer.class, pending.id()));
+        assertEquals(1, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and actor_user_id=? and action_code='CUSTOMER_LIAISON_REVIEW' and success=true",
+                Integer.class, customerId, founder.id()));
+        assertEquals(1, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and actor_user_id=? and action_code='CUSTOMER_LIAISON_REVIEW' and success=false",
+                Integer.class, customerId, founder.id()));
+        assertThrows(com.pandora.server.services.shared.ApiException.class,
+                () -> liaisons.review(founder, customerId, pending.id(), request));
+        assertThrows(com.pandora.server.services.shared.BusinessException.class,
+                () -> liaisons.review(employee, customerId, pending.id(), request));
+        assertEquals(3, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and action_code='CUSTOMER_LIAISON_REVIEW' and success=false",
+                Integer.class, customerId));
+    }
+
+    @Test
     @DisplayName("追加创建：权限、作者、字段边界与持久化回显")
     void createPersistsAndEchoes() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
@@ -350,6 +433,12 @@ public class CustomerLiaisonMysqlTest {
         assertEquals(founder.id(), created.reviewerUserId());
         assertTrue(created.reviewedAt() != null);
         assertEquals(null, created.reviewComment());
+        assertEquals(0, jdbc.queryForObject("select count(*) from notification"
+                + " where target_type='CUSTOMER_LIAISON' and target_id=?", Integer.class, created.id()));
+        assertEquals(List.of("CUSTOMER_LIAISON_CREATE"), jdbc.queryForList("select action_code"
+                + " from business_audit_log where target_id=? and actor_user_id=?"
+                + " and action_code in ('CUSTOMER_LIAISON_CREATE','CUSTOMER_LIAISON_REVIEW')",
+                String.class, customerId, founder.id()));
 
         // 作者来自认证操作者；服务层没有客户端作者字段可伪造。
         CustomerDtos.LiaisonItem authored = liaisons.create(employee, customerId,
