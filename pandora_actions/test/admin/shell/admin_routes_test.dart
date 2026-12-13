@@ -13,6 +13,33 @@ import 'support/admin_shell_test_support.dart';
 /// 管理端路由的深链、准入重定向与边界验证。
 void main() {
   group('管理端路由', () {
+    testWidgets('客户导入直达在准入后进入且未准入回登录页', (tester) async {
+      await tester.runAsync(() => AdminPageBindings.loadAllBusinessCode());
+      await pumpAdminApp(
+        tester,
+        session: admittedSession(),
+        bindings: AdminPageBindings.production,
+        initialLocation: '/customer-import',
+      );
+      expect(find.text('选择 Excel'), findsOneWidget);
+      expect(find.byType(AdminWorkArea), findsOneWidget);
+      for (final session in [
+        FakeAdminSessionPort(),
+        FakeAdminSessionPort(
+          initial: AdminSessionSnapshot.deniedBy(
+            AdminDenialReason.notEligiblePosition,
+          ),
+        ),
+      ]) {
+        await pumpAdminApp(
+          tester,
+          session: session,
+          initialLocation: '/customer-import',
+        );
+        expect(find.byType(AdminLoginGate), findsOneWidget);
+        expect(find.byType(AdminWorkArea), findsNothing);
+      }
+    });
     testWidgets('未认证时深层地址被送回登录页而不是工作区', (tester) async {
       final session = FakeAdminSessionPort(
         initial: const AdminSessionSnapshot(
@@ -173,7 +200,7 @@ void main() {
       for (final path in AdminRoutes.businessPaths) {
         expect(fieldPaths.contains(path), isFalse, reason: '$path 属于员工端');
       }
-      expect(AdminRoutes.businessPaths.length, 7);
+      expect(AdminRoutes.businessPaths.length, 8);
       expect(
         AdminRoutes.capabilities.keys.toSet(),
         AdminRoutes.businessPaths.toSet(),

@@ -119,6 +119,8 @@ class ShellTestPage extends StatelessWidget {
 AdminPageBindings shellTestBindings() {
   return AdminPageBindings(
     home: (context, state) => const ShellTestPage(label: '测试页面：首页'),
+    customerImport: (context, state) => const ShellTestPage(label: '测试页面：客户导入'),
+    taskHistory: (context, state) => const ShellTestPage(label: '测试页面：任务历史'),
     personnel: (context, state) => const ShellTestPage(label: '测试页面：人员'),
     organization: (context, state) => const ShellTestPage(label: '测试页面：组织'),
     goals: (context, state) => const ShellTestPage(label: '测试页面：目标'),

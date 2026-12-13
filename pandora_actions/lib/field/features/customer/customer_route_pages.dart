@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_failure.dart';
@@ -15,8 +13,6 @@ import '../../navigation/field_routes.dart';
 import '../../pages/field_customer_detail_page.dart';
 import '../../pages/field_customer_list_page.dart';
 import 'customer_detail_controller.dart';
-import 'customer_import.dart';
-import 'customer_import_page.dart';
 import 'customer_list_controller.dart';
 import 'customer_models.dart';
 import 'customer_repository.dart';
@@ -70,23 +66,16 @@ class CustomerDirectoryRoute extends StatefulWidget {
     super.key,
     required this.repository,
     required this.isFounder,
-    this.pickImportFile = openCustomerImportFile,
-    this.parseImportFile = parseCustomerImportInBackground,
-    this.sessionUserId,
   });
 
   final CustomerRepository repository;
   final bool isFounder;
-  final Future<XFile?> Function() pickImportFile;
-  final Future<List<CustomerImportRow>> Function(Uint8List) parseImportFile;
-  final String? sessionUserId;
 
   @override
   State<CustomerDirectoryRoute> createState() => _CustomerDirectoryRouteState();
 }
 
 class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
-  DialogRoute<void>? _importRoute;
   late final _founder = ValueNotifier(widget.isFounder);
   late final _controller = customerListController(
     widget.repository,
@@ -102,9 +91,6 @@ class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
   @override
   void didUpdateWidget(CustomerDirectoryRoute oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sessionUserId != widget.sessionUserId) {
-      _scheduleImportRouteRemoval();
-    }
     if (oldWidget.isFounder == widget.isFounder) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _founder.value = widget.isFounder;
@@ -132,7 +118,6 @@ class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
     controller: _controller,
     onOpenCustomer: (id) => context.push(FieldRoutes.customerDetailPath(id)),
     onCreateCustomer: widget.isFounder ? _createCustomer : null,
-    onImportCustomers: widget.isFounder ? _openImport : null,
   );
 
   Future<void> _createCustomer() async {
@@ -146,44 +131,8 @@ class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
     await _controller.loadNext();
   }
 
-  Future<void> _openImport() async {
-    if (_importRoute != null) return;
-    final route = DialogRoute<void>(
-      context: context,
-      builder: (_) => _founderOnly(
-        CustomerImportPage(
-          pickFile: widget.pickImportFile,
-          parseFile: widget.parseImportFile,
-          gateway: widget.repository is CustomerImportGateway
-              ? widget.repository as CustomerImportGateway
-              : null,
-          onImported: () {
-            if (!mounted) return;
-            _controller.reset();
-            unawaited(_controller.loadNext());
-          },
-        ),
-      ),
-    );
-    _importRoute = route;
-    try {
-      await Navigator.of(context).push(route);
-    } finally {
-      if (identical(_importRoute, route)) _importRoute = null;
-    }
-  }
-
-  void _scheduleImportRouteRemoval() {
-    final route = _importRoute;
-    if (route == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (route.isActive) route.navigator?.removeRoute(route);
-    });
-  }
-
   @override
   void dispose() {
-    _scheduleImportRouteRemoval();
     _controller.dispose();
     _founder.dispose();
     super.dispose();

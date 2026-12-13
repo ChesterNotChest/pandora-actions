@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
+import '../../../core/errors/app_failure.dart';
+
 const customerImportMaxBytes = 5 * 1024 * 1024;
 const customerImportHeaders = [
-  '用户名称',
+  '会员备注',
   '会员到期日',
   '会员权益已省金额',
   '活动参与次数',
@@ -53,6 +55,20 @@ abstract interface class CustomerImportGateway {
   Future<Map<String, dynamic>> commitCustomerImport(
     List<Map<String, Object?>> rows,
   );
+}
+
+class UnavailableCustomerImportGateway implements CustomerImportGateway {
+  const UnavailableCustomerImportGateway();
+
+  @override
+  Future<Map<String, dynamic>> previewCustomerImport(
+    List<Map<String, Object?>> rows,
+  ) async => throw AppFailure.backendUnavailable();
+
+  @override
+  Future<Map<String, dynamic>> commitCustomerImport(
+    List<Map<String, Object?>> rows,
+  ) async => throw AppFailure.backendUnavailable();
 }
 
 typedef CustomerImportEdits = ({
@@ -146,7 +162,7 @@ CustomerImportSelection selectCustomerImportRows(
           skipped.addAll(included.skip(1).map((row) => row.number));
         } else {
           for (final row in included) {
-            conflicts[row.number] = '同名且到期日和下单时间相同，资料不一致';
+            conflicts[row.number] = '同名且到期日和下单时间相同，资料不一致。请编辑会员到期日或排除该行。';
           }
         }
       }

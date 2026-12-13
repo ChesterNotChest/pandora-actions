@@ -524,7 +524,6 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
                     location: state.uri.toString(),
                     repository: _customerRepository,
                     isFounder: session.state.user?.positionName == '创始人',
-                    sessionUserId: session.state.user?.id,
                   ) ??
                   const CustomerUnavailablePage(),
             ),

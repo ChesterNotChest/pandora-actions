@@ -9,53 +9,14 @@ import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as api;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
 import '../../../api/field_api.dart';
-import '../customer_import.dart';
 import '../customer_models.dart';
 import '../customer_repository.dart';
 import 'customer_projection_codec.dart';
 
-/// Preserve an omitted notes field separately from an explicit null.
-class _CustomerImportWireRequest extends api.CustomerImportRequest {
-  const _CustomerImportWireRequest(this.importRows);
-
-  final List<Map<String, Object?>> importRows;
-
-  @override
-  Map<String, dynamic> toJson() => {'rows': importRows};
-}
-
-final class CustomerApiRepository
-    implements CustomerRepository, CustomerImportGateway {
+final class CustomerApiRepository implements CustomerRepository {
   CustomerApiRepository(this._api);
 
   final FieldApi _api;
-
-  @override
-  Future<Map<String, dynamic>> previewCustomerImport(
-    List<Map<String, Object?>> rows,
-  ) => _decode(
-    (client, auth) => client.apiCustomersImportPreviewPost(
-      authorization: auth,
-      body: _CustomerImportWireRequest(rows),
-    ),
-    _importResponse,
-  );
-
-  @override
-  Future<Map<String, dynamic>> commitCustomerImport(
-    List<Map<String, Object?>> rows,
-  ) => _decode(
-    (client, auth) => client.apiCustomersImportPost(
-      authorization: auth,
-      body: _CustomerImportWireRequest(rows),
-    ),
-    _importResponse,
-  );
-
-  static Map<String, dynamic> _importResponse(Object? value) {
-    if (value is Map<String, dynamic>) return value;
-    throw const FormatException('导入响应格式无效');
-  }
 
   Future<T> _decode<T>(
     Future<Response<dynamic>> Function(api.Openapi, String?) request,

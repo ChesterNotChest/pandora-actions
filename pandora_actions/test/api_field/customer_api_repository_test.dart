@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/field/api/field_data_sources.dart';
-import 'package:pandora_actions/field/features/customer/customer_import.dart';
 import 'package:pandora_actions/field/features/customer/api/customer_projection_codec.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
 
@@ -46,45 +45,6 @@ Map<String, Object?> _grant() => {
 };
 
 void main() {
-  test(
-    'customer import keeps omitted fields and explicit null distinct',
-    () async {
-      final harness = FieldApiTestHarness((request) async {
-        final payload = jsonDecode(request.body) as Map;
-        final row = (payload['rows'] as List).single as Map;
-        final customer = row['customer'] as Map;
-        expect(request.method, 'POST');
-        if (request.url.path.endsWith('/preview')) {
-          expect(customer.containsKey('notes'), isFalse);
-          expect(customer.containsKey('customerType'), isFalse);
-          return jsonResponse({'rows': []});
-        }
-        expect(request.url.path, '/api/customers/import');
-        expect(row['expectedCustomerId'], 9);
-        expect(customer, containsPair('notes', null));
-        return jsonResponse({'created': 0, 'updated': 1, 'skipped': 0});
-      });
-      addTearDown(harness.dispose);
-      final gateway =
-          FieldDataSources.fromApi(await harness.build()).customerRepository!
-              as CustomerImportGateway;
-      await gateway.previewCustomerImport([
-        {
-          'row': 2,
-          'customer': {'name': '客户'},
-        },
-      ]);
-      final result = await gateway.commitCustomerImport([
-        {
-          'row': 2,
-          'expectedCustomerId': 9,
-          'customer': {'name': '客户', 'notes': null},
-        },
-      ]);
-      expect(result['updated'], 1);
-    },
-  );
-
   test(
     'production data source preserves projection presence and PATCH semantics',
     () async {
