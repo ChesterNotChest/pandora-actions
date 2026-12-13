@@ -150,14 +150,9 @@ class TaskHandoverNotificationMysqlTest extends TaskPersonnelBusinessPathsMysqlT
         beginTest();
         World w = world(true);
         long task = createTask(w.employee(), "handover-team-disable", List.of(w.employee().id(), w.head().id()));
+        approveTaskForHandover(w, task);
         ok(post("/api/tasks/" + task + "/review").header("Authorization", token(w.lead())), Map.of("decision", "REJECT"));
         long result = findNotificationId(task, w.head(), "TASK_REVIEW_REJECTED");
-        String taskName = jdbc.queryForObject("select name from task where id=?", String.class, task);
-        ok(post("/api/tasks/" + task + "/resubmit").header("Authorization", token(w.employee())),
-                Map.of("name", taskName, "detail", "团队停用前重新提交",
-                        "startTime", "2026-12-01T09:00:00+08:00",
-                        "endTime", "2026-12-02T18:00:00+08:00"));
-        approveTaskForHandover(w, task);
         ok(post("/api/comments").header("Authorization", token(w.employee())),
                 Map.of("targetType", "TASK", "targetId", task, "comment", "团队停用前评论"));
         long comment = findNotificationId(task, w.head(), "TASK_COMMENT_CREATED");

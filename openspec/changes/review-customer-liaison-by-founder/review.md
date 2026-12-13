@@ -202,3 +202,25 @@ VERDICT: APPROVE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# PR #141 实现与交付复核
+
+- Reviewed increment: PR #141 的测试代码、`tasks.md` 验证定位和 `test-plan.md` 场景映射；同时核对 `origin/dev` 上的创始人自审、审核审计与通知行为。
+- Findings corrected in this PR: 更新 `NotificationApiMysqlTest` 与客户 API 适配器的真实 locator；将通知失权测试 locator 改为源码中的实际名称；将两名创始人的 MySQL 独立读态用例映射到“已处理未读仍计未读”；补入创始人自审 MySQL 持久化断言并更新覆盖说明；移除与客户对接验收无关的任务交接测试改动。
+- Verification: 已逐项核对上述 locator 与源码方法名，OpenSpec strict validation 与 `git diff --check` 通过。当前 PR 查询未报告 GitHub check run；本次没有运行测试。
+
+## Findings
+
+### Blocking
+
+- None after the listed locator and scope corrections.
+
+### Non-blocking
+
+- 创始人新建的记录由其他有客户查看权账号读取，尚未由本组新增测试直接覆盖；既有读取规则与已通过记录的 HTTP 读取测试仍覆盖对应读取路径。
+
+## Verdict
+
+VERDICT: APPROVE

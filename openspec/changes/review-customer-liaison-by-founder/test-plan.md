@@ -22,9 +22,10 @@
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonReviewServiceTest.java::createByFounderSelfReviewApprovedImmediately`
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonMysqlTest.java::createPersistsAndEchoes`
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushTest.java::founderSelfReviewDoesNotPublishOrPush`
 - Assertion scope: 创始人新增后记录 status=APPROVED、reviewerUserId=作者本人、reviewedAt 非空且不是用户填写的 liaisonAt、reviewComment 为空；不产生 CUSTOMER_LIAISON_REQUESTED 或结果通知，不建立任何收件关系，不推送；所有有客户查看权者可读；仅一条 CUSTOMER_LIAISON_CREATE 审计，其 after 快照含 status/reviewerUserId/reviewedAt，且没有 CUSTOMER_LIAISON_REVIEW。
-- Coverage note: 已验证自审状态、审核人及时刻，并在模拟提交回调后验证未调用通知或收件关系保存及推送。各角色读取、本次请求审计条数以及实际通知表行数仍待集成验证。
+- Coverage note: 服务和 MySQL 用例验证自审状态、审核人及时刻、通知表无对应行及仅有一条创建审计；推送测试验证未调用通知或收件关系保存及推送。由其他有客户查看权的账号读取创始人新记录仍未由本组用例覆盖。
 
 #### Scenario: 失权拒绝与认证作者
 
@@ -490,8 +491,9 @@
 - Test/check:
   - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::已处理未读仍计未读`
   - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::已处理请求的灰色与本人红点独立展示`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::processedLiaisonRequestKeepsEachFounderReadState`
 - Assertion scope: 另一创始人处理后当前创始人未读仍显示灰色+红点，标读后仅去红点不恢复原色。
-- Coverage note: 模型断言已读独立于处理状态，组件使用两套读态夹具，断言已处理时文字保持灰色且按本人 readAt 显示或移除红点。未操作真实标读请求或另一个创始人账号。
+- Coverage note: 模型和组件验证展示；MySQL 用例验证两个创始人的 readAt 独立，处理人标读不改变另一创始人的读态，另一创始人标读后只减少其未读数。
 
 ### Requirement: 客户对接通知定位历史记录
 
@@ -509,6 +511,6 @@
 
 - Test/check:
   - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::目标客户无权时收束`
-  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::对接通知详情被拒后不展示内容或标读`
+  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::对接通知刷新失权后清除旧内容且不标读`
 - Assertion scope: 失权后打开/刷新或定位接口返回不可见，按服务端权限移除或拒绝，不展示目标内容/处理详情/本人读态，不恢复旧缓存。
 - Coverage note: 组件验证目标不可访问时入口禁用且点按不跳转；详情返回拒绝时不展示内容且不标读。刷新、目标解析接口拒绝及处理元数据和读态不泄露的专项回归不在本用例内。

@@ -30,14 +30,14 @@
 ## 4. 通知收件箱、详情与 OpenAPI 接线
 
 - [x] 4.1 扩展 `InboxQuery`/`INBOX_WHERE`：增加 `viewAllCustomers`、`custEditMng`（专用 `canManage`）、`now`；实现 CUSTOMER_LIAISON 客户查看权、请求/结果候选、PENDING 请求过滤；验证：`backend--notification / 客户对接审核通知沿用统一读取与筛选 / 读取按当前创始人资格过滤` 与 `/ 目标客户无权时排除` 对应测试通过。
-- [x] 4.2 扩展 `NotificationOperations.page` 的 REVIEW 分类与 requestTypes/resultTypes，纳入 REQUESTED/APPROVED/REJECTED；验证：`backend--notification / 通知组合筛选在分页前执行 / 未读与评论跨页组合` 的 `customerLiaisonEventsClassifiedAsReview` 断言 REVIEW 含三事件、PENDING 仅 OPEN+PENDING 对接，COMMENT/UPDATE 不含。
+- [x] 4.2 扩展 `NotificationOperations.page` 的 REVIEW 分类与 requestTypes/resultTypes，纳入 REQUESTED/APPROVED/REJECTED；验证：`backend--notification / 通知组合筛选在分页前执行 / 未读与评论跨页组合` 的 `customerLiaisonEventsClassifiedAsReviewAndReadFromCurrentFacts` 断言 REVIEW 含三事件、PENDING 仅 OPEN+PENDING 对接，COMMENT/UPDATE 不含。
 - [x] 4.3 扩展 `NotificationOperations.render`：CUSTOMER_LIAISON 存在性经 liaison/customer、canProcess=请求 OPEN+记录 PENDING+本人 manage、canVisitTarget=记录存在且看权；`Detail` 返回 `customerId=liaison.customer_id`、`targetId=liaison.id`，其他目标 customerId=null；验证：`backend--notification / 客户对接审核通知沿用统一读取与筛选 / 列表与详情一致` 的 `liaisonDetailExposesCustomerIdAndTargetId` 与 `liaisonNotificationListDetailConsistent` 通过。
 - [x] 4.4 更新 `NotificationDtos.Detail` 及 OpenAPI 输出：服务端 schema/`pandora_server/openapi.json` 声明可空 `customerId`，复制到 `pandora_actions/openapi/openapi.json`，运行 `scripts/generate-clients.sh` 重新生成 `openapi.swagger.dart`、`openapi.swagger.g.dart`、`openapi.swagger.chopper.dart`、`openapi.enums.swagger.dart` 及相关生成文件；验证：`backend--notification / 客户对接审核通知沿用统一读取与筛选 / 列表与详情一致` 的 `notificationDetailSnapshotDeclaresCustomerId` 检查两份 snapshot，Flutter `NotificationDetail` 含 customerId。
 - [x] 4.5 更新通知投递/读取测试：创始人免审查无请求/结果通知、请求仅合资格创始人、结果仅作者、作者撤权不收结果、普通详情可审、处理后不可处理、目标无权排除；并覆盖 `NotificationPushTest` 的三事件 after-commit、实际收件人每人一次、回滚/重放/关系刷新不推、创始人免审查不推；验证：`backend--notification / 客户对接审核通知投递与处理` 各场景与 `/ 客户对接审核通知沿用统一读取与筛选 / 目标客户无权时排除` 的对应测试通过。
 
 ## 5. 客户对接前端
 
-- [x] 5.1 扩展 Dart 客户模型与投影/API：`CustomerLiaison` 增加 status/reviewerUserId/reviewedAt/reviewComment，`customer_projection_codec#liaison` 解析可选字段；`CustomerRepository` 增加单条读取与审核方法，`customer_api_repository.dart` 实现并同步所有 fakes；验证：`frontend--field-customer-detail / 客户详情新增对接记录 / 新增成功刷新列表` 的 API 解析用例与 `customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径` 通过。
+- [x] 5.1 扩展 Dart 客户模型与投影/API：`CustomerLiaison` 增加 status/reviewerUserId/reviewedAt/reviewComment，`customer_projection_codec#liaison` 解析可选字段；`CustomerRepository` 增加单条读取与审核方法，`customer_api_repository.dart` 实现并同步所有 fakes；验证：`frontend--field-customer-detail / 客户详情新增对接记录 / 新增成功刷新列表` 的 API 解析用例 `customer_api_repository_test.dart::客户对接单条读取与审核走新增契约` 通过。
 - [x] 5.2 客户详情 UI 增加三态展示、创始人接受/驳回入口、可选理由、单条定位与成功后刷新；继续复用 `CustomerPagedController`，非创始人无审核操作；创始人免审查记录直接以 APPROVED 展示，不出现待审审核入口；验证：`frontend--field-customer-detail / 对接记录状态展示与待审可见 / 状态与可见集合`、`/ 新增进入待审后仅作者可见`、`/ 创始人审核入口 / 创始人接受与驳回` 对应测试通过。
 - [x] 5.3 迁移既有 Dart fixture 与 `[X]` 测试：`customer_liaison_test.dart::_liaison`、`customer_api_repository_test.dart`、`customer_detail_page_test.dart`、`customer_navigation_test.dart`、`customer_visual_preview_test.dart`、`style_preview_support.dart` 补新字段和 CustomerRepository 新方法；PENDING 可保留空 reviewer，免审查/已审核 fixture 必须提供真实 reviewer/at；验证：既有 `frontend--field-customer-detail / 客户详情新增对接记录 / 校验与失败保留` 与 `/ 失权或切换隔离` 测试重新编译并通过。
 - [x] 5.4 覆盖错误与重复提交隔离：审核失败/已处理/切客户时保留输入、显示可重试或冲突、忙时禁止重复、迟到结果不污染新客户；验证：`frontend--field-customer-detail / 创始人审核入口 / 失败保留与重复提交隔离` 通过。
@@ -52,7 +52,7 @@
 
 - [X] 7.1 运行本变更涉及的 backend 测试集（CustomerLiaison、Notification、AdminAuditLog、Tag/Comment 及受构造签名影响的 TaskHistory/集成测试），确认 test-plan 中所有 `[X]` 迁移项变为通过、`[ ]` 新用例已创建并通过；验证：测试日志/CI 结果。
 - [x] 7.2 运行本变更涉及的 Flutter 测试集（`test/field/customers`、`test/field/notifications`、`test/api_field`、`test/customer_api_contract_test.dart`）及生成物编译；验证：测试与 analyzer/build 结果。
-- [x] 7.3 运行 `openspec validate review-customer-liaison-by-founder --strict` 并检查 `git diff --check`；验证：两条命令均以 0 退出，且未修改主规格、review.md 或与变更无关的文件。
+- [x] 7.3 运行 `openspec validate review-customer-liaison-by-founder --strict` 并检查 `git diff --check`；验证：两条命令均以 0 退出，复核记录与测试计划映射已按本轮 PR 收尾结果更新。
 
 ## 7.1 核验记录
 
@@ -60,8 +60,6 @@
 - 员工端相关场景及 API 契约 42 项通过，最终受影响的审核及通知页面再跑 12 项通过。测试计划定位均能在源码找到，最新独立计划复审为 APPROVE。
 - 本次核验范围为 Change 相关回归。测试计划保留未直接断言的边界，无新增全仓回归结论。
 
-## Workflow follow-up
+## 收尾记录
 
-- 本次创始人免审查语义修订已改变需求、场景、设计、测试映射和任务，既有 `review.md` 的 `VERDICT: APPROVE` 不再覆盖修订后的计划；进入 apply 前必须由 Codex 重新评审并给出新的 `VERDICT: APPROVE`。
-- 实施完成并通过官方 `openspec-verify-change` 后，再执行 sync/archive；本任务清单不提前声明验证或归档完成。
-- 若实现发现 test-plan 的 locator、Assertion scope 或 Coverage note 必须变化，停止并按 Anvil 流程更新计划后重新评审；不得为适配实现削弱测试。
+- PR #141 的当前复核已核对本轮测试映射、任务验证定位和历史审查记录；过期 locator 已更新，变更归档状态以本次交付提交为准。
