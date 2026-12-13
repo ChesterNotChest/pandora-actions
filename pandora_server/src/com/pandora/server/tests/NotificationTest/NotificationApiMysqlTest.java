@@ -10,6 +10,7 @@ import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 
+import com.pandora.server.requests.CustomerDtos;
 import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.*;
@@ -42,6 +43,9 @@ public class NotificationApiMysqlTest {
     @Autowired MockMvc http;
     @Autowired TaskService tasks;
     @Autowired TaskNotificationService notices;
+    @Autowired CustomerService customers;
+    @Autowired CustomerUserService customerUsers;
+    @Autowired CustomerLiaisonService liaisons;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
     @BeforeEach void enableDatabaseIdentities() { users.enableDatabaseIdentities(jdbc); }
@@ -237,6 +241,91 @@ public class NotificationApiMysqlTest {
             assertNull(notices.detail(member.id(),event).readAt(), "其他真实收件人读态独立");
         } finally {start.countDown();pool.shutdownNow();}
     }
+    @Test void customerLiaisonEventsClassifiedAsReviewAndReadFromCurrentFacts() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
+                "通知对接客户-" + UUID.randomUUID(), "ENTERPRISE", null, null, null, null))
+                .get("id")).longValue();
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+        var created = liaisons.create(employee, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(
+                        java.time.Instant.now().minusSeconds(60), "员工对接正文"));
+        long notificationId = jdbc.queryForObject("select id from notification "
+                        + "where target_type='CUSTOMER_LIAISON' and target_id=? "
+                        + "and event_type='CUSTOMER_LIAISON_REQUESTED'",
+                Long.class, created.id());
+
+        var review = notices.page(founder.id(), 0, 20,
+                NotificationDtos.InboxFilter.ALL, NotificationDtos.EventCategory.REVIEW);
+        assertTrue(review.items().stream().anyMatch(row -> row.id() == notificationId));
+        var comments = notices.page(founder.id(), 0, 20,
+                NotificationDtos.InboxFilter.ALL, NotificationDtos.EventCategory.COMMENT);
+        assertFalse(comments.items().stream().anyMatch(row -> row.id() == notificationId));
+        var updates = notices.page(founder.id(), 0, 20,
+                NotificationDtos.InboxFilter.ALL, NotificationDtos.EventCategory.UPDATE);
+        assertFalse(updates.items().stream().anyMatch(row -> row.id() == notificationId));
+        var pending = notices.page(founder.id(), 0, 20,
+                NotificationDtos.InboxFilter.PENDING, NotificationDtos.EventCategory.REVIEW);
+        assertTrue(pending.items().stream().anyMatch(row -> row.id() == notificationId));
+
+        liaisons.review(founder, customerId, created.id(),
+                new CustomerDtos.CustomerLiaisonReviewRequest(
+                        com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT,
+                        null));
+        long approvedId = jdbc.queryForObject("select id from notification "
+                        + "where target_type='CUSTOMER_LIAISON' and target_id=? "
+                        + "and event_type='CUSTOMER_LIAISON_APPROVED'",
+                Long.class, created.id());
+        var afterReviewPending = notices.page(founder.id(), 0, 20,
+                NotificationDtos.InboxFilter.PENDING, NotificationDtos.EventCategory.REVIEW);
+        assertFalse(afterReviewPending.items().stream()
+                .anyMatch(row -> row.id() == notificationId));
+        var authorReview = notices.page(employee.id(), 0, 20,
+                NotificationDtos.InboxFilter.ALL, NotificationDtos.EventCategory.REVIEW);
+        assertTrue(authorReview.items().stream().anyMatch(row -> row.id() == approvedId));
+
+        users.role(founder.id(), Role.EMPLOYEE);
+        try {
+            var afterLosingManage = notices.page(founder.id(), 0, 20,
+                    NotificationDtos.InboxFilter.ALL, NotificationDtos.EventCategory.REVIEW);
+            assertFalse(afterLosingManage.items().stream()
+                    .anyMatch(row -> row.id() == notificationId));
+        } finally {
+            users.role(founder.id(), Role.FOUNDER);
+        }
+    }
+
+    @Test void customerLiaisonRequestEligibilityReadFromCurrentFacts() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
+                "通知对接资格客户-" + UUID.randomUUID(), "ENTERPRISE", null, null, null, null))
+                .get("id")).longValue();
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+        var created = liaisons.create(employee, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(
+                        java.time.Instant.now().minusSeconds(30), "资格正文"));
+        long notificationId = jdbc.queryForObject("select id from notification "
+                        + "where target_type='CUSTOMER_LIAISON' and target_id=? "
+                        + "and event_type='CUSTOMER_LIAISON_REQUESTED'",
+                Long.class, created.id());
+        assertTrue(notices.page(founder.id(), 0, 20, NotificationDtos.InboxFilter.ALL,
+                NotificationDtos.EventCategory.REVIEW).items().stream()
+                .anyMatch(row -> row.id() == notificationId));
+
+        users.role(founder.id(), Role.EMPLOYEE);
+        try {
+            assertFalse(notices.page(founder.id(), 0, 20, NotificationDtos.InboxFilter.ALL,
+                    NotificationDtos.EventCategory.REVIEW).items().stream()
+                    .anyMatch(row -> row.id() == notificationId));
+        } finally {
+            users.role(founder.id(), Role.FOUNDER);
+        }
+    }
+
     @Test void delayedReadCannotRestoreDeletedMembership() throws Exception {
         var owner=users.create(Role.EMPLOYEE);
         var reader=users.create(Role.FOUNDER);

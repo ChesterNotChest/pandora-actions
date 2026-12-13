@@ -81,6 +81,14 @@ public class TagServiceTest {
     }
 
     @Test
+    void commentAndTagRejectLiaisonTarget() {
+        var employee = actor(7, Role.EMPLOYEE);
+        assertEquals(400, status(() -> service.mark(employee, TargetType.CUSTOMER_LIAISON,
+                5, 1, true)));
+        verifyNoInteractions(tagTargets);
+    }
+
+    @Test
     void reorderPersistsAndValidates() {
         var revisions = mock(com.pandora.server.services.shared.ConditionalReadRevisions.class);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "revisions", revisions);

@@ -298,6 +298,36 @@ public class CustomerLiaisonMysqlTest {
     }
 
     @Test
+    @DisplayName("删除个人请求通知后仍可从客户详情审核")
+    void detailReviewSurvivesPersonalDelete() {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "删除通知后审核客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+        CustomerDtos.LiaisonItem pending = liaisons.create(employee, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(
+                        Instant.parse("2026-12-01T00:00:00Z"), "待审正文"));
+        long requestId = jdbc.queryForObject("select id from notification "
+                        + "where target_type='CUSTOMER_LIAISON' and target_id=? "
+                        + "and event_type='CUSTOMER_LIAISON_REQUESTED'",
+                Long.class, pending.id());
+        jdbc.update("delete from notification_user where notification_id=? and user_id=?",
+                requestId, founder.id());
+
+        CustomerDtos.LiaisonItem reviewed = liaisons.review(founder, customerId, pending.id(),
+                new CustomerDtos.CustomerLiaisonReviewRequest(
+                        com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT,
+                        null));
+        assertEquals(com.pandora.server.schema.LiaisonStatus.APPROVED, reviewed.status());
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification_user "
+                        + "where notification_id in (select id from notification "
+                        + "where target_type='CUSTOMER_LIAISON' and target_id=? "
+                        + "and event_type='CUSTOMER_LIAISON_APPROVED') and user_id=?",
+                Integer.class, pending.id(), employee.id()));
+    }
+
+    @Test
     @DisplayName("追加创建：权限、作者、字段边界与持久化回显")
     void createPersistsAndEchoes() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
