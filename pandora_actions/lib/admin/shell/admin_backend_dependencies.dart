@@ -11,6 +11,7 @@ import '../features/api/admin_api_context.dart';
 import '../features/audit/api/backend_audit_repository.dart';
 import '../features/goal/api/backend_goal_repository.dart';
 import '../features/goal_archive/api/backend_goal_archive_repository.dart';
+import '../features/customer_import/admin_customer_import_repository.dart';
 import '../features/home/api/backend_admin_home_repository.dart';
 import '../features/organization/api/backend_organization_repository.dart';
 import '../features/personnel/api/backend_employee_contract_repository.dart';
@@ -58,6 +59,7 @@ class AdminBackendDependencies {
       audit = auditRepository;
       return _RuntimeDependencies(
         backend: activeBackend,
+        customerImport: AdminCustomerImportRepository(context.api),
         home: BackendAdminHomeRepository(context),
         organization: BackendOrganizationRepository(context),
         personnel: BackendAdminPersonnelRepository(context),
@@ -99,6 +101,7 @@ class _RuntimeDependencies extends AdminPageDependencies {
   const _RuntimeDependencies({
     required this._backend,
     required super.home,
+    required super.customerImport,
     required super.organization,
     required super.personnel,
     required super.goals,

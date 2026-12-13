@@ -119,6 +119,15 @@ class AdminNav {
     icon: Icons.dashboard_outlined,
   );
 
+  static const AdminNavItem customerImport = AdminNavItem(
+    id: 'customer-import',
+    path: AdminRoutes.customerImport,
+    label: '客户导入',
+    description: '从 Excel 预览并批量导入客户',
+    group: AdminNavGroup.overview,
+    icon: Icons.upload_file_outlined,
+  );
+
   static const AdminNavItem personnel = AdminNavItem(
     id: 'personnel',
     path: AdminRoutes.personnel,
@@ -175,6 +184,7 @@ class AdminNav {
   /// 导航条目全集，顺序即展示顺序。
   static const List<AdminNavItem> items = <AdminNavItem>[
     home,
+    customerImport,
     personnel,
     organization,
     goals,
@@ -193,7 +203,7 @@ class AdminNav {
   /// 分组到条目的映射（与 [items] 一致）。
   static const Map<AdminNavGroup, List<AdminNavItem>> groupedItems =
       <AdminNavGroup, List<AdminNavItem>>{
-        AdminNavGroup.overview: <AdminNavItem>[home],
+        AdminNavGroup.overview: <AdminNavItem>[home, customerImport],
         AdminNavGroup.organization: <AdminNavItem>[personnel, organization],
         AdminNavGroup.operation: <AdminNavItem>[goals],
         AdminNavGroup.system: <AdminNavItem>[audit, taskHistory],
