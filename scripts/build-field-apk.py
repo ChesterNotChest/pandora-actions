@@ -16,11 +16,14 @@
 
 Windows 若 `flutter pub get` 报 symlink 错误，请开启开发者模式，或临时执行
 `flutter config --no-enable-windows-desktop` 后重跑本脚本，构建完成再恢复设置。
+
+APK 使用 Flutter 默认构建目录，校验通过后移动到 `outputs/`。
 """
 
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import hashlib
 import shutil
 import subprocess
@@ -30,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "pandora_actions"
 CHECKER = ROOT / "scripts/ci/check_android_plugin_registrant.py"
+OUTPUTS = ROOT / "outputs"
 APK = PROJECT / "build/app/outputs/flutter-apk/app-release.apk"
 
 
@@ -94,9 +98,16 @@ def main(argv: list[str] | None = None) -> int:
         [sys.executable, CHECKER, "--project", PROJECT, "--apk", APK],
         ROOT,
     )
-    digest = hashlib.sha256(APK.read_bytes()).hexdigest()
-    print(f"APK: {APK}")
-    print(f"SIZE: {APK.stat().st_size}")
+    OUTPUTS.mkdir(parents=True, exist_ok=True)
+    output_apk = OUTPUTS / f"pandora-dev-{datetime.now():%Y%m%d-%H%M%S}.apk"
+    if output_apk.exists():
+        print(f"ERROR: APK 输出文件已存在：{output_apk}", file=sys.stderr)
+        return 1
+    shutil.move(str(APK), output_apk)
+
+    digest = hashlib.sha256(output_apk.read_bytes()).hexdigest()
+    print(f"APK: {output_apk}")
+    print(f"SIZE: {output_apk.stat().st_size}")
     print(f"SHA256: {digest}")
     return 0
 
