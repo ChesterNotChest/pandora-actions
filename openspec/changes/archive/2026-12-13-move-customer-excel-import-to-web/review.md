@@ -21,3 +21,17 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+## 2026-12-13 实现走审
+
+- Reviewer: Codex（主代理代码复核）
+- 审查提交：`580e52880b9c0bbd0dafa3437077ff7ae8c28496`，基线 `origin/dev` 为 `03737f5c`；执行 dev → 当前分支同步，结果 Already up to date。
+- 审查范围：两份 change 的需求、设计、任务与测试映射；解析器、草稿页、管理端网关及路由/预加载/依赖装配；APP 导入入口移除；后端预览、提交、客户读授权和事务。
+- 名称取会员备注，会员名称/用户名称不参与映射；首工作表、5 MiB、精确金额、日期及同名判新沿用既定规则。
+- 导入 preview/commit 仅管理员准入；预览返回规定投影，普通客户读取继续按 cust 授权；类型/备注缺省保持与显式清空有区分。
+- 草稿在会话切换、退出及业务 FORBIDDEN 时清理，迟到选择/预览/提交结果按代际丢弃；提交复核预览目标并在单一事务内完成，数据库失败整单回滚。
+- 本轮实测：受影响 Flutter 211 项及 deferred 路由/APP 客户仓库 13 项全部通过；导入 HTTP 3 项、导入 MySQL 9 项、客户权限 MySQL 11 项全部通过；相关 Dart analysis 无问题；四份直接相关主规格 strict validate 与 git diff --check 通过。
+- DSH 协作调用遇到连接及初始化超时，本节代码审查和测试结论由主代理完成。
+- Blocking: 无。
+- Non-blocking: 无。
+
+VERDICT: APPROVE
