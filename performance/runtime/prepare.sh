@@ -10,7 +10,7 @@ dc run --rm --no-deps -T --entrypoint sh load -ec \
 dc up -d app
 for i in {1..90}; do
   if ! dc ps --status running --services | grep -qx app; then
-    dc logs app --tail 40
+    dc logs app --tail 200
     exit 1
   fi
   if dc exec -T app curl -fsS http://127.0.0.1:8080/actuator/health 2>/dev/null | grep -q '"UP"'; then

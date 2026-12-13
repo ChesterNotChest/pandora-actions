@@ -39,6 +39,7 @@ services:
       - ${OUT:?}:/out
     entrypoint:
       - java
+      - -XX:TieredStopAtLevel=1
       - -Xms128m
       - -Xmx512m
       - -Xlog:gc*:file=/out/gc.log:utctime,level,tags:filecount=0
