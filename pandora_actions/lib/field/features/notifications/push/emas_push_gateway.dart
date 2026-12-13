@@ -212,9 +212,13 @@ class InMemoryEmasPushGateway implements EmasPushGateway {
   Object? registerError;
   Object? unbindError;
   Completer<void>? registerGate;
+  Completer<void>? unbindGate;
   String deviceId = 'device-1';
 
   final List<String> registeredAccounts = <String>[];
+
+  /// 按发生顺序记录 bind/unbind 的开始与结束，供生命周期排队回归断言。
+  final List<String> lifecycleEvents = <String>[];
   int requestPermissionCalls = 0;
   int unbindCalls = 0;
   int notificationsEnabledCalls = 0;
@@ -250,6 +254,7 @@ class InMemoryEmasPushGateway implements EmasPushGateway {
     if (registerError != null) throw registerError!;
     final gate = registerGate;
     if (gate != null) await gate.future;
+    lifecycleEvents.add('bind:$account');
     registeredAccounts.add(account);
     return EmasPushBinding(deviceId: deviceId, bound: true);
   }
@@ -259,6 +264,10 @@ class InMemoryEmasPushGateway implements EmasPushGateway {
     unbindCalls++;
     cancelLocalNotificationCalls++;
     pendingTap = null;
+    lifecycleEvents.add('unbind:start');
+    final gate = unbindGate;
+    if (gate != null) await gate.future;
+    lifecycleEvents.add('unbind:end');
     if (unbindError != null) throw unbindError!;
   }
 

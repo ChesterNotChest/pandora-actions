@@ -99,6 +99,8 @@ dependencies {
     implementation("com.aliyun.ams:alicloud-android-third-push-oppo:4.0.1")
     implementation("com.aliyun.ams:alicloud-android-third-push-vivo:4.0.1")
     implementation("com.aliyun.ams:alicloud-android-third-push-meizu:4.0.1")
+    // JVM 单元测试只覆盖 PushBindingGuard 的纯状态机，不触碰 Android/EMAS。
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

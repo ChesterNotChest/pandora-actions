@@ -65,3 +65,12 @@
   - `openspec/specs/frontend--field-notification/test-plan.md`
   - `openspec/specs/backend--notification/test-plan.md`
   验证：三个 sidecar 不再勾选旧 `background_notification_*`/WorkManager 映射，改为本 change 的 EMAS/after-commit 映射；当前三个 sidecar 已同步，archive 尚未执行。
+
+## 9. PR #137 正式审查 P1 修复（2026-12-13）
+
+- [x] 9.1 Flutter 生命周期统一排队：`field_app.dart` 的登录、前台 resume、退出、换号改为同一 `_enqueuePushOperation` 串行队列，操作入队后才执行；旧账号 `stop()` 不再提前调用，B 的 start/resume 必须排在 A 的 stop 之后。验证：`field_push_transition_test.dart::A解绑未完成时B登录并resume不提前绑定B` 通过，断言 A `unbind:start` 后、gate 完成前无 B bind，最终 B bind 晚于最后一个 `unbind:end` 且归属 B。
+- [x] 9.2 Coordinator 在途 Future：`emas_push_coordinator.dart::start` 先登记并复用同一在途 Future，重复 start 不再用空 Future 覆盖；`stop()` 等待该真实 Future。验证：`emas_push_settings_test.dart::重复start复用实际在途绑定且stop等待真实bind结束` 通过；定向 Flutter 两文件 29/29 通过，四个推送文件最终 50/50 通过。
+- [x] 9.3 原生有效期与顺序：新增 `PushBindingGuard.kt`，用 generation/desired 管理 register→bind 的有效性；`EmasPushBridge.kt` 在 timeout 时作废当前 generation，旧 register 成功不得再 bind；register/bind/unbind 回调统一派发主线程，与 MethodChannel/timeout 串行；bind/unbind 成功回调先确认 token 有效再回复，旧 A 不会假成功并跳过 reconcile；register→bind 沿用同一 generation，不替换 timeout action；已发出的旧 bind/unbind 迟到成功按当前 desired 重放（B 已登录重绑 B、已退出重解绑），修正操作沿用同一 generation。验证：Kotlin `PushBindingGuardTest` 9/9 通过（`build/app/test-results/testDebugUnitTest/TEST-com.pandora.actions.push.PushBindingGuardTest.xml`），`EmasPushBridge.kt` 随 `:app:compileDebugKotlin` 编译通过。
+- [x] 9.4 定向静态/测试执行：`dart analyze` 改动实现与测试 0 issues；`field_session_isolation_test.dart` 1/1 通过；`git diff --check` 通过；未重跑全量 Flutter/后端/真实设备套件。验证：命令结果记录于 review.md 的 Follow-up Review Record。
+- [ ] 9.5 真实 EMAS/设备复现两个 P1 的交错时序：register timeout 后退出/换号、已发出 bind 迟到完成、A unbind 未完成时 B 登录+resume。当前只有 Flutter 假网关与原生纯状态机证据，未执行 connectedAndroidTest/真机。验证：设备日志/控制台绑定账号与最终 device 绑定归属；未执行前保持未勾选。
+- [ ] 9.6 ABI 支持范围确认：历史 APK 实际输出三种 ABI（`arm64-v8a`/`armeabi-v7a`/`x86_64`），design/test-plan 写四种（含 `x86`）。本轮只报告，不修改构建或需求；待确认后更新 7.2、design 与本项。验证：需求方确认最终 ABI 集合。

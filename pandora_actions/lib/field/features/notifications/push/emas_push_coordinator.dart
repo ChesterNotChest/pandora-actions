@@ -65,12 +65,28 @@ class EmasPushCoordinator {
   }
 
   /// 登录成功或恢复会话后调用。失败只记录，不影响登录态与业务请求。
+  ///
+  /// 并发调用（登录、前台 resume、重复触发）复用同一个在途 Future；
+  /// `_startOnce` 的“忙碌即返回”不得覆盖它，否则 `stop()` 会等待错误的
+  /// 空 Future，停止时仍在执行的 bind 就会在退出后复活。
   Future<void> start({bool requestPermission = true}) {
-    final run = _startOnce(requestPermission: requestPermission);
-    _inFlightStart = run;
-    return run.whenComplete(() {
-      if (identical(_inFlightStart, run)) _inFlightStart = null;
-    });
+    final inFlight = _inFlightStart;
+    if (inFlight != null) return inFlight;
+    final completer = Completer<void>();
+    final tracked = completer.future;
+    // 先登记再启动：即使 _startOnce 同步触发重入，也不会被第二个空 Future 覆盖。
+    _inFlightStart = tracked;
+    _startOnce(requestPermission: requestPermission).then(
+      (_) {
+        if (identical(_inFlightStart, tracked)) _inFlightStart = null;
+        completer.complete();
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (identical(_inFlightStart, tracked)) _inFlightStart = null;
+        completer.completeError(error, stackTrace);
+      },
+    );
+    return tracked;
   }
 
   Future<void> _startOnce({required bool requestPermission}) async {

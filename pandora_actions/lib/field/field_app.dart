@@ -159,29 +159,46 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
   }
 
   /// 前台 resume：只在已登录且已创建协调器时幂等重试一次。
+  ///
+  /// 必须和退出/换号/登录走同一条队列；直接调用会绕过旧账号解绑，
+  /// 让 B 在 A 的 unbind 完成前先 bind，随后又被 A 的 unbind 清掉。
   void _resumePush() {
     final coordinator = _pushCoordinator;
     if (coordinator == null) return;
-    unawaited(
-      coordinator.resume().catchError((Object error) {
+    _enqueuePushOperation(() async {
+      if (!mounted || _pushCoordinator != coordinator) return;
+      try {
+        await coordinator.resume();
+      } on Object catch (error) {
         debugPrint('恢复推送绑定失败: $error');
-      }),
-    );
+      }
+    });
   }
 
   void _startPush() {
     final coordinator = _pushCoordinator;
     if (coordinator == null) return;
-    unawaited(() async {
+    _enqueuePushOperation(() async {
       // 换号时先等旧账号解绑结束；若期间又切号，当前 coordinator 已被替换则不再启动。
-      await _pushTransition;
       if (!mounted || _pushCoordinator != coordinator) return;
       try {
         await coordinator.start();
       } on Object catch (error) {
         debugPrint('启动推送注册失败: $error');
       }
-    }());
+    });
+  }
+
+  /// 登录、恢复、退出、换号共用的串行队列。
+  ///
+  /// 操作在入队后才执行，不能再提前调用 `stop()`/`resume()`；否则操作会
+  /// 与队列里尚未完成的旧账号清理并发。队列自身吞掉异常，单次推送失败
+  /// 不得阻断后续会话的生命周期操作。
+  void _enqueuePushOperation(Future<void> Function() operation) {
+    final next = _pushTransition.then((_) => operation());
+    _pushTransition = next.catchError((Object error, StackTrace stackTrace) {
+      debugPrint('推送生命周期操作失败: $error');
+    });
   }
 
   void _onNotificationTap() => _consumeNotificationTap();
@@ -298,14 +315,16 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     final previous = _pushCoordinator;
     _pushCoordinator = null;
     if (previousOwner != null && previousOwner != nextOwner) {
-      // 退出/换号：立即解绑并清理；离线失败记录 pending unbind，下次 start/resume 先重试。
-      // 新账号的 start 挂在同一 transition 后面，确保旧绑定先完成清理。
-      final stopping = (previous?.stop() ?? Future<void>.value()).catchError((
-        Object error,
-      ) {
-        debugPrint('解绑旧账号推送失败: $error');
+      // 退出/换号：解绑与清理也进入同一队列，不在入队前提前执行。
+      // 新账号的 start/resume 排在其后，确保旧绑定先完成清理。
+      _enqueuePushOperation(() async {
+        if (previous == null) return;
+        try {
+          await previous.stop();
+        } on Object catch (error) {
+          debugPrint('解绑旧账号推送失败: $error');
+        }
       });
-      _pushTransition = _pushTransition.then((_) => stopping);
     } else {
       previous?.dispose();
     }

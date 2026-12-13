@@ -4,7 +4,7 @@
 
 ## frontend--field-background-notifications
 
-<!-- Coverage note（组级）：emas_push_settings_test.dart、notification_push_tap_test.dart、EmasPushPathTest.kt 均已创建；`EmasPushPathTest` 的 connectedDebugAndroidTest 结果为 7/7 passed（`build/app/outputs/androidTest-results/connected/debug/TEST-Pandora_API_36(AVD) - 16-_app-.xml`，2026-12-12T19:07:40）。 -->
+<!-- Coverage note（组级）：emas_push_settings_test.dart、notification_push_tap_test.dart、EmasPushPathTest.kt 均已创建；`EmasPushPathTest` 的 connectedDebugAndroidTest 结果为 7/7 passed（`build/app/outputs/androidTest-results/connected/debug/TEST-Pandora_API_36(AVD) - 16-_app-.xml`，2026-12-12T19:07:40）。2026-12-13 PR #137 正式审查 P1 补充：`field_push_transition_test.dart`、`emas_push_settings_test.dart::重复start复用实际在途绑定且stop等待真实bind结束`、`PushBindingGuardTest.kt` 已创建并通过定向执行（四个 Flutter 推送定向文件最终 50/50，Kotlin 9/9）；真实 EMAS 设备交错时序仍未验证。 -->
 
 ### Requirement: EMAS 设备注册与账号绑定随登录建立
 
@@ -32,7 +32,11 @@
 - Test/check:
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::绑定失败不阻塞登录且下次resume重试`
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::绑定失败不循环重试`
-- Assertion scope: 注册/绑定抛错或返回失败码时登录状态与业务请求不受影响；本轮结束，下一次 resume 再试一次；不忙等待、不重复弹框。
+  - [X] `pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::timeoutInvalidatesRegisterAndLateSuccessCannotBind`
+  - [X] `pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::registerTimeoutAlsoInvalidatesBindStartedFromSameCall`
+  - [X] `pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::timeoutOfIssuedBindMakesLateSuccessUnbind`
+- Assertion scope: 注册/绑定抛错或返回失败码时登录状态与业务请求不受影响；本轮结束，下一次 resume 再试一次；不忙等待、不重复弹框。原生 timeout 作废当前 generation，迟到 register 成功不得再发起 bind；已发出的 bind 在 timeout 后迟到成功必须按当前 desired（未绑定）重解绑。
+- Coverage note: `PushBindingGuardTest.kt` 2026-12-13 定向执行 9/9 通过（`build/app/test-results/testDebugUnitTest/TEST-com.pandora.actions.push.PushBindingGuardTest.xml`，`tests="9" failures="0" errors="0"`）。
 
 #### Scenario: 一账号多设备
 
@@ -174,6 +178,7 @@
   - [X] 静态检查：`PandoraApplication.kt` release 分支使用 `LOG_ERROR` 且 `setDebug(false)`，不把调试日志等级带入 release；该检查独立于厂商通知展示场景
   - [ ] 在 `pandora_actions/android` 目录执行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` 与 `./gradlew :app:assembleRelease`；实际通过，APK 含 `libels.so`、`libjnidispatch.so` 与 arm64-v8a/armeabi-v7a/x86/x86_64，且无 `libs` AAR
 - Assertion scope: `pubspec.yaml`/Gradle/Manifest/最终 APK 不含 `workmanager` Flutter 插件、`flutter_local_notifications`、`androidx.work`、周期任务、前台服务、精确闹钟、battery exemption、FCM；实施删除依赖后 `flutter pub get` 必须更新 `pubspec.lock` 且 lock 无旧依赖；EMAS 只通过 Maven 4.0.1 及传递依赖引入，ZIP 仅作输入/版本基线，不放入 `libs`、不使用 `(implementation|api|compileOnly)(files(...))`、不使用 `@aar`/`transitive=false`；`android/app/libs` 若存在必须为空且 Android 目录无 `.aar`；release 为 `LOG_ERROR` 且关闭 `setDebug`；NDK 两 so 与四 ABI 保留。
+- Coverage note: 本轮未重跑 release APK；历史实证记录仍是实际输出 `arm64-v8a`/`armeabi-v7a`/`x86_64` 三 ABI，与 design 的四 ABI 不一致。只报告，不擅自修改构建/ABI 需求，待确认最终支持范围后更新本项。
 
 #### Scenario: 运行期无周期任务
 
@@ -257,8 +262,15 @@
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::离线换号清理Dart和原生pending`
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::在线解绑成功后清除pending unbind`
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::resume先重试旧账号解绑再绑定当前账号`
+  - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::重复start复用实际在途绑定且stop等待真实bind结束`
+  - [X] `pandora_actions/test/field/notifications/push/field_push_transition_test.dart::A解绑未完成时B登录并resume不提前绑定B`
+  - [X] `pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::lateBindSuccessAfterSwitchReassertsLatestAccount`
+  - [X] `pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::lateBindSuccessAfterStopReassertsUnbind`
+  - [X] `pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::lateUnbindSuccessAfterNewLoginReassertsNewAccount`
+  - [X] `pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::staleTimeoutCannotInvalidateNewerOperation`
   - [ ] adb 设备检查：退出/切号后 `adb shell dumpsys notification --noredact` 无本应用旧通知；旧账号测试推送不再到达（在线解绑成功场景）；断网退出后联网重开确认先重试旧账号解绑再绑定当前账号
-- Assertion scope: 采用 A。在线退出/换号立即解绑并清理，成功后清除 pending unbind；离线/失败时本地记录 pending unbind、不声称远端已解绑，但**无论解绑成败都清 Dart `NotificationPushTaps` 内存 pending、cancelAll/清本地通知与 payload**；离线换号不得绑定新账号；旧绑定在下一次联网清理前仍可能收到现有事件标题/正文并按系统默认锁屏展示；resume/下一次启动先重试旧账号解绑，再绑定当前账号；不以本地通知/轮询补偿，不新增通用文案或服务端设备能力。
+- Assertion scope: 采用 A。在线退出/换号立即解绑并清理，成功后清除 pending unbind；离线/失败时本地记录 pending unbind、不声称远端已解绑，但**无论解绑成败都清 Dart `NotificationPushTaps` 内存 pending、cancelAll/清本地通知与 payload**；离线换号不得绑定新账号；旧绑定在下一次联网清理前仍可能收到现有事件标题/正文并按系统默认锁屏展示；resume/下一次启动先重试旧账号解绑，再绑定当前账号；不以本地通知/轮询补偿，不新增通用文案或服务端设备能力。登录、前台 resume、退出、换号必须共用同一串行队列：A 的 unbind 未完成时 B 的登录/resume 不得先 bind；重复 start 复用实际在途 Future，stop 等待真实 bind；原生旧 register/bind 回调在超时、退出或换号后失效，已发出的旧 bind 迟到成功必须按当前 desired 重放为 B 或未绑定。
+- Coverage note: Flutter 定向 `emas_push_settings_test.dart` + `field_push_transition_test.dart` 2026-12-13 共 29/29 通过；四个推送定向文件最终 50/50 通过；Kotlin `PushBindingGuardTest` 9/9 通过。真实 EMAS SDK 上的 callback/timeout 交错未复现；设备 `dumpsys` 项仍未执行。
 
 #### Scenario: 权限撤销与恢复
 

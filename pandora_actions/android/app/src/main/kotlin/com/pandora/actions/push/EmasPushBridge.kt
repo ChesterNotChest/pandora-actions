@@ -37,6 +37,7 @@ class EmasPushBridge private constructor(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val consumeLock = Any()
+    private val bindingGuard = PushBindingGuard()
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     private var eventSink: EventChannel.EventSink? = null
@@ -113,28 +114,13 @@ class EmasPushBridge private constructor(private val context: Context) {
      * 解绑失败只返回错误（Dart 侧记录 pending unbind 供下次联网重试），本地清理不回滚。
      */
     fun unbindAndClear(reply: Reply) {
+        // 先作废旧 register/bind 意图，再清本地；即使随后 unbind 失败，迟到
+        // 回调也只能按“未绑定”重放，不能把旧账号重新写回。
+        val token = bindingGuard.beginUnbind()
+        reply.onTimeout = { bindingGuard.invalidate(token) }
         cancelAllNotifications()
         clearSlot()
-        val pushService = pushService()
-        if (pushService == null) {
-            reply.error("not_initialized", "EMAS push service unavailable")
-            return
-        }
-        try {
-            pushService.unbindAccount(object : CommonCallback {
-                override fun onSuccess(response: String?) {
-                    reply.success(true)
-                }
-
-                override fun onFailed(errorCode: String?, errorMessage: String?) {
-                    Log.w(TAG, "EMAS unbindAccount failed code=$errorCode")
-                    reply.error("unbind_failed", errorMessage ?: "unbind failed")
-                }
-            })
-        } catch (error: Throwable) {
-            Log.e(TAG, "EMAS unbindAccount threw", error)
-            reply.error("unavailable", error.message ?: "unbind failed")
-        }
+        unbindAccount(pushService(), reply, token)
     }
 
     fun notificationsEnabled(): Boolean = try {
@@ -166,63 +152,217 @@ class EmasPushBridge private constructor(private val context: Context) {
 
     /**
      * 注册（幂等）并在成功后绑定账号；只有标准 OS 通知权限可用时才注册。
+     *
+     * register 成功回调在超时、退出或换号后不得再发起旧账号 bind；是否仍
+     * 有效由 [PushBindingGuard] 的 generation 判定。
      */
     private fun registerAndBind(account: String, reply: Reply) {
         if (account.isEmpty()) {
             reply.error("invalid_account", "account is required")
             return
         }
+        val intent = bindingGuard.beginRegister(account)
+        reply.onTimeout = { bindingGuard.invalidate(intent) }
         if (!notificationsEnabled()) {
+            bindingGuard.invalidate(intent)
             reply.error("permission_denied", "notifications are not enabled")
             return
         }
         val pushService = pushService()
         if (pushService == null) {
+            bindingGuard.invalidate(intent)
             reply.error("not_initialized", "EMAS push service unavailable")
             return
         }
         if (!pushService.deviceId.isNullOrEmpty()) {
             // 已注册的设备只做绑定确认，不重复注册新设备。
-            bindAccount(pushService, account, reply)
+            val bindToken = bindingGuard.beginBind(account)
+            reply.onTimeout = { bindingGuard.invalidate(bindToken) }
+            bindAccount(pushService, account, reply, bindToken)
             return
         }
         try {
             pushService.register(context, object : CommonCallback {
                 override fun onSuccess(response: String?) {
-                    bindAccount(pushService, account, reply)
+                    mainHandler.post {
+                        // register 成功与 timeout 都在主线程串行；先确认 register
+                        // 仍有效，再切换到同一 generation 的 bind token。
+                        val bindToken = bindingGuard.bindAfterRegister(intent)
+                        if (bindToken == null) {
+                            Log.i(TAG, "stale register success ignored account=$account")
+                            reply.error("superseded", "register superseded")
+                            return@post
+                        }
+                        // bind 沿用 register 的 generation，timeout 仍用原 token 即可；
+                        // 这里不替换 timeout action，避免替换前后出现用旧 token 失效的窗口。
+                        bindAccount(pushService, account, reply, bindToken)
+                    }
                 }
 
                 override fun onFailed(errorCode: String?, errorMessage: String?) {
-                    Log.w(TAG, "EMAS register failed code=$errorCode")
-                    reply.error("register_failed", errorMessage ?: "register failed")
+                    mainHandler.post {
+                        if (!bindingGuard.isCurrentRegister(intent)) {
+                            Log.i(TAG, "stale register failure ignored account=$account")
+                            reply.error("superseded", "register superseded")
+                            return@post
+                        }
+                        bindingGuard.invalidate(intent)
+                        Log.w(TAG, "EMAS register failed code=$errorCode")
+                        reply.error("register_failed", errorMessage ?: "register failed")
+                    }
                 }
             })
         } catch (error: Throwable) {
+            if (!bindingGuard.isCurrentRegister(intent)) {
+                Log.i(TAG, "stale register exception ignored account=$account")
+                reply.error("superseded", "register superseded")
+                return
+            }
+            bindingGuard.invalidate(intent)
             Log.e(TAG, "EMAS register threw", error)
             reply.error("unavailable", error.message ?: "register failed")
         }
     }
 
-    private fun bindAccount(pushService: CloudPushService, account: String, reply: Reply) {
+    private fun bindAccount(
+        pushService: CloudPushService,
+        account: String,
+        reply: Reply?,
+        token: PushBindingGuard.Token,
+    ) {
+        if (!bindingGuard.isCurrent(token)) {
+            Log.i(TAG, "skip stale bind account=$account")
+            reply?.error("superseded", "bind superseded")
+            return
+        }
         try {
             pushService.bindAccount(account, object : CommonCallback {
                 override fun onSuccess(response: String?) {
-                    reply.success(
-                        mapOf(
-                            "deviceId" to (pushService.deviceId ?: ""),
-                            "bound" to true,
-                        ),
-                    )
+                    mainHandler.post {
+                        // 先确认本次 bind 仍是最新意图，再回复；否则旧 A 的成功
+                        // 不能假报给 Dart，且必须按当前 desired 重放。
+                        if (!bindingGuard.isCurrent(token)) {
+                            Log.i(TAG, "stale bind success reconciled account=$account")
+                            reply?.error("superseded", "bind superseded")
+                            reconcileStaleSuccess(token, account)
+                            return@post
+                        }
+                        reply?.success(
+                            mapOf(
+                                "deviceId" to (pushService.deviceId ?: ""),
+                                "bound" to true,
+                            ),
+                        )
+                    }
                 }
 
                 override fun onFailed(errorCode: String?, errorMessage: String?) {
-                    Log.w(TAG, "EMAS bindAccount failed code=$errorCode")
-                    reply.error("bind_failed", errorMessage ?: "bind failed")
+                    mainHandler.post {
+                        if (!bindingGuard.isCurrent(token)) {
+                            Log.i(TAG, "stale bind failure ignored account=$account")
+                            reply?.error("superseded", "bind superseded")
+                            return@post
+                        }
+                        Log.w(TAG, "EMAS bindAccount failed code=$errorCode")
+                        reply?.error("bind_failed", errorMessage ?: "bind failed")
+                    }
                 }
             })
         } catch (error: Throwable) {
+            if (!bindingGuard.isCurrent(token)) {
+                Log.i(TAG, "stale bind exception ignored account=$account")
+                reply?.error("superseded", "bind superseded")
+                return
+            }
+            bindingGuard.invalidate(token)
             Log.e(TAG, "EMAS bindAccount threw", error)
-            reply.error("unavailable", error.message ?: "bind failed")
+            reply?.error("unavailable", error.message ?: "bind failed")
+        }
+    }
+
+    private fun unbindAccount(
+        pushService: CloudPushService?,
+        reply: Reply?,
+        token: PushBindingGuard.Token,
+    ) {
+        val service = pushService
+        if (service == null) {
+            if (reply != null && bindingGuard.isCurrent(token)) {
+                reply.error("not_initialized", "EMAS push service unavailable")
+            }
+            return
+        }
+        if (!bindingGuard.isCurrent(token)) {
+            Log.i(TAG, "skip stale unbind")
+            reply?.error("superseded", "unbind superseded")
+            return
+        }
+        try {
+            service.unbindAccount(object : CommonCallback {
+                override fun onSuccess(response: String?) {
+                    mainHandler.post {
+                        if (!bindingGuard.isCurrent(token)) {
+                            Log.i(TAG, "stale unbind success reconciled")
+                            reply?.error("superseded", "unbind superseded")
+                            reconcileStaleSuccess(token, null)
+                            return@post
+                        }
+                        reply?.success(true)
+                    }
+                }
+
+                override fun onFailed(errorCode: String?, errorMessage: String?) {
+                    mainHandler.post {
+                        if (!bindingGuard.isCurrent(token)) {
+                            Log.i(TAG, "stale unbind failure ignored")
+                            reply?.error("superseded", "unbind superseded")
+                            return@post
+                        }
+                        Log.w(TAG, "EMAS unbindAccount failed code=$errorCode")
+                        reply?.error("unbind_failed", errorMessage ?: "unbind failed")
+                    }
+                }
+            })
+        } catch (error: Throwable) {
+            if (!bindingGuard.isCurrent(token)) {
+                Log.i(TAG, "stale unbind exception ignored")
+                reply?.error("superseded", "unbind superseded")
+                return
+            }
+            bindingGuard.invalidate(token)
+            Log.e(TAG, "EMAS unbindAccount threw", error)
+            reply?.error("unavailable", error.message ?: "unbind failed")
+        }
+    }
+
+    /**
+     * 迟到的 bind/unbind 成功后，按当前 desired 再执行一次最终状态。
+     *
+     * 修正操作沿用当前 generation（不调用 beginXxx），因此不会反过来把当前
+     * 操作作废；只有更新的会话意图才会让它再次失效。
+     */
+    private fun reconcileStaleSuccess(
+        token: PushBindingGuard.Token,
+        staleAccount: String?,
+    ) {
+        when (bindingGuard.reconcileAfterStaleSuccess(token)) {
+            PushBindingGuard.Reconcile.BIND -> {
+                val next = bindingGuard.reassertDesired() ?: return
+                val account = next.account ?: return
+                val service = pushService()
+                if (service == null) {
+                    Log.w(TAG, "stale binding needs rebind but service unavailable")
+                    return
+                }
+                Log.i(TAG, "reassert bind after stale completion account=$account")
+                bindAccount(service, account, null, next)
+            }
+            PushBindingGuard.Reconcile.UNBIND -> {
+                val next = bindingGuard.reassertUnbind() ?: return
+                Log.i(TAG, "reassert unbind after stale completion stale=$staleAccount")
+                unbindAccount(pushService(), null, next)
+            }
+            null -> Unit
         }
     }
 
@@ -274,8 +414,17 @@ class EmasPushBridge private constructor(private val context: Context) {
     /** 单次 MethodChannel 调用的一次性回复：超时与重复回复都被吸收。 */
     inner class Reply(private val result: MethodChannel.Result) {
         private val replied = AtomicBoolean(false)
+
+        /**
+         * 原生侧超时后作废对应 generation；Dart 已收到 timeout，迟到回调不得
+         * 再完成旧账号绑定。注册进入 bind 阶段时会替换为 bind token。
+         */
+        @Volatile
+        var onTimeout: (() -> Unit)? = null
+
         private val timeout = Runnable {
             if (replied.compareAndSet(false, true)) {
+                onTimeout?.invoke()
                 result.error("timeout", "EMAS call timed out", null)
             }
         }

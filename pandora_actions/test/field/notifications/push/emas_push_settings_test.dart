@@ -326,6 +326,41 @@ void main() {
     );
   });
 
+  test('重复start复用实际在途绑定且stop等待真实bind结束', () async {
+    final gate = Completer<void>();
+    gateway.registerGate = gate;
+    final coordinator = coordinatorFor('7');
+
+    final first = coordinator.start();
+    await pumpEventQueue();
+    final second = coordinator.start();
+    expect(
+      identical(first, second),
+      isTrue,
+      reason: '忙碌时的重复 start 必须复用真实在途 Future，不能返回空 Future 覆盖它',
+    );
+
+    var stopped = false;
+    final stopping = coordinator.stop().whenComplete(() => stopped = true);
+    await pumpEventQueue();
+    expect(
+      stopped,
+      isFalse,
+      reason: 'register/bind 尚未完成时 stop 不得先结束，否则 bind 会在退出后复活',
+    );
+
+    gate.complete();
+    await Future.wait<void>([first, second, stopping]);
+
+    expect(stopped, isTrue);
+    expect(gateway.registeredAccounts, <String>['7']);
+    expect(coordinator.bound, isFalse);
+    expect(
+      store.values.containsKey(EmasPushCoordinator.pendingUnbindKey),
+      isFalse,
+    );
+  });
+
   test('在线解绑成功后清除pending unbind', () async {
     store.values[EmasPushCoordinator.pendingUnbindKey] = '7';
     final coordinator = coordinatorFor('8');
