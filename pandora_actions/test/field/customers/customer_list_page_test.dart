@@ -73,7 +73,8 @@ void main() {
     expect(find.text('普通'), findsOneWidget);
     expect(find.byTooltip('新建客户'), findsOneWidget);
     expect(find.text('会员'), findsNothing);
-    expect(find.byTooltip('导入客户 Excel'), findsOneWidget);
+    expect(find.byTooltip('导入客户 Excel'), findsNothing);
+    expect(find.text('导入'), findsNothing);
     expect(find.byTooltip('会员目录'), findsNothing);
 
     final admin = _Directory([_enterprise, _ordinary]);

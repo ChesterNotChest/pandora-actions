@@ -44,6 +44,10 @@ AdminPageBindings _deferredBindings({
     onBuild('audit');
     return const Text('page-audit');
   },
+  customerImport: (context, state) {
+    onBuild('customerImport');
+    return const Text('page-customer-import');
+  },
   taskHistory: (context, state) {
     onBuild('taskHistory');
     return const Text('page-task-history');
