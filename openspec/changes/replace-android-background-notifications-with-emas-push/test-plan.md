@@ -176,9 +176,9 @@
   - [X] 静态检查：在 `pandora_actions/lib`、`pandora_actions/android/app/src/main`、`pandora_actions/pubspec.yaml` 中扫描旧通知依赖/任务及本地 AAR 引入规则无命中；`pubspec.lock` 无旧依赖（不扫描包含旧名断言的测试源码）
   - [X] PowerShell AAR 检查：`android/app/libs` 不存在；`Get-ChildItem -Recurse -Filter *.aar pandora_actions/android` 结果为空
   - [X] 静态检查：`PandoraApplication.kt` release 分支使用 `LOG_ERROR` 且 `setDebug(false)`，不把调试日志等级带入 release；该检查独立于厂商通知展示场景
-  - [ ] 在 `pandora_actions/android` 目录执行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` 与 `./gradlew :app:assembleRelease`；实际通过，APK 含 `libels.so`、`libjnidispatch.so` 与 arm64-v8a/armeabi-v7a/x86/x86_64，且无 `libs` AAR
-- Assertion scope: `pubspec.yaml`/Gradle/Manifest/最终 APK 不含 `workmanager` Flutter 插件、`flutter_local_notifications`、`androidx.work`、周期任务、前台服务、精确闹钟、battery exemption、FCM；实施删除依赖后 `flutter pub get` 必须更新 `pubspec.lock` 且 lock 无旧依赖；EMAS 只通过 Maven 4.0.1 及传递依赖引入，ZIP 仅作输入/版本基线，不放入 `libs`、不使用 `(implementation|api|compileOnly)(files(...))`、不使用 `@aar`/`transitive=false`；`android/app/libs` 若存在必须为空且 Android 目录无 `.aar`；release 为 `LOG_ERROR` 且关闭 `setDebug`；NDK 两 so 与四 ABI 保留。
-- Coverage note: 本轮未重跑 release APK；历史实证记录仍是实际输出 `arm64-v8a`/`armeabi-v7a`/`x86_64` 三 ABI，与 design 的四 ABI 不一致。只报告，不擅自修改构建/ABI 需求，待确认最终支持范围后更新本项。
+  - [ ] 在 `pandora_actions/android` 目录执行 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` 与 `./gradlew :app:assembleRelease`；实际通过，APK 的 arm64-v8a/armeabi-v7a/x86_64 三种 Flutter 目标 ABI 均含 `libels.so`、`libjnidispatch.so`，且无 `libs` AAR
+- Assertion scope: `pubspec.yaml`/Gradle/Manifest/最终 APK 不含 `workmanager` Flutter 插件、`flutter_local_notifications`、`androidx.work`、周期任务、前台服务、精确闹钟、battery exemption、FCM；实施删除依赖后 `flutter pub get` 必须更新 `pubspec.lock` 且 lock 无旧依赖；EMAS 只通过 Maven 4.0.1 及传递依赖引入，ZIP 仅作输入/版本基线，不放入 `libs`、不使用 `(implementation|api|compileOnly)(files(...))`、不使用 `@aar`/`transitive=false`；`android/app/libs` 若存在必须为空且 Android 目录无 `.aar`；release 为 `LOG_ERROR` 且关闭 `setDebug`；NDK so 按 arm64-v8a/armeabi-v7a/x86_64 三种 Flutter 目标 ABI 保留。
+- Coverage note: 用户于 2026-12-13 确认超出当前 Flutter APK 目标范围的架构无需补做，已有实现保留。现有 release APK 经 ZIP 内容核对，arm64-v8a/armeabi-v7a/x86_64 均含 libflutter.so、libels.so、libjnidispatch.so；本轮回调修复后的 release 重新构建仍待执行。
 
 #### Scenario: 运行期无周期任务
 

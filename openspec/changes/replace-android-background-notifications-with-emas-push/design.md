@@ -101,7 +101,7 @@ implementation("com.aliyun.ams:alicloud-android-third-push-meizu:4.0.1")
 - 各厂商 AppID/AppKey/Secret 通过 `buildConfigField` 与 Manifest placeholders 注入，不写死；EMAS 控制台还需配置对应厂商密钥，客户端与服务端值必须来自同一厂商应用。
 - 开启 R8 时按厂商文档保留必要规则：小米 `com.xiaomi.**`、华为 `com.huawei.**`、荣耀 `com.hihonor.push.**`、vivo `com.vivo.**`、魅族 `com.meizu.cloud.**`、OPPO `* extends android.app.Service`；Maven 集成时 EMAS consumer ProGuard 规则自动合并，不手工拆分 AAR 规则。
 - `compileSdk = 37`、JDK 17、AGP 9.1.0、Gradle 9.3.1 已满足 4.x 最低要求（compileSdk 34、JDK 17、AGP 8.1.1、Gradle 8.0）。
-- 不设置 `abiFilters`/`splits`，保留 SDK 传递依赖的 `libels.so`、`libjnidispatch.so` 及 arm64-v8a、armeabi-v7a、x86、x86_64 目标 ABI；不把单个 AAR 当作完整集成。
+- 不设置 `abiFilters`/`splits`，保留 SDK 传递依赖的 `libels.so`、`libjnidispatch.so`；APK 目标 ABI 跟随当前 Flutter 的 arm64-v8a、armeabi-v7a、x86_64，各目标均包含这两个 so。SDK 支持的额外架构按 SDK 原样保留，超出当前 Flutter APK 目标范围的架构无需新增支持。
 - 移除 `androidx.work` 全部依赖（含 `androidx.work:work-testing`/`work-runtime`），不保留任何 WorkManager 运行时。`coreLibraryDesugaring` 仅因 `flutter_local_notifications` 引入，移除该插件后复核；无其他依赖需要时删除 desugaring 配置。
 
 ### D2.1：与 `sdk_doc` 的逐条对齐
@@ -119,8 +119,8 @@ implementation("com.aliyun.ams:alicloud-android-third-push-meizu:4.0.1")
 | `MessageReceiver` 回调签名 `onNotificationOpened(Context, String, String, Map<String,String>)` | `PandoraMessageReceiver` 使用该签名，从 `extraMap["payload"]` 取点击目标 |
 | Manifest receiver 三个 action | 声明 `com.alibaba.sdk.android.push.RECEIVE`、`com.alibaba.push2.action.NOTIFICATION_OPENED`、`com.alibaba.push2.action.NOTIFICATION_REMOVED` |
 | 厂商 `third-push` 与所选扩展包统一固定版本；辅助弹窗 + `onNotificationOpened` 处理点击 | 主 SDK/`third-push`/六个厂商扩展固定 4.0.1（文档示例为 4.0.0，版本以 4.0.1 发布说明为准）；`PushPopupActivity` 中转，服务端 `VendorChannelActivity` 指向它 |
-| NDK 传递依赖含 `libels.so`、`libjnidispatch.so`，支持 arm64-v8a/armeabi-v7a/x86/x86_64 | 不设 `abiFilters`/`splits`，保留四 ABI 与两个 so |
-| 开启混淆的 release 包验证；`./gradlew :app:dependencies --configuration releaseRuntimeClasspath`、`:app:assembleRelease` | D8/任务 7.2 验证 release 依赖树、混淆与 APK 两个 so/四 ABI；不把 ZIP AAR 当完整包 |
+| NDK 传递依赖含 `libels.so`、`libjnidispatch.so`，SDK 支持 arm64-v8a/armeabi-v7a/x86/x86_64 | APK 跟随当前 Flutter 的 arm64-v8a/armeabi-v7a/x86_64，每种目标均保留两个 so；SDK 额外架构保持原样 |
+| 开启混淆的 release 包验证；`./gradlew :app:dependencies --configuration releaseRuntimeClasspath`、`:app:assembleRelease` | D8/任务 7.2 验证 release 依赖树、混淆与当前 Flutter APK 三种目标 ABI 的两个 so |
 | 凭据行/本地 EMAS 凭据文件不得进入计划、报告或 Git | 本计划只写 `EMAS_APP_KEY`、`EMAS_PUSH_ROLE_NAME` 等配置键与注入方式，不读取/复制任何凭据值 |
 
 ### D3：Application、Manifest、通知通道与权限
@@ -420,7 +420,7 @@ pandora:
 - 权限首次拒绝、系统设置恢复、撤销后的解绑/清理。
 - 退出/换号后的在线解绑验证；离线退出记录 pending unbind、不声称远端已解绑，下一次联网 resume/启动先重试旧账号解绑再绑定当前账号，且不以本地通知/轮询补偿。
 - 后端 after-commit 在回滚时不推送、重放不重复推送。
-- release 验收：`./gradlew :app:dependencies --configuration releaseRuntimeClasspath` 与 `./gradlew :app:assembleRelease` 通过；APK 含 `libels.so`/`libjnidispatch.so` 与 arm64-v8a/armeabi-v7a/x86/x86_64；release 为 `LOG_ERROR` 且关闭 `setDebug`；无 `libs` AAR、无动态版本。
+- release 验收：`./gradlew :app:dependencies --configuration releaseRuntimeClasspath` 与 `./gradlew :app:assembleRelease` 通过；APK 的 arm64-v8a/armeabi-v7a/x86_64 三种 Flutter 目标 ABI 均含 `libels.so`/`libjnidispatch.so`；release 为 `LOG_ERROR` 且关闭 `setDebug`；无 `libs` AAR、无动态版本。
 - ZIP 文件表证据：确认主 SDK 4.0.1 与 `els 1.0.0`/`error 1.1.0`/`logger 1.2.0`/`utdid 2.9.0`；确认 `third-push` 与六厂商扩展不在 ZIP 内，厂商包另行从官方 4.x 来源获取。
 - 仓库根目录 `sdk_doc` 是官方 4.x 接入指南；未发现独立于它的额外移动推送接入文档，不声称存在或已审阅额外用户文档，接入步骤以 `sdk_doc` 与官方 4.x 指南/厂商子页为准。
 

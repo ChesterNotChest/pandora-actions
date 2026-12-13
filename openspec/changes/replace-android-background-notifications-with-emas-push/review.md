@@ -64,6 +64,13 @@ VERDICT（本轮增量）: PENDING RE-REVIEW（上面的历史 APPROVE 仅覆盖
 - P1-1 已闭合：登录、恢复、退出及换号共用队列；重复 start 复用真实在途 Future。核对了 A 解绑未完成、B 登录并恢复前台的回归及最终绑定顺序。
 - P1-2 已闭合：SDK 回调、MethodChannel 和超时在主线程串行；register 与 bind 沿用同一代际；成功回调先判断有效性，失效的 bind/unbind 成功按最新账号或退出状态修正。验收发现的先回复后判断、register/bind 切换超时窗口已一并修正。
 - 验证：推送定向 Flutter 50 项及会话隔离 1 项通过；Kotlin 9 项通过，桥接代码 compileDebugKotlin 通过；相关 Dart analysis、change strict validate 与 git diff --check 通过。Kotlin 使用本机缓存 Gradle 9.5.1 离线执行。
-- 本轮两个 P1 修复验收通过，提交原 PR 供复审。厂商设备、上线联调和 APK ABI 范围仍按现有待办推进，change 保持进行中。
+- 本轮两个 P1 修复验收通过，提交原 PR 供复审。厂商设备、上线联调继续按现有待办推进，change 保持进行中；APK ABI 范围已由下方用户决策闭合。
 
 VERDICT: APPROVE（本轮 P1 修复）
+
+## 2026-12-13 用户确认 APK 架构范围
+
+- 用户确认：超出当前 Flutter APK 目标范围的架构无需补做，已经完成的实现保留。
+- 验收目标统一为 arm64-v8a、armeabi-v7a、x86_64。设计原先把 SDK 支持的 32 位 x86 也列为 APK 必须输出的要求，现已修正。
+- 已核对现有 release APK 的 ZIP 内容，三种目标均包含 libflutter.so、libels.so、libjnidispatch.so；此项通过检查包内容验收。设备收取、离线通知与点击仍按设备用例验收。
+- 本轮同步 design、tasks、test-plan；实现代码与构建配置保持原样，9.6 已完成，7.2 保留本轮回调修复后的构建及设备验证待办。
