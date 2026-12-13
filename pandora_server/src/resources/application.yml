@@ -206,3 +206,21 @@ pandora:
     # 默认7425秒；只有超过整个排队预算才回收中断任务，读取时原子置失败。
     # 显式值必须为正整数且不低于上述预算，避免误回收其他健康实例的任务。
     attempt-timeout-seconds: ${AI_ATTEMPT_TIMEOUT_SECONDS:}
+
+  # ── EMAS 移动推送（服务端 PushV2）──────────────────────────
+  # enabled 是唯一的启用/回滚开关：false（缺省）装配 Noop 端口，不获取凭证、不发请求；
+  # 客户端与后端可独立发布，服务端先以 false 发布，配置齐全后再置 true。
+  #
+  # 凭证只用 ECS 实例 RAM 角色（最小权限 mpush:PushV2），容器需能访问 ECS
+  # 元数据服务；本配置【不接受】任何 AccessKey ID/Secret/SecurityToken 字段。
+  # AppKey 由部署环境注入；角色名、Endpoint 与地域可用默认值或按部署环境覆盖。
+  push:
+    emas:
+      enabled: ${EMAS_PUSH_ENABLED:false}
+      app-key: ${EMAS_PUSH_APP_KEY:}
+      credential-mode: ecs_ram_role
+      role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}
+      endpoint: ${EMAS_PUSH_ENDPOINT:cloudpush.aliyuncs.com}
+      region-id: ${EMAS_PUSH_REGION_ID:cn-hangzhou}
+      connect-timeout-ms: ${EMAS_PUSH_CONNECT_TIMEOUT_MS:3000}
+      request-timeout-ms: ${EMAS_PUSH_REQUEST_TIMEOUT_MS:5000}

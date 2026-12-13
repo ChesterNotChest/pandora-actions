@@ -114,6 +114,9 @@ class SelfContainedBuildTest(unittest.TestCase):
         self.assertNotIn("--no-web-resources-cdn", native)
         self.assertIn('"pub", "get", "--enforce-lockfile"', native)
         self.assertIn('"--no-pub"', native)
+        self.assertIn('APK = PROJECT / "build/app/outputs/flutter-apk/app-release.apk"', native)
+        self.assertIn("shutil.move(str(APK), output_apk)", native)
+        self.assertNotIn("pandoraBuildDirectory", native)
         self.assertLess(
             native.index('"pub", "get", "--enforce-lockfile"'),
             apk_build.start(),

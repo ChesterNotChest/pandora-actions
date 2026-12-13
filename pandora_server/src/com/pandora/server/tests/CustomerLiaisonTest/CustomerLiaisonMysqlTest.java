@@ -78,16 +78,20 @@ public class CustomerLiaisonMysqlTest {
         assertEquals(authorName(author.id()), item.authorName());
         assertEquals(liaisonAt, item.liaisonAt());
         assertEquals("第一条\n正文", item.content());
+        assertEquals(com.pandora.server.schema.LiaisonStatus.APPROVED, item.status());
+        assertEquals(null, item.reviewerUserId());
+        assertEquals(null, item.reviewedAt());
 
         assertEquals(List.of("id", "customerId", "authorUserId", "authorName",
-                        "liaisonAt", "content"),
+                        "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt",
+                        "reviewComment"),
                 Arrays.stream(CustomerDtos.LiaisonItem.class.getRecordComponents())
                         .map(RecordComponent::getName).toList());
         JsonNode serialized = json.readTree(json.writeValueAsString(item));
         Set<String> names = new HashSet<>();
         serialized.propertyNames().forEach(names::add);
         assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                "liaisonAt", "content"), names);
+                "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), names);
         assertEquals("2026-06-01T12:34:56.789Z", serialized.path("liaisonAt").asText());
         assertEquals(customerId, serialized.path("customerId").asLong());
         assertEquals(author.id(), serialized.path("authorUserId").asLong());
@@ -97,7 +101,8 @@ public class CustomerLiaisonMysqlTest {
                 "select column_name from information_schema.columns "
                         + "where table_schema=database() and table_name='liaison' "
                         + "order by ordinal_position", String.class);
-        assertEquals(List.of("id", "customer_id", "author_user_id", "liaison_at", "content"),
+        assertEquals(List.of("id", "customer_id", "author_user_id", "liaison_at", "content",
+                        "status", "reviewer_user_id", "reviewed_at", "review_comment"),
                 columns);
         List<String> indexColumns = jdbc.queryForList(
                 "select column_name from information_schema.statistics "
@@ -293,6 +298,119 @@ public class CustomerLiaisonMysqlTest {
     }
 
     @Test
+    @DisplayName("删除个人请求通知后仍可从客户详情审核")
+    void detailReviewSurvivesPersonalDelete() {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "删除通知后审核客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+        CustomerDtos.LiaisonItem pending = liaisons.create(employee, customerId,
+                new CustomerDtos.CustomerLiaisonCreateRequest(
+                        Instant.parse("2026-12-01T00:00:00Z"), "待审正文"));
+        long requestId = jdbc.queryForObject("select id from notification "
+                        + "where target_type='CUSTOMER_LIAISON' and target_id=? "
+                        + "and event_type='CUSTOMER_LIAISON_REQUESTED'",
+                Long.class, pending.id());
+        jdbc.update("delete from notification_user where notification_id=? and user_id=?",
+                requestId, founder.id());
+
+        CustomerDtos.LiaisonItem reviewed = liaisons.review(founder, customerId, pending.id(),
+                new CustomerDtos.CustomerLiaisonReviewRequest(
+                        com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT,
+                        null));
+        assertEquals(com.pandora.server.schema.LiaisonStatus.APPROVED, reviewed.status());
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification_user "
+                        + "where notification_id in (select id from notification "
+                        + "where target_type='CUSTOMER_LIAISON' and target_id=? "
+                        + "and event_type='CUSTOMER_LIAISON_APPROVED') and user_id=?",
+                Integer.class, pending.id(), employee.id()));
+    }
+
+    @Test
+    void authorRevokedReceivesNoResult() {
+        var founder = users.create(Role.FOUNDER);
+        var author = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "撤权后审核客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                author.id(), false, false, false, false, null));
+        var pending = liaisons.create(author, customerId, new CustomerDtos.CustomerLiaisonCreateRequest(
+                Instant.parse("2026-12-01T00:00:00Z"), "撤权前提交"));
+        long eventId = jdbc.queryForObject("select id from notification where target_type='CUSTOMER_LIAISON'"
+                + " and target_id=? and event_type='CUSTOMER_LIAISON_REQUESTED'", Long.class, pending.id());
+        customerUsers.remove(founder, customerId, author.id());
+        var denied = assertThrows(com.pandora.server.services.shared.BusinessException.class,
+                () -> liaisons.get(author, customerId, pending.id()));
+        assertEquals("FORBIDDEN", denied.code());
+
+        var approved = liaisons.review(founder, customerId, pending.id(),
+                new CustomerDtos.CustomerLiaisonReviewRequest(
+                        com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT, null));
+        assertEquals(com.pandora.server.schema.LiaisonStatus.APPROVED, approved.status());
+        assertEquals("APPROVED", jdbc.queryForObject("select resolution_state from notification where id=?",
+                String.class, eventId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification_user where notification_id=?"
+                + " and user_id=?", Integer.class, eventId, founder.id()));
+        assertEquals(0, jdbc.queryForObject("select count(*) from notification_user inbox"
+                + " join notification event on event.id=inbox.notification_id"
+                + " where inbox.user_id=? and event.target_type='CUSTOMER_LIAISON' and event.target_id=?",
+                Integer.class, author.id(), pending.id()));
+        assertEquals(1, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and actor_user_id=? and action_code='CUSTOMER_LIAISON_REVIEW' and success=true",
+                Integer.class, customerId, founder.id()));
+    }
+
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void duplicateAndConcurrentReviewAtMostOnce() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "并发审核客户");
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+        var pending = liaisons.create(employee, customerId, new CustomerDtos.CustomerLiaisonCreateRequest(
+                Instant.parse("2026-12-01T00:00:00Z"), "并发审核正文"));
+        var request = new CustomerDtos.CustomerLiaisonReviewRequest(
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.REJECT, null);
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.Callable<Boolean> review = () -> {
+            start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            try {
+                assertEquals(com.pandora.server.schema.LiaisonStatus.REJECTED,
+                        liaisons.review(founder, customerId, pending.id(), request).status());
+                return true;
+            } catch (com.pandora.server.services.shared.ApiException error) {
+                assertEquals("该对接记录已处理", error.getMessage());
+                return false;
+            }
+        };
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(review);
+            var second = executor.submit(review);
+            assertTrue(first.get(20, java.util.concurrent.TimeUnit.SECONDS)
+                    != second.get(20, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification where target_type='CUSTOMER_LIAISON'"
+                + " and target_id=? and event_type='CUSTOMER_LIAISON_REJECTED'", Integer.class, pending.id()));
+        assertEquals(1, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and actor_user_id=? and action_code='CUSTOMER_LIAISON_REVIEW' and success=true",
+                Integer.class, customerId, founder.id()));
+        assertEquals(1, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and actor_user_id=? and action_code='CUSTOMER_LIAISON_REVIEW' and success=false",
+                Integer.class, customerId, founder.id()));
+        assertThrows(com.pandora.server.services.shared.ApiException.class,
+                () -> liaisons.review(founder, customerId, pending.id(), request));
+        assertThrows(com.pandora.server.services.shared.BusinessException.class,
+                () -> liaisons.review(employee, customerId, pending.id(), request));
+        assertEquals(3, jdbc.queryForObject("select count(*) from business_audit_log where target_id=?"
+                + " and action_code='CUSTOMER_LIAISON_REVIEW' and success=false",
+                Integer.class, customerId));
+    }
+
+    @Test
     @DisplayName("追加创建：权限、作者、字段边界与持久化回显")
     void createPersistsAndEchoes() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
@@ -311,12 +429,25 @@ public class CustomerLiaisonMysqlTest {
         assertEquals(authorName(founder.id()), created.authorName());
         assertEquals(liaisonAt, created.liaisonAt());
         assertEquals("新增正文", created.content());
+        assertEquals(com.pandora.server.schema.LiaisonStatus.APPROVED, created.status());
+        assertEquals(founder.id(), created.reviewerUserId());
+        assertTrue(created.reviewedAt() != null);
+        assertEquals(null, created.reviewComment());
+        assertEquals(0, jdbc.queryForObject("select count(*) from notification"
+                + " where target_type='CUSTOMER_LIAISON' and target_id=?", Integer.class, created.id()));
+        assertEquals(List.of("CUSTOMER_LIAISON_CREATE"), jdbc.queryForList("select action_code"
+                + " from business_audit_log where target_id=? and actor_user_id=?"
+                + " and action_code in ('CUSTOMER_LIAISON_CREATE','CUSTOMER_LIAISON_REVIEW')",
+                String.class, customerId, founder.id()));
 
         // 作者来自认证操作者；服务层没有客户端作者字段可伪造。
         CustomerDtos.LiaisonItem authored = liaisons.create(employee, customerId,
                 new CustomerDtos.CustomerLiaisonCreateRequest(liaisonAt.plusSeconds(1), "员工正文"));
         assertEquals(employee.id(), authored.authorUserId());
         assertEquals(authorName(employee.id()), authored.authorName());
+        assertEquals(com.pandora.server.schema.LiaisonStatus.PENDING, authored.status());
+        assertEquals(null, authored.reviewerUserId());
+        assertEquals(null, authored.reviewedAt());
 
         // 权限：无关系的员工不可新增，存在性不外泄。
         BusinessException forbidden = assertThrows(BusinessException.class,

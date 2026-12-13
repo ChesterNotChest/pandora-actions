@@ -220,11 +220,13 @@ class CustomerDetailRoute extends StatefulWidget {
     required this.repository,
     required this.customerId,
     required this.isFounder,
+    this.liaisonId,
   });
 
   final CustomerRepository repository;
   final int customerId;
   final bool isFounder;
+  final int? liaisonId;
 
   @override
   State<CustomerDetailRoute> createState() => _CustomerDetailRouteState();
@@ -246,7 +248,8 @@ class _CustomerDetailRouteState extends State<CustomerDetailRoute> {
   void didUpdateWidget(CustomerDetailRoute oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.customerId != widget.customerId ||
-        oldWidget.isFounder != widget.isFounder) {
+        oldWidget.isFounder != widget.isFounder ||
+        oldWidget.liaisonId != widget.liaisonId) {
       _load();
     }
   }
@@ -258,6 +261,7 @@ class _CustomerDetailRouteState extends State<CustomerDetailRoute> {
   @override
   Widget build(BuildContext context) => FieldCustomerDetailPage(
     controller: _controller,
+    liaisonId: widget.liaisonId,
     buildManagement: (controller) => Column(
       key: ValueKey(controller.customerId),
       children: [

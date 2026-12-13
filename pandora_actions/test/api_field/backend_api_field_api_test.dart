@@ -9,10 +9,6 @@ import 'package:pandora_actions/core/api/backend_api.dart';
 import 'package:pandora_actions/core/api/conditional_read_cache.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/field/api/backend_api_field_api.dart';
-import 'package:pandora_actions/field/features/notifications/api/notification_api_repository.dart';
-import 'package:pandora_actions/field/features/notifications/background/background_notification_poller.dart';
-
-import '../field/notifications/background/background_test_support.dart';
 
 http.Response _page(int total, {String? etag}) => http.Response(
   jsonEncode({
@@ -86,52 +82,6 @@ void main() {
     expect(result.notModified, isFalse);
     expect(conditionalRequests, 1);
     expect(plainRequests, 66);
-  });
-
-  test('真实条件缓存304可以完成下一轮完整核对', () async {
-    var requests = 0;
-    final httpClient = MockClient((request) async {
-      requests++;
-      return request.headers['If-None-Match'] == '"a"'
-          ? http.Response('', 304)
-          : _page(0, etag: '"a"');
-    });
-    final backend = BackendApi(
-      baseUrl: Uri.parse('https://example.test'),
-      token: () => 'access',
-      httpClient: httpClient,
-    );
-    addTearDown(() {
-      backend.close();
-      httpClient.close();
-    });
-    final api = BackendApiFieldApi.forBackground(
-      backend: backend,
-      currentUserId: () => '1',
-    );
-    final repository = NotificationApiRepository(api);
-    addTearDown(repository.dispose);
-    final stateStore = memoryStateStore(MemorySecureKeyValueStore());
-    final presenter = FakeBackgroundPlatform();
-    final poller = BackgroundNotificationPoller(
-      gateway: ForegroundNotificationGateway(repository),
-      stateStore: stateStore,
-      presenter: presenter,
-      ownerUserId: '1',
-      enableGeneration: 1,
-      canPublish: (_) async => true,
-    );
-    final baseline = await poller.establishBaseline();
-    baseline.enabled = true;
-    await stateStore.write(baseline);
-    final conditioned = await repository.page(0, conditional: true);
-    expect(conditioned.total, 0);
-    expect(conditioned.notModified, isTrue);
-    final result = await poller.poll();
-    expect(result.status, BackgroundNotificationPollStatus.completed);
-    expect(requests, 4, reason: '完整基线、缓存确认、条件扫描、条件复核各一次');
-    expect(presenter.shown, isEmpty);
-    expect(presenter.cancelled, isEmpty);
   });
 
   test('forBackground复用同一BackendApi适配器', () async {

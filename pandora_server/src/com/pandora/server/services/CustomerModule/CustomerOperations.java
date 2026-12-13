@@ -83,8 +83,30 @@ public class CustomerOperations {
         return criterion(actor, PermissionOperation.view) == PermissionCriterion.mng;
     }
 
+    /** 客户编辑管理资格：与 {@link #requireManagement} 使用同一 mng 判定。 */
+    public boolean canManage(PermissionEvaluator.UserFact actor) {
+        return actor != null
+                && permissions.can(actor, PermissionOperation.edit, PermissionResource.cust,
+                        self(actor))
+                && criterion(actor, PermissionOperation.edit) == PermissionCriterion.mng;
+    }
+
     public boolean canEdit(PermissionEvaluator.UserFact actor) {
         return permissions.can(actor, PermissionOperation.edit, PermissionResource.cust, self(actor));
+    }
+
+    /**
+     * 纯客户查看权（boolean）：创始人 view=mng 只需客户存在；其他在职人员必须有
+     * 当前有效 customer_user。供通知投递/详情使用，不写库、不抛业务异常。
+     */
+    public boolean canView(PermissionEvaluator.UserFact actor, long customerId) {
+        if (actor == null || customerId <= 0) return false;
+        if (customers.findById(customerId).isEmpty()) return false;
+        if (viewAll(actor)) return true;
+        java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        return customerUsers.findByCustomerIdAndUserId(customerId, actor.id())
+                .filter(relation -> relation.isActiveAt(now))
+                .isPresent();
     }
 
     public PageResult<Map<String, Object>> page(PermissionEvaluator.UserFact actor,

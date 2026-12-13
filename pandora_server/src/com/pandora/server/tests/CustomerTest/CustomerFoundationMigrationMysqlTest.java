@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * V61 真实 MySQL 前向迁移：在已到 V60 的库上丢弃旧合同关系、清退旧审计目标、
@@ -253,6 +254,60 @@ public class CustomerFoundationMigrationMysqlTest {
                                 + "and disabled=false"));
                 assertEquals(91, queryInt(connection,
                         "select count(*) from role_permission where disabled=false"));
+            }
+        } finally {
+            dropSchema(config);
+        }
+    }
+
+    @Test
+    void V67_1BackfillsLiaisonStatusApprovedAndEnforcesCheck() throws Exception {
+        Config config = Config.require();
+        try {
+            recreateSchema(config);
+            migrateTo(config, "48");
+            runOrganizationPreflight(config);
+            migrateTo(config, "67");
+            try (Connection connection = connect(config);
+                 Statement rows = connection.createStatement()) {
+                rows.executeUpdate("insert into app_user(user_id,username,password_hash,real_name,position_name)"
+                        + " values (901,'liaison-migration','x','迁移测试','员工')");
+                rows.executeUpdate("insert into customer(id,name,customer_type) values (901,'迁移客户','ORDINARY')");
+                rows.executeUpdate("insert into liaison(id,customer_id,author_user_id,liaison_at,content)"
+                        + " values (901,901,901,'2026-01-01 08:00:00.123','历史正文')");
+            }
+            migrateTo(config, "67.1");
+            try (Connection connection = connect(config);
+                 Statement rows = connection.createStatement();
+                 ResultSet result = rows.executeQuery("select status,reviewer_user_id,reviewed_at,"
+                         + "review_comment,content,author_user_id from liaison where id=901")) {
+                assertTrue(result.next());
+                assertEquals("APPROVED", result.getString("status"));
+                assertNull(result.getObject("reviewer_user_id"));
+                assertNull(result.getObject("reviewed_at"));
+                assertNull(result.getObject("review_comment"));
+                assertEquals("历史正文", result.getString("content"));
+                assertEquals(901L, result.getLong("author_user_id"));
+            }
+            try (Connection connection = connect(config);
+                 Statement rows = connection.createStatement()) {
+                SQLException wrongStatus = assertThrows(SQLException.class,
+                        () -> rows.executeUpdate("update liaison set status='INVALID' where id=901"));
+                assertEquals(3819, wrongStatus.getErrorCode());
+                assertTrue(wrongStatus.getMessage().contains("ck_liaison_status"));
+                try (ResultSet column = rows.executeQuery("select IS_NULLABLE,COLUMN_DEFAULT"
+                        + " from information_schema.columns where table_schema=database()"
+                        + " and table_name='liaison' and column_name='status'")) {
+                    assertTrue(column.next());
+                    assertEquals("NO", column.getString("IS_NULLABLE"));
+                    assertEquals("APPROVED", column.getString("COLUMN_DEFAULT"));
+                }
+                rows.executeUpdate("insert into liaison(id,customer_id,author_user_id,liaison_at,content)"
+                        + " values (902,901,901,'2026-01-01 08:00:01.123','默认状态')");
+                try (ResultSet inserted = rows.executeQuery("select status from liaison where id=902")) {
+                    assertTrue(inserted.next());
+                    assertEquals("APPROVED", inserted.getString("status"));
+                }
             }
         } finally {
             dropSchema(config);

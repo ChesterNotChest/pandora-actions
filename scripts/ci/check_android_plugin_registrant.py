@@ -12,7 +12,7 @@
 用法：
     python scripts/ci/check_android_plugin_registrant.py --project pandora_actions
     python scripts/ci/check_android_plugin_registrant.py --project pandora_actions \\
-        --apk pandora_actions/build/app/outputs/flutter-apk/app-release.apk
+        --apk outputs/pandora-dev-<timestamp>.apk
 
 退出码：0 通过；1 注册表/APK 不合格；2 参数错误。
 """

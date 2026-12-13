@@ -26,6 +26,17 @@ abstract interface class CustomerRepository {
     required String content,
   });
 
+  /// 通知/深链定位单条对接记录；不逐页扫描。
+  Future<CustomerLiaison> loadCustomerLiaison(int customerId, int liaisonId);
+
+  /// 创始人显式审核；[decision] 为 ACCEPT 或 REJECT。
+  Future<CustomerLiaison> reviewCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
+  });
+
   /// 授权名单：只返回当前有效关系。
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
     int customerId, {

@@ -94,6 +94,8 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
 @Import(OrganizationTaskNotificationSqliteTest.Beans.class)
 @Sql(statements = {
         "DROP TABLE IF EXISTS notification_user",
+        "DROP TABLE IF EXISTS liaison",
+        "DROP TABLE IF EXISTS customer_user",
         "DROP TABLE IF EXISTS organization_write_guard",
         "DROP TABLE IF EXISTS notification",
         "DROP TABLE IF EXISTS task_handover_request",
@@ -141,6 +143,17 @@ import com.pandora.server.services.UserDepartmentModule.OrganizationPersonnelOpe
         "CREATE TABLE task_handover_request (id INTEGER PRIMARY KEY AUTOINCREMENT, task_id BIGINT NOT NULL, "
                 + "applicant_id BIGINT NOT NULL, target_responsible_user_id BIGINT NOT NULL, idempotency_key TEXT NOT NULL, "
                 + "status TEXT NOT NULL, notification_id BIGINT, reviewer_id BIGINT, created_at TIMESTAMP NOT NULL, decided_at TIMESTAMP)",
+        "CREATE TABLE customer_user (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id BIGINT NOT NULL, "
+                + "user_id BIGINT NOT NULL, can_view_contact BOOLEAN NOT NULL DEFAULT 0, "
+                + "can_view_address BOOLEAN NOT NULL DEFAULT 0, can_view_notes BOOLEAN NOT NULL DEFAULT 0, "
+                + "can_view_membership BOOLEAN NOT NULL DEFAULT 0, "
+                + "can_view_activity_participation_count BOOLEAN NOT NULL DEFAULT 0, "
+                + "can_view_no_win_count BOOLEAN NOT NULL DEFAULT 0, granted_by BIGINT NOT NULL, "
+                + "created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL, revoke_at TIMESTAMP)",
+        "CREATE TABLE liaison (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id BIGINT NOT NULL, "
+                + "author_user_id BIGINT NOT NULL, liaison_at TIMESTAMP NOT NULL, content TEXT NOT NULL, "
+                + "status TEXT NOT NULL DEFAULT 'APPROVED', reviewer_user_id BIGINT, reviewed_at TIMESTAMP, "
+                + "review_comment TEXT)",
         "CREATE TABLE notification (id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL, "
                 + "target_id BIGINT NOT NULL, target_type TEXT NOT NULL, occurred_at TIMESTAMP NOT NULL, "
                 + "actor_id BIGINT NOT NULL, actor_name_snapshot TEXT NOT NULL, title TEXT NOT NULL, "
@@ -717,7 +730,8 @@ public class OrganizationTaskNotificationSqliteTest {
                 NotificationDeliveryRules rules, JournalAccess journalAccess) {
             return new com.pandora.server.services.NotificationModule.NotificationOperations(
                     events, inbox, tasks, associations, users, facts,
-                    permission, time, journals, access, comments, rules, journalAccess);
+                    permission, time, journals, access, comments, rules, journalAccess,
+                    new com.pandora.server.services.NotificationModule.NotificationPushScheduler(message -> {}));
         }
 
         @Bean TaskNotificationService taskNotificationService(

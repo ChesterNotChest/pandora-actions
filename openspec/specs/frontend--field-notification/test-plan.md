@@ -10,14 +10,16 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::请求、关闭请求与结果按服务端时间混排且不使用旧任务三列表格
-- Assertion scope: 审核请求、验收请求与结果按仓库时间顺序呈现标题和摘要；列表只请求一页既有列表接口，不逐项取详情、不标读或额外补入通知。
-
+  - [X] `pandora_actions/test/field/notifications/notification_list_state_test.dart::请求、关闭请求与结果按服务端时间混排且不使用旧任务三列表格`
+  - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::通知页不新增推送状态卡片`
+- Assertion scope: 列表数据只来自既有请求式列表；不消费推送正文、不插入额外条目；界面不因本能力变化。
 
 #### Scenario: 空与失败不同
 
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_pages_test.dart::list reads never mark notifications read; error is not empty
-- Assertion scope: 列表读取不标已读，失败显示重试而非空态，重试成功显示正文。
+  - [X] `pandora_actions/test/field/notifications/notification_pages_test.dart::list reads never mark notifications read; error is not empty`
+- Assertion scope: 空集合与失败态行为不变；推送不改变空态/失败态判断。
 
 ### Requirement: 阅读状态与处理状态分别表达
 
@@ -54,16 +56,32 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::开放审核请求前往处理先进入任务详情再显示既有审核动作
   - [X] pandora_actions/test/field/notifications/notification_task_request_test.dart::从当前审核请求同意时绑定原请求轮次并展示真实处理结果
-- Assertion scope: 通知详情只有前往处理入口；进入对应任务详情后才显示接受/驳回，提交原 requestNotificationId，返回真实处理人、时间和结果。
-
+  - [X] `pandora_actions/test/field/notifications/notification_processing_test.dart::开放审核请求前往处理先进入任务详情再显示既有审核动作`
+  - [X] `pandora_actions/test/field/notifications/notification_task_request_test.dart::从当前审核请求同意时绑定原请求轮次并展示真实处理结果`
+- Assertion scope: 行为未变（任务审核请求前往处理），沿用既有断言。
 
 #### Scenario: 仅失去处理权
 
 - Test/check:
   - [X] pandora_actions/test/field/notifications/notification_processing_test.dart::仅失去处理权时按钮改为查看任务且目标页不显示审核动作
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility
-- Assertion scope: 仍可读取的结果通知只提供查看任务，目标页没有审核动作；开放请求旧审核人失去资格后从列表/未读/详情排除，关系与读态保留。
+  - [X] `pandora_actions/test/field/notifications/notification_processing_test.dart::仅失去处理权时按钮改为查看任务且目标页不显示审核动作`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryMysqlTest.java::roleChangeBackfillsOpenRequestAndDerivedReadingFollowsEligibility`
+- Assertion scope: 行为未变（失去处理权改查看任务、旧审核人移出集合），沿用既有断言。
 
+#### Scenario: 客户对接请求进入处理
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::客户对接请求进入处理`
+- Assertion scope: 创始人打开仍有效请求点前往处理进入客户详情审核区，通知详情无一键审核或绕过确认的隐藏动作。
+- Coverage note: 测试未创建；该文件为新增测试文件（目录 `test/field/notifications` 已存在），需先用 customerId+liaisonId 单条定位再展示审核区。
+
+#### Scenario: 客户对接结果进入查看客户
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::客户对接结果进入查看客户`
+- Assertion scope: 作者打开通过/驳回结果进入客户详情查看对应记录，结果通知无审核动作。
+- Coverage note: 测试未创建；与请求场景共用 Detail 解析，但按钮文案与落点不同。
 
 ### Requirement: 通知失权沿用当前权限判断
 
@@ -75,7 +93,6 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::部门归档 后通知列表清除旧条目且详情拒绝访问
 - Assertion scope: 已加载详情在下一次请求被拒绝后清除旧标题、正文、目标名、读态展示和跳转，不返回脱敏记录；列表不保留旧条目，未读为零。
 
-
 #### Scenario: 目标删除
 
 - Test/check:
@@ -84,22 +101,25 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/integration/OrganizationTaskNotificationSqliteTest.java::departmentArchiveClearsOrdersWithoutNotificationRefresh
 - Assertion scope: 部门归档后普通通知访问排除目标：详情拒绝、列表与未读不显示，历史关系和通知事件保留；没有独立任务删除或管理员通知旁路。
 
-
 ### Requirement: 会话与返回刷新保持通知上下文
 
 #### Scenario: 处理后逐级返回
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
-- Assertion scope: 真实页面/路由/适配器链为首页→列表→详情→任务→详情→列表→首页，并更新个人已读数。
-- Coverage note: 现有用例采用查看型事件；审核提交后的处理人刷新与原滚动位置仍未覆盖；通知详情/任务来源深链缺栈由 `frontend--field-navigation` 的深链用例覆盖，日志来源深链仍缺。
+  - [X] `pandora_actions/test/field/notifications/notification_processing_test.dart::乙查看甲已处理的通知显示处理人时间结果且只记本人已读`
+  - [X] `pandora_actions/test/field/notifications/notification_return_refresh_test.dart::任务处理返回重取PENDING列表摘要保留滚动并刷新首页未读`
+- Assertion scope: 既有详情测试只断言处理人/时间/结果与本人已读。新增全链路测试计划覆盖：从真实任务处理页返回、PENDING 筛选重新请求、列表/摘要更新、原滚动位置保留、首页未读数刷新。
+- Coverage note: 。；未运行前不把上述全链路行为写成已覆盖。现有 `notification_list_state_test`/`notification_bell_test` 不作为本场景的完整返回流程证据。
 
 #### Scenario: 换账号与迟到请求
 
 - Test/check:
   - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知未知目标类型无跳转入口；退出清除详情
   - [X] pandora_actions/test/field/notifications/notification_list_state_test.dart::切换账号后旧列表迟到响应不能恢复旧通知
-- Assertion scope: 未知类型不跳转、退出清除详情；切换仓储/账号后只显示新账号集合，旧列表迟到响应不恢复私密通知，不产生标读。
+  - [X] `pandora_actions/test/field/notifications/notification_list_state_test.dart::切换账号后旧列表迟到响应不能恢复旧通知`
+  - [X] `pandora_actions/test/field/navigation/field_session_isolation_test.dart::A 退出后 B 登录重建生产 scope/页面/适配器缓存；普通校验不清草稿`
+- Assertion scope: 通知列表的旧账号迟到响应不能恢复旧通知；通用会话 scope 也重建；系统推送不改变该边界。
 
 ### Requirement: 查看型通知只表达阅读且进入对应内容
 
@@ -188,7 +208,6 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskAutomaticApprovalNotificationTest.java::historicalResultBodiesUseUnifiedMessagesAndLosingViewRightDeniesReading
 - Assertion scope: 结果通知失权后列表为零且详情拒绝；前端刷新清除旧正文和任务名，不展示脱敏记录或本人读态。
 
-
 ### Requirement: 收件关系刷新后的通知展示
 
 #### Scenario: 新审核人看到既有事件
@@ -254,3 +273,38 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/notifications/notification_handover_test.dart::停留期间交接失效时收束按钮并刷新集合计数
 - Assertion scope: 以后端处理结果收束旧入口并刷新，不重复处理或提前显示负责人已经更换
 - Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+### Requirement: 客户对接审核通知展示与分类
+
+#### Scenario: 请求与结果分类展示
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/notifications/notification_repository_test.dart::客户对接请求与结果分类`
+- Assertion scope: 请求归 REVIEW 且显示待处理，通过/驳回显示结果通知，不出现同意/驳回按钮或虚假待处理；已处理未读灰色+红点。
+- Coverage note: 测试未创建；`notification_repository.dart` 的 `request/informational/settled/stateLabel` 必须显式识别三事件，不能只靠事件字符串前缀猜测。
+
+#### Scenario: 已处理未读仍计未读
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/notifications/notification_repository_test.dart::已处理未读仍计未读`
+- Assertion scope: 另一创始人处理后当前创始人未读仍显示灰色+红点，标读后仅去红点不恢复原色。
+- Coverage note: 测试未创建；读态由本人 readAt 独立决定。
+
+### Requirement: 客户对接通知定位历史记录
+
+#### Scenario: 跳入不在第一页的旧记录
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::跳入不在第一页的旧记录`
+  - [X] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::客户对接通知owner不符丢弃不导航`
+  - [ ] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
+  - [X] `pandora_actions/test/api_field/notification_api_repository_test.dart::通知详情解析customerId与targetId`
+- Assertion scope: 通知对应记录不在第一页时，用 customerId+targetId(liaisonId) 请求 `GET /api/customers/{customerId}/liaisons/{liaisonId}` 定位展示，不依赖逐页扫描，也不只打开客户而漏掉目标；冷/热点击先校验 `ownerUserId` 与当前账号，不一致丢弃且不导航；契约测试断言生成方法路径、响应 CustomerLiaison 解析与 `customerId/targetId` 来源；解析测试断言 `NotificationItem.customerId` 来自 Detail，`targetId` 仍为 liaisonId。
+- Coverage note: 三测试均未创建；`notificationItemFromJson` 必须解析 `customerId`，Detail 的 `targetId` 仍为 liaisonId；`CustomerRepository.loadCustomerLiaison` 及其 fake 需同步新增；EMAS payload 固定 `ownerUserId:notificationId`，冷/热启动先校验账号一致，Detail 重新拉取 customerId+targetId；账号不符丢弃不导航；不要求 snapshot 增加 customerId。
+
+#### Scenario: 目标客户无权时收束
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::目标客户无权时收束`
+- Assertion scope: 失权后打开/刷新或定位接口返回不可见，按服务端权限移除或拒绝，不展示目标内容/处理详情/本人读态，不恢复旧缓存。
+- Coverage note: 测试未创建；不得用本地缓存或旧通知关系回退。
