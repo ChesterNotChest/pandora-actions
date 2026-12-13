@@ -10,7 +10,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::进入任一页面都是左导航、右工作区
-  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::七条业务路由都渲染在同一个外壳里
+  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::八条业务路由都渲染在同一个外壳里
   - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::窄窗口可展开完整文字导航并释放工作区宽度
 - Assertion scope: 侧栏在工作区左侧且两栏上下对齐，页面矩形落在工作区内；逐条业务路由都在同一外壳内渲染；720/800/1024/1440 宽度与 1.3/1.6 字级下，窄窗口不常驻侧栏而经入口展开完整文字导航，登出与明暗切换可到达，选择页面后导航收起且工作区宽度释放。
 
@@ -191,8 +191,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理员导航
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::六个条目包含独立任务历史入口，顺序与路径固定
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::四个基础条目对五种已认证职位一致可见，系统日志仅管理员可见
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::七个条目包含客户导入与任务历史入口，顺序与路径固定
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::五个基础项对四类非管理员职位恰为五条，管理员另含系统日志与任务历史共七项
   - [X] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::恢复中禁用重复提交，权限失败清除敏感数据
   - [ ] 覆盖缺口：未以非管理员深链进入 `/task-history` 断言页面不显示历史数据；无权限断言来自注入的 forbidden 失败。
 - Assertion scope: 导航含独立任务历史条目；仅管理员可见该入口与系统日志；权限失败显示无权限文案并清除敏感数据。
@@ -227,7 +227,7 @@ Spec: [spec.md](spec.md)
 #### Scenario: 品牌字样展示
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::七条业务路由都渲染在同一个外壳里
+  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::八条业务路由都渲染在同一个外壳里
 - Assertion scope: 各业务路由实际构建的外壳均包含首字母大写的 Pandora 品牌文字。
 - Coverage note: 本机脚本及截图作为交付验收辅助，不代替用户最终视觉审核。
 
@@ -383,3 +383,41 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端页面标题字号保持基线
   - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页标题保持36
 - Assertion scope: 拟建断言各页标题字号与本变更基线一致，未被调大；无标题页面未新增更大标题来容纳内容。
+
+### Requirement: 管理端导航提供客户导入入口与直接路由授权
+
+#### Scenario: 导入入口可达
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::七个条目包含客户导入与任务历史入口，顺序与路径固定`
+  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::五个基础项对四类非管理员职位恰为五条，管理员另含系统日志与任务历史共七项`
+  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::每个分组对应一条业务闭环而不是页面类型`
+  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::客户导入入口可进入页面`
+  - [X] `pandora_actions/test/admin/shell/admin_page_bindings_test.dart::production 绑定覆盖全部业务路径`
+  - [X] `pandora_actions/test/admin/shell/admin_shell_layout_test.dart::八条业务路由都渲染在同一个外壳里`
+  - [X] `pandora_actions/test/admin/shell/admin_page_dependencies_wiring_test.dart::客户导入生产页面绑定使用注入的导入端口`
+- Assertion scope: 概览分组中客户导入紧随首页，点击进入 /customer-import 并高亮。四类非管理员测试会话各有五个基础项，管理员另有系统日志、任务历史共七项。八条业务路径共用外壳，生产绑定取到注入的导入端口，首屏无 API 请求。
+
+#### Scenario: 管理员直达与非管理员回登录
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/shell/admin_routes_test.dart::客户导入直达在准入后进入且未准入回登录页`
+  - [X] `pandora_actions/test/admin/shell/admin_admission_test.dart::服务端明确拒绝准入后清除管理端登录态并返回登录页`
+  - [X] `pandora_actions/test/admin/shell/admin_routes_test.dart::管理端路由不含员工端路径`
+  - [X] `pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionEvaluatorTest.java::adminAdmissionAndCompanyConfigurationAreDistinct`
+- Assertion scope: 业务路径共八条。已准入管理员直达客户导入页，未认证或准入被拒绝时回登录页。服务端逐一验证五个角色中仅管理员获准进入管理端。
+- Coverage note: 模拟已准入会话只验证外壳渲染，生产职位准入由服务端权限测试验证。
+
+#### Scenario: 已准入会话的预览提交无权态
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/customers/customer_import_page_test.dart::预览提交FORBIDDEN清空草稿与匹配`
+  - [X] `pandora_actions/test/admin/shell/admin_admission_test.dart::客户导入FORBIDDEN不触发退出管理端`
+- Assertion scope: 页面用例注入 `AppFailure.forbidden` 后断言显示无权态，`_rows`、匹配、预览、编辑、排除、结果均清空，不显示客户名称/数量/摘要；管理端用例断言不调用 `reportAdmissionDenied`、不清管理端会话、不跳登录页。
+
+#### Scenario: 管理端会话切换
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/customers/customer_import_page_test.dart::管理端会话切换清空草稿与迟到结果`
+  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::管理端会话切换清空草稿与迟到结果`
+- Assertion scope: 切换用户、职位变化或退出准入时清空旧草稿、匹配、编辑、排除、结果及跳过详情。旧文件选择、预览和提交的迟到结果不会显示给新会话。

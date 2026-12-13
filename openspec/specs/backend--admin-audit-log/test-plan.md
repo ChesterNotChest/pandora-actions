@@ -285,7 +285,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::创建更新跳过摘要`
-- Assertion scope: 一次多客户导入只增一条 CUSTOMER_IMPORT；targetId 空；详情只含 created/updated/skipped 计数和行号范围；与业务同事务。
+- Assertion scope: 每次管理员批量导入追加一条 CUSTOMER_IMPORT 成功审计，targetId 为空，摘要含 created、updated、skipped 计数，不含样例客户名和电话。
+- Coverage note: 创始人负责建立和读取普通客户，管理员执行导入。此用例未断言行号范围。
 
 #### Scenario: 其它成功空目标仍拒绝
 
@@ -298,4 +299,6 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::任一行失败整单回滚`
-- Assertion scope: 导入冲突或字段失败时业务无部分写入；失败审计在原事务回滚后独立追加，原错误不被审计失败覆盖。
+  - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::数据库写入失败回滚已落库的新建和更新`
+- Assertion scope: 冲突、非法字段及数据库写入失败时没有部分写入。主键冲突后原异常仍可见，管理员只有一次失败审计，无成功审计。
+- Coverage note: 未单独注入失败审计本身写入失败的情形。

@@ -795,6 +795,6 @@ Spec: [spec.md](spec.md)
 #### Scenario: 草稿首列图标有语义无小字
 
 - Test/check:
-  - [x] `pandora_actions/test/field/customers/customer_import_test.dart::首列X无小字但语义完整`
+  - [x] `pandora_actions/test/admin/customers/customer_import_test.dart::首列X无小字但语义完整`
 - Assertion scope: 草稿首列 X 无底部小字，但 tooltip/读屏名称和命中≥28；页眉/其它操作图标仍显示既定小字。
 - Coverage note: 已实现；例外不外溢。
