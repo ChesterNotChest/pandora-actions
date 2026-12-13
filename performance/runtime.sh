@@ -35,7 +35,25 @@ measure() (
   wait "$observer"
 )
 
-case "${1:-}" in
+action=${1:-}
+check=
+if [[ ${2:-} == --live ]]; then
+  check=$action
+  case "$check" in
+    runtime-preflight) action=calibrate ;;
+    http|jvm) action=measure ;;
+    *) exit 2 ;;
+  esac
+fi
+if [[ $action == build || $action == calibrate || $action == measure ]]; then
+  endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+  case "$endpoint" in
+    unix:///*|npipe:////./pipe/*) ;;
+    *) echo 'Local Docker socket required' >&2; exit 2 ;;
+  esac
+fi
+
+case "$action" in
   build)
     mvn -f pandora_server/pom.xml -DskipTests package
     docker build -t pandora-runtime-probe -f "$base/Probe.Dockerfile" "$base"
@@ -46,11 +64,12 @@ case "${1:-}" in
     echo "$run"
     mkdir -p "$out/$run"
     git rev-parse HEAD > "$out/$run/version.txt"
-    if [[ $1 = calibrate ]]; then
+    if [[ $action = calibrate ]]; then
       measure 2
     else
       for vu in 10 30 50; do measure "$vu"; done
     fi
+    if [[ -n $check ]]; then python "$base/report.py" "$check" "$out/$run"; fi
     ;;
   runtime-preflight|http|jvm)
     python "$base/report.py" "$@"

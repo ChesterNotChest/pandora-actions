@@ -40,7 +40,7 @@ def aggregate(directory):
         jmx = [p for p in points if p["window"] == name]
         slices = [(name, start, end)]
         if name == "recovery":
-            slices.append(("last-minute", start+120000, start+180000))
+            slices.append(("last-minute", end-60000, end))
         for segment, a, b in slices:
             ident = dict(run=directory.parent.name, instance="app-"+directory.name, window=segment,
                          vu=window["vu"], start_utc=utc(a), end_utc=utc(b), seconds=(b-a)/1000)
@@ -147,8 +147,9 @@ def write_markdown(root, captures, summary, pauses):
         login = [r for r in data if r["label"] == "login"]
         spans = [r for r in summary if r["instance"] == "app-"+size and r["window"].startswith("login-")]
         total = sum(r["seconds"] for r in spans)
+        cpu_ms = sum(r["cpu_ms"] for r in spans)
         batches.append(dict(vu=size, seconds=round(total,3), **stats(login,total),
-                            cpu_ms=sum(r["cpu_ms"] for r in spans)))
+                            cpu_ms=cpu_ms, per_login=round(cpu_ms/len(login),2)))
         for w in rows(directory/"windows.csv"):
             if w["window"] in ("cold","stable","invalidated"):
                 hits = [r for r in data if r["window"] == w["window"] and r["mode"] != "ordinary"]
@@ -158,7 +159,9 @@ def write_markdown(root, captures, summary, pauses):
     add(table(interfaces, dict(vu="人数",label="混合标签", share="占比 %", **response)))
     add("独立登录每档 5 批，每人每批一次，批间验证身份。下表仅合并 5 个登录批次，分母为实际批次秒数之和。"
         "短批次的 P95 接近最大值，批次请求率不能外推为持续吞吐。")
-    add(table(batches, dict(vu="人数",seconds="批次秒数",**response,cpu_ms="进程 CPU ms")))
+    add(table(batches, dict(vu="人数",seconds="批次秒数",**response,cpu_ms="进程 CPU ms",per_login="CPU ms/请求")))
+    add("进程 CPU 时间覆盖同一批次的所有线程，包含后台活动。并发登录时多个核同时工作，"
+        "CPU 时间可以超过墙钟时长。对照混合窗口应使用实际并发时长和下表中的进程利用率。")
     add("### 首读、提前返回及重算")
     add("下表只统计任务月视图和通知首页请求。最后两列是整个窗口的 MySQL 表行读取增量，冷窗还包括主动浏览和未读数。"
         "稳定窗冻结写入并检查同一 ETag 与空正文。通过员工编辑任务同时推进任务和通知修订，"

@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 
 from checks import preflight, check_windows, require
+from tables import aggregate, publish, table
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT/"evidence"/"runtime"
@@ -16,6 +17,24 @@ def validate(folder, command):
     if command != "runtime-preflight":
         check_windows(folder, command)
     print(folder.parent.name, folder.name, command, "OK")
+
+
+def compare(captures, command):
+    """Show the same measurements on replay as in the handoff, independent of Markdown."""
+    data = []
+    for directory in captures:
+        summary, _, _, pauses = aggregate(directory)
+        for row in summary:
+            name = row["window"]
+            if name in ("cold", "stable", "invalidated", "mixed", "recovery", "last-minute") or name.startswith("login-"):
+                row["tail_gc"] = sum(1 for p in pauses if p["window"] == name and p["at_or_above_p95"])
+                if name == "last-minute":
+                    row["tail_gc"] = "see pauses.csv"
+                data.append(row)
+    common = ["instance", "window", "vu", "n", "p95_ms", "points", "failed"]
+    fields = (["peak","busy","threads","recv_q","requests","http_errors","errors"] if command == "http"
+              else ["cpu_ms","cpu_pct","host_pct","heap_B","rss_KiB","gc_count","pause_ms","tail_gc"])
+    print(table(data, {key:key for key in common+fields}))
 
 
 def copy_capture(source, dest, sizes=("2", "10", "30", "50")):
@@ -73,8 +92,9 @@ def main():
             validate(directory, args.command)
     if args.command in ("publish","render"):
         require(not args.runs, "render reads the published runs")
-        from tables import publish
         publish(ROOT, captures)
+    elif args.command in ("http", "jvm"):
+        compare(captures, args.command)
 
 
 if __name__ == "__main__":

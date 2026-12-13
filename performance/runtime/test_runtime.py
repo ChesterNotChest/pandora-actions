@@ -23,6 +23,7 @@ class RuntimeTests(unittest.TestCase):
         data = [request(0, 3), request(3, 1), request(1, 2)]
         self.assertEqual(peak(data), 2)
         self.assertEqual(list(overlap(data, 3, 4)), [data[1]])
+        self.assertEqual(peak([dict(request(1, 2.4), user="a"), dict(request(3, 2), user="a")]), 1)
 
     def test_pause_end_is_not_gc_start_or_concurrent_time(self):
         with TemporaryDirectory() as temp:

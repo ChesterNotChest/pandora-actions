@@ -63,7 +63,7 @@ def stats(samples, seconds):
                 p95_ms=times[math.ceil(n*.95)-1] if n else NA,
                 rps=rounded(n/seconds) if seconds > 0 else NA,
                 error_pct=rounded(100*sum(errors.values())/n) if n else NA,
-                errors=" ".join(f"{key}×{count}" for key, count in sorted(errors.items())) or "—")
+                errors=" ".join(f"{key}x{count}" for key, count in sorted(errors.items())) or "-")
 
 
 def request_interval(row):
@@ -72,15 +72,21 @@ def request_interval(row):
 
 
 def peak(samples):
+    # Requests from one VU are sequential. Millisecond start stamps and
+    # fractional elapsed times can otherwise count the same user twice.
     events = []
-    for r in samples:
+    for i, r in enumerate(samples):
         a, b = request_interval(r)
         if b > a:
-            events.extend([(a, 1), (b, -1)])
-    live = high = 0
-    for _, delta in sorted(events):
-        live += delta
-        high = max(high, live)
+            user = r.get("user", str(i))
+            events.extend([(a, 1, user), (b, -1, user)])
+    live = Counter()
+    high = 0
+    for _, delta, user in sorted(events):
+        live[user] += delta
+        if not live[user]:
+            del live[user]
+        high = max(high, len(live))
     return high
 
 

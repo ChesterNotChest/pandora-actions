@@ -20,10 +20,12 @@ python -m unittest discover -s performance/runtime
 python performance/runtime/report.py render
 ```
 
-重新交付时将两个 run ID 替换成同一版本的校准和正式运行编号。命令只挑选列明的文件，去掉机器标识与 GC 地址行，更新 `performance/evidence/runtime/` 和 `performance/runtime.md`。目录内原始请求记录没有请求头、正文、密码和令牌。每次检查报告中的异常与复测说明是否适用于新一轮。
+已构建镜像时可在三条 Bash 检查后追加 `--live`。预检会新跑一次 2 人校准，http 或 jvm 都会单独启动完整的 10、30、50 人同步采集。共用同一个 run ID 时只执行一次 measure，再将同一目录交给两条检查。
+
+重新交付时将两个 run ID 替换成同一版本的校准和正式运行编号。命令只挑选列明的文件，去掉容器标识与 GC 地址行，更新 `performance/evidence/runtime/` 和 `performance/runtime.md`。目录内原始请求记录没有请求头、正文、密码和令牌。每次检查报告中的异常与复测说明是否适用于新一轮。
 
 ```bash
-python performance/runtime/report.py publish performance/.runtime/<校准编号> performance/.runtime/<正式编号>
+python performance/runtime/report.py publish performance/.runtime/20261213t080613z performance/.runtime/20261213t080935z
 ```
 
 ### 采集口径
