@@ -2,7 +2,7 @@
 
 ## 设施 B机械检查
 
-skip_specs: true，无规格场景映射。以下为待实现的机械检查；执行结果记录在运行报告中。
+skip_specs: true，无规格场景映射。以下为机械检查；执行结果记录在运行报告中。
 
 说明（非执行检查）：`performance/runtime.md::http` 与 `performance/runtime.md::jvm` 是交付文档章节，不作为运行检查；实际机械检查为下方 `performance/runtime.sh` 命令。
 
@@ -18,4 +18,4 @@ skip_specs: true，无规格场景映射。以下为待实现的机械检查；�
   - [X] bash performance/runtime.sh jvm
 - Assertion scope: 比较登录与混合窗口的进程及主机 CPU、堆使用、进程内存、GC 次数和暂停增量，标出暂停与延迟重叠区间及降载趋势。GC 单次暂停取日志事件时间戳，JMX 仅用于次数及累计时间。短登录批次补采批次前后 ProcessCpuTime 差值。
 
-- Coverage note: 上述检查待实现。使用 Bash 巡检脚本采集每 5 秒一行，稳态 10 分钟预期约 120 点，按 10、30、50 VU 逐档输出，先用 1～5 VU 校准端口、PID、JVM 指标及 UTC 时间。performance/runtime.md 每窗记录实际点数、采样失败、指标来源/单位、复测字段、GC 日志起止及原始文件引用，交模块 B。
+- Coverage note: 上述检查已实现。使用 Bash 巡检脚本采集每 5 秒一行，稳态 10 分钟预期约 120 点，按 10、30、50 VU 逐档输出，先用 1～5 VU 校准端口、PID、JVM 指标及 UTC 时间。performance/runtime.md 每窗记录实际点数、采样失败、指标来源/单位、复测字段、GC 日志起止及原始文件引用，交模块 B。
