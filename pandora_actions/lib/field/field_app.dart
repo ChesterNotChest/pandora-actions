@@ -9,7 +9,8 @@ import 'features/customer/customer_route_pages.dart';
 
 import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart';
 
-import 'features/notifications/background/background_notification_workmanager.dart';
+import 'features/notifications/push/emas_push_bootstrap.dart';
+import 'features/notifications/push/emas_push_coordinator.dart';
 import 'features/notifications/notification_journal_page.dart';
 import 'features/journal/domain/journal_repository.dart';
 import 'features/notifications/notification_repository.dart';
@@ -19,7 +20,8 @@ import 'features/task_overview/task_overview_page.dart';
 import 'features/task_overview/task_overview_repository.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/auth/auth.dart';
 import 'package:pandora_actions/core/router/app_router.dart';
@@ -143,60 +145,60 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    BackgroundNotifications.taps.addListener(_onNotificationTap);
+    EmasPushBootstrap.taps.addListener(_onNotificationTap);
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foregroundNotificationTimer?.cancel();
-    _foregroundNotificationTimer = null;
+    // 没有轮询、没有本地通知补偿：回前台只重试一次注册/绑定（含旧账号解绑）。
     if (state == AppLifecycleState.resumed) {
-      _backgroundCoordinator?.allowForeground();
-      _startBackgroundNotifications(checkNow: true);
-      _scheduleForegroundNotifications();
-    } else {
-      _backgroundCoordinator?.pauseForeground();
+      _resumePush();
+      _consumeNotificationTap();
     }
   }
 
-  void _scheduleForegroundNotifications() {
-    if (_backgroundCoordinator == null ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      return;
-    }
-    _foregroundNotificationTimer ??= Timer.periodic(
-      foregroundNotificationFrequency,
-      (_) => _startBackgroundNotifications(checkNow: true),
-    );
-  }
-
-  void _startBackgroundNotifications({
-    bool requestPermission = false,
-    bool checkNow = false,
-  }) {
-    final coordinator = _backgroundCoordinator;
+  /// 前台 resume：只在已登录且已创建协调器时幂等重试一次。
+  ///
+  /// 必须和退出/换号/登录走同一条队列；直接调用会绕过旧账号解绑，
+  /// 让 B 在 A 的 unbind 完成前先 bind，随后又被 A 的 unbind 清掉。
+  void _resumePush() {
+    final coordinator = _pushCoordinator;
     if (coordinator == null) return;
-    unawaited(
-      _backgroundTransition
-          .then((_) async {
-            if (!mounted || !identical(coordinator, _backgroundCoordinator)) {
-              return;
-            }
-            if (checkNow &&
-                WidgetsBinding.instance.lifecycleState !=
-                    AppLifecycleState.resumed) {
-              return;
-            }
-            await coordinator.start(
-              requestPermission: requestPermission,
-              checkNow: checkNow,
-            );
-          })
-          .catchError((Object error) {
-            debugPrint('启动后台通知失败: $error');
-          }),
-    );
+    _enqueuePushOperation(() async {
+      if (!mounted || _pushCoordinator != coordinator) return;
+      try {
+        await coordinator.resume();
+      } on Object catch (error) {
+        debugPrint('恢复推送绑定失败: $error');
+      }
+    });
+  }
+
+  void _startPush() {
+    final coordinator = _pushCoordinator;
+    if (coordinator == null) return;
+    _enqueuePushOperation(() async {
+      // 换号时先等旧账号解绑结束；若期间又切号，当前 coordinator 已被替换则不再启动。
+      if (!mounted || _pushCoordinator != coordinator) return;
+      try {
+        await coordinator.start();
+      } on Object catch (error) {
+        debugPrint('启动推送注册失败: $error');
+      }
+    });
+  }
+
+  /// 登录、恢复、退出、换号共用的串行队列。
+  ///
+  /// 操作在入队后才执行，不能再提前调用 `stop()`/`resume()`；否则操作会
+  /// 与队列里尚未完成的旧账号清理并发。队列自身吞掉异常，单次推送失败
+  /// 不得阻断后续会话的生命周期操作。
+  void _enqueuePushOperation(Future<void> Function() operation) {
+    final next = _pushTransition.then((_) => operation());
+    _pushTransition = next.catchError((Object error, StackTrace stackTrace) {
+      debugPrint('推送生命周期操作失败: $error');
+    });
   }
 
   void _onNotificationTap() => _consumeNotificationTap();
@@ -209,14 +211,11 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     if (session == null || router == null) return;
     if (!session.state.isSignedIn) {
       if (session.state.status == AuthStatus.signedOut) {
-        BackgroundNotifications.taps.consume(
-          currentUserId: null,
-          sessionRestored: true,
-        );
+        EmasPushBootstrap.taps.take(currentUserId: null, sessionRestored: true);
       }
       return;
     }
-    final target = BackgroundNotifications.taps.consume(
+    final target = EmasPushBootstrap.taps.take(
       currentUserId: session.state.user?.id,
       sessionRestored: true,
     );
@@ -234,6 +233,8 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
         return;
       }
       currentRouter.go(target.location);
+      // 导航成功后才确认消费：期间被新点击覆盖的 payload 不会被误清。
+      EmasPushBootstrap.taps.acknowledge(target);
     });
   }
 
@@ -251,10 +252,18 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
   final _unavailableNotifications = UnavailableNotificationRepository();
   NotificationRepository get _notifications =>
       _dataSources?.notificationRepository ?? _unavailableNotifications;
-  BackgroundNotificationSessionCoordinator? _backgroundCoordinator;
-  Timer? _foregroundNotificationTimer;
-  Future<void> _backgroundTransition = Future<void>.value();
-  String? _backgroundOwnerUserId;
+
+  /// 只有原生 Android 上有推送桥；Web 与桌面不注册、不绑定、不请求权限。
+  static bool get _pushSupportedOnThisPlatform =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      EmasPushBootstrap.gateway.supported;
+  EmasPushCoordinator? _pushCoordinator;
+  String? _pushOwnerUserId;
+
+  /// 串行化账号切换：新账号必须等旧账号 `unbindAndClear` 结束再注册绑定，
+  /// 否则旧解绑可能在新绑定之后完成，把新账号又解绑掉。
+  Future<void> _pushTransition = Future<void>.value();
 
   /// identity + 长期凭据的会话作用域。资料名称/职位刷新不改变它，访问凭据
   /// 到期后的静默刷新也不改变它，因此普通校验或刷新不会清掉页面草稿；
@@ -301,36 +310,25 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     if (nextKey == _sessionScopeKey && _router != null) {
       return;
     }
-    final String? previousOwner = _backgroundOwnerUserId;
+    final String? previousOwner = _pushOwnerUserId;
     final String? nextOwner = authSession?.user.id;
-    final previous = _backgroundCoordinator;
-    previous?.dispose();
-    _backgroundCoordinator = null;
-    _foregroundNotificationTimer?.cancel();
-    _foregroundNotificationTimer = null;
-    final clearCache = _backendDependencies?.api.clearConditionalCache;
-    if (previousOwner != null &&
-        previousOwner != nextOwner &&
-        shouldInitializeAndroidBackgroundNotifications(
-          isWeb: kIsWeb,
-          platform: defaultTargetPlatform,
-        )) {
-      // 清理不等待在途基线请求；新账号只等待旧账号清理完成。
-      final cleanup = previous != null
-          ? previous.stop()
-          : BackgroundNotifications.onSessionChanged(
-              previousUserId: previousOwner,
-              nextUserId: nextOwner,
-              clearConditionalCache: clearCache,
-            );
-      _backgroundTransition =
-          Future.wait<void>([_backgroundTransition, cleanup])
-              .then((_) {})
-              .catchError((Object error) {
-                debugPrint('清理后台通知失败: $error');
-              });
+    final previous = _pushCoordinator;
+    _pushCoordinator = null;
+    if (previousOwner != null && previousOwner != nextOwner) {
+      // 退出/换号：解绑与清理也进入同一队列，不在入队前提前执行。
+      // 新账号的 start/resume 排在其后，确保旧绑定先完成清理。
+      _enqueuePushOperation(() async {
+        if (previous == null) return;
+        try {
+          await previous.stop();
+        } on Object catch (error) {
+          debugPrint('解绑旧账号推送失败: $error');
+        }
+      });
+    } else {
+      previous?.dispose();
     }
-    _backgroundOwnerUserId = nextOwner;
+    _pushOwnerUserId = nextOwner;
     _sessionScopeKey = nextKey;
     _disposeRouter();
     _routeOrigin.reset();
@@ -361,21 +359,16 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
       _dataSources = _backendDependencies?.dataSources;
     }
     _customerRepository ??= _dataSources?.customerRepository;
-    if (shouldInitializeAndroidBackgroundNotifications(
-      isWeb: kIsWeb,
-      platform: defaultTargetPlatform,
-    )) {
-      _backgroundCoordinator = BackgroundNotifications.createSessionCoordinator(
-        repository: _notifications,
+    if (_pushSupportedOnThisPlatform) {
+      _pushCoordinator = EmasPushCoordinator(
+        gateway: EmasPushBootstrap.gateway,
         ownerUserId: authSession.user.id,
-        apiBaseUrl: _runtime?.info.apiBaseUrl?.toString(),
-        clearConditionalCache: _backendDependencies?.api.clearConditionalCache,
+        taps: EmasPushBootstrap.taps,
         currentOwnerUserId: () => _session?.state.user?.id,
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _startBackgroundNotifications(requestPermission: true);
-        _scheduleForegroundNotifications();
+        _startPush();
       });
     }
     _router = _buildRouter(_session!);
@@ -410,10 +403,9 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    BackgroundNotifications.taps.removeListener(_onNotificationTap);
+    EmasPushBootstrap.taps.removeListener(_onNotificationTap);
     WidgetsBinding.instance.removeObserver(this);
-    _foregroundNotificationTimer?.cancel();
-    _backgroundCoordinator?.dispose();
+    _pushCoordinator?.dispose();
     _ownedVisualStyle?.dispose();
     _ownedVisualBrightness?.dispose();
     _session?.removeListener(_onSessionChanged);

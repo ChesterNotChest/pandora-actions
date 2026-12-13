@@ -1,19 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Android 13+ 系统通知权限；拒绝时不得注册后台检查。 -->
+    <!-- Android 13+ 系统通知权限；未授予时不注册 EMAS 设备、不绑定账号。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 本项目不使用前台服务/常驻通知：移除 WorkManager 依赖默认合并的
-         shortService 权限与服务声明，只保留标准周期任务。 -->
-    <uses-permission
-        android:name="android.permission.FOREGROUND_SERVICE"
-        tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE"
-        tools:node="remove" />
     <application
         android:label="pandora_actions"
-        android:name="${applicationName}"
+        android:name=".PandoraApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -37,9 +28,43 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            tools:node="remove" />
+        <!-- EMAS 消息与点击回调。4.x 只保证 onNotificationOpened，不依赖到达/清除回调。 -->
+        <receiver
+            android:name=".push.PandoraMessageReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.alibaba.sdk.android.push.RECEIVE" />
+                <action android:name="com.alibaba.push2.action.NOTIFICATION_OPENED" />
+                <action android:name="com.alibaba.push2.action.NOTIFICATION_REMOVED" />
+            </intent-filter>
+        </receiver>
+        <!-- 厂商通道辅助弹窗：只作点击中转，统一进入 onNotificationOpened。 -->
+        <activity
+            android:name=".push.PushPopupActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="agoo" android:host="${applicationId}" android:path="/thirdpush" />
+            </intent-filter>
+        </activity>
+        <!-- 厂商 AppID：值由部署注入（Manifest placeholders），不写死。 -->
+        <meta-data
+            android:name="com.huawei.hms.client.appid"
+            android:value="appid=${HUAWEI_APP_ID}" />
+        <meta-data
+            android:name="com.hihonor.push.app_id"
+            android:value="${HONOR_APP_ID}" />
+        <meta-data
+            android:name="com.vivo.push.api_key"
+            android:value="${VIVO_API_KEY}" />
+        <meta-data
+            android:name="com.vivo.push.app_id"
+            android:value="${VIVO_APP_ID}" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

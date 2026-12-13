@@ -36,6 +36,7 @@ NotificationItem notificationItemFromJson(Object? raw) {
     targetId: d['targetId'] as int?,
     targetType: d['targetType'] as String?,
     commentId: d['commentId'] as int?,
+    customerId: d['customerId'] as int?,
     requestId: d['requestNotificationId'] as int?,
     targetName: d['targetName'] as String?,
     processorName: d['processorName'] as String?,
@@ -59,48 +60,26 @@ class NotificationApiRepository extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   }) async {
     _requireSession();
     final cacheKey =
         'notifications:${filter.apiValue}:${category.apiValue}:$page:20';
     dynamic raw;
-    var notModified = false;
     try {
-      if (conditional) {
-        final result = await api.invokeConditional(
-          cacheKey: cacheKey,
-          request: (c, a, ifNoneMatch) => c.apiNotificationsGet(
-            authorization: a,
-            page: page,
-            size: 20,
-            filter: enums.ApiNotificationsGetFilter.values.firstWhere(
-              (v) => v.value == filter.apiValue,
-            ),
-            category: enums.ApiNotificationsGetCategory.values.firstWhere(
-              (v) => v.value == category.apiValue,
-            ),
-            ifNoneMatch: ifNoneMatch,
+      raw = await api.invokeFull(
+        cacheKey: cacheKey,
+        request: (c, a) => c.apiNotificationsGet(
+          authorization: a,
+          page: page,
+          size: 20,
+          filter: enums.ApiNotificationsGetFilter.values.firstWhere(
+            (v) => v.value == filter.apiValue,
           ),
-        );
-        raw = result.data;
-        notModified = result.notModified;
-      } else {
-        raw = await api.invokeFull(
-          cacheKey: cacheKey,
-          request: (c, a) => c.apiNotificationsGet(
-            authorization: a,
-            page: page,
-            size: 20,
-            filter: enums.ApiNotificationsGetFilter.values.firstWhere(
-              (v) => v.value == filter.apiValue,
-            ),
-            category: enums.ApiNotificationsGetCategory.values.firstWhere(
-              (v) => v.value == category.apiValue,
-            ),
+          category: enums.ApiNotificationsGetCategory.values.firstWhere(
+            (v) => v.value == category.apiValue,
           ),
-        );
-      }
+        ),
+      );
     } on AppFailure catch (failure) {
       // generated DTO 在 total 类型非法时可能先抛无法归类的解析异常；
       // 通知列表读取仍应归为响应损坏，不能伪装成网络/服务端失败。
@@ -120,7 +99,6 @@ class NotificationApiRepository extends NotificationRepository {
       (d['items'] as List).map(notificationItemFromJson).toList(),
       FieldApiMapping.lastOf(d['last'], '通知末页'),
       total: total,
-      notModified: notModified,
     );
   }
 

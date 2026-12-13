@@ -92,6 +92,22 @@ public class CustomerController {
         return ApiResponse.ok(liaisons.create(permissions.currentActor(token), id, request));
     }
 
+    @GetMapping("/{id}/liaisons/{liaisonId}")
+    public ApiResponse<CustomerDtos.LiaisonItem> getLiaison(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable long id, @PathVariable long liaisonId) {
+        return ApiResponse.ok(liaisons.get(permissions.currentActor(token), id, liaisonId));
+    }
+
+    @PostMapping("/{id}/liaisons/{liaisonId}/review")
+    public ApiResponse<CustomerDtos.LiaisonItem> reviewLiaison(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable long id, @PathVariable long liaisonId,
+            @RequestBody CustomerDtos.CustomerLiaisonReviewRequest request) {
+        return ApiResponse.ok(liaisons.review(permissions.currentActor(token), id, liaisonId,
+                request));
+    }
+
     @GetMapping("/{id}/users")
     public ApiResponse<PageResult<CustomerDtos.CustomerUserView>> userPage(
             @RequestHeader(value = "Authorization", required = false) String token,

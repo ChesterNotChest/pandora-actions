@@ -85,7 +85,7 @@ public class CustomerLiaisonHttpTest {
             assertTrue(authorId == unrelated.id() || authorId == admin.id());
             assertEquals(authorName(authorId), item.path("authorName").asText());
             assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                    "liaisonAt", "content"), propertyNames(item));
+                    "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(item));
         }
 
         JsonNode founderSecond = data(mvc.perform(get("/api/customers/" + second + "/liaisons")
@@ -104,7 +104,7 @@ public class CustomerLiaisonHttpTest {
         assertEquals(2, adminFirst.path("total").asLong());
         for (JsonNode item : adminFirst.path("items")) {
             assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                    "liaisonAt", "content"), propertyNames(item));
+                    "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(item));
         }
 
         mvc.perform(get("/api/customers/" + second + "/liaisons")
@@ -265,7 +265,7 @@ public class CustomerLiaisonHttpTest {
             assertTrue(item.path("liaisonAt").asText()
                     .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"));
             assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                    "liaisonAt", "content"), propertyNames(item));
+                    "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(item));
         }
 
         JsonNode max = data(mvc.perform(get("/api/customers/" + customerId + "/liaisons")
@@ -378,12 +378,16 @@ public class CustomerLiaisonHttpTest {
                         .content("{\"liaisonAt\":\"" + liaisonAt + "\",\"content\":\"  第一条正文  \"}"))
                 .andExpect(status().isOk()).andReturn());
         assertEquals(Set.of("id", "customerId", "authorUserId", "authorName",
-                "liaisonAt", "content"), propertyNames(created));
+                "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt"), propertyNames(created));
         assertEquals(customerId, created.path("customerId").asLong());
         assertEquals(founder.id(), created.path("authorUserId").asLong());
         assertEquals(authorName(founder.id()), created.path("authorName").asText());
         assertEquals(liaisonAt, created.path("liaisonAt").asText());
         assertEquals("第一条正文", created.path("content").asText());
+        assertEquals("APPROVED", created.path("status").asText());
+        assertEquals(founder.id(), created.path("reviewerUserId").asLong());
+        assertFalse(created.path("reviewedAt").isNull());
+        assertTrue(created.path("reviewComment").isMissingNode());
         assertTrue(created.path("id").asLong() > 0);
 
         // 作者防伪：请求体携带 authorUserId/id 被忽略，作者仍是关联员工本人。
@@ -397,6 +401,9 @@ public class CustomerLiaisonHttpTest {
         assertEquals(employee.id(), authored.path("authorUserId").asLong());
         assertEquals(authorName(employee.id()), authored.path("authorName").asText());
         assertEquals("员工记录", authored.path("content").asText());
+        assertEquals("PENDING", authored.path("status").asText());
+        assertTrue(authored.path("reviewerUserId").isNull());
+        assertTrue(authored.path("reviewedAt").isNull());
         assertTrue(authored.path("id").asLong() > 0);
         assertTrue(authored.path("id").asLong() != 999999);
 
@@ -447,6 +454,182 @@ public class CustomerLiaisonHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(result -> assertTrue(propertyNames(
                         body(result).path("error").path("fields")).contains("body")));
+    }
+
+    @Test
+    void createByNonFounderPendingAndHiddenFromOthers() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var author = users.create(Role.EMPLOYEE);
+        var colleague = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "待审权限客户");
+        grantLiaisonAccess(founder, customerId, author);
+        grantLiaisonAccess(founder, customerId, colleague);
+
+        JsonNode created = createPendingLiaison(author, customerId);
+        long liaisonId = created.path("id").asLong();
+        assertTrue(liaisonId > 0);
+        assertEquals("PENDING", created.path("status").asText());
+        assertTrue(created.path("reviewerUserId").isNull());
+        assertTrue(created.path("reviewedAt").isNull());
+        assertEquals(created, listFirstLiaison(founder, customerId));
+        assertEquals(created, listFirstLiaison(author, customerId));
+        JsonNode colleaguePage = data(mvc.perform(get("/api/customers/{id}/liaisons", customerId)
+                        .header("Authorization", users.authorization(colleague)))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(0, colleaguePage.path("total").asInt());
+        assertEquals(0, colleaguePage.path("items").size());
+        assertEquals(1, jdbc.queryForObject("select count(*) from business_audit_log"
+                        + " where target_id=? and actor_user_id=? and action_code='CUSTOMER_LIAISON_CREATE' and success=true",
+                Integer.class, customerId, author.id()));
+    }
+
+    @Test
+    void singleReadLocateAndStatusVisibility() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var author = users.create(Role.EMPLOYEE);
+        var colleague = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "单条读取客户");
+        grantLiaisonAccess(founder, customerId, author);
+        grantLiaisonAccess(founder, customerId, colleague);
+        long liaisonId = createPendingLiaison(author, customerId).path("id").asLong();
+        assertEquals(listFirstLiaison(founder, customerId), readLiaison(founder, customerId, liaisonId));
+        assertEquals(listFirstLiaison(author, customerId), readLiaison(author, customerId, liaisonId));
+        assertLiaisonMissing(colleague, customerId, liaisonId);
+
+        JsonNode reviewed = data(mvc.perform(post("/api/customers/{id}/liaisons/{liaisonId}/review",
+                                customerId, liaisonId)
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REJECT\",\"reviewComment\":\"请补正\"}"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals("REJECTED", reviewed.path("status").asText());
+        assertEquals(founder.id(), reviewed.path("reviewerUserId").asLong());
+        assertEquals("请补正", reviewed.path("reviewComment").asText());
+        assertEquals(listFirstLiaison(author, customerId), readLiaison(author, customerId, liaisonId));
+        assertEquals(listFirstLiaison(founder, customerId), readLiaison(founder, customerId, liaisonId));
+        assertLiaisonMissing(colleague, customerId, liaisonId);
+
+        long secondId = createPendingLiaison(author, customerId).path("id").asLong();
+        JsonNode approved = data(mvc.perform(post("/api/customers/{id}/liaisons/{liaisonId}/review",
+                                customerId, secondId)
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"ACCEPT\"}"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals("APPROVED", approved.path("status").asText());
+        assertEquals(approved, readLiaison(colleague, customerId, secondId));
+        assertEquals(approved, listFirstLiaison(colleague, customerId));
+    }
+
+    @Test
+    void singleReadUnauthorizedOrMissingNoLeak() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var unrelated = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "不可见单条客户");
+        long liaisonId = insert(customerId, founder.id(), Instant.parse("2026-12-01T00:00:00Z"), "私密正文");
+        JsonNode existing = body(mvc.perform(get("/api/customers/{id}/liaisons/{liaisonId}", customerId, liaisonId)
+                        .header("Authorization", users.authorization(unrelated)))
+                .andExpect(status().isForbidden()).andReturn());
+        JsonNode missing = body(mvc.perform(get("/api/customers/{id}/liaisons/{liaisonId}", customerId, Long.MAX_VALUE)
+                        .header("Authorization", users.authorization(unrelated)))
+                .andExpect(status().isForbidden()).andReturn());
+        assertEquals(existing.path("error"), missing.path("error"));
+        assertTrue(existing.path("data").isNull());
+        assertTrue(missing.path("data").isNull());
+        assertFalse(json.writeValueAsString(existing).contains("私密正文"));
+        assertLiaisonMissing(founder, customerId, Long.MAX_VALUE);
+    }
+
+    @Test
+    void singleReadCrossCustomerLiaisonIdIsNotFound() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var employee = users.create(Role.EMPLOYEE);
+        long visibleCustomer = createCustomer(founder, "可见路径客户");
+        long otherCustomer = createCustomer(founder, "另一客户");
+        grantLiaisonAccess(founder, visibleCustomer, employee);
+        long liaisonId = insert(otherCustomer, founder.id(), Instant.parse("2026-12-01T00:00:00Z"), "另一客户正文");
+        var before = jdbc.queryForMap("select * from liaison where id=?", liaisonId);
+        Integer auditCount = jdbc.queryForObject("select count(*) from business_audit_log where target_id in (?,?)"
+                + " and action_code like 'CUSTOMER_LIAISON_%'", Integer.class, visibleCustomer, otherCustomer);
+
+        assertEquals(assertLiaisonMissing(employee, visibleCustomer, Long.MAX_VALUE).path("error"),
+                assertLiaisonMissing(employee, visibleCustomer, liaisonId).path("error"));
+        assertEquals(before, jdbc.queryForMap("select * from liaison where id=?", liaisonId));
+        assertEquals(auditCount, jdbc.queryForObject("select count(*) from business_audit_log where target_id in (?,?)"
+                + " and action_code like 'CUSTOMER_LIAISON_%'", Integer.class, visibleCustomer, otherCustomer));
+        assertEquals("另一客户正文", readLiaison(founder, otherCustomer, liaisonId).path("content").asText());
+    }
+
+    @Test
+    void reviewContract() throws Exception {
+        var founder = users.create(Role.FOUNDER);
+        var author = users.create(Role.EMPLOYEE);
+        long customerId = createCustomer(founder, "审核契约客户");
+        grantLiaisonAccess(founder, customerId, author);
+        long liaisonId = createPendingLiaison(author, customerId).path("id").asLong();
+        mvc.perform(post("/api/customers/{id}/liaisons/{liaisonId}/review", customerId, liaisonId)
+                        .header("Authorization", users.authorization(author))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"ACCEPT\"}"))
+                .andExpect(status().isForbidden());
+        assertEquals("PENDING", readLiaison(author, customerId, liaisonId).path("status").asText());
+
+        JsonNode approved = data(mvc.perform(post("/api/customers/{id}/liaisons/{liaisonId}/review",
+                                customerId, liaisonId)
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"ACCEPT\",\"reviewComment\":\"  \"}"))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals("APPROVED", approved.path("status").asText());
+        assertEquals(founder.id(), approved.path("reviewerUserId").asLong());
+        assertTrue(approved.path("reviewedAt").isTextual());
+        assertTrue(approved.path("reviewComment").isMissingNode());
+        assertEquals(0, jdbc.queryForObject("select count(*) from liaison where id=? and review_comment is not null",
+                Integer.class, liaisonId));
+        mvc.perform(post("/api/customers/{id}/liaisons/{liaisonId}/review", customerId, liaisonId)
+                        .header("Authorization", users.authorization(founder))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REJECT\"}"))
+                .andExpect(status().isConflict());
+        assertEquals(approved, readLiaison(author, customerId, liaisonId));
+    }
+
+    private void grantLiaisonAccess(PermissionEvaluator.UserFact founder, long customerId,
+                                    PermissionEvaluator.UserFact employee) {
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                employee.id(), false, false, false, false, null));
+    }
+
+    private JsonNode createPendingLiaison(PermissionEvaluator.UserFact author, long customerId) throws Exception {
+        return data(mvc.perform(post("/api/customers/{id}/liaisons", customerId)
+                        .header("Authorization", users.authorization(author))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"liaisonAt\":\"2026-12-01T00:00:00Z\",\"content\":\"待审正文\"}"))
+                .andExpect(status().isOk()).andReturn());
+    }
+
+    private JsonNode listFirstLiaison(PermissionEvaluator.UserFact reader, long customerId) throws Exception {
+        return data(mvc.perform(get("/api/customers/{id}/liaisons", customerId)
+                        .header("Authorization", users.authorization(reader)))
+                .andExpect(status().isOk()).andReturn()).path("items").get(0);
+    }
+
+    private JsonNode readLiaison(PermissionEvaluator.UserFact reader, long customerId, long liaisonId)
+            throws Exception {
+        return data(mvc.perform(get("/api/customers/{id}/liaisons/{liaisonId}", customerId, liaisonId)
+                        .header("Authorization", users.authorization(reader)))
+                .andExpect(status().isOk()).andReturn());
+    }
+
+    private JsonNode assertLiaisonMissing(PermissionEvaluator.UserFact reader, long customerId, long liaisonId)
+            throws Exception {
+        JsonNode response = body(mvc.perform(get("/api/customers/{id}/liaisons/{liaisonId}", customerId, liaisonId)
+                        .header("Authorization", users.authorization(reader)))
+                .andExpect(status().isNotFound()).andReturn());
+        assertEquals("NOT_FOUND", response.path("error").path("code").asText());
+        assertTrue(response.path("data").isNull());
+        assertFalse(json.writeValueAsString(response).contains("另一客户正文"));
+        return response;
     }
 
     private JsonNode data(MvcResult result) {

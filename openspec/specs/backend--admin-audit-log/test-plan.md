@@ -302,3 +302,25 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::数据库写入失败回滚已落库的新建和更新`
 - Assertion scope: 冲突、非法字段及数据库写入失败时没有部分写入。主键冲突后原异常仍可见，管理员只有一次失败审计，无成功审计。
 - Coverage note: 未单独注入失败审计本身写入失败的情形。
+### Requirement: 客户对接审核动作审计
+
+#### Scenario: 成功一次一条终态审计
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::liaisonReviewSingleTerminalAudit`
+- Assertion scope: 一次成功显式审核只增一条 CUSTOMER_LIAISON_REVIEW，targetType=CUSTOMER、targetId=客户 id；after JSON 键仅为 `liaisonId`、`decision`、`reviewerUserId`，before 为空对象；两者均不含 `content`、`contentSummary`、`authorUserId`、`authorName`、`reviewComment` 或自由文本；不按通知/记录拆分。
+- Coverage note: 测试未创建；实现必须使用 `AuditSnapshots.liaisonReview` 专用白名单，不得复用 `AuditSnapshots.liaison`（后者固定写 contentSummary/authorUserId）；该动作只覆盖员工待审记录的显式审核。
+
+#### Scenario: 创始人免审查随创建一次留痕
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::founderSelfReviewSingleCreateAudit`
+- Assertion scope: 创始人新增并同请求完成免审查后只增一条 CUSTOMER_LIAISON_CREATE，after JSON 含 status=APPROVED、reviewerUserId=作者、reviewedAt 非空，before 为空对象；没有 CUSTOMER_LIAISON_REVIEW，不因创建+免审查拆成两条。
+- Coverage note: 测试未创建；需核对创建审计 after 的 status/reviewerUserId/reviewedAt，并断言审核动作码计数为 0。
+
+#### Scenario: 每个失败请求各留痕
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::liaisonReviewFailureEachRecorded`
+- Assertion scope: 非创始人/已处理/并发冲突的每个失败请求各独立追加一条 success=false，安全错误码不被覆盖；不写成功记录，不因已有失败审计合并或省略后续。
+- Coverage note: 测试未创建；需覆盖多个失败请求连续到达。

@@ -258,7 +258,6 @@ class _NotificationRepository extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   }) async => NotificationPageData(<NotificationItem>[item], true);
 
   @override

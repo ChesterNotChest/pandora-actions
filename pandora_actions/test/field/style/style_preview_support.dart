@@ -89,7 +89,6 @@ class PreviewNotifications extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   }) async {
     loads++;
     this.filter = filter;
@@ -176,6 +175,20 @@ class PreviewCustomers implements CustomerRepository {
     required DateTime liaisonAt,
     required String content,
   }) async {}
+
+  @override
+  Future<CustomerLiaison> loadCustomerLiaison(
+    int customerId,
+    int liaisonId,
+  ) async => throw UnimplementedError();
+
+  @override
+  Future<CustomerLiaison> reviewCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
+  }) async => throw UnimplementedError();
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(

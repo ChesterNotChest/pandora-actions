@@ -1,33 +1,64 @@
 package com.pandora.server.repositories.CustomerLiaisonRepository;
 
 import com.pandora.server.schema.Liaison;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 客户对接记录的数据访问。
  *
- * <p>刻意继承 {@link Repository} 而不是 {@code JpaRepository}：只暴露追加保存与
- * 读取，没有修改或删除能力。作者姓名为一次 {@code left join User} 投影；不按作者
- * 状态过滤，作者离职后历史记录仍可读。
+ * <p>候选读取只暴露保存、可见分页/计数与单条定位；审核使用行锁重读。
+ * 作者姓名为一次 {@code left join User} 投影；不按作者状态过滤。
  */
 public interface CustomerLiaisonRepository extends Repository<Liaison, Long> {
 
     Liaison save(Liaison liaison);
 
+    Optional<Liaison> findById(Long id);
+
+    Optional<Liaison> findByIdAndCustomerId(Long id, Long customerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Liaison l where l.id=:id and l.customerId=:customerId")
+    Optional<Liaison> findByIdAndCustomerIdForUpdate(@Param("id") long id,
+                                                     @Param("customerId") long customerId);
+
     long countByCustomerId(Long customerId);
+
+    /** 可见记录总数：创始人全部；其他人员 APPROVED 或本人书写。 */
+    @Query("select count(l) from Liaison l where l.customerId=:customerId "
+            + "and (:viewAll=true or l.status=com.pandora.server.schema.LiaisonStatus.APPROVED "
+            + "or l.authorUserId=:actor)")
+    long countVisible(@Param("customerId") long customerId,
+                      @Param("actor") long actor,
+                      @Param("viewAll") boolean viewAll);
 
     /** 作者姓名投影；返回 null 时由调用方回退为作者用户标识。 */
     @Query("select u.realName from User u where u.id=:authorId")
     String findAuthorName(@Param("authorId") long authorId);
 
+    /** 稳定分页顺序与可见状态谓词同源：liaisonAt DESC, id DESC。 */
+    @Query("select l, u.realName from Liaison l "
+            + "left join User u on u.id=l.authorUserId "
+            + "where l.customerId=:customerId "
+            + "and (:viewAll=true or l.status=com.pandora.server.schema.LiaisonStatus.APPROVED "
+            + "or l.authorUserId=:actor) "
+            + "order by l.liaisonAt desc, l.id desc")
+    List<Object[]> findPageVisibleWithAuthorName(@Param("customerId") long customerId,
+                                                 @Param("actor") long actor,
+                                                 @Param("viewAll") boolean viewAll,
+                                                 Pageable pageable);
+
     /**
-     * 稳定分页顺序：liaisonAt DESC, id DESC；同一毫秒由 id 兜底。
-     * 一次 join 返回当前作者姓名，同页多条记录不逐条查询用户。
+     * 兼容既有读取路径的稳定分页；新状态过滤应使用
+     * {@link #findPageVisibleWithAuthorName}。
      */
     @Query("select l, u.realName from Liaison l "
             + "left join User u on u.id=l.authorUserId "

@@ -98,6 +98,17 @@
 			<artifactId>tea</artifactId>
 			<version>1.4.3</version>
 		</dependency>
+		<!--
+			EMAS 移动推送服务端 PushV2 SDK（官方结构化 V2 接口，不使用 V1 平铺参数）。
+			版本固定，禁止动态版本；凭证由 ECS 实例 RAM 角色提供，不引入任何
+			长期 AccessKey 配置项。见 openspec 变更
+			replace-android-background-notifications-with-emas-push 决策 D6。
+		-->
+		<dependency>
+			<groupId>com.aliyun</groupId>
+			<artifactId>push20160801</artifactId>
+			<version>2.1.10</version>
+		</dependency>
 
 		<dependency>
 			<groupId>com.mysql</groupId>
