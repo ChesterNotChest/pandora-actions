@@ -105,6 +105,13 @@ public class NotificationMigrationMysqlTest {
                                 rows.executeUpdate(String.format(insert,
                                         "CUSTOMER_LIAISON_REQUESTED", 2, "TASK", "OPEN")))
                                 .getErrorCode());
+                        SQLException wrongTarget = assertThrows(SQLException.class, () ->
+                                rows.executeUpdate(String.format(insert,
+                                        "CUSTOMER_LIAISON_APPROVED", 2, "TASK", "NOT_REQUIRED")));
+                        assertEquals(3819, wrongTarget.getErrorCode());
+                        assertTrue(wrongTarget.getMessage().contains("ck_notification_target_event"));
+                        rows.executeUpdate(String.format(insert, "TASK_ASSIGNED", 2,
+                                "TASK", "NOT_REQUIRED"));
                         assertNotEquals(0, assertThrows(SQLException.class, () ->
                                 rows.executeUpdate(String.format(insert,
                                         "TASK_ASSIGNED", 2, "CUSTOMER_LIAISON", "NOT_REQUIRED")))

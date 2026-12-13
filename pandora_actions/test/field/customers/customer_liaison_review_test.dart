@@ -85,6 +85,33 @@ CustomerLiaison _pending() => (
 );
 
 void main() {
+  testWidgets('创始人可以不填理由驳回并刷新状态', (tester) async {
+    final repository = _ReviewRepository(_pending());
+    final controller = CustomerDetailController(
+      repository,
+      isAccessDenied: (failure) =>
+          failure is AppFailure && failure.kind == FailureKind.forbidden,
+    );
+    addTearDown(controller.dispose);
+    await controller.open(9, isFounder: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FieldCustomerDetailPage(controller: controller, onBack: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('liaison-reject-41')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('liaison-review-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(repository.reviewCalls, 1);
+    expect(repository.decision, 'REJECT');
+    expect(repository.comment, isNull);
+    expect(find.text('已驳回'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-reject-41')), findsNothing);
+  });
+
   testWidgets('创始人接受待审记录并刷新状态', (tester) async {
     final repository = _ReviewRepository(_pending());
     final controller = CustomerDetailController(

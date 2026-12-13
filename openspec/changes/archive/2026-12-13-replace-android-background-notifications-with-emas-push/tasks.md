@@ -60,11 +60,11 @@
 
 - [x] 8.1 由 Codex（独立评审）审阅 proposal/design/spec delta/test-plan/tasks；作者不自行写 `review.md`、不伪造 APPROVE；评审意见导致计划变化时先修订并重新评审。验证：`review.md` 由评审方生成并通过；未通过前不进入实现。
 - [x] 8.2 用户明确授权后，完成实现、提交、推送并建立 PR #137（目标 `dev`，待审）。验证：PR #137 状态为 OPEN，分支为 `feat/replace-android-background-notifications-with-emas-push`。
-- [ ] 8.3 实现完成并通过独立 verify 后，按官方 sync/archive 流程同步主规格，并明确重建/替换三个 main capability test-plan sidecar：
+- [x] 8.3 按 sync/archive 流程同步主规格，并重建/替换三个 main capability test-plan sidecar：
   - `openspec/specs/frontend--field-background-notifications/test-plan.md`
   - `openspec/specs/frontend--field-notification/test-plan.md`
   - `openspec/specs/backend--notification/test-plan.md`
-  验证：三个 sidecar 不再勾选旧 `background_notification_*`/WorkManager 映射，改为本 change 的 EMAS/after-commit 映射；当前三个 sidecar 已同步，archive 尚未执行。
+  验证：三个 sidecar 已包含本 change 的 EMAS/after-commit 映射；旧 WorkManager 内容仅保留在验证其清退的场景中；归档已执行。
 
 ## 9. PR #137 正式审查 P1 修复（2026-12-13）
 

@@ -568,6 +568,33 @@ public class NotificationPushTest {
     }
 
     @Test
+    void founderSelfReviewDoesNotPublishOrPush() {
+        var founder = new UserFact(13L, Role.FOUNDER);
+        when(customerAccess.canManage(founder)).thenReturn(true);
+        when(liaisons.save(any(Liaison.class))).thenAnswer(invocation -> {
+            Liaison saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 306L);
+            return saved;
+        });
+        var service = new com.pandora.server.services.CustomerLiaisonService(
+                customerAccess, liaisons,
+                mock(com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder.class),
+                liaisonOperations(pushed::add));
+
+        var created = service.create(founder, 9L,
+                new com.pandora.server.requests.CustomerDtos.CustomerLiaisonCreateRequest(
+                        now.minusSeconds(60), "创始人自建"));
+        commit();
+
+        assertEquals(com.pandora.server.schema.LiaisonStatus.APPROVED, created.status());
+        assertEquals(13L, created.reviewerUserId());
+        assertEquals(now, created.reviewedAt());
+        verify(events, never()).save(any(Notification.class));
+        verify(inbox, never()).saveAll(any());
+        assertTrue(pushed.isEmpty());
+    }
+
+    @Test
     @DisplayName("customerLiaisonResultPushesAuthorOnly")
     void customerLiaisonResultPushesAuthorOnly() {
         Liaison liaison = liaison(202L, 7L, 9L);

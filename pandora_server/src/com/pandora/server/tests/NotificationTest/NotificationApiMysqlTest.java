@@ -297,6 +297,35 @@ public class NotificationApiMysqlTest {
         }
     }
 
+    @Test void processedLiaisonRequestKeepsEachFounderReadState() {
+        var founder = users.create(Role.FOUNDER);
+        var otherFounder = users.create(Role.FOUNDER);
+        var author = users.create(Role.EMPLOYEE);
+        assertNotEquals(founder.id(), otherFounder.id());
+        jdbc.update("update app_user set position_name='创始人' where user_id=?", founder.id());
+        long customerId = ((Number) customers.create(founder, new CustomerDtos.CreateRequest(
+                "读态隔离客户-" + UUID.randomUUID(), "ENTERPRISE", null, null, null, null))
+                .get("id")).longValue();
+        customerUsers.create(founder, customerId, new CustomerDtos.CustomerUserCreateRequest(
+                author.id(), false, false, false, false, null));
+        var pending = liaisons.create(author, customerId, new CustomerDtos.CustomerLiaisonCreateRequest(
+                java.time.Instant.now().minusSeconds(60), "读态隔离正文"));
+        long requestId = jdbc.queryForObject("select id from notification"
+                + " where target_type='CUSTOMER_LIAISON' and target_id=?"
+                + " and event_type='CUSTOMER_LIAISON_REQUESTED'", Long.class, pending.id());
+        var reviewerReadAt = notices.read(founder.id(), requestId).readAt();
+        liaisons.review(founder, customerId, pending.id(), new CustomerDtos.CustomerLiaisonReviewRequest(
+                com.pandora.server.requests.TaskReviewRequest.ReviewDecision.ACCEPT, null));
+
+        var otherDetail = notices.detail(otherFounder.id(), requestId);
+        assertNull(otherDetail.readAt());
+        assertFalse(otherDetail.canProcess());
+        long unreadBefore = notices.unread(otherFounder.id()).unreadCount();
+        assertNotNull(notices.read(otherFounder.id(), requestId).readAt());
+        assertEquals(unreadBefore - 1, notices.unread(otherFounder.id()).unreadCount());
+        assertEquals(reviewerReadAt, notices.detail(founder.id(), requestId).readAt());
+    }
+
     @Test void customerLiaisonRequestEligibilityReadFromCurrentFacts() throws Exception {
         var founder = users.create(Role.FOUNDER);
         var employee = users.create(Role.EMPLOYEE);

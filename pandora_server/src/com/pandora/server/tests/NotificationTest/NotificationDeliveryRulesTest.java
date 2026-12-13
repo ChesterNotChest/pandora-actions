@@ -215,6 +215,17 @@ public class NotificationDeliveryRulesTest {
         when(targetAccess.canView(employee, TargetType.CUSTOMER_LIAISON, 303L)).thenReturn(true);
         assertFalse(customerRules.deliverable(7L, request),
                 "仅有客户查看权不扩大为对接审核请求收件人");
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        active(13L);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        when(customers.canManage(founder)).thenReturn(true);
+        when(targetAccess.canView(founder, TargetType.CUSTOMER_LIAISON, 303L)).thenReturn(false);
+        assertFalse(customerRules.deliverable(13L, request),
+                "审核资格不能跳过目标查看权");
+        when(targetAccess.canView(founder, TargetType.CUSTOMER_LIAISON, 303L)).thenReturn(true);
+        assertTrue(customerRules.deliverable(13L, request));
+        when(facts.findFresh(13L)).thenReturn(Optional.empty());
+        assertFalse(customerRules.deliverable(13L, request));
     }
 
     @Test void liaisonRequestOnlyAllEligibleFounders() {
