@@ -228,3 +228,65 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: APPROVE
+
+
+---
+
+# Plan Review — 2026-12-15 EMAS 本机负载计划
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 独立 fresh-context Anvil 子代理，未参与计划编写。
+- Access: 只读审查，唯一写入为本文件的追加记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，参考 Pandora后端压力测试方案.md、模块 A 计划和相关通知源代码。配置为 skip_specs，无 delta spec。仓库 planning home 由 OpenSpec 报告为 `D:/Mine/code/thirdP/demo`，来源为 nearest。已成功 fetch，dev 与 origin/dev 对齐于 `a2b3bbcd`。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变化使结论失效。按原断言复核勾选、外部运行或日志变化本身不影响本结论。
+- Scope limit: 仅审查计划。实现、任务完成、测试执行和归档就绪均未审查。历史批准适用于旧计划。
+
+## Findings
+
+### Blocking
+
+1. **收件人基线和扇出不明确，无法核验错投或解释各档推送负荷。** `design.md:11-12`、`test-plan.md:5-7` 只约定固定目标及按实际收件人对账。源码 `NotificationOperations.java:182-199` 从评论参与者并集加任务相关方或日志创建人产生候选集。同一目标被更多虚拟用户评论时，候选集合可以在轮内和并发档间增长。只用落库收件关系作预期也会漏掉两端一致错投。请选定实际触发接口和账号/目标分配，从种子清单给出预期收件人策略及固定扇出或确定性变化规则，并逐事件将预期集合、落库集合与替身尝试集合对账。报告业务事件量及其产生的收件对数量。
+2. **本地替身隔离和观测边界缺可执行预检。** `design.md:7,12,15` 要求注入替身并禁止启用云端，但 `EmasPushConfiguration.java:23-34` 在关闭开关时仍装配 no-op 端口。计划应说明专用启动入口如何让调度器确定选择记录型替身、如何禁用真实适配器和云凭据，并在 `test-plan.md` 加入装配或运行预检定位和可观察的失败条件，避免误跑到 no-op。逐尝试独立查询若落在正式窗口，会增加同机 MySQL 查询以及调度线程占用，影响被测 SQL 和队列。请将提交可见性探针放在校准窗口，正式档使用窗后对账，或明确量化并标记正式窗内探针成本，避免将探针产生的 SQL 和延迟归给业务链。
+3. **慢调用和重试的断言不足以支持异步隔离结论。** `design.md:12,15`、`test-plan.md:9-11` 只有记录次数和正常响应、落库的要求。若业务同步等待慢端口或等待重试成功，现有描述仍可能通过。请明确慢替身的可控完成条件，并验证未释放慢尝试时业务响应已成功、提交已可见。失败重试按同一事件与收件人明确恰好两次尝试、第一次失败、第二次成功、无第三次，并区分失败尝试与终态失败。当前模式不覆盖终态失败时业务保持成功，若报告仍要作该项结论，需增加相应校准，否则将结论限定于已校准的模式。
+4. **读态及混合场景的独立样本口径未闭合。** `design.md:13-14`、`test-plan.md:13-17,25-27` 约定独立标读，但清单只有详情定位。服务端 GET 详情是只读操作，PUT 标读更新读态并失效通知修订（`NotificationController.java:50-51`、`NotificationOperations.java:469-497`）。请列出标读独立定位和运行频率，明确选取未读记录、标读前后的同账号计数断言，以及并发新通知对计数断言的隔离或对账方式。模块 A 的稳定对照要求冻结相关写入（模块 A `design.md:33`），混合窗中的通知生成及标读会打破这一前提。请确定混合窗是否仅复用 A 的查询/ETag 行为，并给出提前 304 与失效重算的证据和样本标签。冻结写入的稳定对照应在 A 的独立窗口标示。
+
+### Non-blocking
+
+- `test-plan.md:3-27` 的检查均为未勾选定位。请注明 skip_specs 无场景映射，并在未创建或尚未复核的定位上补简短 Coverage note。
+- `Pandora后端压力测试方案.md:73` 将符合条件的通知 304 计成功。建议注明模块 B 的普通通知请求预期 200，合法条件 304 属于仍采用条件请求的计划场景。
+- `design.md:11,15` 建议给排空观察设定截止条件，并在超时时分开记录未结算的键和有明确日志的丢弃，便于复现各档报告。
+
+## Verdict
+
+VERDICT: REVISE
+
+
+---
+
+# Plan Review — 2026-12-15 EMAS 本机负载计划修订
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 独立 fresh-context Anvil 子代理，未参与计划编写或修订。
+- Access: 只读复审，唯一写入为本文件的追加记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，参考 Pandora后端压力测试方案.md 和模块 A 计划。配置为 skip_specs，无 delta spec。OpenSpec 报告仓库 planning home 为 `D:/Mine/code/thirdP/demo`，来源为 nearest。fetch 成功，dev 与 origin/dev 对齐于 `a2b3bbcd`。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变化使结论失效。按原断言复核勾选、外部运行或日志变化本身不影响本结论。
+- Scope limit: 仅审查计划。实现、任务完成、测试执行和归档就绪均未审查。
+- Prior review disposition: `design.md:7,11-15` 和 `test-plan.md:5-22,30-34` 已给出本机唯一 primary 替身预检、独立收件人预期、窗外提交探针及正式窗后对账、受控慢响应及恰好一次重试、独立标读账号与计数，以及 mixed 与稳定对照的采样区分。对接记录 POST 与服务端的非创始人创建待审、通知合资格创始人、提交后调度路径一致。总方案的普通通知 GET 和条件任务 304 口径已对应修订计划。
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+None.
+
+## Verdict
+
+VERDICT: APPROVE
