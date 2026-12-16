@@ -95,18 +95,21 @@ def request = { String method, String path, params, Map headers, Object body ->
     }
     def client = getClient()
     long start = System.nanoTime()
+    long startMs = System.currentTimeMillis()
     HttpResponse<String> response
     try {
         response = client.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
     } catch (HttpTimeoutException ex) {
-        return [code: 0, body: '', headers: [:], elapsed: (System.nanoTime() - start) / 1_000_000, timeout: true]
+        return [code: 0, body: '', headers: [:], elapsed: (System.nanoTime() - start) / 1_000_000,
+                startMs: startMs, timeout: true]
     } catch (Exception ex) {
-        return [code: 0, body: '', headers: [:], elapsed: (System.nanoTime() - start) / 1_000_000, failure: ex.toString()]
+        return [code: 0, body: '', headers: [:], elapsed: (System.nanoTime() - start) / 1_000_000,
+                startMs: startMs, failure: ex.toString()]
     }
     def h = [:]
     response.headers().map().each { k, v -> h[k.toLowerCase()] = v.isEmpty() ? null : v[0] }
     [code: response.statusCode(), body: response.body(), headers: h,
-     elapsed: (System.nanoTime() - start) / 1_000_000]
+     elapsed: (System.nanoTime() - start) / 1_000_000, startMs: startMs]
 }
 
 def parseBody = { response ->
@@ -174,6 +177,18 @@ def csvRow = { String sampleLabel, Map info ->
 def finish = { String sampleLabel, Map response, String error, Map fields = [:] ->
     if (response?.timeout) error = error ?: 'timeout'
     if (response?.failure) error = error ?: 'transport'
+    boolean hasHttp = response != null && response.startMs != null
+    if (!hasHttp && !error) {
+        // Reuse/index setup that issued no HTTP request must not look like traffic.
+        SampleResult.setIgnore()
+        return
+    }
+    long realStart = hasHttp ? (response.startMs as long) : System.currentTimeMillis()
+    long elapsedMs = hasHttp ? Math.max(0L, Math.round((response.elapsed ?: 0) as double)) : 0L
+    long idle = Math.max(0L, realStart - SampleResult.getStartTime())
+    SampleResult.setIdleTime(idle)
+    SampleResult.setTimeStamp(realStart)
+    SampleResult.setEndTime(realStart + elapsedMs)
     SampleResult.setResponseCode(response?.code ? response.code.toString() : '0')
     SampleResult.setResponseMessage(error ? error : 'OK')
     SampleResult.setResponseData(error ? error : 'OK', 'UTF-8')
@@ -182,7 +197,7 @@ def finish = { String sampleLabel, Map response, String error, Map fields = [:] 
     } else {
         SampleResult.setSuccessful(true)
     }
-    csvRow(sampleLabel, [batch: fields.batch ?: '', utc_ms: System.currentTimeMillis(), elapsed_ms: response?.elapsed ?: 0,
+    csvRow(sampleLabel, [batch: fields.batch ?: '', utc_ms: realStart + elapsedMs, elapsed_ms: hasHttp ? response.elapsed : 0,
                          role: account().role, query: fields.query ?: sampleLabel,
                          page: fields.page, mode: fields.mode ?: 'ordinary',
                          code: response?.code, error: error ?: '',

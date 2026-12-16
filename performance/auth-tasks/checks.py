@@ -34,15 +34,34 @@ def load(directory: Path):
     return baseline, manifest, windows, samples
 
 
-def check_baseline(baseline, manifest):
-    for key, expected in (("department", 5), ("team", 10), ("app_user", 50),
-                          ("auth_session", 0), ("journal", 50), ("task", 3000),
-                          ("task_user", 3000), ("notification", 10040),
-                          ("notification_user", 10040)):
-        require(baseline.get(key) == expected, f"baseline {key}: {baseline.get(key)} != {expected}")
+def expected_counts(manifest):
     accounts = manifest["accounts"]
-    require(len(accounts) == 50, "manifest accounts")
-    for uid in range(1, 51):
+    user_count = int(manifest.get("user_count", len(accounts)))
+    if manifest.get("counts"):
+        counts = dict(manifest["counts"])
+    else:
+        departments = max(int(acc.get("department", 1)) for acc in accounts.values())
+        notification = sum(20 if int(acc.get("bucket", 0)) == 0 else
+                           100 if int(acc.get("bucket", 0)) == 1 else 500
+                           for acc in accounts.values())
+        counts = dict(department=departments, team=departments * 2,
+                      app_user=user_count, auth_session=0, journal=user_count,
+                      task=user_count * 60, task_user=user_count * 60,
+                      notification=notification, notification_user=notification,
+                      comment=None)
+    return counts
+
+
+def check_baseline(baseline, manifest):
+    counts = expected_counts(manifest)
+    for key in ("department", "team", "app_user", "auth_session", "journal",
+                "task", "task_user", "notification", "notification_user"):
+        expected = counts[key]
+        require(baseline.get(key) == expected,
+                f"baseline {key}: {baseline.get(key)} != {expected}")
+    accounts = manifest["accounts"]
+    require(len(accounts) == counts["app_user"], "manifest accounts")
+    for uid in range(1, counts["app_user"] + 1):
         acc = accounts[str(uid)]
         require(acc["role"] == role(uid), f"role {uid}")
         require(len(acc["default_ids"]) == (600 if acc["role"] == "head" else 60), f"default total {uid}")

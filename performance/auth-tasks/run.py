@@ -284,6 +284,10 @@ def run_tier(run_id: str, vu: int, warmup: int, measure: int):
         jmeter_phase(tier, db_name, "tasks", "task-load",
                      {"task_threads": vu, "task_duration": measure, "task_pace_ms": PACE_MS,
                       "reuse_session": "true", "_vu": vu}, password)
+        if vu == 200:
+            jmeter_phase(tier, db_name, "recovery", "recovery",
+                         {"task_threads": 10, "task_duration": 180, "task_pace_ms": PACE_MS,
+                          "reuse_session": "true", "_vu": 10}, password)
         jmeter_phase(tier, db_name, "prime", "prime",
                      {"prime_threads": vu, "reuse_session": "false", "_vu": vu}, password)
         jmeter_phase(tier, db_name, "stable", "stable",
@@ -310,14 +314,29 @@ def run_tier(run_id: str, vu: int, warmup: int, measure: int):
     run_dir.mkdir(parents=True, exist_ok=True)
 
 
-def run(kind: str):
+TIERS = {
+    2: (60, 60),
+    10: (60, 600),
+    30: (60, 600),
+    50: (60, 600),
+    100: (60, 600),
+    200: (60, 600),
+}
+FORMAL_TIERS = (10, 30, 50, 100, 200)
+
+
+def run(kind: str, selected=None):
     run_id = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dt%H%M%Sz")
     if kind == "calibrate":
-        tiers = [(2, 60, 60)]
+        tiers = [(2, *TIERS[2])]
     elif kind == "measure":
-        tiers = [(10, 60, 600), (30, 60, 600), (50, 60, 600)]
+        chosen = [int(v) for v in selected] if selected else list(FORMAL_TIERS)
+        unknown = [v for v in chosen if v not in TIERS or v == 2]
+        if unknown:
+            raise SystemExit(f"unknown formal tier(s): {unknown}; choose from {FORMAL_TIERS}")
+        tiers = [(vu, *TIERS[vu]) for vu in chosen]
     else:
-        raise SystemExit("usage: run.py calibrate|measure")
+        raise SystemExit("usage: run.py calibrate|measure [tier ...]|publish <calibration> <measurement>")
     for vu, warmup, measure in tiers:
         print(f"{run_id} tier {vu} warmup={warmup}s measure={measure}s", flush=True)
         run_tier(run_id, vu, warmup, measure)
@@ -364,8 +383,10 @@ def publish(calibration: str, measurement: str):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        raise SystemExit("usage: run.py calibrate|measure|publish <calibration> <measurement>")
+        raise SystemExit("usage: run.py calibrate|measure [tier ...]|publish <calibration> <measurement>")
     if sys.argv[1] == "publish":
         publish(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == "measure":
+        run("measure", sys.argv[2:])
     else:
         run(sys.argv[1])

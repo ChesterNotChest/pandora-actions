@@ -21,6 +21,7 @@ CREATED = dt.datetime(2026, 1, 1)
 
 HISTORY = (20, 100, 500)
 UNREAD = (5, 20, 100)
+USER_COUNT = 200
 
 
 def iso(value: dt.datetime) -> str:
@@ -34,9 +35,9 @@ def task_order(task):
             task["effective_end"], -task["created"].timestamp(), task["id"])
 
 
-def build_manifest():
+def build_manifest(user_count=USER_COUNT):
     tasks = []
-    for i in range(50):
+    for i in range(user_count):
         uid, dept = i + 1, i // 10 + 1
         for j in range(60):
             tid = 60 * i + j + 1
@@ -51,7 +52,7 @@ def build_manifest():
     range_start = dt.datetime.combine(month, dt.time()) - dt.timedelta(hours=8)
     range_end = dt.datetime.combine(next_month, dt.time()) - dt.timedelta(hours=8, milliseconds=1)
     accounts = {}
-    for i in range(50):
+    for i in range(user_count):
         uid, dept = i + 1, i // 10 + 1
         head = i % 10 == 0
         visible = [t for t in tasks if (t["dept"] == dept if head else t["creator"] == uid)]
@@ -69,13 +70,22 @@ def build_manifest():
             calendar_ids=[t["id"] for t in calendar],
             calendar_task_id=calendar[0]["id"],
         )
+    departments = (user_count + 9) // 10
+    notification_total = sum(HISTORY[i % 3] for i in range(user_count))
+    counts = dict(department=departments, team=departments * 2, app_user=user_count,
+                  auth_session=0, journal=user_count, task=user_count * 60,
+                  task_user=user_count * 60,
+                  notification=notification_total, notification_user=notification_total)
     return dict(day=str(DAY), start_iso=iso(START), end_iso=iso(END),
                 month_start=iso(range_start), month_end=iso(range_end),
-                page_size=20, accounts=accounts)
+                page_size=20, user_count=user_count, counts=counts,
+                last_notification_id=notification_total, accounts=accounts)
 
 
-def seed(host, port, user, password, database, password_hash, out_dir: Path):
-    manifest = build_manifest()
+def seed(host, port, user, password, database, password_hash, out_dir: Path,
+         user_count=USER_COUNT):
+    manifest = build_manifest(user_count)
+    departments = manifest["counts"]["department"]
     conn = pymysql.connect(host=host, port=port, user=user, password=password,
                            database=database, charset="utf8mb4", autocommit=False)
     try:
@@ -83,12 +93,12 @@ def seed(host, port, user, password, database, password_hash, out_dir: Path):
         q.execute("select count(*) from app_user")
         if q.fetchone()[0]:
             raise RuntimeError("Expected empty migrated database")
-        for d in range(1, 6):
+        for d in range(1, departments + 1):
             q.execute("insert into department(dept_name) values (%s)", (f"D{d}",))
             for t in range(2):
                 q.execute("insert into team(team_name,dept_id) values (%s,%s)", (f"T{d}-{t}", d))
         tasks, members, comments, events, inbox = [], [], [], [], []
-        for i in range(50):
+        for i in range(user_count):
             uid, dept = i + 1, i // 10 + 1
             head = i % 10 == 0
             q.execute("""insert into app_user(user_id,username,password_hash,real_name,position_name,
@@ -129,12 +139,16 @@ def seed(host, port, user, password, database, password_hash, out_dir: Path):
                      values (%s,%s,%s,%s,%s,%s,'actor','title','summary','target',%s,%s,'NOT_REQUIRED',%s)""", events)
         q.executemany("""insert into notification_user(notification_id,user_id,delivered_at,read_at)
                       values (%s,%s,%s,%s)""", inbox)
-        baseline = dict(day=str(DAY), department=5, team=10, app_user=50, auth_session=0,
-                        journal=50, task=3000, task_user=3000, comment=len(comments),
-                        notification=len(events), notification_user=len(inbox),
-                        history=list(HISTORY), unread=list(UNREAD))
-        for table, expected in [("department", 5), ("team", 10), ("app_user", 50), ("auth_session", 0),
-                                ("journal", 50), ("task", 3000), ("task_user", 3000),
+        baseline = dict(day=str(DAY), department=departments, team=departments * 2,
+                        app_user=user_count, auth_session=0, journal=user_count,
+                        task=user_count * 60, task_user=user_count * 60,
+                        comment=len(comments), notification=len(events),
+                        notification_user=len(inbox), history=list(HISTORY),
+                        unread=list(UNREAD))
+        for table, expected in [("department", departments), ("team", departments * 2),
+                                ("app_user", user_count), ("auth_session", 0),
+                                ("journal", user_count), ("task", user_count * 60),
+                                ("task_user", user_count * 60),
                                 ("notification", len(events)), ("notification_user", len(inbox))]:
             q.execute(f"select count(*) from {table}")
             count = q.fetchone()[0]

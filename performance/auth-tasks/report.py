@@ -13,14 +13,21 @@ ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "performance" / "evidence" / "auth-tasks"
 
 
-def stats(values, seconds):
+def stats(values, seconds, errors=0):
     if not values:
         return dict(n=0, avg_ms="N/A", p95_ms="N/A", rps="N/A", error_pct="N/A")
     ordered = sorted(values)
     p95 = ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
     return dict(n=len(values), avg_ms=round(sum(values) / len(values), 3),
                 p95_ms=round(p95, 3), rps=round(len(values) / seconds, 3) if seconds else "N/A",
-                error_pct=0.0)
+                error_pct=round(100.0 * errors / len(values), 3))
+
+
+def actual_seconds(group):
+    """Samples store utc_ms at completion: start = utc_ms - elapsed_ms."""
+    ends = [int(r["utc_ms"]) for r in group]
+    starts = [int(r["utc_ms"]) - float(r["elapsed_ms"]) for r in group]
+    return max(0.001, (max(ends) - min(starts)) / 1000)
 
 
 def table(data, cols):
@@ -36,7 +43,7 @@ def run_dirs():
 
 def validate_all():
     runs = run_dirs()
-    require(len(runs) == 2, "runs.txt must list calibration and measurement")
+    require(len(runs) >= 2, "runs.txt must list calibration and measurement")
     for name, run in runs:
         tiers = [p for p in sorted(run.iterdir(), key=lambda x: int(x.name) if x.name.isdigit() else 999)
                  if p.is_dir() and (p / "samples.csv").exists()]
@@ -48,9 +55,14 @@ def validate_all():
 
 
 def render():
-    runs = validate_all()
+    validation_error = None
+    try:
+        runs = validate_all()
+    except ValueError as error:
+        validation_error = error
+        runs = run_dirs()
     calibration_name, calibration = runs[0]
-    measure_name, measure = runs[1]
+    measure_name, measure = runs[-1]
     lines = []
     add = lines.append
     version = (measure / "version.txt").read_text(encoding="utf-8").strip()
@@ -78,25 +90,28 @@ def render():
                     group = [r for r in measured if r["label"] == label and r["role"] == role]
                     if not group:
                         continue
-                    seconds = max(1.0, (max(int(r["utc_ms"]) for r in group) -
-                                        min(int(r["utc_ms"]) for r in group)) / 1000)
+                    seconds = actual_seconds(group)
                     values = [float(r["elapsed_ms"]) for r in group]
-                    st = stats(values, seconds)
+                    st = stats(values, seconds, sum(1 for r in group if r["error"]))
                     task_rows.append(dict(run=run_name, vu=vu, label=label, role=role,
                                           n=st["n"], ok200=sum(1 for r in group if r["code"] == "200"),
                                           avg_ms=st["avg_ms"], p95_ms=st["p95_ms"],
-                                          rps=st["rps"], errors=sum(1 for r in group if r["error"])))
+                                          rps=st["rps"], errors=sum(1 for r in group if r["error"]),
+                                          error_pct=st["error_pct"]))
             login = [r for r in samples if r["label"] == "login-batch" and r["window"] == "login"]
             batches = defaultdict(list)
             for r in login:
                 batches[int(r["batch"])].append(r)
-            spans = [max(int(r["utc_ms"]) for r in g) - min(int(r["utc_ms"]) for r in g)
+            spans = [max(int(r["utc_ms"]) for r in g) -
+                     min(int(r["utc_ms"]) - float(r["elapsed_ms"]) for r in g)
                      for g in batches.values()]
             seconds = sum(max(1, s) for s in spans) / 1000
-            st = stats([float(r["elapsed_ms"]) for r in login], seconds)
+            st = stats([float(r["elapsed_ms"]) for r in login], seconds,
+                       sum(1 for r in login if r["error"]))
             login_rows.append(dict(run=run_name, vu=vu, batches=len(batches), seconds=round(seconds, 3),
                                    n=st["n"], ok200=sum(1 for r in login if r["code"] == "200"),
                                    avg_ms=st["avg_ms"], p95_ms=st["p95_ms"], rps=st["rps"],
+                                   error_pct=st["error_pct"],
                                    probe=sum(1 for r in samples if r["window"] == "login"
                                              and r["label"] == "auth-me-probe"),
                                    probe_ok=sum(1 for r in samples if r["window"] == "login"
@@ -107,14 +122,14 @@ def render():
                 for r in group:
                     by_label[r["label"]].append(r)
                 for label, items in sorted(by_label.items()):
-                    seconds = max(0.001, (max(int(r["utc_ms"]) for r in items) -
-                                          min(int(r["utc_ms"]) for r in items)) / 1000)
-                    st = stats([float(r["elapsed_ms"]) for r in items], seconds)
+                    seconds = actual_seconds(items)
+                    st = stats([float(r["elapsed_ms"]) for r in items], seconds,
+                               sum(1 for r in items if r["error"]))
                     conditional_rows.append(dict(run=run_name, vu=vu, window=window, label=label,
                                                  n=st["n"],
                                                  ok200=sum(1 for r in items if r["code"] == "200"),
                                                  status304=sum(1 for r in items if r["code"] == "304"),
-                                                 p95_ms=st["p95_ms"],
+                                                 p95_ms=st["p95_ms"], error_pct=st["error_pct"],
                                                  task_fetch=windows[window]["task_fetch"]))
             for window in ("index-prime", "index-replay", "index-control"):
                 group = [r for r in samples if r["window"] == window and r["label"] == "task-index-miss"]
@@ -124,19 +139,20 @@ def render():
                                            task_fetch=windows[window]["task_fetch"],
                                            elapsed_ms=group[0]["elapsed_ms"]))
     add(table(task_rows, dict(run="运行", vu="人数", label="标签", role="角色", n="样本", ok200="200",
-                              avg_ms="均值 ms", p95_ms="P95 ms", rps="请求/s", errors="错误")))
+                              avg_ms="均值 ms", p95_ms="P95 ms", rps="请求/s",
+                              errors="错误", error_pct="错误率 %")))
     add("### 集中登录")
     add("每档 5 批，每批每人一次登录，批次通过同步定时器同时起跑；`auth-me-probe` 独立采样并核对账号身份，不计入登录耗时。")
     add(table(login_rows, dict(run="运行", vu="人数", batches="批次数", seconds="批次秒合计", n="登录样本",
                                ok200="登录 200", avg_ms="均值 ms", p95_ms="P95 ms", rps="批次请求/s",
-                               probe="探测样本", probe_ok="探测 200")))
+                               error_pct="错误率 %", probe="探测样本", probe_ok="探测 200")))
     add("### 条件读取、失效与索引缺失")
     add("`stable` 窗口冻结写入，页面表示索引命中时返回 304 且任务表读取增量为 0；"
         "`mutate` 通过业务路径编辑任务并验证失效重算；`index-replay` 在受控重启后带原 ETag 重放，"
         "完整列表 SQL 导致 task 表读取增量 > 0；`index-control` 紧随其后命中提前 304，增量为 0。")
     add(table(conditional_rows, dict(run="运行", vu="人数", window="阶段", label="标签", n="样本",
                                      ok200="200", status304="304", p95_ms="P95 ms",
-                                     task_fetch="task 行读取 Δ")))
+                                     error_pct="错误率 %", task_fetch="task 行读取 Δ")))
     add(table(index_rows, dict(run="运行", vu="人数", window="窗口", mode="模式", code="状态码",
                                task_fetch="task 行读取 Δ", elapsed_ms="耗时 ms")))
     add("### 复现与证据")
@@ -154,6 +170,8 @@ def render():
         add(method.read_text(encoding="utf-8").strip())
     (ROOT / "performance" / "auth-tasks.md").write_text("\n\n".join(lines) + "\n",
                                                         encoding="utf-8", newline="\n")
+    if validation_error is not None:
+        raise validation_error
 
 
 def main():
