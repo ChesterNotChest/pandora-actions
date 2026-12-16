@@ -211,6 +211,20 @@
         },
         "type": "object"
       },
+      "ApiResponseCustomerDirectoryView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerDirectoryView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseCustomerImportPreview": {
         "properties": {
           "data": {
@@ -1658,6 +1672,36 @@
           "id",
           "name"
         ],
+        "type": "object"
+      },
+      "CustomerDirectorySection": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "firstOffset": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CustomerDirectoryView": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/PageResultCustomerDetail"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerDirectorySection"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "CustomerImportExisting": {
@@ -5914,6 +5958,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseCustomerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/directory": {
+      "get": {
+        "operationId": "directory",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerDirectoryView"
                 }
               }
             },

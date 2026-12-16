@@ -249,6 +249,26 @@ Map<String, dynamic> _$ApiResponseCustomerDetailToJson(
   'success': instance.success,
 };
 
+ApiResponseCustomerDirectoryView _$ApiResponseCustomerDirectoryViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCustomerDirectoryView(
+  data: json['data'] == null
+      ? null
+      : CustomerDirectoryView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCustomerDirectoryViewToJson(
+  ApiResponseCustomerDirectoryView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseCustomerImportPreview _$ApiResponseCustomerImportPreviewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseCustomerImportPreview(
@@ -1772,6 +1792,46 @@ Map<String, dynamic> _$CustomerDetailToJson(CustomerDetail instance) =>
       'notes': instance.notes,
       'sourceOrderAt': instance.sourceOrderAt,
     };
+
+CustomerDirectorySection _$CustomerDirectorySectionFromJson(
+  Map<String, dynamic> json,
+) => CustomerDirectorySection(
+  count: (json['count'] as num?)?.toInt(),
+  firstOffset: (json['firstOffset'] as num?)?.toInt(),
+  key: json['key'] as String?,
+);
+
+Map<String, dynamic> _$CustomerDirectorySectionToJson(
+  CustomerDirectorySection instance,
+) => <String, dynamic>{
+  'count': instance.count,
+  'firstOffset': instance.firstOffset,
+  'key': instance.key,
+};
+
+CustomerDirectoryView _$CustomerDirectoryViewFromJson(
+  Map<String, dynamic> json,
+) => CustomerDirectoryView(
+  result: json['result'] == null
+      ? null
+      : PageResultCustomerDetail.fromJson(
+          json['result'] as Map<String, dynamic>,
+        ),
+  sections:
+      (json['sections'] as List<dynamic>?)
+          ?.map(
+            (e) => CustomerDirectorySection.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+);
+
+Map<String, dynamic> _$CustomerDirectoryViewToJson(
+  CustomerDirectoryView instance,
+) => <String, dynamic>{
+  'result': instance.result?.toJson(),
+  'sections': instance.sections?.map((e) => e.toJson()).toList(),
+};
 
 CustomerImportExisting _$CustomerImportExistingFromJson(
   Map<String, dynamic> json,

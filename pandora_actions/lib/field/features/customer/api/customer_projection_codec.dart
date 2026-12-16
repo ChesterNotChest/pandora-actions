@@ -20,6 +20,45 @@ abstract final class CustomerProjectionCodec {
     );
   }
 
+  static CustomerDirectoryPage directory(Object? payload) {
+    final data = _object(payload);
+    final rawSections = data['sections'];
+    final result = page(data['result'], customer);
+    if (rawSections is! List) {
+      throw const FormatException('Invalid customer directory sections');
+    }
+    final sections = <CustomerDirectorySection>[];
+    final keys = <String>{};
+    var sum = 0;
+    for (final raw in rawSections) {
+      final section = _object(raw);
+      final key = _string(section, 'key');
+      if (!RegExp(r'^([A-Z]|#)$').hasMatch(key) || !keys.add(key)) {
+        throw const FormatException('Invalid customer directory key');
+      }
+      final count = _int(section, 'count');
+      final firstOffset = _int(section, 'firstOffset');
+      if (count < 1 || firstOffset < 0) {
+        throw const FormatException('Invalid customer directory section');
+      }
+      sum += count;
+      sections.add(
+        CustomerDirectorySection(
+          key: key,
+          count: count,
+          firstOffset: firstOffset,
+        ),
+      );
+    }
+    if (sum != result.total) {
+      throw const FormatException('Customer directory total mismatch');
+    }
+    return CustomerDirectoryPage(
+      sections: List.unmodifiable(sections),
+      result: result,
+    );
+  }
+
   static CustomerView customer(Object? payload) {
     final data = _object(payload);
     return CustomerView(
