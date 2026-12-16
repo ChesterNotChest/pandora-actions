@@ -31,3 +31,30 @@
 复审补充细则。使用 Bash 巡检脚本采集每 5 秒一行，稳态 10 分钟预期约 120 点，按 10、30、50 VU 逐档输出，先用 1～5 VU 校准端口、PID、JVM 指标及 UTC 时间。
 
 预检本地 Attach/jcmd、pidstat、vmstat、ss 及目标 PID。runtime.md 写每窗实际点数、采样失败、指标来源/单位、复测字段、GC 日志起止及原始文件。GC 单次暂停取日志事件，JMX 仅用于次数及累计时间。
+
+## 统一化与 200 人扩档修订（计划）
+
+### 一键入口与既有配置
+
+- `performance/load.sh`（新，一键入口）：顺序调用构建、启动现有本机隔离栈、执行各场景/档位、清理；一次只运行一套后端，不并开四套。build 复用现有构建入口。
+- 保留既有 `performance/mysql/compose.yaml` overlay 与 `performance/runtime/compose.yaml`，不合并/删除 overlay；保留现有 `dev`/`prod` profile 与连接池配置（设施 prod 池 30、dev 池 10 均不改）；保留 MySQL performance_schema/consumers/history_long、management 端点与现有采集。
+- 全部本机隔离、本地推送替身、无外网/ECS/Jenkins/云调用。
+
+### 共用 JMeter 请求驱动（替换 Locust 流量）
+
+- 既有业务 JMeter 继续：`performance/auth-tasks.jmx`+`flow.groovy`、`performance/office.jmx`+`flow.groovy`，不重写业务动作与断言。
+- `performance/runtime/load.py` 的原小 Locust 请求混合迁为共用 JMeter 驱动，并保留其窗口/采样驱动职责；由 `performance/mysql/traffic.py` 复用同一驱动（保留 `Boundary` 锚定采样）。少新增结构，不另起整套设施压测体系。
+- `performance/mysql/database.py` 的采集（digest 快照、pool、iostat）与 `facility.py`（MySQL digest/global status/app metrics）复用不变。
+
+### 分档、回落与 200 用户
+
+- 既有 10/30/50 证据与档位原样保留；档位表可扩展新增 100/200。本轮新增运行：2 人校准 + 200 人正式（按用户量场景；预热 60 s、采样 600 s）；200 采样后降 10 人恢复观察 180 s；`runtime/load.py` 的 recovery 按档位驱动而非写死 vu==50。
+- 200 独立用户基线来自模块 A 的 `fixture.py`（见 `add-load-test-auth-tasks`）；设施窗口复用同一基线与 manifest 实际人数，不再按 50 账号/写死 VU。200 主要适用于登录、浏览与混合办公等按用户量统计场景；推送队列/触发量、SQL/pool 等按自身单位报告，不机械套 200。
+- office 现有多个并行 ThreadGroup 各带 VU，实际线程数为各组 VU 之和（VU×组数）。需区分独立账号人数与并行请求 worker；不把每个 worker 组等同独立用户数或强行大改，按原业务节奏调度总用户会话。
+- 条件读取容量不预设 1024 分窗：按实际计算 distinct 键（runtime 5 键×200=1000、auth prime 2 键×200=400），仅实际超容量时做最小必要分组并记录实际键数，绝不调整生产容量。
+
+### 计量修正与报告
+
+- 短批 RPS 用最早 start 到最晚 end：现有样本 `utc_ms` 为完成时间，start=`utc_ms-elapsed_ms`、end=`utc_ms`，不把 `utc_ms` 当 start；修正顶层 `report.py` 的起始跨度，原始 CSV 不改。错误率按真实失败计数，不写死 0；有失败仍保留报告再使验证返回非零。
+- 重点是以 JMeter 原生界面/聚合/HTML 完整查看指标：JTL 逐请求真实 elapsed/label/success 等可见；配合现有 Markdown（`performance/runtime.md`、`performance/report.md` 等）。不建设自定义四指标仪表盘、复杂转换器或录制平台，也不专项做回放（现有 JMX 可重跑、JTL 可打开报告）；原始 CSV/JTL 不可改。
+- 保留既有 `runtime.sh` 的 `runtime-preflight/http/jvm` 复核入口与旧 `evidence/runtime/**` 不变。

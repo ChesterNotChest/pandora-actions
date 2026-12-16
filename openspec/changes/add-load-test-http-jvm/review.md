@@ -183,3 +183,31 @@ VERDICT: APPROVE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# Plan Review — 2026-12-16 统一 JMeter 与 200 人按用户量扩档修订
+
+## Review Record
+
+- Change: add-load-test-http-jvm
+- Reviewer: 独立 fresh-context Anvil reviewer（接续前 reviewer；仅审阅并追加本文件，未实现）。
+- Access: 只读核对四份最新计划、总方案、performance/README.md 与现有 `runtime`/`mysql`/`auth-tasks`/`office` 实现；仅写入本 review.md。`git fetch --all --prune` 成功；分支 `test/backend-performance-200`（聚合 PR #142/#143），未改 `dev`。
+- Reviewed plan: 最新 proposal.md、design.md、test-plan.md、tasks.md（作者 2026-12-16 21:27 收窄修订后）。
+- Prior review disposition: 前轮 APPROVE 保留；本轮修订按最新方向收窄：`runtime/load.py` 原小 Locust 驱动迁为共用 JMeter 驱动并由 `mysql/traffic.py` 复用（保留 `Boundary`），既有业务 JMX 不重写；`load.sh` 单栈顺序执行，保留既有 mysql overlay 与 runtime compose、dev/prod profile、prod 池 30/dev 池 10 与既有采集；既有 10/30/50 证据保留，本轮新增 2 校准 + 200 正式（60/600），200 后降 10 人恢复 180 s；200 仅用于按用户量场景，推送队列/SQL/pool 按自身单位；明确 office 多并行 ThreadGroup 实际线程为各组 VU 之和，区分独立账号数与请求 worker，不强行大改；条件读取按实际键数（runtime 5×200=1000、auth prime 2×200=400）仅超容量才最小分组，不改生产容量；不建自定义四指标面板/转换器/录制回放平台，采用 JMeter 原生聚合/HTML 与现有 Markdown；RPS 按 `utc_ms` 完成时间还原 start，错误率真实统计，失败保留报告后返回非零；旧证据与原始 CSV/JTL 不可改，新增项未跑不勾选。
+- Invalidation scope: 需求、设计决策、档位/基线/计量口径、检查定位或 Assertion scope 的语义变化使本结论失效；纯运行结果变化不影响计划结论。
+- Scope limit: 仅计划审查；未实现、未执行压测、未改主规格。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- None（实施时保持旧 `evidence/runtime/**` 与既有原始采集只读，迁移驱动不重写业务 JMX 即可）。
+
+## Verdict
+
+VERDICT: APPROVE

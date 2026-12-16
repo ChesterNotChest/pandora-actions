@@ -284,3 +284,31 @@ VERDICT: APPROVE
 - 本次独立复跑 31 项单元测试全部通过；整理前后全部原始采集证据逐文件一致。
 - 四个能力提交已基于当前 dev，作者与选取的原提交时刻保留，业务代码与线上配置保持原有范围。
 - 交付 PR #142 待审；本 change 保留 active，后续与其他性能测试计划一起处置。
+
+---
+
+# Plan Review — 2026-12-16 统一 JMeter 与 200 人按用户量扩档修订
+
+## Review Record
+
+- Change: add-load-test-mysql-hikari
+- Reviewer: 独立 fresh-context Anvil reviewer（接续前 reviewer；仅审阅并追加本文件，未实现）。
+- Access: 只读核对四份最新计划、总方案、performance/README.md 与现有 `mysql`/`runtime`/`auth-tasks`/`office` 实现及 `application-{dev,prod}.yml`；仅写入本 review.md。`git fetch --all --prune` 成功；分支 `test/backend-performance-200`（聚合 PR #142/#143），未改 `dev`。
+- Reviewed plan: 最新 proposal.md、design.md、test-plan.md、tasks.md（作者 2026-12-16 21:27 收窄修订后）。
+- Prior review disposition: 既有实现与实测事实保留；本轮修订按最新方向收窄：`mysql/traffic.py` 复用 `runtime/load.py` 迁出的共用 JMeter 驱动替换 Locust，保留 `Boundary` 锚定与 drift 复核；保留既有 `mysql/compose.yaml` overlay、runtime compose、dev/prod profile、prod 池 30/dev 池 10、performance_schema/consumers/history_long、management 端点与既有采集及 N/A 缺口，不合并删除 overlay、不改池配置；既有 10/30/50 证据保留，本轮新增 2 校准 + 200 正式（60/600），200 后降 10 人恢复观察 180 s；200 用户仅用于按用户量场景，SQL/锁/连接池/触发量按自身单位不机械套 200；条件读取按实际键数（runtime 5×200=1000、auth prime 2×200=400）仅超容量才最小分组，不改生产容量；不建自定义四指标面板/转换器/录制回放平台，采用 JMeter 原生聚合/HTML 与现有 Markdown 保留 MySQL/SQL 与 Hikari 观测；短批 RPS 按 `utc_ms` 完成时间还原 start，错误率按真实失败计数，失败保留报告后返回非零；旧 `20261213` 证据与原始 CSV/JTL 不可改，新增项未跑不勾选。
+- Invalidation scope: 需求、设计决策、档位/基线/计量口径、检查定位或 Assertion scope 的语义变化使本结论失效；纯运行结果变化不影响计划结论。
+- Scope limit: 仅计划审查；未实现、未执行压测、未改主规格。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- None（实施时沿用现有采集校验与 N/A 原因，原证据只读即可）。
+
+## Verdict
+
+VERDICT: APPROVE

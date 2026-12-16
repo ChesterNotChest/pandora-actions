@@ -19,3 +19,21 @@ skip_specs: true，无规格场景映射。以下为待实现的机械检查；�
 - Assertion scope: 应用使用隔离环境 prod profile，记录实际 Hikari maximumPoolSize、connectionTimeout 与 MySQL max_connections。从仅环回开放的测试 Actuator metrics 读取 hikaricp.connections.active、idle、pending、max、acquire 和 timeout，按 pool 标签确认指标存在；获取耗时用窗口 SUM/COUNT 差值。每 5 秒采样，连续三点 pending>0 标持续等待，任何超时或新增死锁单列；检查 active/max 比值，定位连续等待时段并对照长事务与接口 P95。
 
 - Coverage note: 上述检查待实现。预检两个 history_long 容量均超过试跑峰值每秒事件数乘采样间隔并留一倍余量。每个窗口边界执行唯一标记 SQL，同步记录 UTC，通过其 TIMER_START/TIMER_END 将 P_S 相对计时锚定到采样窗；重复标记验证漂移，标记缺失、覆盖或计时关闭则标 N/A。用事务事件区间 THREAD_ID 与 EVENT_ID/END_EVENT_ID 关联嵌套语句，从 events_statements_history_long 按 TIMER_WAIT 计算每窗口 SQL P95，缓冲丢失标 N/A。Hikari active、max 与 active/max 按同点计算，timeout 用 COUNT 增量，acquire 用 TOTAL_TIME/COUNT 增量，记录实际单位。测试启动使用 management.endpoints.web.exposure.include=health,info,metrics，独立管理端口绑定 127.0.0.1；按测试库 schema 和 digest 清单筛选，排除采集、标记、预检及健康检查。
+
+## 统一与 200 人扩档检查（未实现，未勾选）
+
+- Test/check:
+  - [ ] performance/mysql/traffic.py::shared-request-driver
+- Assertion scope: 复用 runtime/load.py 迁出的共用 JMeter 驱动施加设施 A 窗口流量并去除 Locust；保留 Boundary 标记锚定与 drift 复核；既有 auth-tasks.jmx/office.jmx 不重写。
+
+- Test/check:
+  - [ ] bash performance/database.sh mysql
+  - [ ] bash performance/database.sh pool
+  - [ ] bash performance/database.sh mysql-preflight
+- Assertion scope: 保留既有 mysql compose overlay、runtime compose、dev/prod profile、prod 池 30 与 dev 池 10 配置及采集，不合并/删除 overlay、不改池配置；既有 10/30/50 证据原样保留，可扩展新增 100/200；本轮新增 2 人校准 + 200 人正式（60 s 预热/600 s 采样），200 后降 10 人恢复 180 s；200 独立用户基线仅用于登录/浏览/混合办公等按用户量场景，SQL/锁、连接池、触发量/队列按自身单位，不机械套 200；实际计算 distinct 键（runtime 5×200=1000、auth prime 2×200=400），仅实际超容量时最小必要分组，不改生产容量；SQL 窗口 P95/锁/死锁/池指标复用采集，不裁剪 N/A 原因；短批 RPS 用最早 start 到最晚 end（`utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start），错误率按真实失败计数，失败保留报告后验证非零。
+
+- Test/check:
+  - [ ] python performance/mysql/report.py render
+- Assertion scope: 以 JMeter 原生界面/聚合/HTML 与 JTL 逐请求真实 elapsed/label/success 及现有 Markdown 查看指标并保留 MySQL/SQL 与 Hikari 观测；不建设自定义四指标仪表盘/复杂转换器/录制平台，不专项做回放；原始 CSV/JTL 不可改。
+
+- Coverage note: 以上为统一与 200 扩档新增项，未实现/未运行，全部未勾选；既有 mysql-preflight/mysql/pool 检查保留。

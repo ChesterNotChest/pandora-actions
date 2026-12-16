@@ -19,3 +19,24 @@ skip_specs: true，无规格场景映射。以下为机械检查；执行结果�
 - Assertion scope: 比较登录与混合窗口的进程及主机 CPU、堆使用、进程内存、GC 次数和暂停增量，标出暂停与延迟重叠区间及降载趋势。GC 单次暂停取日志事件时间戳，JMX 仅用于次数及累计时间。短登录批次补采批次前后 ProcessCpuTime 差值。
 
 - Coverage note: 上述检查已实现。使用 Bash 巡检脚本采集每 5 秒一行，稳态 10 分钟预期约 120 点，按 10、30、50 VU 逐档输出，先用 1～5 VU 校准端口、PID、JVM 指标及 UTC 时间。performance/runtime.md 每窗记录实际点数、采样失败、指标来源/单位、复测字段、GC 日志起止及原始文件引用，交模块 B。
+
+## 统一与 200 人扩档检查（未实现，未勾选）
+
+- Test/check:
+  - [ ] bash performance/load.sh up
+- Assertion scope: 一键入口顺序调用各场景/脚本，不同时并开四套后端；保留既有 mysql compose overlay、runtime compose、dev/prod profile、prod 池 30 与 dev 池 10 配置及现有采集，不合并/删除 overlay、不改池配置；无外网/ECS/Jenkins/云调用。
+
+- Test/check:
+  - [ ] performance/runtime/load.py::shared-request-driver
+- Assertion scope: runtime/load.py 原小 Locust 驱动迁为共用 JMeter 驱动，mysql/traffic.py 复用同驱动并保留 Boundary 锚定采样；既有 auth-tasks.jmx/office.jmx 不重写；少新增结构。
+
+- Test/check:
+  - [ ] bash performance/runtime.sh http
+  - [ ] bash performance/runtime.sh jvm
+- Assertion scope: 200 独立用户基线与 manifest 实际人数，仅用于登录/浏览/混合办公等按用户量统计场景，推送队列/SQL/pool 按自身单位；既有 10/30/50 证据原样保留，可扩展新增 100/200；本轮新增 2 人校准 + 200 人正式（60 s 预热/600 s 采样），200 后降 10 人恢复 180 s；office 多并行 ThreadGroup 实际线程为各组 VU 之和，区分独立账号人数与并行请求 worker，不把每个 worker 组等同独立用户数或强行大改；条件读取只按实际计算键数（runtime 5×200=1000、auth prime 2×200=400），实际超容量才最小必要分组，不改生产容量；短批 RPS 用最早 start 到最晚 end（`utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start），错误率按真实失败计数，失败保留报告后验证非零。
+
+- Test/check:
+  - [ ] performance/runtime/report.py render
+- Assertion scope: 以 JMeter 原生界面/聚合/HTML 与 JTL 逐请求真实 elapsed/label/success 及现有 Markdown 查看指标；不建设自定义四指标仪表盘/复杂转换器/录制平台，不专项做回放；原始 CSV/JTL 不可改。
+
+- Coverage note: 以上为统一与 200 扩档新增项，尚未实现/未运行，全部未勾选；既有 runtime-preflight/http/jvm 三项检查保留不变。

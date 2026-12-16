@@ -17,3 +17,15 @@ JMeter、应用、隔离 MySQL、推送替身和设施采集全部在同一台�
 ## 交付
 
 performance/report.md 引用同一 run ID、UTC 窗口、实例、场景标签和并发档的两组设施证据。分列 JTL 样本、200/304、均值、P95、RPS、错误率及错误类型。保留 SQL digest、次数、窗口 P95、扫描行、锁/死锁，Hikari active/max/idle/pending/acquire/timeout，以及 CPU、堆、GC 停顿的来源和单位。整体 P95 由有效原始样本计算。混合窗口共享的指标标为共享。缺失指标注明原因，缺失的设施证据保持待办。
+
+## 统一化与 200 人扩档修订（计划）
+
+- 基线到 200 独立用户：`office/fixture.py` 依赖模块 A 的 200 独立用户基线（20 部门/40 团队/12000 任务/权限/通知历史完整），扩到 200 客户与客户查看授权、创始人(201)、独立未读探针(202)；通知历史 20/100/500、未读 5/20/100 按桶；校验据 manifest 实际人数。每用户/线程独占账号，非多线程共用。200 主要适用于登录、浏览与混合办公等按用户量统计场景，推送队列/触发量、SQL/pool 按自身单位，不机械套 200。
+- 一键入口与既有配置：`performance/load.sh` 顺序调用各场景/脚本，不同时并开四套后端；保留既有 `performance/mysql/compose.yaml` overlay、运行时 compose、`dev`/`prod` profile、prod 池 30/dev 池 10 与现有采集，不合并/删除 overlay、不改池配置；`dev,loadtest` 只装本机记录型 `@Primary NotificationPushPort`，生产调度器/有界队列/事务提交后回调/单次重试保持；EMAS 关闭、不装云凭据、不调 ECS/Jenkins。
+- office 账号与 worker 口径：现有多个并行 ThreadGroup 各带 VU，实际线程数为各组 VU 之和。需精确区分独立账号人数与并行请求 worker；不把每个请求 worker 组等同独立用户数或据此强行大改，也不重写业务 `auth-tasks.jmx`/`office.jmx`，按原业务节奏调度用户会话。
+- 推送替身范围：全部为本机替身，不报告真实设备送达率；慢响应门闩、首次失败重试、提交可见性探针仍仅在校准窗口，正式窗后只读对账。推送队列/触发量/尝试次数按实际事件与日志自身单位报告。
+- 档位与回落：既有 10/30/50 证据与档位原样保留，可扩展新增 100/200；本轮新增 2 人校准 + 200 人正式（按用户量场景；60 s 预热/600 s 采样），200 后降 10 人恢复观察 180 s；通知与 mixed 场景沿用同一档位规则。
+- 触发/推送规模：`notifications-trigger` 按场景自身节奏（每 VU 每 60 s）与 manifest 实际 VU/账号向授权客户追加待审记录，预期收件固定为创始人且不含作者；触发量、推送尝试/重试/丢弃与对账均按实际事件计量，不机械按 200 放大；`notifications-list` 200/304 分列、`unread-count` 普通 200、详情/标读独立采样；每 VU 首次详情附带跨账号无权读取拒绝。
+- 容量按实际计算（通知列表也走条件读取）：runtime 5 键×200=1000、auth prime 2 键×200=400；不预设 1024 分窗设计，仅实际键数超实例容量时才做最小必要分组并记录实际键数，绝不调整生产容量。
+- 计量与查看：短批 RPS 用最早 start 到最晚 end（现有样本 `utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start），原始 CSV 不改；错误率按真实失败计数，有失败仍保留报告再使验证返回非零。以 JMeter 原生界面/聚合/HTML（JTL 逐请求真实 elapsed/label/success 可见）与现有 Markdown（`performance/office.md`、`performance/report.md`）查看指标；不建设自定义四指标仪表盘/复杂转换器/录制平台，不专项做回放；原始 CSV/JTL 不可改。
+- 保留全部既有检查：业务触发/推送对账（liaison/notification/收件/替身三方）、慢响应与首次失败重试、提交后可见性、跨账号无权读取拒绝、访问权限/304/失效、日志创建/更新/回读、mixed 各类标签；不裁剪。
