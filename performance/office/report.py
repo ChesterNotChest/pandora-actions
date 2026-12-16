@@ -19,13 +19,21 @@ NEW_LABELS = ("notification-push-preflight", "notifications-trigger",
               "journal-readback", "mixed")
 
 
-def stats(values, seconds):
+def stats(values, seconds, errors=0):
     if not values:
-        return dict(n=0, avg_ms="N/A", p95_ms="N/A", rps="N/A")
+        return dict(n=0, avg_ms="N/A", p95_ms="N/A", rps="N/A", error_pct="N/A")
     ordered = sorted(values)
     return dict(n=len(values), avg_ms=round(sum(values) / len(values), 3),
                 p95_ms=round(ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)], 3),
-                rps=round(len(values) / seconds, 3) if seconds else "N/A")
+                rps=round(len(values) / seconds, 3) if seconds else "N/A",
+                error_pct=round(100.0 * errors / len(values), 3))
+
+
+def actual_seconds(group):
+    """Samples store utc_ms at completion: start = utc_ms - elapsed_ms."""
+    ends = [int(r["utc_ms"]) for r in group]
+    starts = [int(r["utc_ms"]) - float(r["elapsed_ms"]) for r in group]
+    return max(0.001, (max(ends) - min(starts)) / 1000)
 
 
 def table(data, cols):
@@ -45,7 +53,7 @@ def old_runs():
 
 def new_runs():
     names = read_list(EVIDENCE / "notification-runs.txt")
-    require(len(names) == 2, "notification-runs.txt must list calibration and measurement")
+    require(len(names) >= 2, "notification-runs.txt must list calibration and measurement")
     return [(name, EVIDENCE / name) for name in names]
 
 
@@ -71,13 +79,17 @@ def validate_all():
 
 
 def render():
-    validate_all()
+    validation_error = None
+    try:
+        validate_all()
+    except ValueError as error:
+        validation_error = error
     lines = ["# 模块 B 日志、通知与混合办公负载（本机基线）"]
     old = old_runs()
     new = new_runs()
     if old:
         cal_name, cal_run = old[0]
-        meas_name, meas_run = old[1]
+        meas_name, meas_run = old[-1]
         version = (meas_run / "version.txt").read_text(encoding="utf-8").strip() if (meas_run / "version.txt").exists() else "N/A"
         lines.append(
             f"## 日志单项（既有证据复用）\n\n使用既有 run ID：校准 `{cal_name}`，正式 `{meas_name}`，"
@@ -91,18 +103,20 @@ def render():
                     group = [r for r in samples if r["label"] == label and r["window"] == label]
                     if not group:
                         continue
-                    span = max(0.001, (max(int(r["utc_ms"]) for r in group)
-                                       - min(int(r["utc_ms"]) for r in group)) / 1000)
-                    st = stats([float(r["elapsed_ms"]) for r in group], span)
+                    span = actual_seconds(group)
+                    errors = sum(1 for r in group if r["error"])
+                    st = stats([float(r["elapsed_ms"]) for r in group], span, errors)
                     journal_rows.append(dict(run=run_name, vu=tier.name, label=label, n=st["n"],
                                              ok200=sum(1 for r in group if r["code"] == "200"),
                                              avg_ms=st["avg_ms"], p95_ms=st["p95_ms"],
-                                             rps=st["rps"], errors=sum(1 for r in group if r["error"])))
+                                             rps=st["rps"], errors=errors,
+                                             error_pct=st["error_pct"]))
         lines.append(table(journal_rows, dict(run="运行", vu="人数", label="标签", n="样本", ok200="200",
-                                              avg_ms="均值 ms", p95_ms="P95 ms", rps="请求/s", errors="错误")))
+                                              avg_ms="均值 ms", p95_ms="P95 ms", rps="请求/s",
+                                              errors="错误", error_pct="错误率 %")))
     lines.append("## 通知、推送与混合（EMAS 基线）")
     cal_name, cal_run = new[0]
-    meas_name, meas_run = new[1]
+    meas_name, meas_run = new[-1]
     version = (meas_run / "version.txt").read_text(encoding="utf-8").strip()
     lines.append(
         f"本机隔离应用、MySQL 9.3、JMeter 5.6.3 与推送替身同机运行；校准 `{cal_name}`，正式 `{meas_name}`，"
@@ -124,27 +138,28 @@ def render():
                 samples = rows(tier / "samples.csv")
                 windows = {r["window"]: r for r in rows(tier / "windows.csv")}
                 measure = [r for r in samples if r["window"] == "measure" and r["label"] != "session-setup"]
-                span_all = max(0.001, (max(int(r["utc_ms"]) for r in measure)
-                                       - min(int(r["utc_ms"]) for r in measure)) / 1000)
-                overall = stats([float(r["elapsed_ms"]) for r in measure], span_all)
+                span_all = actual_seconds(measure)
+                all_errors = sum(1 for r in measure if r["error"])
+                overall = stats([float(r["elapsed_ms"]) for r in measure], span_all, all_errors)
                 label_rows.append(dict(run=run_name, scenario=scenario, vu=tier.name, label="OVERALL",
                                        status="", n=overall["n"], avg_ms=overall["avg_ms"],
-                                       p95_ms=overall["p95_ms"], rps=overall["rps"], errors=0))
+                                       p95_ms=overall["p95_ms"], rps=overall["rps"],
+                                       errors=all_errors, error_pct=overall["error_pct"]))
                 by_label = defaultdict(list)
                 for row in measure:
                     by_label[row["label"]].append(row)
                 for label in sorted(by_label):
                     group = by_label[label]
-                    span = max(0.001, (max(int(r["utc_ms"]) for r in group)
-                                       - min(int(r["utc_ms"]) for r in group)) / 1000)
-                    st = stats([float(r["elapsed_ms"]) for r in group], span)
+                    span = actual_seconds(group)
+                    errors = sum(1 for r in group if r["error"])
+                    st = stats([float(r["elapsed_ms"]) for r in group], span, errors)
                     codes = ",".join(f"{k}:{v}" for k, v in sorted(
                         ((c, sum(1 for r in group if r["code"] == c))
                          for c in {r["code"] for r in group}), key=lambda item: item[0]))
                     label_rows.append(dict(run=run_name, scenario=scenario, vu=tier.name, label=label,
                                            status=codes, n=st["n"], avg_ms=st["avg_ms"],
                                            p95_ms=st["p95_ms"], rps=st["rps"],
-                                           errors=sum(1 for r in group if r["error"])))
+                                           errors=errors, error_pct=st["error_pct"]))
                 rec = json.loads((tier / "reconciliation.json").read_text(encoding="utf-8"))
                 drain = json.loads((tier / "drain.json").read_text(encoding="utf-8"))
                 recon_rows.append(dict(run=run_name, scenario=scenario, vu=tier.name,
@@ -204,9 +219,12 @@ def render():
     lines.append("### 业务接口样本（measure 窗口）")
     lines.append(table(label_rows, dict(run="运行", scenario="场景", vu="人数", label="标签/整体",
                                         status="状态分布", n="样本", avg_ms="均值 ms",
-                                        p95_ms="P95 ms", rps="请求/s", errors="错误")))
+                                        p95_ms="P95 ms", rps="请求/s", errors="错误",
+                                        error_pct="错误率 %")))
     lines.append("整体 P95 由同一窗口原始有效样本合并计算；`session-setup` 不含在指标中。"
-                 "普通通知列表/未读数/详情/标读均为普通 GET/PUT，预期 200；任务月视图稳定条件读取预期 304。")
+                 "普通通知列表/未读数/详情/标读均为普通 GET/PUT，预期 200；任务月视图稳定条件读取预期 304。"
+                 "`人数`/`VU` 是独立合成账号数；office 多并行 ThreadGroup 的请求 worker 线程数为各组 VU 之和"
+                 "（如通知场景 4×VU+2，混合场景 6×VU），推送触发量/队列与 SQL/pool 按自身单位统计，不机械套 200。")
     lines.append("### 推送事务提交后调度、校准与对账")
     lines.append(table(calibration_rows, dict(run="运行", scenario="场景", vu="人数", check="校准/预检",
                                               result="结果", detail="细节")))
@@ -237,6 +255,8 @@ def render():
         lines.append(method.read_text(encoding="utf-8").strip())
     (ROOT / "performance" / "office.md").write_text("\n\n".join(lines) + "\n",
                                                     encoding="utf-8", newline="\n")
+    if validation_error is not None:
+        raise validation_error
 
 
 def check_new_label(label: str):

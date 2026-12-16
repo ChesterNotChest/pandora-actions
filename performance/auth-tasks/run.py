@@ -174,6 +174,8 @@ def jmeter_phase(tier: Path, db_name: str, phase: str, window: str, props: dict,
             f"-Jwindow={window}"] + [f"-J{k}={v}" for k, v in props.items()]
     env = base_env(db_name)
     env["PERF_PASSWORD"] = password
+    # jmeter.bat reserves this name for its bin directory, not its executable.
+    env.pop("JMETER_BIN", None)
     before = task_fetch(db_name)
     admin = None
     digests_before = {}

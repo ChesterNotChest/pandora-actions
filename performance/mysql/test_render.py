@@ -153,6 +153,21 @@ def build(folder, vu=2):
     return folder
 
 
+class TierDiscovery(unittest.TestCase):
+    def test_captures_discover_new_100_200_tiers(self):
+        import report as mysql_report
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "run"
+            run.mkdir()
+            for name in ("2", "10", "30", "50", "100", "200"):
+                tier = run / name
+                tier.mkdir()
+                (tier / "windows.csv").write_text("window\n", encoding="utf-8")
+            found = mysql_report.captures_of([run])
+            self.assertEqual([p.name for p in found],
+                             ["2", "10", "30", "50", "100", "200"])
+
+
 class Pipeline(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="database-pipeline-"))

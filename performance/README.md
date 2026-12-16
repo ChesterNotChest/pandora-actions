@@ -56,13 +56,13 @@ NotificationPushPort`、`/__loadtest/push/*` 控制端点与 `/__loadtest/metric
 - SQL 窗口 P95 仅保留 performance_schema digest 累计值，N/A；扫描行、锁时间、锁等待/死锁增量可取。
 - 旧日志证据与旧 2 人校准（`20261215t145919z`）产生于设施采样接入前，设施列 N/A，未与其它窗口关联。
 
-## 统一方案与 200 人扩档（计划，未跑）
+## 统一方案与 200 人扩档（实现与使用）
 
-- 统一走 JMeter：`performance/runtime/load.py` 原小 Locust 驱动迁为共用 JMeter 驱动，`mysql/traffic.py` 复用；既有 `auth-tasks.jmx`/`office.jmx` 业务 JMeter 继续，不重写业务动作与断言。
-- 一键入口 `performance/load.sh` 顺序调用各场景/脚本，不同时并开四套后端；保留既有 `performance/mysql/compose.yaml` overlay、运行时 compose、`dev`/`prod` profile、prod 池 30/dev 池 10 配置及现有采集，不合并/删除 overlay、不改池配置。
-- 基线扩到 200 个独立用户（20 部门/40 团队/12000 任务/权限/历史通知完整，每用户独占账号）。200 主要用于登录、浏览与混合办公等按用户量统计场景，推送队列/触发量、SQL/pool 按自身单位，不机械套 200；office 多并行 ThreadGroup 实际线程为各组 VU 之和，区分独立账号人数与并行请求 worker，不把每个 worker 组等同独立用户数或强行大改。
-- 档位保留既有 10/30/50 证据原样，默认档可扩展新增 100/200；本轮新增 2 人校准 + 200 人正式（用户量场景；60 s 预热/600 s 采样），200 后降 10 人恢复观察 180 s。
+- 统一走 JMeter：`performance/runtime/load.py` 已改为共用 JMeter 驱动（`load.jmx`+`load.groovy`），`performance/mysql/traffic.py` 复用同一驱动并保留 `Boundary` 锚定；既有 `auth-tasks.jmx`/`office.jmx` 业务脚本继续，不重写业务动作与断言。
+- 一键入口 `performance/load.sh`：`build|up|run|down|render`。`run` 按 `auth -> office -> runtime -> database` 顺序调用，不同时并开四套后端；`trap` 在失败时也清理本轮本地 MySQL 容器。保留既有 `performance/mysql/compose.yaml` overlay、运行时 compose、`dev`/`prod` profile、prod 池 30/dev 池 10 配置及现有采集，不合并/删除 overlay、不改池配置。
+- 基线扩到 200 个独立用户（20 部门/40 团队/12000 任务/权限/历史通知完整，每用户独占账号）；office 扩展为 200 客户授权、创始人 201、未读探针 202（ID 由用户数派生，旧 50/51/52 证据仍可校验）。200 主要用于登录、浏览与混合办公等按用户量统计场景，推送队列/触发量、SQL/pool 按自身单位，不机械套 200；office 多并行 ThreadGroup 实际线程为各组 VU 之和，区分独立账号人数与并行请求 worker，不把每个 worker 组等同独立用户数。
+- 档位保留既有 10/30/50 证据原样，代码可扩展运行 100/200；本轮新增 2 人校准 + 200 人正式（用户量场景；60 s 预热/600 s 采样），200 后降 10 人恢复观察 180 s。各脚本支持显式档位，例如 `bash performance/runtime.sh measure 200`、`bash performance/auth-tasks.sh measure 200`。
 - 条件读取不预设 1024 分窗：按实际计算 distinct 键（runtime 5 键×200=1000、auth prime 2 键×200=400），仅实际超容量时最小必要分组，绝不调整生产容量。
-- 计量与查看：短批 RPS 用最早 start 到最晚 end（现有样本 `utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start），原始 CSV 不改；错误率按真实失败计数，失败保留报告后验证返回非零；以 JMeter 原生界面/聚合/HTML 与 JTL 逐请求真实 elapsed/label/success 及现有 Markdown 查看指标；不建设自定义四指标仪表盘/复杂转换器/录制平台，不专项做回放；原始 CSV/JTL 不可改。
-- 全部本机隔离、本地替身，无真实设备/ECS/Jenkins/云。
-- 状态：以上为计划，新增档位/能力未运行、不勾选；`当前状态` 表中既有实测事实保持不变。
+- 计量与查看：auth/office 样本 `utc_ms` 为完成时间，报告用真实起止（start=`utc_ms-elapsed`，end=`utc_ms`）计算 RPS，不再用 max(completion)-min(completion) 高估短批；runtime 样本 `utc_ms` 为请求开始时间。错误率按真实失败计数；失败保留报告后验证返回非零；原始 CSV/JTL 不改。JTL 逐请求记录真实 HTTP 的 label/elapsed/success/threadName（`session-setup` 等无 HTTP 复用准备已忽略，不伪造流量）。
+- 原生 JMeter 查看：各 phase 的 JTL 独立保存（如 auth/office 的 `warmup.jtl`、`tasks.jtl` 与 runtime/mysql 的 `jtl/<window>.jtl`），请按 phase 单独用 JMeter 打开或用原生 `jmeter -g <phase>.jtl -o <dir>` 生成 HTML，不要把预热和正式同名 label 混在一个报告里。不建设自定义仪表盘/转换器/录制平台。
+- 全部本机隔离、本地替身，无真实设备/ECS/Jenkins/云；`当前状态` 表中既有实测事实与原证据文件保持不变。

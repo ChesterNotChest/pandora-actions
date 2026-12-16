@@ -25,7 +25,9 @@ ARCHIVE = ROOT / "evidence" / "database"
 FILES = ("preflight.txt", "profile.txt", "cmdline.txt", "network.txt",
          "affiliation.txt", "baseline.txt", "windows.csv", "samples.csv",
          "markers.csv", "mysql.csv", "statements.csv", "transactions.csv",
-         "sample.csv", "locks.csv", "pool.csv", "iostat.txt", "explain.txt")
+         "sample.csv", "locks.csv", "pool.csv", "iostat.txt", "explain.txt",
+         "requests.jtl")
+OPTIONAL = {"requests.jtl"}
 
 
 def validate(folder, command):
@@ -74,8 +76,14 @@ def compare(captures, command):
                                acquire_ms="获取均值 ms", timeouts="超时")))
 
 
-def copy_capture(source, dest, sizes=("2", "10", "30", "50")):
-    for size in sizes:
+def tier_dirs(run):
+    return sorted([p for p in run.iterdir() if p.is_dir() and p.name.isdigit()],
+                  key=lambda p: int(p.name))
+
+
+def copy_capture(source, dest, sizes=None):
+    chosen = [str(v) for v in sizes] if sizes else [p.name for p in tier_dirs(source)]
+    for size in chosen:
         folder = source / size
         if not folder.exists():
             continue
@@ -84,6 +92,10 @@ def copy_capture(source, dest, sizes=("2", "10", "30", "50")):
         target = dest / size
         target.mkdir(parents=True, exist_ok=True)
         for name in FILES:
+            if not (folder / name).exists():
+                if name in OPTIONAL:
+                    continue
+                raise FileNotFoundError(folder / name)
             lines = (folder / name).read_text(encoding="utf-8").splitlines()
             if name == "iostat.txt":
                 # Drop the kernel banner: it carries the machine hostname, not a reading.
@@ -105,8 +117,7 @@ def captures_of(paths):
         if (path / "windows.csv").exists():
             found.append(path)
             continue
-        found.extend(candidate for candidate in
-                     (path / size for size in ("2", "10", "30", "50"))
+        found.extend(candidate for candidate in tier_dirs(path)
                      if (candidate / "windows.csv").exists())
     return found
 
@@ -187,8 +198,10 @@ def main():
     require(captures, "没有可用的采集目录")
 
     if published:
-        require([folder.name for folder in captures] == ["2", "10", "30", "50"],
-                "分档不完整")
+        names = [folder.name for folder in captures]
+        require("2" in names and any(name in ("10", "30", "50", "100", "200")
+                                     for name in names),
+                "分档不完整：需要 2 人校准和至少一个正式档（10/30/50/100/200）")
         # Calibration and measurement may use different collector commits. What has
         # to match is the measured service: same jar SHA256 and same pandora_server
         # source tree. The original version.txt stays as each run's tool commit.

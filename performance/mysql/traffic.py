@@ -1,10 +1,9 @@
 """Window boundary markers and the traffic driver for one capture tier.
 
-The request mix is not reimplemented here: `performance/runtime/load.py` already
-owns the synthetic office data, the page set, the ETag handling and the per-window
-cadence, and facility B joins on the same `samples.csv` / `windows.csv` columns.
-This module supplies the one thing that facility does not need — the Performance
-Schema anchor.
+The request mix is not reimplemented here: performance/runtime/load.py now drives
+the shared JMeter plan (load.jmx + load.groovy) and exposes per-request samples and
+windows that facility B joins on. This module supplies the one thing that facility
+does not need — the Performance Schema anchor.
 
 At every window boundary it executes a uniquely aliased marker statement on its own
 connection and records the UTC stamps around it. `events_statements_history_long`
@@ -17,12 +16,12 @@ import csv
 import os
 import sys
 import time
+from pathlib import Path
 
 sys.path.insert(0, "/perf")
 
 import pymysql                       # noqa: E402
 import load                          # noqa: E402 - performance/runtime/load.py
-from locust.env import Environment   # noqa: E402
 
 OUT = "/out"
 MARKER_PREFIX = "SELECT 1 AS perfdb_marker_"
@@ -80,23 +79,10 @@ def main(vu):
     boundary_db = pymysql.connect(host="127.0.0.1", user="collector", autocommit=True,
                                   password=os.environ["COLLECTOR_PASSWORD"])
     boundary = Boundary(boundary_db)
-    load.password = load.seed()
-    load.env = Environment(user_classes=[load.Office])
-    load.phase = "init"
-    load.Office.writes = 0
-    load.mark = boundary
+    password = load.seed()
     with pymysql.connect(host="127.0.0.1", user="fixture", database="runtime_test",
-                         password=os.environ["DB_PASSWORD"], autocommit=True) as connection, \
-            open(f"{OUT}/samples.csv", "w", buffering=1, newline="\n") as sample_file, \
-            open(f"{OUT}/windows.csv", "w", buffering=1, newline="\n") as window_file:
-        load.db = connection.cursor()
-        load.samples = csv.writer(sample_file, lineterminator="\n")
-        load.windows = csv.writer(window_file, lineterminator="\n")
-        load.samples.writerow(
-            "window utc_ms elapsed_ms label role user bucket path page mode status error".split())
-        load.windows.writerow(
-            "window vu start end authorization notifications tasks task_fetch "
-            "notification_fetch".split())
+                         password=os.environ["DB_PASSWORD"], autocommit=True) as connection:
+        load.configure(Path(OUT), connection.cursor(), boundary, password)
         try:
             load.exercise(vu)
         finally:

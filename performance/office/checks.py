@@ -24,29 +24,37 @@ def role(uid: int) -> str:
 
 
 def check_baseline(baseline, manifest):
-    app_user = baseline.get("app_user")
-    require(app_user in (50, 52), f"baseline app_user {app_user}")
-    extended = app_user == 52
-    expected = {"department": 5, "team": 10, "app_user": 52 if extended else 50,
-                "journal": 51 if extended else 50, "task": 3000, "task_user": 3000,
-                "notification": 10140 if extended else 10040,
-                "notification_user": 10140 if extended else 10040}
+    accounts = manifest["accounts"]
+    extended = "founder_id" in manifest
+    founder_id = int(manifest.get("founder_id", 51))
+    read_probe_id = int(manifest.get("read_probe_id", 52))
+    user_count = int(manifest.get("user_count", len(accounts) - (2 if extended else 0)))
+    require(user_count in (50, 200), f"baseline user_count {user_count}")
+    departments = (user_count + 9) // 10
+    history_total = sum((20, 100, 500)[i % 3] for i in range(user_count))
+    expected = {"department": departments, "team": departments * 2,
+                "app_user": user_count + (2 if extended else 0),
+                "journal": user_count + (1 if extended else 0),
+                "task": user_count * 60, "task_user": user_count * 60,
+                "notification": history_total + (100 if extended else 0),
+                "notification_user": history_total + (100 if extended else 0)}
     if extended:
-        expected.update(customer=50, customer_user=50, liaison=0)
+        expected.update(customer=user_count, customer_user=user_count, liaison=0)
     for key, want in expected.items():
         require(baseline.get(key) == want, f"baseline {key}: {baseline.get(key)} != {want}")
-    accounts = manifest["accounts"]
-    require(len(accounts) in (50, 52), "manifest accounts")
-    for uid in range(1, 51):
+    require(len(accounts) == expected["app_user"], "manifest accounts")
+    for uid in range(1, user_count + 1):
         acc = accounts[str(uid)]
         require(acc["role"] == role(uid), f"role {uid}")
         if extended:
             require(len(acc.get("notification_ids", [])) == acc.get("history"), f"history {uid}")
             require(len(acc.get("unread_ids", [])) == acc.get("unread"), f"unread {uid}")
     if extended:
-        require(accounts["51"]["role"] == "founder", "founder role")
-        require(accounts["52"]["role"] == "read-probe", "read-probe role")
-        require(len(accounts["52"]["unread_ids"]) == 100, "read probe unread ids")
+        require(accounts[str(founder_id)]["role"] == "founder", "founder role")
+        require(accounts[str(read_probe_id)]["role"] == "read-probe", "read-probe role")
+        require(len(accounts[str(read_probe_id)]["unread_ids"]) == 100, "read probe unread ids")
+        require(baseline.get("founder_id") == founder_id, "baseline founder id")
+        require(baseline.get("read_probe_id") == read_probe_id, "baseline read probe id")
 
 
 def check_journal(directory: Path):
@@ -140,7 +148,10 @@ def check_scenario(directory: Path, scenario: str):
     baseline = json.loads((directory / "baseline.json").read_text(encoding="utf-8"))
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     check_baseline(baseline, manifest)
-    require(baseline.get("app_user") == 52, "notification scenario requires extended baseline")
+    require("founder_id" in manifest and "read_probe_id" in manifest,
+            "notification scenario requires extended baseline")
+    founder_id = int(manifest["founder_id"])
+    read_probe_id = int(manifest["read_probe_id"])
     vu = int(directory.name)
     uids = set(range(1, vu + 1))
     windows = {row["window"]: row for row in rows(directory / "windows.csv")}
@@ -173,13 +184,13 @@ def check_scenario(directory: Path, scenario: str):
         require(all(c >= minimum for c in per_uid.values()),
                 f"{label} per-user samples {min(per_uid.values())} < {minimum}")
     if scenario == "notification":
-        read_probe = [r for r in by_label.get("notification-read", []) if int(r["uid"]) == 52]
+        read_probe = [r for r in by_label.get("notification-read", []) if int(r["uid"]) == read_probe_id]
         require(read_probe, "missing notification-read probe samples")
         require(all(r["code"] == "200" and r["role"] == "read-probe" for r in read_probe),
                 "notification-read probe status")
         require(len(read_probe) >= max(1, duration // 120), "notification-read probe count")
-        founder_list = [r for r in by_label.get("notifications-list", []) if int(r["uid"]) == 51]
-        founder_unread = [r for r in by_label.get("notification-unread-count", []) if int(r["uid"]) == 51]
+        founder_list = [r for r in by_label.get("notifications-list", []) if int(r["uid"]) == founder_id]
+        founder_unread = [r for r in by_label.get("notification-unread-count", []) if int(r["uid"]) == founder_id]
         require(founder_list and founder_unread, "missing founder observer samples")
         require(all(r["code"] == "200" and r["role"] == "founder" for r in founder_list + founder_unread),
                 "founder observer status")
@@ -219,7 +230,8 @@ def check_scenario(directory: Path, scenario: str):
 
 def check_samples(directory: Path):
     baseline = json.loads((directory / "baseline.json").read_text(encoding="utf-8"))
-    if baseline.get("app_user") == 52:
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    if "founder_id" in manifest:
         scenario = directory.parent.name
         require(scenario in ("notification", "mixed"), f"unknown scenario {scenario}")
         return check_scenario(directory, scenario)

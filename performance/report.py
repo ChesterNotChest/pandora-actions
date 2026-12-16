@@ -38,12 +38,10 @@ def p95(values):
 def stats(group, fixed_seconds=None):
     if not group:
         return dict(n=0, seconds=0.0, avg_ms="N/A", p95_ms="N/A", rps="N/A",
-                    ok200=0, ok304=0, other=0, errors=0, error_types="")
-    if fixed_seconds is not None:
-        seconds = max(0.001, float(fixed_seconds))
-    else:
-        starts = [int(r["utc_ms"]) for r in group]
-        seconds = max(0.001, (max(starts) - min(starts)) / 1000)
+                    ok200=0, ok304=0, other=0, errors=0, error_pct="N/A", error_types="")
+    ends = [int(r["utc_ms"]) for r in group]
+    starts = [int(r["utc_ms"]) - float(r["elapsed_ms"]) for r in group]
+    seconds = max(0.001, (max(ends) - min(starts)) / 1000)
     values = [float(r["elapsed_ms"]) for r in group]
     errors = [r for r in group if r["error"]]
     codes = defaultdict(int)
@@ -57,7 +55,7 @@ def stats(group, fixed_seconds=None):
                 p95_ms=p95(values), rps=round(len(group) / seconds, 3),
                 ok200=codes.get("200", 0), ok304=codes.get("304", 0),
                 other=sum(v for k, v in codes.items() if k not in ("200", "304")),
-                errors=len(errors),
+                errors=len(errors), error_pct=round(100.0 * len(errors) / len(group), 3),
                 error_types=",".join(f"{k}={v}" for k, v in sorted(types.items())) or "无")
 
 
@@ -282,7 +280,8 @@ def main():
                 window=window, label="OVERALL", start=iso(start_ms), end=iso(end_ms),
                 seconds=overall["seconds"], n=overall["n"], ok200=overall["ok200"],
                 ok304=overall["ok304"], avg_ms=overall["avg_ms"], p95_ms=overall["p95_ms"],
-                rps=overall["rps"], errors=overall["errors"]))
+                rps=overall["rps"], errors=overall["errors"],
+                error_pct=overall["error_pct"]))
             by_label = defaultdict(list)
             for row in group:
                 label = row["label"]
@@ -294,10 +293,11 @@ def main():
                 metric_rows.append(dict(
                     run=run["run_id"], module=run["module"], scenario=run["scenario"], vu=run["vu"],
                     window=window, label=label, start=iso(start_ms),
-                    end=iso(win_seconds and end_ms or max(int(r["utc_ms"]) for r in items)),
+                    end=iso(max(int(r["utc_ms"]) for r in items)),
                     seconds=st["seconds"],
                     n=st["n"], ok200=st["ok200"], ok304=st["ok304"], avg_ms=st["avg_ms"],
-                    p95_ms=st["p95_ms"], rps=st["rps"], errors=st["errors"]))
+                    p95_ms=st["p95_ms"], rps=st["rps"], errors=st["errors"],
+                    error_pct=st["error_pct"]))
             # facility per-window row
             hik = fac.get("hikari", "N/A")
             if isinstance(hik, dict):
@@ -349,7 +349,8 @@ def main():
         ("run", "run ID"), ("module", "模块"), ("scenario", "场景"), ("vu", "VU"),
         ("window", "窗口/标签组"), ("label", "标签/整体"), ("start", "UTC 起"), ("end", "UTC 止"),
         ("seconds", "有效秒"), ("n", "样本"), ("ok200", "200"), ("ok304", "304"),
-        ("avg_ms", "均值 ms"), ("p95_ms", "P95 ms"), ("rps", "RPS"), ("errors", "错误")]))
+        ("avg_ms", "均值 ms"), ("p95_ms", "P95 ms"), ("rps", "RPS"),
+        ("errors", "错误"), ("error_pct", "错误率 %")]))
     lines.append("## 设施关联窗口表（SQL / Hikari / JVM / CPU / GC）")
     lines.append(render_table(facility_rows, [
         ("run", "run ID"), ("scenario", "场景"), ("vu", "VU"), ("window", "窗口"),

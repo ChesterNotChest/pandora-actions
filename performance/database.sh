@@ -135,7 +135,9 @@ case "$action" in
     if [[ $action == calibrate ]]; then
       measure 2
     else
-      for vu in 10 30 50; do measure "$vu"; done
+      if [[ -n $check ]]; then tiers=(10 30 50 100 200); else tiers=("${@:2}"); fi
+      if [[ ${#tiers[@]} -eq 0 ]]; then tiers=(10 30 50 100 200); fi
+      for vu in "${tiers[@]}"; do measure "$vu"; done
     fi
     if [[ -n $check ]]; then python "$overlay/report.py" "$check" "$out/$run"; fi
     ;;

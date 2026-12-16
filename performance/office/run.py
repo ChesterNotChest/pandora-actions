@@ -90,13 +90,18 @@ class TierInstance:
         self.proc = None
         self.log = None
         self.password = secrets.token_urlsafe(20)
+        self.manifest = None
+        self.founder_id = None
+        self.read_probe_id = None
 
     def start(self):
         auth_run.prepare_database(self.db, self.dir)
         self.proc, self.log = auth_run.start_app(self.db, self.dir, "server.log")
         hashed = bcrypt.hashpw(self.password.encode(), bcrypt.gensalt(12, prefix=b"2a"))
-        office_fixture.seed(auth_run.DB_HOST, auth_run.DB_PORT, auth_run.DB_USER,
-                            auth_run.DB_PASSWORD, self.db, hashed, self.dir)
+        self.manifest = office_fixture.seed(auth_run.DB_HOST, auth_run.DB_PORT, auth_run.DB_USER,
+                                            auth_run.DB_PASSWORD, self.db, hashed, self.dir)
+        self.founder_id = int(self.manifest["founder_id"])
+        self.read_probe_id = int(self.manifest["read_probe_id"])
 
     def stop(self):
         auth_run.stop_app(self.proc, self.log)
@@ -127,7 +132,7 @@ def run_preflight(inst: TierInstance):
     require(len(row) == 1, "preflight liaison/notification missing in database")
     row = row[0]
     require(row["notification_id"] == info["notificationId"], "preflight notification mismatch")
-    require(row["recipients"] == str(office_fixture.FOUNDER_ID), "preflight recipient mismatch")
+    require(row["recipients"] == str(inst.founder_id), "preflight recipient mismatch")
     (inst.dir / "preflight" / "db.json").write_text(
         json.dumps(row, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -149,7 +154,7 @@ def run_push_calibration(inst: TierInstance):
     require(len(rows) == 2, "calibration liaison rows missing")
     for row in rows:
         require(row["status"] == "PENDING", "calibration liaison not pending")
-        require(row["recipients"] == str(office_fixture.FOUNDER_ID), "calibration recipient mismatch")
+        require(row["recipients"] == str(inst.founder_id), "calibration recipient mismatch")
     (inst.dir / "push-calibration" / "db.json").write_text(
         json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -204,7 +209,7 @@ def parse_sink(path: Path):
 
 def drain_and_reconcile(inst: TierInstance, measure_start, measure_end,
                         base_liaison, base_notification):
-    founder = office_fixture.FOUNDER_ID
+    founder = inst.founder_id
     expected = db_scalar(inst.db,
                          "select count(*) from notification where target_type='CUSTOMER_LIAISON'") - base_notification
     sink = inst.dir / "push-sink.jsonl"
@@ -308,8 +313,17 @@ def drain_and_reconcile(inst: TierInstance, measure_start, measure_end,
         writer.writeheader()
         writer.writerows(obs_rows)
     liaison_delta = db_scalar(inst.db, "select count(*) from liaison") - base_liaison
+    if inst.scenario == "notification":
+        worker_groups = dict(trigger=inst.vu, list=inst.vu, unread=inst.vu,
+                             detail=inst.vu, read=1, founder=1)
+    else:
+        worker_groups = dict(trigger=inst.vu, list=inst.vu, unread=inst.vu,
+                             detail=inst.vu, mixed_calendar=inst.vu,
+                             mixed_journal=inst.vu)
     reconciliation = dict(
-        scenario=inst.scenario, vu=inst.vu, measure_start_ms=measure_start,
+        scenario=inst.scenario, vu=inst.vu, independent_accounts=inst.vu,
+        worker_groups=worker_groups, worker_threads=sum(worker_groups.values()),
+        measure_start_ms=measure_start,
         measure_end_ms=measure_end, triggers=len(trigger_rows),
         liaison_delta=liaison_delta, notification_delta=expected,
         liaisons_verified=verified, recipient_sets_ok=recipient_ok,
@@ -366,6 +380,18 @@ def merge_samples(tier: Path):
             csv.writer(stream, lineterminator="\n").writerows(jtl_rows)
 
 
+def recovery(inst: TierInstance, seconds: int = 180):
+    props = {"measure_duration": seconds, "persist_state": "false",
+             "staggerRange": "60000:60000", "warmup_period_ms": "1000",
+             "trigger_threads": 10, "list_threads": 10, "unread_threads": 10,
+             "detail_threads": 10}
+    if inst.scenario == "notification":
+        props.update({"read_threads": 1, "founder_threads": 1})
+    else:
+        props.update({"mixed_calendar_threads": 10, "mixed_journal_threads": 10})
+    phase(inst.dir, inst.db, "recovery", "recovery", props, inst.password)
+
+
 def run_tier(run_id: str, scenario: str, vu: int, warmup_seconds: int, measure_seconds: int,
              calibration: bool):
     inst = TierInstance(run_id, scenario, vu)
@@ -382,6 +408,8 @@ def run_tier(run_id: str, scenario: str, vu: int, warmup_seconds: int, measure_s
                 measure(inst, measure_seconds, 30000, 480000)
         else:
             measure(inst, measure_seconds)
+        if vu == 200:
+            recovery(inst, 180)
     finally:
         inst.stop()
     merge_samples(inst.dir)
@@ -390,15 +418,22 @@ def run_tier(run_id: str, scenario: str, vu: int, warmup_seconds: int, measure_s
     (BENCH / run_id / "version.txt").write_text(version + "\n", encoding="utf-8")
 
 
-def run(kind: str):
+TIERS = (10, 30, 50, 100, 200)
+
+
+def run(kind: str, selected=None):
     run_id = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dt%H%M%Sz")
     if kind == "calibrate":
         scenarios = [("notification", 2, 60, 180), ("mixed", 2, 60, 180)]
     elif kind == "measure":
+        chosen = [int(v) for v in selected] if selected else list(TIERS)
+        unknown = [v for v in chosen if v not in TIERS]
+        if unknown:
+            raise SystemExit(f"unknown formal tier(s): {unknown}; choose from {TIERS}")
         scenarios = [(scenario, vu, 60, 600) for scenario in ("notification", "mixed")
-                     for vu in (10, 30, 50)]
+                     for vu in chosen]
     else:
-        raise SystemExit("usage: run.py calibrate|measure|publish <cal> <measure>")
+        raise SystemExit("usage: run.py calibrate|measure [tier ...]|publish <cal> <measure>")
     for scenario, vu, warm, measured in scenarios:
         print(f"{run_id} {scenario} tier {vu}", flush=True)
         run_tier(run_id, scenario, vu, warm, measured, kind == "calibrate")
@@ -431,7 +466,7 @@ def publish(calibration: str, measurement: str):
             rel = path.relative_to(source)
             out = dest / rel
             out.parent.mkdir(parents=True, exist_ok=True)
-            if (path.name in keep
+            if (path.name in keep or path.suffix == ".jtl"
                     or (path.name.endswith(".json") or path.name == "sink.jsonl")
                     and path.parent.name in ("preflight", "push-calibration")):
                 shutil.copyfile(path, out)
@@ -442,12 +477,14 @@ def publish(calibration: str, measurement: str):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        raise SystemExit("usage: run.py calibrate|measure|publish <cal> <measure>|tier <run> <scenario> <vu>")
+        raise SystemExit("usage: run.py calibrate|measure [tier ...]|publish <cal> <measure>|tier <run> <scenario> <vu>")
     if sys.argv[1] == "publish":
         publish(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "tier":
         run_id, scenario, vu = sys.argv[2], sys.argv[3], int(sys.argv[4])
         measured = int(sys.argv[5]) if len(sys.argv) > 5 else 600
         run_tier(run_id, scenario, vu, 60, measured, False)
+    elif sys.argv[1] == "measure":
+        run("measure", sys.argv[2:])
     else:
         run(sys.argv[1])

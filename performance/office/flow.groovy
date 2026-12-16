@@ -30,14 +30,14 @@ def groupSettings = [
         'notifications-list': [range: '30000:60000'],
         'notification-unread-count': [range: '30000:60000'],
         'notifications-detail': [range: '60000:60000'],
-        'notification-read': [uid: 52, range: '60000:60000'],
-        'founder-observer': [uid: 51, range: '10000:10000'],
+        'notification-read': [uid: 'read-probe', range: '60000:60000'],
+        'founder-observer': [uid: 'founder', range: '10000:10000'],
         'mixed-calendar': [range: '15000:15000'],
         'mixed-journal': [range: '60000:60000', min: '30000', max: '540000'],
 ]
 def groupConfig = groupSettings[threadGroupName] ?: [:]
-def uid = props.get('uid') ? props.get('uid').toInteger() :
-        (groupConfig.uid != null ? (groupConfig.uid as int) : (ctx.getThreadNum() + 1))
+def uidOverride = props.get('uid')
+def uid = uidOverride ? uidOverride.toInteger() : null
 def password = System.getenv('PERF_PASSWORD')
 def reuseSession = (props.get('reuse_session', 'false') == 'true')
 
@@ -68,6 +68,16 @@ def getManifest = {
         vars.putObject('perfManifest', manifest)
     }
     manifest
+}
+
+if (uid == null) {
+    if (groupConfig.uid == 'founder') {
+        uid = (getManifest().founder_id ?: 51) as int
+    } else if (groupConfig.uid == 'read-probe') {
+        uid = (getManifest().read_probe_id ?: 52) as int
+    } else {
+        uid = ctx.getThreadNum() + 1
+    }
 }
 
 def account = { getManifest().accounts[uid.toString()] }
@@ -106,6 +116,7 @@ def request = { String method, String path, params, Map headers, Object body ->
     def qs = encodeParams(params)
     if (qs) url += '?' + qs
     long start = System.nanoTime()
+    long startMs = System.currentTimeMillis()
     HttpURLConnection conn = null
     try {
         conn = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY)
@@ -138,14 +149,15 @@ def request = { String method, String path, params, Map headers, Object body ->
         def h = [:]
         conn.getHeaderFields().each { k, v -> if (k != null && v != null && !v.isEmpty()) h[k.toLowerCase()] = v[0] }
         return [code: code, body: text, headers: h,
-                elapsed: (System.nanoTime() - start) / 1_000_000]
+                elapsed: (System.nanoTime() - start) / 1_000_000, startMs: startMs]
     } catch (SocketTimeoutException ex) {
-        return [code: 0, body: '', headers: [:], elapsed: (System.nanoTime() - start) / 1_000_000, timeout: true]
+        return [code: 0, body: '', headers: [:], elapsed: (System.nanoTime() - start) / 1_000_000,
+                startMs: startMs, timeout: true]
     } catch (Exception ex) {
         log.warn("loadtest request failed method={} path={} {}: {}", method, path,
                 ex.getClass().getSimpleName(), ex.getMessage())
         return [code: 0, body: '', headers: [:], elapsed: (System.nanoTime() - start) / 1_000_000,
-                failure: ex.getClass().getSimpleName() + ':' + ex.getMessage()]
+                startMs: startMs, failure: ex.getClass().getSimpleName() + ':' + ex.getMessage()]
     } finally {
         if (conn != null) try { conn.disconnect() } catch (Exception ignoredClose) {}
     }
@@ -226,6 +238,17 @@ def csvRow = { String sampleLabel, Map info ->
 def finish = { String sampleLabel, Map response, String error, Map fields = [:] ->
     if (response?.timeout) error = error ?: 'timeout'
     if (response?.failure) error = error ?: 'transport'
+    boolean hasHttp = response != null && response.startMs != null
+    if (!hasHttp && !error) {
+        SampleResult.setIgnore()
+        return
+    }
+    long realStart = hasHttp ? (response.startMs as long) : System.currentTimeMillis()
+    long elapsedMs = hasHttp ? Math.max(0L, Math.round((response.elapsed ?: 0) as double)) : 0L
+    long idle = Math.max(0L, realStart - SampleResult.getStartTime())
+    SampleResult.setIdleTime(idle)
+    SampleResult.setTimeStamp(realStart)
+    SampleResult.setEndTime(realStart + elapsedMs)
     SampleResult.setResponseCode(response?.code ? response.code.toString() : '0')
     SampleResult.setResponseMessage(error ? error : 'OK')
     SampleResult.setResponseData(error ? error : 'OK', 'UTF-8')
@@ -234,7 +257,7 @@ def finish = { String sampleLabel, Map response, String error, Map fields = [:] 
     } else {
         SampleResult.setSuccessful(true)
     }
-    csvRow(sampleLabel, [batch: fields.batch ?: '', utc_ms: System.currentTimeMillis(), elapsed_ms: response?.elapsed ?: 0,
+    csvRow(sampleLabel, [batch: fields.batch ?: '', utc_ms: realStart + elapsedMs, elapsed_ms: hasHttp ? response.elapsed : 0,
                          role: account().role, query: fields.query ?: sampleLabel,
                          page: fields.page, mode: fields.mode ?: 'ordinary',
                          code: response?.code, error: error ?: '',
@@ -715,7 +738,9 @@ try {
                 if (tick == 1) {
                     fields.mode = 'detail-with-forbidden-probe'
                     def manifest = getManifest()
-                    def other = (uid % 50) + 1
+                    int userCount = (manifest.user_count ?: 50) as int
+                    def other = (uid % userCount) + 1
+                    if (other == uid) other = (other % userCount) + 1
                     def foreign = manifest.accounts[other.toString()].notification_ids[0] as long
                     def denied = request('GET', "/api/notifications/${foreign}", null, [:], null)
                     require(denied.code == 403 || denied.code == 404, "foreign read code ${denied.code}")
