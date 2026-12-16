@@ -1,0 +1,5 @@
+window,phase,vu,start_ms,end_ms,duration_s,task_fetch,exit
+preflight,preflight,,1797352107920,1797352115845,7.925,0,0
+push-calibration,push-calibration,,1797352116296,1797352125477,9.181,0,0
+warmup,warmup,,1797352125981,1797352189445,63.464,4027,0
+measure,measure,,1797352190023,1797352373002,182.979,310,0
