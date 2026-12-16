@@ -1,0 +1,58 @@
+{
+  "status": "clean",
+  "reason": "scan completed",
+  "exitCode": 0,
+  "baseUrl": "http://127.0.0.1:18080/api/tasks?keyword=alpha&page=0&size=20",
+  "scanned": [
+    {
+      "method": "GET",
+      "path": "/api/tasks",
+      "httpStatus": 200,
+      "marker": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "httpStatus": 200,
+      "marker": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications/unread-count",
+      "httpStatus": 200,
+      "marker": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/customers",
+      "httpStatus": 200,
+      "marker": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/customers/1/liaisons",
+      "httpStatus": 200,
+      "marker": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/1",
+      "httpStatus": 200,
+      "marker": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/journals/1",
+      "httpStatus": 200,
+      "marker": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/comments",
+      "httpStatus": 200,
+      "marker": ""
+    }
+  ],
+  "toolAvailable": true,
+  "timestamp": "2026-12-16T15:25:39.376+00:00"
+}

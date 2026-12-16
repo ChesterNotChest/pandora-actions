@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "SQL-01",
+      "endpoint": "GET /api/tasks",
+      "file": "pandora_server/src/com/pandora/server/services/TaskModule/TaskOperations.java",
+      "symbolKind": "method",
+      "symbol": "list",
+      "signature": "(long,Collection,String,Instant,Instant,boolean,Long,boolean,boolean,Long,Long,int,int)",
+      "queryKind": "service-fragment",
+      "bindingForm": "fixed-query",
+      "requiredTokens": [
+        "normalizeKeyword(keyword)",
+        "repository.findSummaryRowsFiltered(",
+        "PageRequest.of(page, size)"
+      ],
+      "forbiddenPatterns": [
+        "${",
+        "PageRequest.of(page, size,"
+      ]
+    },
+    {
+      "id": "SQL-01",
+      "endpoint": "GET /api/tasks",
+      "file": "pandora_server/src/com/pandora/server/repositories/TaskRepository/TaskRepository.java",
+      "symbolKind": "method",
+      "symbol": "findSummaryRowsFiltered",
+      "signature": "(Collection,TaskStatus,String,boolean,Collection,Instant,Instant,Instant,Instant,boolean,boolean,boolean,boolean,boolean,Integer,Collection,Long,boolean,boolean,Long,boolean,boolean,Integer,Long,Long,boolean,Long,Pageable)",
+      "queryKind": "JPQL",
+      "bindingForm": "named-parameters",
+      "requiredTokens": [
+        "@Query(value = LIST_SELECT + FILTER + FILTERED",
+        "@Param(\"keyword\") String keyword",
+        "@Param(\"associatedOnly\") boolean associatedOnly"
+      ],
+      "forbiddenPatterns": [
+        "${"
+      ]
+    },
+    {
+      "id": "SQL-01",
+      "endpoint": "GET /api/tasks",
+      "file": "pandora_server/src/com/pandora/server/repositories/TaskRepository/TaskRepository.java",
+      "symbolKind": "field",
+      "symbol": "KEYWORD_FILTER",
+      "signature": "(field)",
+      "queryKind": "JPQL-fragment",
+      "bindingForm": "named-parameters",
+      "requiredTokens": [
+        "LOCATE(LOWER(:keyword)",
+        ":searchPeople = true AND u.id IN :searchUserIds"
+      ],
+      "forbiddenPatterns": [
+        "${"
+      ]
+    },
+    {
+      "id": "SQL-02",
+      "endpoint": "GET /api/customers",
+      "file": "pandora_server/src/com/pandora/server/services/CustomerModule/CustomerOperations.java",
+      "symbolKind": "method",
+      "symbol": "likePattern",
+      "signature": "(String)",
+      "queryKind": "service-fragment",
+      "bindingForm": "fixed-query",
+      "requiredTokens": [
+        ".replace(\"!\", \"!!\")",
+        ".replace(\"%\", \"!%\")",
+        ".replace(\"_\", \"!_\")"
+      ],
+      "forbiddenPatterns": [
+        "${"
+      ]
+    },
+    {
+      "id": "SQL-02",
+      "endpoint": "GET /api/customers",
+      "file": "pandora_server/src/com/pandora/server/services/CustomerModule/CustomerOperations.java",
+      "symbolKind": "method",
+      "symbol": "page",
+      "signature": "(PermissionEvaluator.UserFact,String,int,int)",
+      "queryKind": "service-fragment",
+      "bindingForm": "fixed-query",
+      "requiredTokens": [
+        "likePattern(keyword)",
+        "PageRequest.of(page, size)",
+        "countSearch(pattern, visibleUser, now)",
+        "searchPage(pattern, visibleUser, now,"
+      ],
+      "forbiddenPatterns": [
+        "${",
+        "PageRequest.of(page, size,"
+      ]
+    },
+    {
+      "id": "SQL-02",
+      "endpoint": "GET /api/customers",
+      "file": "pandora_server/src/com/pandora/server/repositories/CustomerRepository/CustomerRepository.java",
+      "symbolKind": "method",
+      "symbol": "searchPage",
+      "signature": "(String,Long,Instant,Pageable)",
+      "queryKind": "JPQL",
+      "bindingForm": "named-parameters",
+      "requiredTokens": [
+        "c.name like :pattern escape '!'",
+        ":pattern is null",
+        ":visibleUserId is null",
+        "cu.revokeAt is null or :now < cu.revokeAt"
+      ],
+      "forbiddenPatterns": [
+        "${"
+      ]
+    },
+    {
+      "id": "SQL-02",
+      "endpoint": "GET /api/customers",
+      "file": "pandora_server/src/com/pandora/server/repositories/CustomerRepository/CustomerRepository.java",
+      "symbolKind": "method",
+      "symbol": "countSearch",
+      "signature": "(String,Long,Instant)",
+      "queryKind": "JPQL",
+      "bindingForm": "named-parameters",
+      "requiredTokens": [
+        "c.name like :pattern escape '!'",
+        ":pattern is null",
+        ":visibleUserId is null",
+        "cu.revokeAt is null or :now < cu.revokeAt"
+      ],
+      "forbiddenPatterns": [
+        "${"
+      ]
+    },
+    {
+      "id": "SQL-03",
+      "endpoint": "GET /api/tasks",
+      "file": "pandora_server/src/com/pandora/server/services/TaskModule/TaskOperations.java",
+      "symbolKind": "method",
+      "symbol": "list",
+      "signature": "(long,Collection,String,Instant,Instant,boolean,Long,boolean,boolean,Long,Long,int,int)",
+      "queryKind": "service-fragment",
+      "bindingForm": "fixed-query",
+      "requiredTokens": [
+        "PageRequest.of(page, size)"
+      ],
+      "forbiddenPatterns": [
+        "${",
+        "PageRequest.of(page, size,"
+      ]
+    },
+    {
+      "id": "SQL-03",
+      "endpoint": "GET /api/customers",
+      "file": "pandora_server/src/com/pandora/server/services/CustomerModule/CustomerOperations.java",
+      "symbolKind": "method",
+      "symbol": "page",
+      "signature": "(PermissionEvaluator.UserFact,String,int,int)",
+      "queryKind": "service-fragment",
+      "bindingForm": "fixed-query",
+      "requiredTokens": [
+        "PageRequest.of(page, size)"
+      ],
+      "forbiddenPatterns": [
+        "${",
+        "PageRequest.of(page, size,"
+      ]
+    }
+  ]
+}
