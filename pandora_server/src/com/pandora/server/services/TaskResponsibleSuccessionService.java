@@ -55,7 +55,8 @@ public class TaskResponsibleSuccessionService implements TaskResponsibleSuccessi
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Result succeedIfInvalid(long taskId, long triggerActorId) {
-        if (!writeLock.tryPrepareTaskWrite(taskId, java.util.List.of())) {
+        var prepared = writeLock.tryPrepareTaskWrite(taskId, java.util.List.of());
+        if (prepared == null) {
             return Result.skipped(taskId, null);
         }
         if (!writeLock.tryLockTaskForWrite(taskId)) {
@@ -66,6 +67,7 @@ public class TaskResponsibleSuccessionService implements TaskResponsibleSuccessi
             // 不存在或所属部门已归档：普通 getter 不返回，也不得据此写负责人/版本。
             return Result.skipped(taskId, null);
         }
+        writeLock.requireCurrentLocked(prepared, snapshot);
         if (snapshot.status() == TaskStatus.CLOSED) {
             return Result.skipped(taskId, snapshot.responsibleUserId());
         }

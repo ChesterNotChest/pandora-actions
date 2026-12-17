@@ -24,6 +24,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -239,11 +240,25 @@ public interface UserRepository extends LogicalRepository<User, Long> {
      * @throws IllegalArgumentException 明文为空
      */
     default User saveWithPassword(User user, String rawPassword) {
+        user.setPasswordHash(encodePassword(rawPassword));
+        return save(user);
+    }
+
+    /**
+     * 口令到带盐散列的唯一转换入口。
+     *
+     * <p>登录升级在数据库事务外调用本方法先行计算新散列，再到短写事务内按条件更新；
+     * 人员建立、引导创建、本人改密、管理员重置仍经 {@link #saveWithPassword} 走同一入口。
+     *
+     * @param rawPassword 明文口令
+     * @return 带盐散列
+     * @throws IllegalArgumentException 明文为空
+     */
+    default String encodePassword(String rawPassword) {
         if (rawPassword == null || rawPassword.isEmpty()) {
             throw new IllegalArgumentException("口令不能为空");
         }
-        user.setPasswordHash(PASSWORD_ENCODER.encode(rawPassword));
-        return save(user);
+        return PASSWORD_ENCODER.encode(rawPassword);
     }
 
     /**
@@ -325,6 +340,43 @@ public interface UserRepository extends LogicalRepository<User, Long> {
         Object[] row = rows.get(0);
         return Optional.of(new ScalarRecord((Long) row[0], (Position) row[1]));
     }
+
+    /**
+     * 登录短写事务的当前事实投影：账号存在、启用状态、职位与当前存储散列。
+     *
+     * <p>由 JPQL 标量查询直接读数据库，绕过持久化上下文中可能仍存活的锁前实体快照。
+     */
+    record FreshLoginFacts(long id, Position position, AccountStatus status, String passwordHash) {
+    }
+
+    /** 登录当前事实的标量当前读；不使用实体查询，避免一级缓存返回旧快照。 */
+    @Query("select u.id, u.position, u.status, u.passwordHash from User u where u.id = :userId")
+    List<Object[]> findFreshLoginFactRows(@Param("userId") long userId);
+
+    /** 将登录当前事实标量行装配为内嵌投影。 */
+    default Optional<FreshLoginFacts> findFreshLoginFacts(long userId) {
+        List<Object[]> rows = findFreshLoginFactRows(userId);
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        Object[] row = rows.get(0);
+        return Optional.of(new FreshLoginFacts((Long) row[0], (Position) row[1],
+                (AccountStatus) row[2], (String) row[3]));
+    }
+
+    /**
+     * 仅当当前存储散列仍等于本次已验证散列时，条件式替换散列并更新时间。
+     *
+     * <p>登录升级使用；并发改密/重置使期望散列失效时影响 0 行，调用方不得用分离实体
+     * merge 覆盖并发资料或新口令。
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update User u set u.passwordHash = :newHash, u.updatedAt = :updatedAt "
+            + "where u.id = :userId and u.passwordHash = :expectedHash")
+    int replacePasswordHashIfCurrent(@Param("userId") long userId,
+                                     @Param("expectedHash") String expectedHash,
+                                     @Param("newHash") String newHash,
+                                     @Param("updatedAt") Instant updatedAt);
 
     /**
      * 用户表动态条件查询。

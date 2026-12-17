@@ -169,11 +169,16 @@ public class TaskUserOperations {
             throw ApiException.stateConflict("已完成或待验收的任务不可修改关联人");
         }
         List<Long> lockedUserIds = affectedUserIds(taskId, userIds);
-        lockAssignees(lockedUserIds);
+        var prepared = writeLock.prepareTaskWrite(taskId, () -> {
+            List<Long> ids = new ArrayList<>(lockedUserIds);
+            ids.add(actorId);
+            return ids;
+        });
         writeLock.lockTaskForWrite(taskId);
 
         TaskAccessSnapshot locked = taskRepository.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
+        writeLock.requireCurrentLocked(prepared, locked);
         if (!taskPermission.isCurrentResponsible(actorId, locked.departmentId(),
                 locked.responsibleUserId())) {
             throw ApiException.forbidden();

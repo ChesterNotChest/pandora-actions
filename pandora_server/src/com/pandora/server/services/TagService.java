@@ -153,10 +153,11 @@ public class TagService {
                 auditTarget(type), id, AuditRelatedType.TAG, tagId,
                 AuditSnapshot.empty());
         try {
+            com.pandora.server.services.TaskModule.TaskWriteDepartmentLock.PreparedTaskWrite prepared = null;
             if (type == TargetType.TASK && taskWriteLock != null)
-                taskWriteLock.prepareTaskWrite(id, List.of());
+                prepared = taskWriteLock.prepareTaskWrite(id, List.of(actor.id()));
             Tag tag = tags.lock(tagId).orElseThrow(BusinessException::notFound);
-            targets.require(actor, type, id, true, true);
+            targets.require(actor, type, id, true, true, prepared);
             List<TagTarget> relations = tagTargets.lockRelations(type, id);
             TagTarget existing = relations.stream().filter(r -> r.getTagId() == tagId).findFirst().orElse(null);
             boolean selectedBefore = existing != null && !existing.isDisabled();
@@ -201,10 +202,11 @@ public class TagService {
                 || new HashSet<>(tagIds).size() != tagIds.size()) {
             throw BusinessException.invalid("tagIds", "请选择不重复的有效标签");
         }
+        com.pandora.server.services.TaskModule.TaskWriteDepartmentLock.PreparedTaskWrite prepared = null;
         if (type == TargetType.TASK && taskWriteLock != null) {
-            taskWriteLock.prepareTaskWrite(id, List.of());
+            prepared = taskWriteLock.prepareTaskWrite(id, List.of(actor.id()));
         }
-        targets.require(actor, type, id, true, true);
+        targets.require(actor, type, id, true, true, prepared);
         Map<Long, TagTarget> active = new HashMap<>();
         for (TagTarget relation : tagTargets.lockRelations(type, id)) {
             if (!relation.isDisabled()) active.put(relation.getTagId(), relation);
