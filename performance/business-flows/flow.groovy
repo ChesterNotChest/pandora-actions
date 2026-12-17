@@ -27,12 +27,19 @@ def scenarios = [
         'task-query', 'task-write', 'task-calendar-browse',
         'journal-write', 'customer-query', 'task-review-and-acceptance'
 ]
+def sampler = ctx.getCurrentSampler()
+def mixedMode = (sampler?.getPropertyAsString('perfMode') ?: '').trim() == 'mixed'
+def mixedPhase = (sampler?.getPropertyAsString('perfPhase') ?: '').trim()
+def mixedTier = (sampler?.getPropertyAsString('perfTier') ?: '').trim()
+def mixedThreadsProp = (sampler?.getPropertyAsString('perfThreads') ?: '').trim()
 def threadGroupName = ctx.getThreadGroup()?.getName() ?: ''
-def label = ctx.getCurrentSampler()?.getName() ?: threadGroupName
-def scenario = scenarios.contains(threadGroupName) ? threadGroupName : label
-if (!scenarios.contains(scenario)) {
+def label = sampler?.getName() ?: threadGroupName
+def scenario = mixedMode ? 'mixed' : (scenarios.contains(threadGroupName) ? threadGroupName : label)
+if (!mixedMode && !scenarios.contains(scenario)) {
     throw new AssertionError("unknown-business-scenario: ${scenario}")
 }
+def activeScenario = scenario
+def mixedActive = false
 def threadIndex = ctx.getThreadNum()
 def baseUrl = props.get('baseUrl', 'http://127.0.0.1:18080').toString().replaceAll('/+$', '')
 def captureDir = props.get('captureDir')
@@ -41,8 +48,8 @@ def manifestFileStr = props.get('manifestFile')
 def calendarCaptureStr = props.get('calendarCapture') ?:
         'performance/business-flows/calendar-capture.json'
 def password = System.getenv('PERF_PASSWORD') ?: props.get('perfPassword')
-def warmupSeconds = (props.get('warmup_seconds', '60') ?: '60').toString().toInteger()
-def sampleSeconds = (props.get('sample_seconds', '600') ?: '600').toString().toInteger()
+def warmupSeconds = (props.get('business_warmup_seconds') ?: props.get('warmup_seconds', '60') ?: '60').toString().toInteger()
+def sampleSeconds = (props.get('business_sample_seconds') ?: props.get('sample_seconds', '600') ?: '600').toString().toInteger()
 if (warmupSeconds < 0 || sampleSeconds <= 0) {
     throw new AssertionError('invalid-window-seconds')
 }
@@ -117,6 +124,10 @@ def httpCall = { method, path, params, Map headers, body, token ->
     long t0 = System.nanoTime()
     HttpURLConnection conn = null
     try {
+        if (Thread.currentThread().isInterrupted()) {
+            return [code: 0, body: '', elapsed_ms: 0L, started_ms: started,
+                    ended_ms: started, error: 'stopped']
+        }
         conn = (HttpURLConnection) new URL(url).openConnection(Proxy.NO_PROXY)
         conn.setRequestMethod(method)
         conn.setConnectTimeout(10000)
@@ -210,7 +221,7 @@ def pickCustomerAccount = { int offset ->
 
 // 读取并校验日志线程的键池；预热与采样各自绑定独立账号。
 def journalKeys = [warmup: [:], sample: [:]]
-if (scenario == 'journal-write') {
+if (scenario == 'journal-write' || mixedMode) {
     def pool = manifest.journal_pool
     require(pool != null, 'journal_pool missing in manifest')
     require(pool.business_date == businessDate, 'journal_pool business_date mismatch')
@@ -319,8 +330,11 @@ def ensureWriter = {
     if (captureWriter != null) return
     captureFileObj = new File(captureDir, "samples-${scenario}-${threadIndex}.csv")
     captureFileObj.parentFile.mkdirs()
-    captureWriter = new PrintWriter(new java.io.FileWriter(captureFileObj, false), true)
-    captureWriter.println('scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content')
+    boolean append = mixedMode && captureFileObj.exists() && captureFileObj.length() > 0L
+    captureWriter = new PrintWriter(new java.io.FileWriter(captureFileObj, append), true)
+    if (!append) {
+        captureWriter.println('scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content')
+    }
 }
 def csvEsc = { Object v ->
     def text = v == null ? '' : v.toString()
@@ -330,7 +344,7 @@ def csvEsc = { Object v ->
 def writeRow = { Map row ->
     ensureWriter()
     def values = [
-            scenario, row.window ?: '', row.sample_type ?: 'step', row.step ?: '',
+            row.scenario ?: activeScenario, row.window ?: '', row.sample_type ?: 'step', row.step ?: '',
             threadIndex, row.iteration ?: 0, row.key ?: '', row.business_date ?: '',
             row.user_id ?: '', row.role ?: '', row.operation ?: '',
             row.code ?: '', row.success ? 1 : 0, row.elapsed_ms ?: 0,
@@ -338,6 +352,25 @@ def writeRow = { Map row ->
             row.record_id ?: '', row.content ?: ''
     ]
     captureWriter.println(values.collect { csvEsc(it) }.join(','))
+}
+def addNativeStepResult = { String stepName, Map resp, boolean success,
+                            String errorText, String scenarioName, String roleName ->
+    if (!mixedActive) return
+    try {
+        long s = resp?.started_ms != null ? (resp.started_ms as long) : nowMs()
+        long e = resp?.ended_ms != null ? (resp.ended_ms as long) : nowMs()
+        if (e < s) e = s
+        def sub = org.apache.jmeter.samplers.SampleResult.createTestSample(s, e)
+        sub.setSampleLabel("business-step:${scenarioName}:${stepName}")
+        sub.setIdleTime(0L)
+        sub.setLatency(Math.max(0L, e - s))
+        sub.setResponseCode(resp?.code != null ? resp.code.toString() : '0')
+        sub.setResponseMessage(success ? 'OK' : (errorText ?: 'failed'))
+        sub.setSuccessful(success)
+        sub.setDataType(org.apache.jmeter.samplers.SampleResult.TEXT)
+        sub.setThreadName(SampleResult.getThreadName())
+        SampleResult.addSubResult(sub, false)
+    } catch (Throwable ignoredSub) {}
 }
 
 def stepSample = { stepName, Map resp, operation, windowName,
@@ -349,20 +382,22 @@ def stepSample = { stepName, Map resp, operation, windowName,
     try {
         def data = parseSuccessData(resp)
         def result = verify(data)
-        writeRow([window: windowName, sample_type: 'step', step: stepName, iteration: iteration,
-                  key: keyText, business_date: businessDate, user_id: userId, role: role,
-                  operation: operation, code: resp.code, success: true, elapsed_ms: elapsed,
+        writeRow([scenario: activeScenario, window: windowName, sample_type: 'step', step: stepName,
+                  iteration: iteration, key: keyText, business_date: businessDate, user_id: userId,
+                  role: role, operation: operation, code: resp.code, success: true, elapsed_ms: elapsed,
                   started_ms: started, ended_ms: ended, error: '',
                   record_id: (extra?.record_id ?: result?.record_id ?: ''),
                   content: (extra?.content ?: result?.content ?: '')])
+        addNativeStepResult(stepName, resp, true, '', activeScenario, role)
         return result ?: data
     } catch (Throwable ex) {
         def errorText = safeError(ex)
-        writeRow([window: windowName, sample_type: 'step', step: stepName, iteration: iteration,
-                  key: keyText, business_date: businessDate, user_id: userId, role: role,
-                  operation: operation, code: resp?.code ?: 0, success: false, elapsed_ms: elapsed,
-                  started_ms: started, ended_ms: ended, error: errorText,
+        writeRow([scenario: activeScenario, window: windowName, sample_type: 'step', step: stepName,
+                  iteration: iteration, key: keyText, business_date: businessDate, user_id: userId,
+                  role: role, operation: operation, code: resp?.code ?: 0, success: false,
+                  elapsed_ms: elapsed, started_ms: started, ended_ms: ended, error: errorText,
                   record_id: extra?.record_id ?: '', content: extra?.content ?: ''])
+        addNativeStepResult(stepName, resp, false, errorText, activeScenario, role)
         throw new AssertionError(errorText)
     }
 }
@@ -668,6 +703,290 @@ def handleReview = { String windowName, int iteration, int runSeq, String ownerT
     }
 }
 
+if (mixedMode) {
+    def stateKey = "businessMixedState_${mixedTier}"
+    def runStartKey = "businessMixedRunStart_${mixedTier}"
+    def warmupEndKey = "businessMixedWarmupEnd_${mixedTier}"
+    def formalEndKey = "businessMixedFormalEnd_${mixedTier}"
+    def readyKey = "businessMixedReady_${mixedTier}"
+    def failedKey = "businessMixedSetupFailed_${mixedTier}"
+    def abortedKey = "businessMixedAborted_${mixedTier}"
+    def parseState = { String raw ->
+        if (!raw) throw new AssertionError('mixed-state-missing')
+        return new JsonSlurperClassic().parseText(raw)
+    }
+    def saveState = { Map st ->
+        vars.put(stateKey, JsonOutput.toJson(st))
+    }
+    def writeJsonFile = { File f, Object value ->
+        f.parentFile?.mkdirs()
+        f.setText(JsonOutput.prettyPrint(JsonOutput.toJson(value)), 'UTF-8')
+    }
+    def expectedThreads = {
+        if (mixedThreadsProp) return mixedThreadsProp.toInteger()
+        return toInt(props.get('expected_threads') ?: '1')
+    }
+    def mixedStop = { -> Thread.currentThread().isInterrupted() }
+    def setupFailure = { String message ->
+        synchronized (props) { props.put(failedKey, message) }
+        throw new AssertionError(message)
+    }
+    def mixedSessionSetup = {
+        def setupStarted = nowMs()
+        long primaryUid = 0L
+        long reviewerUid = 0L
+        def tokens = [:]
+        try {
+            primary = pickEmployee(threadIndex)
+            primaryUid = toLong(primary.uid)
+            def head = businessAccounts.find {
+                it.acc.role == 'head' && toInt(it.acc.department) == toInt(primary.acc.department)
+            }
+            require(head != null, "reviewer head missing for department ${primary.acc.department}")
+            head.username = "perf${head.uid}"
+            reviewer = head
+            reviewerUid = toLong(reviewer.uid)
+            tokens.primary = login("perf${primary.uid}")
+            tokens.reviewer = login(reviewer.username)
+            def journalTokenMap = [:]
+            ['warmup', 'sample'].each { String win ->
+                journalKeys[win].keySet().sort().each { Integer iter ->
+                    def k = journalKeys[win][iter]
+                    journalTokenMap[k.key] = login(k.username)
+                }
+            }
+            tokens.journal = journalTokenMap
+        } catch (Throwable ex) {
+            setupFailure('mixed-session-setup-failed:' + safeError(ex))
+        }
+        def readyMs = nowMs()
+        def state = [primaryUid: primaryUid, reviewerUid: reviewerUid,
+                     primaryToken: tokens.primary, reviewerToken: tokens.reviewer,
+                     journalTokens: tokens.journal ?: [:],
+                     lastJournalCreateStart: 0L,
+                     usedBuckets: [warmup: [], sample: []], runSeq: 0]
+        saveState(state)
+        def readyFile = new File(stateDir, "business-mixed-${mixedTier}-thread-${threadIndex}.json")
+        writeJsonFile(readyFile, [tier: toInt(mixedTier), thread: threadIndex,
+                                  setup_started_ms: setupStarted, ready_ms: readyMs,
+                                  primary_uid: primaryUid, reviewer_uid: reviewerUid,
+                                  journal_key_count: (tokens.journal ?: [:]).size()])
+        int expected = expectedThreads()
+        synchronized (props) {
+            int count = toInt(props.get(readyKey) ?: '0') + 1
+            props.put(readyKey, String.valueOf(count))
+        }
+        long deadline = nowMs() + 600000L
+        while (true) {
+            if (mixedStop()) setupFailure('mixed-session-barrier-interrupted')
+            def failed = props.get(failedKey)
+            if (failed) throw new AssertionError('mixed-session-setup-failed:' + failed)
+            boolean coordinator = false
+            boolean alreadyStarted = false
+            synchronized (props) {
+                def existing = props.get(runStartKey)
+                if (existing != null && existing.toString().trim()) {
+                    alreadyStarted = true
+                } else if (toInt(props.get(readyKey) ?: '0') >= expected) {
+                    coordinator = true
+                }
+            }
+            if (alreadyStarted) return
+            if (coordinator) {
+                def readyList = []
+                for (int t = 0; t < expected; t++) {
+                    def rf = new File(stateDir, "business-mixed-${mixedTier}-thread-${t}.json")
+                    require(rf.exists(), "missing mixed ready metadata: ${rf.name}")
+                    def meta = new JsonSlurperClassic().parseText(rf.getText('UTF-8'))
+                    require(toInt(meta.thread) == t, "mixed ready thread mismatch: ${t}")
+                    require(toLong(meta.ready_ms) <= nowMs(), "mixed ready time in future: ${t}")
+                    readyList << meta
+                }
+                int warmupSec = toInt(warmupSeconds)
+                int sampleSec = toInt(sampleSeconds)
+                long runStart = nowMs()
+                long warmupEnd = runStart + warmupSec * 1000L
+                long formalEnd = warmupEnd + sampleSec * 1000L
+                synchronized (props) {
+                    if (props.get(runStartKey) == null) {
+                        props.put(runStartKey, String.valueOf(runStart))
+                        props.put(warmupEndKey, String.valueOf(warmupEnd))
+                        props.put(formalEndKey, String.valueOf(formalEnd))
+                        writeJsonFile(new File(stateDir, "business-mixed-${mixedTier}-window.json"),
+                                [tier: toInt(mixedTier), threads: expected,
+                                 warmup_seconds: warmupSec, sample_seconds: sampleSec,
+                                 run_start: runStart, warmup_end: warmupEnd, formal_end: formalEnd,
+                                 ready: readyList.sort { a, b -> toInt(a.thread) <=> toInt(b.thread) }])
+                    }
+                }
+                return
+            }
+            if (nowMs() >= deadline) setupFailure('mixed-session-barrier-timeout')
+            try {
+                Thread.sleep(50L)
+            } catch (InterruptedException iex) {
+                setupFailure('mixed-session-barrier-interrupted')
+            }
+        }
+    }
+    def mixedRunRound = {
+        if (mixedStop() || props.get('perfAborted') == 'true' || props.get(abortedKey) == 'true') {
+            SampleResult.setIgnore()
+            return
+        }
+        def phase = mixedPhase
+        require(phase == 'warmup' || phase == 'sample', "mixed-phase-invalid: ${phase}")
+        long runStart = toLong(props.get(runStartKey) ?: '0')
+        long warmupEnd = toLong(props.get(warmupEndKey) ?: '0')
+        long formalEnd = toLong(props.get(formalEndKey) ?: '0')
+        long phaseStart = phase == 'warmup' ? runStart : warmupEnd
+        long phaseEnd = phase == 'warmup' ? warmupEnd : formalEnd
+        long now = nowMs()
+        if (runStart <= 0 || formalEnd <= phaseStart || now < phaseStart || now >= phaseEnd) {
+            SampleResult.setIgnore()
+            return
+        }
+        if (chinaToday() != businessDate) {
+            props.put(abortedKey, 'true')
+            throw new AssertionError("cross-business-date: manifest=${businessDate} now=${chinaToday()}")
+        }
+        def state = parseState(vars.get(stateKey))
+        primary = pickEmployee(threadIndex)
+        require(toLong(primary.uid) == toLong(state.primaryUid), 'mixed-primary-mismatch')
+        def head = businessAccounts.find {
+            it.acc.role == 'head' && toInt(it.acc.department) == toInt(primary.acc.department)
+        }
+        require(head != null && toLong(head.uid) == toLong(state.reviewerUid), 'mixed-reviewer-mismatch')
+        head.username = "perf${head.uid}"
+        reviewer = head
+        String pToken = state.primaryToken.toString()
+        String rToken = state.reviewerToken.toString()
+        def usedBuckets = [warmup: (state.usedBuckets?.warmup ?: []) as List,
+                           sample: (state.usedBuckets?.sample ?: []) as List]
+        long mixedLastCreate = toLong(state.lastJournalCreateStart ?: 0L)
+        int runSeq = toInt(state.runSeq ?: 0)
+        int bucket = ((now - phaseStart) / 60000L) as int
+        def keysForWindow = journalKeys[phase] ?: [:]
+        boolean bucketUsed = usedBuckets[phase].contains(bucket)
+        boolean journalCooldown = mixedLastCreate > 0L && now < mixedLastCreate + 60000L
+        boolean journalExecutable = bucket >= 0 && bucket < keysForWindow.size() &&
+                keysForWindow.containsKey(bucket) && !bucketUsed && !journalCooldown
+        def candidates = scenarios.findAll { it != 'journal-write' || journalExecutable }
+        require(candidates, 'mixed-no-executable-candidate')
+        def rng = java.util.concurrent.ThreadLocalRandom.current()
+        String selected = candidates[rng.nextInt(candidates.size())]
+        activeScenario = selected
+        mixedActive = true
+        int iterationValue = selected == 'journal-write' ? bucket : runSeq
+        Map journalKeyInfo = selected == 'journal-write' ? keysForWindow[bucket] : null
+        String journalToken = selected == 'journal-write' ? state.journalTokens?.get(journalKeyInfo?.key) : null
+        if (selected == 'journal-write') {
+            usedBuckets[phase].add(bucket)
+            state.usedBuckets = usedBuckets
+            saveState(state)
+        }
+        long chainStart = nowMs()
+        boolean chainSuccess = false
+        String chainError = ''
+        boolean stopped = false
+        try {
+            if (selected == 'journal-write') {
+                lastJournalCreateStart = mixedLastCreate
+            }
+            if (selected == 'task-query') {
+                handleTaskQuery(phase, iterationValue, runSeq, pToken)
+            } else if (selected == 'task-write') {
+                handleTaskWrite(phase, iterationValue, runSeq, pToken)
+            } else if (selected == 'task-calendar-browse') {
+                handleTaskCalendar(phase, iterationValue, runSeq, pToken)
+            } else if (selected == 'journal-write') {
+                handleJournal(phase, bucket, runSeq, journalKeyInfo, journalToken)
+            } else if (selected == 'customer-query') {
+                handleCustomerQuery(phase, iterationValue, runSeq, pToken)
+            } else if (selected == 'task-review-and-acceptance') {
+                handleReview(phase, iterationValue, runSeq, pToken, rToken)
+            }
+            chainSuccess = true
+        } catch (Throwable ex) {
+            chainError = safeError(ex)
+            if (chainError == 'stopped' || mixedStop()) {
+                stopped = true
+                chainError = 'stopped'
+            }
+        }
+        long chainEnd = nowMs()
+        if (selected == 'journal-write') {
+            mixedLastCreate = lastJournalCreateStart
+        }
+        int rowUserId = selected == 'journal-write' ? toInt(journalKeyInfo.user_id) : toInt(primary.uid)
+        String rowRole = selected == 'journal-write' ? 'journal' : (primary.acc.role ?: '')
+        String rowKey = selected == 'journal-write' ? journalKeyInfo.key : ''
+        if (!stopped || chainSuccess) {
+            writeRow([scenario: activeScenario, window: phase, sample_type: 'chain', step: 'chain',
+                      iteration: iterationValue, key: rowKey, business_date: businessDate,
+                      user_id: rowUserId, role: rowRole, operation: 'chain',
+                      code: chainSuccess ? 200 : 0, success: chainSuccess,
+                      elapsed_ms: Math.max(0L, chainEnd - chainStart),
+                      started_ms: chainStart, ended_ms: chainEnd,
+                      error: chainSuccess ? '' : 'failed-step:' + chainError])
+        }
+        if (stopped) {
+            props.put(abortedKey, 'true')
+            SampleResult.setIgnore()
+            return
+        }
+        state.runSeq = runSeq + 1
+        state.lastJournalCreateStart = mixedLastCreate
+        state.usedBuckets = usedBuckets
+        saveState(state)
+        SampleResult.setSampleLabel("business-chain:${activeScenario}")
+        SampleResult.setResponseCode(chainSuccess ? '200' : '500')
+        SampleResult.setResponseMessage(chainSuccess ? 'OK' : 'failed-step')
+        SampleResult.setResponseData(chainSuccess ? 'OK' : ('failed-step:' + chainError), 'UTF-8')
+        SampleResult.setDataType(org.apache.jmeter.samplers.SampleResult.TEXT)
+        SampleResult.setSuccessful(chainSuccess)
+        if (!chainSuccess) {
+            if (chainError.startsWith('journal-') || chainError.startsWith('cross-business-date') ||
+                    chainError.startsWith('business-date-mismatch')) {
+                props.put(abortedKey, 'true')
+                throw new AssertionError(chainError)
+            }
+        }
+        if (mixedStop()) {
+            props.put(abortedKey, 'true')
+            SampleResult.setIgnore()
+        }
+    }
+    try {
+        if (mixedPhase == 'setup') {
+            mixedSessionSetup()
+            SampleResult.setSampleLabel("business-session-setup:${mixedTier}")
+            SampleResult.setSuccessful(true)
+            SampleResult.setResponseCode('200')
+            SampleResult.setResponseMessage('OK')
+            SampleResult.setIgnore()
+        } else {
+            mixedRunRound()
+        }
+    } catch (Throwable ex) {
+        def message = safeError(ex)
+        props.put(abortedKey, 'true')
+        SampleResult.setSampleLabel("business-${mixedPhase}:${mixedTier}")
+        SampleResult.setSuccessful(false)
+        SampleResult.setResponseCode('500')
+        SampleResult.setResponseMessage(message)
+        SampleResult.setResponseData(message, 'UTF-8')
+        throw new AssertionError(message)
+    } finally {
+        if (captureWriter != null) {
+            try {
+                captureWriter.flush()
+                captureWriter.close()
+            } catch (Throwable ignoredClose) {}
+            captureWriter = null
+        }
+    }
+} else {
 def fatalError = null
 def anyFailure = false
 long runStart = 0L
@@ -775,7 +1094,8 @@ try {
                       elapsed_ms: Math.max(0L, chainEnd - chainStart),
                       started_ms: chainStart, ended_ms: chainEnd,
                       error: 'failed-step:' + message])
-            if (message.startsWith('journal-') || message.startsWith('cross-business-date') ||
+            if (message == 'stopped' || Thread.currentThread().isInterrupted() ||
+                    message.startsWith('journal-') || message.startsWith('cross-business-date') ||
                     message.startsWith('business-date-mismatch')) {
                 fatalError = message
                 break
@@ -821,4 +1141,5 @@ SampleResult.setResponseMessage(fatalError ?: (anyFailure ? 'failed-step' : 'OK'
 SampleResult.setResponseData(fatalError ?: (anyFailure ? 'failed-step' : 'OK'), 'UTF-8')
 if (fatalError != null) {
     throw new AssertionError(fatalError)
+}
 }

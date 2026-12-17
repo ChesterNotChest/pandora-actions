@@ -21,7 +21,7 @@ import pymysql
 NAMESPACE = "perfjournal"
 DEFAULT_WARMUP_SECONDS = 60
 DEFAULT_SAMPLE_SECONDS = 600
-DEFAULT_TIERS = (10, 30, 50)
+DEFAULT_TIERS = (10, 30, 50, 100, 200)
 
 
 def keys_per_thread(seconds) -> int:

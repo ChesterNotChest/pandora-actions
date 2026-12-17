@@ -221,7 +221,8 @@ def _row_alias(row, *names):
 
 def check_journal_keys(samples, manifest, baseline=None, threads=None,
                        warmup_seconds=None, sample_seconds=None,
-                       expected_business_date=None, db_rows=None):
+                       expected_business_date=None, db_rows=None,
+                       window_metadata=None):
     """检查日志链样本的键池隔离、唯一创建、同键更新回读、限速与当日实际日志。"""
     manifest = validate_manifest_core(manifest, baseline=baseline,
                                       expected_business_date=expected_business_date)
@@ -350,6 +351,24 @@ def check_journal_keys(samples, manifest, baseline=None, threads=None,
         date_value = _row_alias(row, "business_date", "date")
         if date_value:
             _require(str(date_value) == day, f"日志样本出现跨业务日: {date_value}")
+    if window_metadata is not None:
+        meta = load_value(window_metadata)
+        _require(isinstance(meta, dict), "混合窗口元数据格式无效")
+        run_start = _to_int(meta.get("run_start"), 0)
+        warmup_end = _to_int(meta.get("warmup_end"), 0)
+        formal_end = _to_int(meta.get("formal_end"), 0)
+        _require(run_start > 0 and warmup_end > run_start and formal_end > warmup_end,
+                 "混合窗口元数据时间边界无效")
+        for row in creaters:
+            window = row["_window"]
+            started_ms = _to_int(_row_alias(row, "started_ms", "start_ms"), 0)
+            phase_start = run_start if window == "warmup" else warmup_end
+            phase_end = warmup_end if window == "warmup" else formal_end
+            _require(phase_start <= started_ms <= phase_end,
+                     f"日志创建时间不在对应公共窗口: {row['_key']} {started_ms}")
+            expected_bucket = (started_ms - phase_start) // 60000
+            _require(int(row["_iteration"]) == int(expected_bucket),
+                     f"日志键迭代号与窗口 60 秒桶不一致: {row['_key']} != {expected_bucket}")
     db_created = None
     if db_rows is not None:
         rows_value = _samples_rows(db_rows) if not isinstance(db_rows, dict) else (
@@ -534,6 +553,192 @@ def check_run_report(report):
     return {"ok": True, "scenarios": len(SCENARIOS), "tiers": [10, 30, 50]}
 
 
+def _mixed_jtl_rows(path):
+    p = Path(path)
+    _require(p.exists(), f"混合 JTL 不存在: {p}")
+    with p.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields = set(reader.fieldnames or [])
+        for field in ("timeStamp", "elapsed", "label", "success"):
+            _require(field in fields, f"混合 JTL 缺少列 {field}: {p}")
+        return list(reader)
+
+
+def _mixed_phase_metrics(rows, phase_start, phase_end, window_seconds):
+    chain = [r for r in rows if str(r.get("label", "")).startswith("business-chain:")]
+    steps = [r for r in rows if str(r.get("label", "")).startswith("business-step:")]
+    _require(all(str(r.get("label", "")).startswith(("business-chain:", "business-step:"))
+                 for r in rows),
+             "混合 JTL 出现非业务链/步骤样本（准备或会话不应进入业务 JTL）")
+    for row in rows:
+        ts = _to_int(row.get("timeStamp"), 0)
+        elapsed = _to_int(row.get("elapsed"), -1)
+        _require(ts > 0 and elapsed >= 0, "混合 JTL 样本时间戳或耗时无效")
+        _require(ts >= phase_start,
+                 f"混合 JTL 样本起始时间早于公共窗口: {ts} < {phase_start}")
+        label = str(row.get("label", ""))
+        if label.startswith("business-chain:"):
+            _require(ts <= phase_end,
+                     f"混合整链样本起始时间晚于阶段边界: {ts} > {phase_end}")
+            scenario = label.split(":", 1)[1]
+            _require(scenario in SCENARIOS, f"未知混合整链标签: {label}")
+        else:
+            parts = label.split(":", 2)
+            _require(len(parts) == 3 and parts[1] in SCENARIOS and parts[2],
+                     f"混合步骤标签格式无效: {label}")
+    def summarize(selected):
+        count = len(selected)
+        if count == 0:
+            return {"count": 0, "success_count": 0, "error_count": 0,
+                    "error_rate": 0.0, "p95_ms": 0.0,
+                    "throughput_per_s": 0.0}
+        success = sum(1 for r in selected if _to_bool(r.get("success")))
+        elapsed = [_to_float(r.get("elapsed"), 0.0) for r in selected]
+        return {
+            "count": count,
+            "success_count": success,
+            "error_count": count - success,
+            "error_rate": round((count - success) / count, 6),
+            "p95_ms": _percentile(elapsed, 95),
+            "throughput_per_s": round(count / float(window_seconds), 3)
+            if window_seconds > 0 else 0.0,
+        }
+    chain_metrics = summarize(chain)
+    step_groups = defaultdict(list)
+    for row in steps:
+        _, scenario, step = str(row.get("label", "")).split(":", 2)
+        step_groups[f"{scenario}:{step}"].append(row)
+    steps_metrics = {name: summarize(group) for name, group in sorted(step_groups.items())}
+    return chain_metrics, steps_metrics
+
+
+def check_mixed_native(evidence, tiers=None):
+    """校验混合档原生分阶段 JTL、公共窗口、整链/步骤分离统计与日志桶。"""
+    if isinstance(evidence, (str, Path)):
+        path = Path(evidence)
+        if path.is_dir() and ((path / "business-flows").is_dir() or (path / "business").is_dir()):
+            root = path
+            business_root = root / "business-flows" if (root / "business-flows").is_dir() else root / "business"
+            if tiers is None:
+                tier_list = [t for t in (10, 30, 50, 100, 200)
+                             if (business_root / str(t)).exists()]
+            else:
+                tier_list = [int(t) for t in tiers]
+            _require(tier_list, "未找到混合档目录")
+            built = {"tiers": {}}
+            for tier in tier_list:
+                tier_dir = business_root / str(tier)
+                state_dir = tier_dir / "state"
+                capture_dir = tier_dir / "capture"
+                window_path = state_dir / f"business-mixed-{tier}-window.json"
+                _require(window_path.exists(), f"缺少混合窗口元数据: {window_path}")
+                window = json.loads(window_path.read_text(encoding="utf-8"))
+                built["tiers"][str(tier)] = {
+                    "threads": int(window.get("threads") or tier),
+                    "warmup_seconds": int(window["warmup_seconds"]),
+                    "sample_seconds": int(window["sample_seconds"]),
+                    "window": window,
+                    "warmup_jtl": str(root / f"business-{tier}-warmup.jtl"),
+                    "formal_jtl": str(root / f"business-{tier}-formal.jtl"),
+                    "capture_dir": str(capture_dir),
+                    "manifest": str(tier_dir / "manifest.json")
+                    if (tier_dir / "manifest.json").exists() else None,
+                    "baseline": str(tier_dir / "baseline.json")
+                    if (tier_dir / "baseline.json").exists() else None,
+                }
+            loaded = built
+        elif path.exists() and path.suffix.lower() == ".json":
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            _require(False, f"混合证据路径无效: {evidence}")
+    else:
+        loaded = load_value(evidence)
+    _require(isinstance(loaded, dict) and isinstance(loaded.get("tiers"), dict),
+             "混合证据缺少 tiers")
+    tier_items = loaded["tiers"]
+    if tiers is not None:
+        wanted = [str(int(t)) for t in tiers]
+        tier_items = {k: v for k, v in tier_items.items() if str(k) in wanted}
+        for key in wanted:
+            _require(key in tier_items, f"混合证据缺少档位: {key}")
+    _require(tier_items, "混合证据没有可检查档位")
+    results = {}
+    for tier_key, entry in sorted(tier_items.items(), key=lambda kv: int(kv[0])):
+        tier = int(tier_key)
+        threads = int(entry.get("threads") or tier)
+        warmup_seconds = int(entry.get("warmup_seconds", 0))
+        sample_seconds = int(entry.get("sample_seconds", 0))
+        _require(threads == tier and warmup_seconds > 0 and sample_seconds > 0,
+                 f"混合档位参数无效: {tier}")
+        window = load_value(entry.get("window"))
+        _require(isinstance(window, dict), f"混合档 {tier} 缺少窗口元数据")
+        run_start = _to_int(window.get("run_start"), 0)
+        warmup_end = _to_int(window.get("warmup_end"), 0)
+        formal_end = _to_int(window.get("formal_end"), 0)
+        _require(run_start > 0 and warmup_end == run_start + warmup_seconds * 1000
+                 and formal_end == warmup_end + sample_seconds * 1000,
+                 f"混合档 {tier} 共享窗口边界不一致")
+        ready = window.get("ready")
+        _require(isinstance(ready, list) and len(ready) == threads,
+                 f"混合档 {tier} 就绪记录数量不等于目标线程数")
+        seen_threads = set()
+        for meta in ready:
+            _require(isinstance(meta, dict), f"混合档 {tier} 就绪记录格式无效")
+            thread = _to_int(meta.get("thread"), -1)
+            ready_ms = _to_int(meta.get("ready_ms"), 0)
+            _require(0 <= thread < threads and thread not in seen_threads,
+                     f"混合档 {tier} 就绪线程号无效或重复: {thread}")
+            seen_threads.add(thread)
+            _require(ready_ms > 0 and ready_ms <= run_start,
+                     f"混合档 {tier} 线程 {thread} 未在共享窗口开始前完成初始化")
+        warmup_rows = _mixed_jtl_rows(entry["warmup_jtl"])
+        formal_rows = _mixed_jtl_rows(entry["formal_jtl"])
+        warmup_chain, warmup_steps = _mixed_phase_metrics(
+            warmup_rows, run_start, warmup_end, warmup_seconds)
+        formal_chain, formal_steps = _mixed_phase_metrics(
+            formal_rows, warmup_end, formal_end, sample_seconds)
+        _require(warmup_chain["count"] > 0, f"混合档 {tier} 预热窗口没有整链样本")
+        _require(formal_chain["count"] > 0, f"混合档 {tier} 正式窗口没有整链样本")
+        _require(sum(m["count"] for m in formal_steps.values()) > 0,
+                 f"混合档 {tier} 正式窗口没有步骤子结果")
+        journal_checked = False
+        capture_dir = entry.get("capture_dir")
+        if capture_dir and Path(capture_dir).is_dir():
+            journal_rows = []
+            for sample_file in sorted(Path(capture_dir).glob("samples-mixed-*.csv")):
+                journal_rows.extend(r for r in _read_csv(sample_file)
+                                    if str(r.get("scenario")) == "journal-write")
+            if journal_rows:
+                manifest_path = entry.get("manifest")
+                _require(manifest_path and Path(manifest_path).exists(),
+                         f"混合档 {tier} 缺少 manifest，无法检查日志桶")
+                manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+                baseline_path = entry.get("baseline")
+                baseline = (json.loads(Path(baseline_path).read_text(encoding="utf-8"))
+                            if baseline_path and Path(baseline_path).exists() else None)
+                day = str(manifest.get("day"))
+                check_journal_keys(
+                    journal_rows, manifest, baseline=baseline, threads=threads,
+                    warmup_seconds=warmup_seconds, sample_seconds=sample_seconds,
+                    expected_business_date=day, window_metadata=window)
+                journal_checked = True
+        results[str(tier)] = {
+            "threads": threads,
+            "warmup_seconds": warmup_seconds,
+            "sample_seconds": sample_seconds,
+            "run_start": run_start,
+            "warmup_end": warmup_end,
+            "formal_end": formal_end,
+            "chain": formal_chain,
+            "steps": formal_steps,
+            "warmup_chain": warmup_chain,
+            "warmup_steps": warmup_steps,
+            "journal_checked": journal_checked,
+            "total_throughput_uses_chain_only": True,
+        }
+    return {"ok": True, "tiers": results}
+
+
 def check_shared_fixture(manifest=None, baseline=None, env=None, state=None,
                          jmeter_props=None, threads=None,
                          warmup_seconds=None, sample_seconds=None,
@@ -569,7 +774,7 @@ def check_shared_fixture(manifest=None, baseline=None, env=None, state=None,
     if threads is not None:
         check_tiers = (int(threads),)
     else:
-        check_tiers = (10, 30, 50)
+        check_tiers = (10, 30, 50, 100, 200)
     for tier in check_tiers:
         need = tier * int(math.ceil(warmup_seconds / 60.0)) + \
             tier * int(math.ceil(sample_seconds / 60.0))
@@ -663,6 +868,9 @@ def main():
     p.add_argument("--flow")
     p = sub.add_parser("run-report")
     p.add_argument("--report", required=True)
+    p = sub.add_parser("mixed-native")
+    p.add_argument("--evidence", required=True)
+    p.add_argument("--tiers")
     args = parser.parse_args()
     try:
         if args.command == "shared-fixture":
@@ -683,6 +891,10 @@ def main():
         elif args.command == "calendar-capture":
             result = check_calendar_capture(capture=args.capture, jmx=args.jmx,
                                             flow=args.flow)
+        elif args.command == "mixed-native":
+            tier_list = ([int(x) for x in args.tiers.split(",") if x.strip()]
+                         if args.tiers else None)
+            result = check_mixed_native(args.evidence, tiers=tier_list)
         else:
             result = check_run_report(args.report)
     except ValidationError as ex:

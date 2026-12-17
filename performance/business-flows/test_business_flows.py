@@ -75,7 +75,7 @@ def build_fixture(threads=50, warmup=60, sample=600, day=None):
         windows[win] = {"seconds": seconds, "keys_per_thread": per_thread,
                         "required": threads * per_thread, "available": len(keys), "keys": keys}
     tiers = {}
-    for tier in (10, 30, 50):
+    for tier in (10, 30, 50, 100, 200):
         need = fixture.capacity_for(tier, warmup, sample)
         tiers[str(tier)] = {"threads": tier,
                             "warmup_required": need["warmup"],
@@ -157,6 +157,8 @@ class FixtureCapacityTests(unittest.TestCase):
         self.assertEqual(fixture.capacity_for(10)["total"], 110)
         self.assertEqual(fixture.capacity_for(30)["total"], 330)
         self.assertEqual(fixture.capacity_for(50)["total"], 550)
+        self.assertEqual(fixture.capacity_for(100)["total"], 1100)
+        self.assertEqual(fixture.capacity_for(200)["total"], 2200)
         self.assertEqual(fixture.keys_per_thread(60), 1)
         self.assertEqual(fixture.keys_per_thread(600), 10)
         self.assertEqual(fixture.keys_per_thread(61), 2)
@@ -168,16 +170,18 @@ class FixtureCapacityTests(unittest.TestCase):
 
 class SharedFixtureTests(unittest.TestCase):
     def test_shared_fixture_passes_and_rejects_bad_inputs(self):
-        manifest, baseline = build_fixture()
+        manifest, baseline = build_fixture(threads=200)
         env = env_for(manifest["day"])
         props = {k: env[k] for k in ("baseUrl", "dbHost", "dbPort", "dbName", "profile")}
         result = checks.check_shared_fixture(
             manifest=manifest, baseline=baseline, env=env, jmeter_props=props)
         self.assertTrue(result["ok"])
-        self.assertEqual(result["journal_accounts"], 550)
+        self.assertEqual(result["journal_accounts"], 2200)
         self.assertEqual(result["tiers"]["10"]["required"], 110)
         self.assertEqual(result["tiers"]["30"]["required"], 330)
         self.assertEqual(result["tiers"]["50"]["required"], 550)
+        self.assertEqual(result["tiers"]["100"]["required"], 1100)
+        self.assertEqual(result["tiers"]["200"]["required"], 2200)
         self.assertIn("spring_profile", result["negative_checks"])
 
         bad = copy.deepcopy(env)
@@ -379,6 +383,135 @@ class CalendarCaptureTests(unittest.TestCase):
         bad["status"] = "blocked"
         with self.assertRaises(validate.ValidationError):
             checks.check_calendar_capture(bad)
+
+
+class MixedNativePlanTests(unittest.TestCase):
+    def build_mixed_evidence(self, tmp, threads=10):
+        tmp = Path(tmp)
+        manifest, baseline = build_fixture(threads=threads)
+        run_start = 10_000_000
+        warmup_end = run_start + 60_000
+        formal_end = warmup_end + 600_000
+        window = {
+            "tier": threads, "threads": threads, "warmup_seconds": 60,
+            "sample_seconds": 600, "run_start": run_start,
+            "warmup_end": warmup_end, "formal_end": formal_end,
+            "ready": [{"tier": threads, "thread": i,
+                       "ready_ms": run_start - 100 - i, "primary_uid": i + 1,
+                       "reviewer_uid": 1, "journal_key_count": 11}
+                      for i in range(threads)],
+        }
+        header = ("timeStamp,elapsed,label,responseCode,responseMessage,threadName,"
+                  "dataType,success,failureMessage,bytes,sentBytes,grpThreads,"
+                  "allThreads,URL,Latency,IdleTime,Connect")
+        warm_rows = [
+            f"{run_start + 1000},20,business-chain:task-query,200,OK,t0,text,true,,0,0,1,1,,1,0,0",
+            f"{run_start + 1000},15,business-step:task-query:task-list,200,OK,t0,text,true,,0,0,1,1,,1,0,0",
+        ]
+        formal_rows = [
+            f"{warmup_end + 2000},30,business-chain:customer-query,200,OK,t0,text,true,,0,0,1,1,,2,0,0",
+            f"{warmup_end + 2000},10,business-step:customer-query:customer-list,200,OK,t0,text,true,,0,0,1,1,,1,0,0",
+            f"{warmup_end + 4000},40,business-chain:task-write,200,OK,t0,text,true,,0,0,1,1,,3,0,0",
+            f"{warmup_end + 4000},12,business-step:task-write:task-create,200,OK,t0,text,true,,0,0,1,1,,1,0,0",
+        ]
+        warm_jtl = tmp / f"business-{threads}-warmup.jtl"
+        formal_jtl = tmp / f"business-{threads}-formal.jtl"
+        warm_jtl.write_text(header + "\n" + "\n".join(warm_rows) + "\n", encoding="utf-8")
+        formal_jtl.write_text(header + "\n" + "\n".join(formal_rows) + "\n", encoding="utf-8")
+        capture = tmp / "capture"
+        capture.mkdir()
+        pool = manifest["journal_pool"]
+        sample_keys = [k for k in pool["windows"]["sample"]["keys"] if k["thread"] == 0]
+        key = sample_keys[0]
+        start = warmup_end + 5000
+        journal_rows = [
+            {"scenario": "journal-write", "window": "sample", "sample_type": "step",
+             "step": "journal-create", "thread": 0, "iteration": key["iteration"],
+             "key": key["key"], "business_date": manifest["day"], "user_id": key["user_id"],
+             "role": "journal", "operation": "create", "code": 200, "success": 1,
+             "elapsed_ms": 10, "started_ms": start, "ended_ms": start + 10, "error": "",
+             "record_id": 7001, "content": f"create-{key['key']}-0"},
+            {"scenario": "journal-write", "window": "sample", "sample_type": "step",
+             "step": "journal-update", "thread": 0, "iteration": key["iteration"],
+             "key": key["key"], "business_date": manifest["day"], "user_id": key["user_id"],
+             "role": "journal", "operation": "update", "code": 200, "success": 1,
+             "elapsed_ms": 10, "started_ms": start + 20, "ended_ms": start + 30, "error": "",
+             "record_id": 7001, "content": f"update-{key['key']}-0"},
+            {"scenario": "journal-write", "window": "sample", "sample_type": "step",
+             "step": "journal-readback", "thread": 0, "iteration": key["iteration"],
+             "key": key["key"], "business_date": manifest["day"], "user_id": key["user_id"],
+             "role": "journal", "operation": "readback", "code": 200, "success": 1,
+             "elapsed_ms": 10, "started_ms": start + 40, "ended_ms": start + 50, "error": "",
+             "record_id": 7001, "content": f"update-{key['key']}-0"},
+            {"scenario": "journal-write", "window": "sample", "sample_type": "chain",
+             "step": "chain", "thread": 0, "iteration": key["iteration"], "key": key["key"],
+             "business_date": manifest["day"], "user_id": key["user_id"], "role": "journal",
+             "operation": "chain", "code": 200, "success": 1, "elapsed_ms": 50,
+             "started_ms": start, "ended_ms": start + 50, "error": "", "record_id": 7001,
+             "content": ""},
+        ]
+        fields = list(journal_rows[0].keys())
+        with (capture / "samples-mixed-0.csv").open("w", encoding="utf-8", newline="\n") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(journal_rows)
+        manifest_path = tmp / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        baseline_path = tmp / "baseline.json"
+        baseline_path.write_text(json.dumps(baseline, ensure_ascii=False), encoding="utf-8")
+        evidence = {"tiers": {str(threads): {
+            "threads": threads, "warmup_seconds": 60, "sample_seconds": 600,
+            "window": window, "warmup_jtl": str(warm_jtl), "formal_jtl": str(formal_jtl),
+            "capture_dir": str(capture), "manifest": str(manifest_path),
+            "baseline": str(baseline_path),
+        }}}
+        return evidence, window, manifest, key
+
+    def test_mixed_shared_window_and_jtl_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence, window, manifest, key = self.build_mixed_evidence(tmp)
+            result = checks.check_mixed_native(evidence)
+            self.assertTrue(result["ok"])
+            tier = result["tiers"]["10"]
+            self.assertEqual(tier["chain"]["count"], 2)
+            self.assertEqual(tier["steps"]["task-write:task-create"]["count"], 1)
+            self.assertEqual(tier["steps"]["customer-query:customer-list"]["count"], 1)
+            self.assertEqual(tier["chain"]["throughput_per_s"], round(2 / 600.0, 3))
+            self.assertTrue(tier["journal_checked"])
+            self.assertEqual(tier["threads"], 10)
+
+            late_ready = copy.deepcopy(evidence)
+            late_ready["tiers"]["10"]["window"]["ready"][0]["ready_ms"] = window["run_start"] + 1
+            with self.assertRaises(validate.ValidationError):
+                checks.check_mixed_native(late_ready)
+
+            bad_window = copy.deepcopy(evidence)
+            bad_window["tiers"]["10"]["window"]["warmup_end"] += 1
+            with self.assertRaises(validate.ValidationError):
+                checks.check_mixed_native(bad_window)
+
+            jtl = Path(evidence["tiers"]["10"]["formal_jtl"])
+            original = jtl.read_text(encoding="utf-8")
+            jtl.write_text(original + f"{window['run_start']},1,business-chain:task-query,200,OK,t0,text,true,,0,0,1,1,,1,0,0\n",
+                           encoding="utf-8")
+            with self.assertRaises(validate.ValidationError):
+                checks.check_mixed_native(evidence)
+            jtl.write_text(original + f"{window['warmup_end'] + 1},1,business-session-setup:10,200,OK,t0,text,true,,0,0,1,1,,1,0,0\n",
+                           encoding="utf-8")
+            with self.assertRaises(validate.ValidationError):
+                checks.check_mixed_native(evidence)
+            jtl.write_text(original, encoding="utf-8")
+
+            bad_rows = list(checks._read_csv(Path(evidence["tiers"]["10"]["capture_dir"]) / "samples-mixed-0.csv"))
+            shifted = copy.deepcopy(bad_rows)
+            for row in shifted:
+                if row["step"] in ("journal-create", "journal-update", "journal-readback"):
+                    row["started_ms"] = str(window["warmup_end"] + 65000 + int(row["started_ms"].split(".")[0]) % 100)
+                    row["ended_ms"] = str(int(row["started_ms"]) + 10)
+            with self.assertRaises(validate.ValidationError):
+                checks.check_journal_keys(
+                    shifted, manifest, threads=10, warmup_seconds=60, sample_seconds=600,
+                    expected_business_date=manifest["day"], window_metadata=window)
 
 
 class RunReportTests(unittest.TestCase):
