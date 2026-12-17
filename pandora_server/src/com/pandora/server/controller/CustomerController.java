@@ -50,6 +50,17 @@ public class CustomerController {
                 result.page(), result.size(), result.total()));
     }
 
+    /** APP 客户目录：分组位置 + 分页明细；原有 GET /api/customers 契约不变。 */
+    @GetMapping("/directory")
+    public ApiResponse<CustomerDtos.DirectoryView> directory(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(
+                customers.directory(permissions.currentActor(token), keyword, page, size));
+    }
+
     @PostMapping
     public ApiResponse<CustomerDtos.Detail> create(
             @RequestHeader(value = "Authorization", required = false) String token,

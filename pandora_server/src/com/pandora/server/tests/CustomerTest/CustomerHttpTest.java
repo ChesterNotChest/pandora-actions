@@ -373,6 +373,135 @@ public class CustomerHttpTest {
         assertEquals("Note", customers.get(founder, customerId).get("notes"));
     }
 
+
+    @Test
+    @DisplayName("目录仅返回当前可见且名称匹配客户，分组计数不含隐藏客户")
+    void scopesDirectoryToVisibleNames() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact admin = users.create(Role.ADMIN);
+        String token = "HDIR" + System.nanoTime();
+        long visible = create(founder, "阿明" + token, "2028-01-31", "55.00", 4, 2);
+        long hidden = create(founder, "张三" + token, null, null, 0, 0);
+        customerUsers.create(founder, visible, new CustomerDtos.CustomerUserCreateRequest(
+                admin.id(), true, false, false, false, false, false, null));
+        String founderToken = users.authorization(founder);
+        String adminToken = users.authorization(admin);
+
+        JsonNode adminView = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", token)
+                        .header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(1, adminView.path("result").path("total").asInt());
+        assertEquals(1, adminView.path("sections").size());
+        assertEquals("A", adminView.path("sections").get(0).path("key").asText());
+        assertEquals(1, adminView.path("sections").get(0).path("count").asInt());
+        assertEquals(0, adminView.path("sections").get(0).path("firstOffset").asInt());
+        JsonNode adminItem = adminView.path("result").path("items").get(0);
+        assertEquals(visible, adminItem.path("id").asLong());
+        assertTrue(adminItem.has("contact"));
+        assertFalse(adminItem.has("address"));
+        assertFalse(adminItem.has("notes"));
+        assertFalse(adminItem.has("membershipExpiresOn"));
+        assertFalse(adminItem.has("activityParticipationCount"));
+        assertFalse(adminItem.has("noWinCount"));
+
+        JsonNode founderView = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", token)
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(2, founderView.path("result").path("total").asInt());
+        assertEquals("A", founderView.path("sections").get(0).path("key").asText());
+        assertEquals(0, founderView.path("sections").get(0).path("firstOffset").asInt());
+        assertEquals("Z", founderView.path("sections").get(1).path("key").asText());
+        assertEquals(1, founderView.path("sections").get(1).path("firstOffset").asInt());
+        JsonNode founderItem = founderView.path("result").path("items").get(1);
+        assertEquals(hidden, founderItem.path("id").asLong());
+        assertTrue(founderItem.has("contact"));
+        assertTrue(founderItem.has("address"));
+        assertTrue(founderItem.has("notes"));
+        assertEquals("2028-01-31", founderView.path("result").path("items").get(0)
+                .path("membershipExpiresOn").asText());
+    }
+
+    @Test
+    @DisplayName("目录返回全局位置与默认分页，分页参数非法拒绝且原列表契约不变")
+    void returnsGlobalOffsetsAndValidatesPaging() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        String token = users.authorization(founder);
+        String keyword = "HPAGE" + System.nanoTime();
+        create(founder, "阿明" + keyword, null, null, 0, 0);
+        create(founder, "白雪A" + keyword, null, null, 0, 0);
+        create(founder, "白雪B" + keyword, null, null, 0, 0);
+        create(founder, "张三" + keyword, null, null, 0, 0);
+        create(founder, "3号" + keyword, null, null, 0, 0);
+
+        JsonNode first = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", keyword)
+                        .header("Authorization", token))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(5, first.path("result").path("total").asInt());
+        assertEquals(0, first.path("result").path("page").asInt());
+        assertEquals(20, first.path("result").path("size").asInt());
+        assertEquals(4, first.path("sections").size());
+        assertEquals("A", first.path("sections").get(0).path("key").asText());
+        assertEquals(0, first.path("sections").get(0).path("firstOffset").asInt());
+        assertEquals("B", first.path("sections").get(1).path("key").asText());
+        assertEquals(2, first.path("sections").get(1).path("count").asInt());
+        assertEquals(1, first.path("sections").get(1).path("firstOffset").asInt());
+        assertEquals("Z", first.path("sections").get(2).path("key").asText());
+        assertEquals(3, first.path("sections").get(2).path("firstOffset").asInt());
+        assertEquals("#", first.path("sections").get(3).path("key").asText());
+        assertEquals(4, first.path("sections").get(3).path("firstOffset").asInt());
+        long sectionSum = 0;
+        for (JsonNode section : first.path("sections")) {
+            sectionSum += section.path("count").asLong();
+        }
+        assertEquals(5, sectionSum);
+
+        int[] sizes = {2, 2, 1};
+        for (int page = 0; page < sizes.length; page++) {
+            JsonNode view = body(mvc.perform(get("/api/customers/directory")
+                            .param("keyword", keyword)
+                            .param("page", String.valueOf(page))
+                            .param("size", "2")
+                            .header("Authorization", token))
+                    .andExpect(status().isOk()).andReturn()).path("data");
+            assertEquals(first.path("sections"), view.path("sections"));
+            assertEquals(5, view.path("result").path("total").asInt());
+            assertEquals(sizes[page], view.path("result").path("items").size());
+            assertEquals(page, view.path("result").path("page").asInt());
+        }
+
+        JsonNode empty = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", keyword + "-NONE")
+                        .header("Authorization", token))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(0, empty.path("result").path("total").asInt());
+        assertEquals(0, empty.path("sections").size());
+        assertEquals(0, empty.path("result").path("items").size());
+
+        mvc.perform(get("/api/customers/directory").param("keyword", keyword)
+                        .param("page", "-1").header("Authorization", token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.page").exists());
+        for (String size : new String[]{"0", "101"}) {
+            mvc.perform(get("/api/customers/directory").param("keyword", keyword)
+                            .param("size", size).header("Authorization", token))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.fields.size").exists());
+        }
+
+        mvc.perform(get("/api/customers").param("keyword", keyword)
+                        .param("page", "0").param("size", "2")
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(2))
+                .andExpect(jsonPath("$.data.total").value(5))
+                .andExpect(jsonPath("$.data.sections").doesNotExist());
+    }
+
     private long create(PermissionEvaluator.UserFact actor, String name, String expiresOn,
                         String amount, int activityCount, int noWinCount) {
         Map<String, Object> body = new LinkedHashMap<>();

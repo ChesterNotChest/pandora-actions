@@ -208,6 +208,31 @@ public final class CustomerDtos {
     }
 
     /**
+     * 目录分组位置：key 为 A–Z 或 #，count 为可见且名称命中的组内条数，
+     * firstOffset 为该组首条在同一过滤集合中的从 0 起全局下标（不含组头）。
+     */
+    @Schema(name = "CustomerDirectorySection")
+    public record DirectorySection(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "A–Z 或 #")
+            String key,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1")
+            long count,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0",
+                    description = "组内首条的全局从 0 起下标")
+            long firstOffset) {
+    }
+
+    /** 客户目录视图：非空分组位置 + 标准分页明细。 */
+    @Schema(name = "CustomerDirectoryView")
+    public record DirectoryView(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            java.util.List<DirectorySection> sections,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            PageResult<Detail> result) {
+    }
+
+    /**
      * 客户详情的类型化外壳。
      *
      * <p>运行时仍由 {@link CustomerOperations} 按授权事实组装键集合，序列化器原样写出

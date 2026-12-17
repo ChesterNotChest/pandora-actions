@@ -17,6 +17,10 @@ final class CustomerApiRepository implements CustomerRepository {
   CustomerApiRepository(this._api);
 
   final FieldApi _api;
+  int _directoryRevision = 0;
+
+  @override
+  int get directoryRevision => _directoryRevision;
 
   Future<T> _decode<T>(
     Future<Response<dynamic>> Function(api.Openapi, String?) request,
@@ -56,6 +60,21 @@ final class CustomerApiRepository implements CustomerRepository {
     ),
     (data) =>
         CustomerProjectionCodec.page(data, CustomerProjectionCodec.customer),
+  );
+
+  @override
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  }) => _decode(
+    (client, auth) => client.apiCustomersDirectoryGet(
+      authorization: auth,
+      keyword: keyword,
+      page: page,
+      size: size,
+    ),
+    CustomerProjectionCodec.directory,
   );
 
   @override
@@ -224,40 +243,45 @@ final class CustomerApiRepository implements CustomerRepository {
   );
 
   @override
-  Future<CustomerView> updateCustomer(int id, CustomerInput input) => _decode(
-    (client, auth) => client.apiCustomersIdPatch(
-      authorization: auth,
-      id: id,
-      body: CustomerUpdatePatch(
-        name: input.name,
-        customerType: switch (input.customerType) {
-          CustomerType.enterprise =>
-            enums.CustomerUpdateRequestCustomerType.enterprise,
-          CustomerType.ordinary =>
-            enums.CustomerUpdateRequestCustomerType.ordinary,
-        },
-        contactName: _optional(input.contactName),
-        contactPhone: _optional(input.contactPhone),
-        address: _optional(input.address),
-        notes: _optional(input.notes),
-        membershipExpiresOn: input.membershipExpiresOn,
-        benefitsReturnedAmount: _optional(input.benefitsReturnedAmount),
-        activityParticipationCount: input.activityParticipationCount,
-        noWinCount: input.noWinCount,
-        clearContactName:
-            input.contactName != null && _optional(input.contactName) == null,
-        clearContactPhone:
-            input.contactPhone != null && _optional(input.contactPhone) == null,
-        clearAddress: input.address != null && _optional(input.address) == null,
-        clearNotes: input.notes != null && _optional(input.notes) == null,
-        clearMembershipExpiresOn: input.membershipExpiresOn == null,
-        clearBenefitsReturnedAmount:
-            input.benefitsReturnedAmount == null ||
-            _optional(input.benefitsReturnedAmount) == null,
+  Future<CustomerView> updateCustomer(int id, CustomerInput input) async {
+    final customer = await _decode(
+      (client, auth) => client.apiCustomersIdPatch(
+        authorization: auth,
+        id: id,
+        body: CustomerUpdatePatch(
+          name: input.name,
+          customerType: switch (input.customerType) {
+            CustomerType.enterprise =>
+              enums.CustomerUpdateRequestCustomerType.enterprise,
+            CustomerType.ordinary =>
+              enums.CustomerUpdateRequestCustomerType.ordinary,
+          },
+          contactName: _optional(input.contactName),
+          contactPhone: _optional(input.contactPhone),
+          address: _optional(input.address),
+          notes: _optional(input.notes),
+          membershipExpiresOn: input.membershipExpiresOn,
+          benefitsReturnedAmount: _optional(input.benefitsReturnedAmount),
+          activityParticipationCount: input.activityParticipationCount,
+          noWinCount: input.noWinCount,
+          clearContactName:
+              input.contactName != null && _optional(input.contactName) == null,
+          clearContactPhone:
+              input.contactPhone != null &&
+              _optional(input.contactPhone) == null,
+          clearAddress: input.address != null && _optional(input.address) == null,
+          clearNotes: input.notes != null && _optional(input.notes) == null,
+          clearMembershipExpiresOn: input.membershipExpiresOn == null,
+          clearBenefitsReturnedAmount:
+              input.benefitsReturnedAmount == null ||
+              _optional(input.benefitsReturnedAmount) == null,
+        ),
       ),
-    ),
-    CustomerProjectionCodec.customer,
-  );
+      CustomerProjectionCodec.customer,
+    );
+    _directoryRevision++;
+    return customer;
+  }
 
   @override
   Future<void> createCustomerUser(
