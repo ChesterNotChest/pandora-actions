@@ -1,0 +1,68 @@
+{
+  "scenario": "task-write",
+  "threads": 1,
+  "warmup_seconds": 0,
+  "sample_seconds": 30,
+  "window_seconds": 30.0,
+  "sample_start_ms": 1797518766401,
+  "sample_end_ms": 1797518796401,
+  "metrics": {
+    "chain": {
+      "count": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "p95_ms": 827.0,
+      "p50_ms": 827.0,
+      "min_ms": 827.0,
+      "max_ms": 827.0,
+      "avg_ms": 827.0,
+      "throughput_per_s": 0.033,
+      "error_rate": 0.0
+    },
+    "steps": {
+      "task-create": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 480.0,
+        "p50_ms": 480.0,
+        "min_ms": 480.0,
+        "max_ms": 480.0,
+        "avg_ms": 480.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "task-readback": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 36.0,
+        "p50_ms": 36.0,
+        "min_ms": 36.0,
+        "max_ms": 36.0,
+        "avg_ms": 36.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "task-update": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 290.0,
+        "p50_ms": 290.0,
+        "min_ms": 290.0,
+        "max_ms": 290.0,
+        "avg_ms": 290.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      }
+    },
+    "warmup_chain": null
+  },
+  "aggregation": {
+    "chain_metric_excludes_step_samples": true,
+    "step_metric_separate": true,
+    "no_double_count": true,
+    "note": "整链只统计 sample_type=chain 样本；步骤只统计 sample_type=step 样本，二者不合并吞吐。"
+  }
+}

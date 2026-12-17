@@ -1,0 +1,116 @@
+{
+  "scenario": "task-review-and-acceptance",
+  "threads": 1,
+  "warmup_seconds": 0,
+  "sample_seconds": 30,
+  "window_seconds": 30.0,
+  "sample_start_ms": 1797519015444,
+  "sample_end_ms": 1797519045444,
+  "metrics": {
+    "chain": {
+      "count": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "p95_ms": 1598.0,
+      "p50_ms": 1598.0,
+      "min_ms": 1598.0,
+      "max_ms": 1598.0,
+      "avg_ms": 1598.0,
+      "throughput_per_s": 0.033,
+      "error_rate": 0.0
+    },
+    "steps": {
+      "acceptance-eligibility": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 42.0,
+        "p50_ms": 42.0,
+        "min_ms": 42.0,
+        "max_ms": 42.0,
+        "avg_ms": 42.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "acceptance-request": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 212.0,
+        "p50_ms": 212.0,
+        "min_ms": 212.0,
+        "max_ms": 212.0,
+        "avg_ms": 212.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "acceptance-review": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 175.0,
+        "p50_ms": 175.0,
+        "min_ms": 175.0,
+        "max_ms": 175.0,
+        "avg_ms": 175.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "final-readback": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 35.0,
+        "p50_ms": 35.0,
+        "min_ms": 35.0,
+        "max_ms": 35.0,
+        "avg_ms": 35.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "review-accept": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 219.0,
+        "p50_ms": 219.0,
+        "min_ms": 219.0,
+        "max_ms": 219.0,
+        "avg_ms": 219.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "review-eligibility": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 43.0,
+        "p50_ms": 43.0,
+        "min_ms": 43.0,
+        "max_ms": 43.0,
+        "avg_ms": 43.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "review-task-create": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 841.0,
+        "p50_ms": 841.0,
+        "min_ms": 841.0,
+        "max_ms": 841.0,
+        "avg_ms": 841.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      }
+    },
+    "warmup_chain": null
+  },
+  "aggregation": {
+    "chain_metric_excludes_step_samples": true,
+    "step_metric_separate": true,
+    "no_double_count": true,
+    "note": "整链只统计 sample_type=chain 样本；步骤只统计 sample_type=step 样本，二者不合并吞吐。"
+  }
+}
