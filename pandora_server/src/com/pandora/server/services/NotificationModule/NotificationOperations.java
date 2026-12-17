@@ -386,8 +386,10 @@ public class NotificationOperations {
      */
     public PageResult<Summary> page(long user,int page,int size,InboxFilter filter,EventCategory category) {
         Paging.requireValid(page,size);
-        Optional<PermissionEvaluator.UserFact> actor=facts.findFresh(user);
+        NotificationDeliveryRules.ReadBatch batch=rules.beginRead(user);
+        Optional<PermissionEvaluator.UserFact> actor=batch.actor();
         if(actor.isEmpty()) return new PageResult<>(List.of(),page,size,0,true);
+        boolean custEditMng=batch.canManageCustomers();
         EnumSet<NotificationEventType> types=switch(category) {
             case ALL -> EnumSet.allOf(NotificationEventType.class);
             case REVIEW -> EnumSet.of(NotificationEventType.TASK_REVIEW_REQUESTED,NotificationEventType.TASK_CLOSE_REQUESTED,NotificationEventType.TASK_HANDOVER_REQUESTED,
@@ -415,12 +417,18 @@ public class NotificationOperations {
                 NotificationEventType.TASK_CONTENT_UPDATED);
         List<NotificationEventType> journalCommentTypes=List.of(NotificationEventType.JOURNAL_COMMENT_CREATED);
 
+        var view=batch.taskViewScope();
         Set<Long> reviewTaskIds=new LinkedHashSet<>();
         if(review) {
-            for(Long taskId:events.requestTargetIdsForUser(user,requestTypes)) {
-                boolean current= tasks.findById(taskId).flatMap(permissions::currentReviewer)
-                        .filter(reviewer->reviewer==user).isPresent();
-                if(current) reviewTaskIds.add(taskId);
+            List<Long> requestTaskIds=events.requestTargetIdsForUser(user,requestTypes);
+            if(!requestTaskIds.isEmpty()) {
+                batch.prepareTargets(TargetType.TASK,requestTaskIds);
+                for(Long taskId:requestTaskIds) {
+                    if(batch.currentReviewer(taskId)
+                            .filter(reviewer->reviewer==user).isPresent()) {
+                        reviewTaskIds.add(taskId);
+                    }
+                }
             }
         }
         boolean journalComment=comment;
@@ -435,7 +443,6 @@ public class NotificationOperations {
                 journalComment=false;
             }
         }
-        var view=permissions.viewScope(user);
         var query=new NotificationRepository.InboxQuery(user,filter==InboxFilter.UNREAD,
                 filter==InboxFilter.PENDING,types,
                 review,review,comment,update,journalComment,
@@ -448,17 +455,21 @@ public class NotificationOperations {
                 view.kind()==TaskPermission.TaskViewScope.Kind.SELF_ANY,
                 view.departmentId()==null?-1:view.departmentId(),
                 view.teamMemberIds().isEmpty()?List.of(-1L):view.teamMemberIds(),
-                customerAccess != null && customerAccess.viewAll(actor.get()),
-                customerAccess != null && customerAccess.canManage(actor.get()),
+                customerAccess != null && batch.viewAllCustomers(),
+                custEditMng,
                 clock.now(),user);
         long total=events.countInbox(query);
         // 合法大页码也必须用长整型计算窗口；超出总数时不发起取页，避免 int 偏移溢出。
         long offset=(long)page*size;
         List<Summary> summaries=new ArrayList<>();
         if(offset<total && offset<=Integer.MAX_VALUE) {
-            for(Object[] row:events.pageInbox(query,org.springframework.data.domain.PageRequest.of(page,size))) {
+            List<Object[]> rows=events.pageInbox(query,org.springframework.data.domain.PageRequest.of(page,size));
+            List<Notification> pageNotifications=new ArrayList<>();
+            for(Object[] row:rows) pageNotifications.add((Notification)row[0]);
+            batch.prepareRender(pageNotifications);
+            for(Object[] row:rows) {
                 Notification n=(Notification)row[0];
-                Detail v=render(n,(Instant)row[1],user);
+                Detail v=render(n,(Instant)row[1],user,batch);
                 summaries.add(new Summary(v.id(),v.eventType(),v.title(),v.summary(),v.occurredAt(),
                         v.readAt(),v.resolutionState(),v.targetAvailability()));
             }
@@ -469,8 +480,10 @@ public class NotificationOperations {
     public Detail detail(long user,long id) {
         Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);
         NotificationUser r=relation(id,user);
-        if(!rules.deliverable(user,n)) throw ApiException.forbidden();
-        return render(n,r.getReadAt(),user);
+        NotificationDeliveryRules.ReadBatch batch=rules.beginRead(user);
+        if(!batch.deliverable(n)) throw ApiException.forbidden();
+        batch.prepareRender(List.of(n));
+        return render(n,r.getReadAt(),user,batch);
     }
     private NotificationUser relation(long id,long user) {
         return inbox.findByNotificationIdAndUserId(id,user)
@@ -478,34 +491,44 @@ public class NotificationOperations {
     }
     /** 未读=本人未删除关系 ∧ 当前收件资格成立；已处理但仍有资格者继续计入。 */
     public Unread unread(long user) {
+        return unread(user,rules.beginRead(user));
+    }
+    private Unread unread(long user,NotificationDeliveryRules.ReadBatch batch) {
         int count=0;
+        List<Notification> rows=new ArrayList<>();
         for(Object[] row:events.inboxRowsForUser(user,true,EnumSet.allOf(NotificationEventType.class))) {
-            if(rules.deliverable(user,(Notification)row[0])) count++;
+            rows.add((Notification)row[0]);
+        }
+        batch.prepare(rows);
+        for(Notification n:rows) {
+            if(batch.deliverable(n)) count++;
         }
         return new Unread(count);
     }
     public Read read(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
-        requireEligible(user,id);
+        NotificationDeliveryRules.ReadBatch batch=rules.beginRead(user);
+        requireEligible(user,id,batch);
         // markRead is the atomic first-write-only repository operation. READ_COMMITTED
         // lets a losing update observe the winner's time and current unread count,
         // instead of the pre-update snapshot established by the membership check.
         if (inbox.markRead(id,user,clock.now()) > 0) invalidateNotifications();
-        return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
+        return new Read(relation(id,user).getReadAt(),unread(user,batch).unreadCount());
     }
 
     public Read markUnread(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
         relation(id,user);
-        requireEligible(user,id);
+        NotificationDeliveryRules.ReadBatch batch=rules.beginRead(user);
+        requireEligible(user,id,batch);
         if (inbox.markUnread(id,user) > 0) invalidateNotifications();
-        return new Read(relation(id,user).getReadAt(),unread(user).unreadCount());
+        return new Read(relation(id,user).getReadAt(),unread(user,batch).unreadCount());
     }
     /** 标读资格与列表、详情同一谓词：资格不符者拒绝，不写读态。 */
-    private void requireEligible(long user,long id) {
+    private void requireEligible(long user,long id,NotificationDeliveryRules.ReadBatch batch) {
         Notification n=events.findById(id).orElseThrow(ApiException::taskNotFound);
-        if(!rules.deliverable(user,n)) throw ApiException.forbidden();
+        if(!batch.deliverable(n)) throw ApiException.forbidden();
     }
     public Unread delete(long user,long id) {
         if(!events.existsById(id)) throw ApiException.taskNotFound();
@@ -523,32 +546,31 @@ public class NotificationOperations {
      * （请求开放 ∧ 当前轮次指针 ∧ 事件类型与任务状态匹配）加当前唯一审核人独立决定，
      * 与读取授权分离。
      */
-    private Detail render(Notification n,Instant readAt,long user) {
+    private Detail render(Notification n,Instant readAt,long user,NotificationDeliveryRules.ReadBatch batch) {
         TargetType targetType=TargetType.valueOf(n.getTargetType());
-        Task task=targetType==TargetType.TASK?tasks.findById(n.getTargetId()).orElse(null):null;
+        Task task=targetType==TargetType.TASK?batch.task(n.getTargetId()):null;
         Liaison liaison=null;
         Long customerId=null;
         boolean exists;
         if (targetType==TargetType.CUSTOMER_LIAISON) {
-            liaison=liaisons==null?null:liaisons.findById(n.getTargetId()).orElse(null);
+            liaison=batch.liaison(n.getTargetId());
             if (liaison != null) {
-                long targetCustomerId=liaison.getCustomerId();
-                customerId=targetCustomerId;
-                exists=customerAccess != null && facts.findFresh(user)
-                        .map(actor -> customerAccess.canView(actor, targetCustomerId))
-                        .orElse(false);
+                customerId=liaison.getCustomerId();
+                exists=batch.targetVisible(TargetType.CUSTOMER_LIAISON,n.getTargetId());
             } else {
                 exists=false;
             }
         } else {
-            exists=targetType==TargetType.TASK?task!=null:journals.find(n.getTargetId()).isPresent();
+            exists=targetType==TargetType.TASK?task!=null:batch.activeJournal(n.getTargetId()).isPresent();
         }
-        if(exists && n.getCommentId()!=null) exists=comments.contains(targetType,n.getTargetId(),n.getCommentId());
+        if(exists && n.getCommentId()!=null) {
+            exists=batch.commentAvailable(targetType,n.getTargetId(),n.getCommentId());
+        }
         String availability=exists?"AVAILABLE":"UNAVAILABLE";
         String masked=!exists?"相关内容已不可用":null;
-        Notification handling=n.getRequestNotificationId()==null?n:events.findById(n.getRequestNotificationId()).orElse(n);
+        Notification handling=batch.handling(n);
         boolean current=false;
-        if (exists && targetType==TargetType.CUSTOMER_LIAISON) {
+        if (exists && targetType==TargetType.CUSTOMER_LIAISON && liaison != null) {
             current = n.getEventType()==NotificationEventType.CUSTOMER_LIAISON_REQUESTED
                     && n.getResolutionState()==NotificationResolution.OPEN
                     && liaison.getStatus()==LiaisonStatus.PENDING;
@@ -558,16 +580,16 @@ public class NotificationOperations {
                 && ((n.getEventType()==NotificationEventType.TASK_CLOSE_REQUESTED && task.getStatus()==TaskStatus.TO_BE_CLOSED)
                     || (n.getEventType()==NotificationEventType.TASK_REVIEW_REQUESTED && task.getStatus()==TaskStatus.PENDING_REVIEW));
             if (n.getEventType() == NotificationEventType.TASK_HANDOVER_REQUESTED) {
-                current = rules.currentRequestReviewer(n).isPresent();
+                current = batch.currentReviewer(task).isPresent()
+                        && batch.currentHandover(n,task);
             }
         }
         boolean process;
         if (targetType==TargetType.CUSTOMER_LIAISON) {
-            process=current && customerAccess != null && facts.findFresh(user)
-                    .map(customerAccess::canManage).orElse(false);
+            process=current && batch.canManageCustomers();
         } else {
-            process=current && task!=null && permissions.currentReviewer(task)
-                    .filter(reviewer -> reviewer == user).isPresent();
+            process=current && task!=null
+                    && batch.currentReviewer(task).filter(reviewer -> reviewer == user).isPresent();
         }
         // 处理事实只来自共享请求记录上的真实快照；历史缺失保持缺失，
         // 不以通知作者或发生时间猜测、补造处理人/时间/结果。
