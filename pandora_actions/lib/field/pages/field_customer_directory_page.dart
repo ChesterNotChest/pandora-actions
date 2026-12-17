@@ -223,6 +223,7 @@ class _FieldCustomerDirectoryPageState
             ),
           ),
           if (controller.error != null &&
+              controller.hasSnapshot &&
               !controller.accessDenied &&
               !controller.manualRefreshRequired)
             Center(
@@ -677,13 +678,15 @@ class _CompactIndex extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           visualDensity: VisualDensity.compact,
-                          textStyle: TextStyle(
+                        ),
+                        child: Text(
+                          key,
+                          style: TextStyle(
                             fontWeight: activeKey == key
                                 ? FontWeight.bold
                                 : FontWeight.normal,
                           ),
                         ),
-                        child: Text(key),
                       );
                     },
                   ),

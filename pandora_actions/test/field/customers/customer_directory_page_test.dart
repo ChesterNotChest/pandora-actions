@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/field/features/customer/customer_directory_controller.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'package:pandora_actions/field/features/customer/customer_repository.dart';
 import 'package:pandora_actions/field/features/customer/customer_route_pages.dart';
@@ -874,5 +875,73 @@ void main() {
     expect(find.text('北客户01'), findsOneWidget);
     expect(find.text('浙客户01'), findsNothing);
     expect(tester.widget<ListView>(_list).controller!.offset, closeTo(offsetB, 1));
+  });
+
+  testWidgets('首屏失败只显示一个重试入口', (tester) async {
+    final repository = _FakeRepository(_groupedEntries());
+    var failFirst = true;
+    repository.responder = (keyword, page, call) async {
+      if (page == 0 && failFirst) {
+        failFirst = false;
+        throw StateError('timeout');
+      }
+      return repository.buildPage(keyword, page);
+    };
+    await _pumpDirectory(tester, repository);
+    expect(find.text('客户读取失败，重试'), findsOneWidget);
+    await tester.tap(find.text('客户读取失败，重试'));
+    await tester.pumpAndSettle();
+    expect(find.text('客户读取失败，重试'), findsNothing);
+    expect(find.text('安客户01'), findsOneWidget);
+  });
+
+  test('重试成功后仍提示其他失败页', () async {
+    final repository = _FakeRepository(_groupedEntries());
+    final controller = CustomerDirectoryController(repository);
+    addTearDown(controller.dispose);
+    await controller.loadInitial();
+    var failPage1 = true;
+    var failPage2 = true;
+    repository.responder = (keyword, page, call) async {
+      if (page == 1 && failPage1) throw StateError('page-1');
+      if (page == 2 && failPage2) throw StateError('page-2');
+      return repository.buildPage(keyword, page);
+    };
+    await controller.jumpToGroup('B');
+    await controller.jumpToGroup('Z');
+    expect(controller.errorPage, 2);
+    expect(controller.failedPages, containsAll(<int>[1, 2]));
+
+    failPage2 = false;
+    await controller.retry();
+    expect(controller.failedPages, {1});
+    expect(controller.errorPage, 1);
+    expect(controller.error, isNotNull);
+  });
+
+  test('首屏重试后恢复原定位', () async {
+    final repository = _FakeRepository(_groupedEntries());
+    final controller = CustomerDirectoryController(repository);
+    addTearDown(controller.dispose);
+    await controller.loadInitial();
+    await controller.jumpToGroup('Z');
+    expect(controller.currentGroupKey, 'Z');
+
+    var failFirst = true;
+    repository.responder = (keyword, page, call) async {
+      if (page == 0 && failFirst) {
+        failFirst = false;
+        throw StateError('timeout');
+      }
+      return repository.buildPage(keyword, page);
+    };
+    await controller.refreshAfterChange();
+    expect(controller.hasSnapshot, isFalse);
+    expect(controller.errorPage, 0);
+
+    await controller.retry();
+    expect(controller.hasSnapshot, isTrue);
+    expect(controller.currentGroupKey, 'Z');
+    expect(controller.pendingScrollOffset, 43);
   });
 }

@@ -373,7 +373,7 @@ public class CustomerDirectoryMigrationMysqlTest {
             }
             IllegalStateException constraintFailure = assertThrows(IllegalStateException.class,
                     () -> readiness(config).afterPropertiesSet());
-            assertTrue(constraintFailure.getMessage().contains("约束未就绪"));
+            assertTrue(constraintFailure.getMessage().contains("CHECK 未启用"));
             try (Connection connection = connect(config)) {
                 execute(connection,
                         "alter table customer add constraint ck_customer_directory_key "
@@ -424,6 +424,19 @@ public class CustomerDirectoryMigrationMysqlTest {
             try (Connection connection = connect(config)) {
                 execute(connection,
                         "alter table customer alter check ck_customer_directory_key enforced");
+            }
+            readiness(config).afterPropertiesSet();
+
+            try (Connection connection = connect(config)) {
+                execute(connection,
+                        "alter table customer modify directory_group int not null");
+            }
+            IllegalStateException typeFailure = assertThrows(IllegalStateException.class,
+                    () -> readiness(config).afterPropertiesSet());
+            assertTrue(typeFailure.getMessage().contains("列类型"));
+            try (Connection connection = connect(config)) {
+                execute(connection,
+                        "alter table customer modify directory_group tinyint unsigned not null");
             }
             readiness(config).afterPropertiesSet();
         } finally {

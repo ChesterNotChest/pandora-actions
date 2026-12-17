@@ -202,26 +202,31 @@ final class CustomerDirectoryController extends ChangeNotifier {
     if (_disposed) return;
     final jumpKey = _pendingErrorJumpGroup;
     final page = _errorPage ?? 0;
+    final hadSnapshot = _hasSnapshot;
     final generation = _generation;
     _error = null;
     _errorPage = null;
+    _pendingErrorJumpGroup = null;
     notifyListeners();
     if (jumpKey != null) {
       final section = sectionFor(jumpKey);
       if (section != null) {
         final jumpId = ++_nextJumpId;
         _latestJumpId = jumpId;
-        _pendingErrorJumpGroup = null;
         await _jumpToSection(section, generation, jumpId);
+        if (_disposed || generation != _generation) return;
+        _refreshFailureError();
+        notifyListeners();
         return;
       }
     }
     final ok = await _fetchPage(page, generation: generation, replace: true);
     if (_disposed || generation != _generation) return;
-    if (ok && page == 0 && !_hasSnapshot) {
+    if (ok && page == 0 && !hadSnapshot) {
       await _afterFirstPageLoaded(_anchorGroupKey, generation);
       return;
     }
+    _refreshFailureError();
     notifyListeners();
   }
 
@@ -358,15 +363,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
       }
       _pages[page] = List.unmodifiable(result.result.items);
       _pageFailures.remove(page);
-      if (_errorPage == page) {
-        if (_pageFailures.isEmpty) {
-          _error = null;
-          _errorPage = null;
-        } else {
-          _errorPage = _pageFailures.keys.first;
-          _error = _pageFailures[_errorPage];
-        }
-      }
+      _refreshFailureError();
       outcome = true;
       return true;
     } catch (failure) {
@@ -493,6 +490,21 @@ final class CustomerDirectoryController extends ChangeNotifier {
     _error = failure;
     _errorPage = page;
     notifyListeners();
+  }
+
+  /// Keep the visible error bound to a page that is still failed. Retries
+  /// clear [error] before requesting the target, so other failed pages must
+  /// become actionable again instead of silently staying blank.
+  void _refreshFailureError() {
+    if (_pageFailures.isEmpty) {
+      _error = null;
+      _errorPage = null;
+      return;
+    }
+    if (_errorPage == null || !_pageFailures.containsKey(_errorPage)) {
+      _errorPage = _pageFailures.keys.first;
+    }
+    _error = _pageFailures[_errorPage];
   }
 
   void clearForSession() {

@@ -36,6 +36,17 @@ public class CustomerDirectoryReadiness implements InitializingBean {
                         + "AND IS_NULLABLE='NO'") == 3,
                 "客户目录列非空约束未就绪：保持应用关闭并完成 V68 前向迁移");
 
+        require(longQuery("SELECT COUNT(*) FROM information_schema.columns "
+                        + "WHERE table_schema=DATABASE() AND table_name='customer' AND ("
+                        + "(column_name='directory_group' AND LOWER(DATA_TYPE)='tinyint' "
+                        + "AND LOWER(COLUMN_TYPE) LIKE '%unsigned%') OR "
+                        + "(column_name='directory_key' AND LOWER(DATA_TYPE)='varbinary' "
+                        + "AND CHARACTER_MAXIMUM_LENGTH=768) OR "
+                        + "(column_name='directory_name_bytes' AND LOWER(DATA_TYPE)='varbinary' "
+                        + "AND CHARACTER_MAXIMUM_LENGTH=512 "
+                        + "AND UPPER(EXTRA) LIKE '%STORED GENERATED%'))") == 3,
+                "客户目录列类型或生成列未就绪：保持应用关闭并完成 V68 前向迁移");
+
         require(longQuery("SELECT COUNT(*) FROM information_schema.table_constraints "
                         + "WHERE table_schema=DATABASE() AND table_name='customer' "
                         + "AND constraint_type='CHECK' AND ENFORCED='YES' "
