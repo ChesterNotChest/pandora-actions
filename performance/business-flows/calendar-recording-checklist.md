@@ -31,6 +31,13 @@ python performance/business-flows/checks.py calendar-capture \
   --flow performance/business-flows/flow.groovy
 ```
 
-## 当前缺口
+## 当前录制状态
 
-本机目前没有可用的 Android 模拟器运行时（无 emulator、无 system-images、无 AVD，`adb devices` 为空且虚拟化未启用），因此本清单尚未产生录制结果，`calendar-capture.json` 明确标记为 `blocked`，不伪造录制步骤。
+2026-12-17 已在本机 Android 15 模拟器（`emulator-5554`，应用包 `com.pandora.actions`）完成实际操作录制并写入 `calendar-capture.json`：
+
+- 打开「视图」进入默认月视图：观察到应用发出的 6 个月网格 `GET /api/tasks` 查询，已按实际顺序记录，日期使用夹具动态占位符；
+- 点击日期进入周视图：观察到周范围 `GET /api/tasks` 查询；
+- 点击日期进入日视图：观察到日范围 `GET /api/tasks` 查询；
+- 点击可见任务 `work-1` 打开详情：观察到 `GET /api/tasks/1`，清单以 `{{task_id}}` 从夹具取值回放。
+
+录制清单已脱敏，未包含令牌、密码或原始会话标识；回放仅包含上述实际观察到的任务列表和任务详情请求。日视图渲染时应用额外发出的用户资料等辅助请求不属于日历列表/详情回放范围，未纳入清单。运行 `check_calendar_capture` 与单次路径核对均已通过。

@@ -63,3 +63,15 @@ python performance/business-flows/checks.py run-report \
 ```
 
 空日志键池与限速：`journal-write` 每线程每 60 秒至多启动一轮，预热池与采样池互斥；键池耗尽、键复用、跨业务日或发现业务日已有日志时中止并报错。报告单独注明日志限速，不将整链和步骤样本重复计入同一吞吐指标。
+
+## 单次业务路径核对
+
+选择一个场景，用一个虚拟用户执行一遍整链。将证据目录与正式分档结果分开。这里的采样窗口作为最长启动窗口，整链完成后立即退出。路径验收看步骤、业务断言和整链成功状态。
+
+```bash
+python performance/business-flows/run.py run --run <gui-run-dir> \
+  --scenario task-query --threads 1 --warmup-seconds 0 --sample-seconds 30 \
+  --iterations 1 --label path-check --evidence-dir performance/evidence/business-flows/path-check
+```
+
+核对日志路径前，使用同一窗口配置准备当天的空日志键。日历路径仍需本机 Android 模拟器的实际录制。各次结果以对应目录的 `samples.csv`、`run.json` 和 `checks.json` 为准。

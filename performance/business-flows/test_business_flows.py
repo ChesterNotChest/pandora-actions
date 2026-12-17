@@ -345,8 +345,19 @@ class CalendarCaptureTests(unittest.TestCase):
         self.assertEqual(result["request_count"], 4)
         self.assertEqual(result["local_switch_count"], 1)
         self.assertEqual(result["views"], ["day", "month", "week"])
-        with self.assertRaises(validate.ValidationError):
-            checks.check_calendar_capture(capture=HERE / "calendar-capture.json")
+        recorded = checks.check_calendar_capture(
+            capture=HERE / "calendar-capture.json",
+            jmx=ROOT / "performance" / "business-flows.jmx",
+            flow=HERE / "flow.groovy")
+        self.assertTrue(recorded["ok"])
+        self.assertGreaterEqual(recorded["request_count"], 4)
+        self.assertEqual(recorded["views"], ["day", "month", "week"])
+        local_capture = self.valid_capture()
+        for step in local_capture["steps"][2:4]:
+            step.update(local_only=True, request=None)
+        local_result = checks.check_calendar_capture(local_capture)
+        self.assertEqual(local_result["request_count"], 2)
+        self.assertEqual(local_result["views"], ["day", "month", "week"])
         bad = self.valid_capture()
         bad["steps"][1]["request"] = {"method": "GET", "path": "/api/tasks", "params": {}}
         with self.assertRaises(validate.ValidationError):

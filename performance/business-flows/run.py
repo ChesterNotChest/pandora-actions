@@ -303,6 +303,7 @@ def jmeter_command(jmeter, env, scenario, threads, warmup_seconds, sample_second
         "-JflowScript=" + str(FLOW),
         "-JcalendarCapture=" + str(calendar_capture),
         "-Jpace_ms=" + str(jmeter_props.get("pace_ms", "1000")),
+        "-Jiterations=" + str(jmeter_props.get("iterations", 0)),
         "-J" + THREAD_PROPS[scenario] + "=" + str(threads),
     ]
     # 未选场景线程数均为 0（JMX 默认值），仅当前场景设置线程属性。
@@ -350,6 +351,7 @@ def run_single(args):
     threads = int(args.threads)
     warmup_seconds = int(args.warmup_seconds)
     sample_seconds = int(args.sample_seconds)
+    require(not args.iterations or warmup_seconds == 0, "--iterations requires --warmup-seconds 0")
     if args.business_date:
         expected_date = args.business_date
     else:
@@ -397,6 +399,7 @@ def run_single(args):
     clean_capture_files(capture_dir, state_dir, scenario)
     jmeter_props_for_cmd = dict(jmeter_props)
     jmeter_props_for_cmd["pace_ms"] = args.pace_ms
+    jmeter_props_for_cmd["iterations"] = args.iterations
     cmd = jmeter_command(jmeter, env, scenario, threads, warmup_seconds, sample_seconds,
                          evidence_dir, manifest_file, jmeter_props_for_cmd,
                          capture_dir, state_dir, calendar_capture)
@@ -550,6 +553,7 @@ def main():
     p.add_argument("--jmeter")
     p.add_argument("--calendar-capture")
     p.add_argument("--pace-ms", default="1000")
+    p.add_argument("--iterations", type=int, choices=(0, 1), default=0, help="1 runs one business chain per thread")
     p.add_argument("--evidence-dir")
     p.set_defaults(func=run_single)
     p = sub.add_parser("aggregate")

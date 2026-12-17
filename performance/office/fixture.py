@@ -75,8 +75,13 @@ def seed(host, port, user, password, database, password_hash, out_dir: Path,
         # One customer per user, granted to the matching view-only employee/department-head account.
         customers = {}
         for uid in range(1, user_count + 1):
-            q.execute("""insert into customer(id,name,customer_type,created_at,updated_at)
-                         values (%s,%s,'ENTERPRISE',now(3),now(3))""", (uid, f"C{uid}"))
+            name = f"C{uid}"
+            # These fixture names are uppercase ASCII and sort in directory group C.
+            directory_key = name.encode("ascii")
+            q.execute("""insert into customer(id,name,customer_type,created_at,updated_at,
+                         directory_group,directory_key)
+                         values (%s,%s,'ENTERPRISE',now(3),now(3),%s,%s)""",
+                      (uid, name, ord("C") - ord("A"), directory_key))
             customers[str(uid)] = uid
             q.execute("""insert into customer_user(customer_id,user_id,can_view_contact,can_view_address,
                          can_view_notes,can_view_membership,can_view_activity_participation_count,

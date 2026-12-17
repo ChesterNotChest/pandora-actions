@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -278,18 +279,18 @@ if (scenario == 'journal-write') {
 
 // 统一等待所有线程登录后再开始窗口计时；runner 可通过 run_start_ms 固定外部时钟。
 def runStartMs
-def allReady = new Object()
+// JMeter properties are shared by all threads in this run.
 
 def waitForAllThreads = {
     int expected = toInt(props.get('expected_threads') ?: '1')
     if (expected <= 1) return
-    synchronized (allReady) {
+    synchronized (props) {
         int ready = toInt(props.get('businessFlowsReady'))
         props.put('businessFlowsReady', String.valueOf(ready + 1))
     }
     long deadline = nowMs() + 120000L
     while (nowMs() < deadline) {
-        synchronized (allReady) {
+        synchronized (props) {
             if (toInt(props.get('businessFlowsReady')) >= expected) return
         }
         Thread.sleep(20L)
@@ -298,7 +299,7 @@ def waitForAllThreads = {
 }
 
 def computeWindowStart = {
-    synchronized (allReady) {
+    synchronized (props) {
         def configured = props.get('run_start_ms')
         if (configured != null && configured.toString().trim()) {
             return Long.parseLong(configured.toString().trim())
@@ -406,7 +407,7 @@ def calendarRanges = { ->
     LocalDate nextMonth = monthStart.plusMonths(1)
     Instant monthStartInstant = monthStart.atStartOfDay().toInstant(offset)
     Instant monthEndInstant = nextMonth.atStartOfDay().toInstant(offset).minusMillis(1)
-    return [
+    def result = [
             month_start: manifest.month_start ?: formatInstant(monthStartInstant),
             month_end: manifest.month_end ?: formatInstant(monthEndInstant),
             week_start: formatInstant(weekStart),
@@ -415,6 +416,20 @@ def calendarRanges = { ->
             day_end: formatInstant(dayEnd),
             task_id: primary?.acc?.calendar_task_id?.toString() ?: ''
     ]
+    // 应用默认月视图会按当前月前后月份预取月网格；用夹具日期动态计算同一组半开区间。
+    (-3..2).each { int offsetMonth ->
+        YearMonth ym = YearMonth.from(day).plusMonths(offsetMonth)
+        LocalDate first = ym.atDay(1)
+        LocalDate last = ym.atEndOfMonth()
+        LocalDate gridStartDate = first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        LocalDate gridEndDate = last.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+        String suffix = offsetMonth < 0 ? "m${Math.abs(offsetMonth)}".toString() : "p${offsetMonth}".toString()
+        result["month_${suffix}_start".toString()] =
+                formatInstant(gridStartDate.atStartOfDay().toInstant(offset))
+        result["month_${suffix}_end".toString()] =
+                formatInstant(gridEndDate.plusDays(1).atStartOfDay().toInstant(offset).minusMillis(1))
+    }
+    return result
 }
 def resolveText = { Object value, Map ranges ->
     if (value == null) return value
@@ -504,6 +519,8 @@ def handleTaskCalendar = { String windowName, int iteration, int runSeq, String 
         def view = (step.view ?: '').toString()
         String stepName = step.step_name ?: (path.startsWith('/api/tasks/') && path != '/api/tasks'
                 ? 'task-detail' : "calendar-${view}".toString())
+        boolean expectsFixtureTask = step.containsKey('contains_day')
+                ? Boolean.parseBoolean(step.contains_day.toString()) : true
         def resp = httpCall(method, path, params, [:], null, token)
         stepSample(stepName, resp, path.startsWith('/api/tasks/') && path != '/api/tasks' ? 'detail' : 'list',
                    windowName, iteration, '', primary.uid, acc.role,
@@ -511,9 +528,12 @@ def handleTaskCalendar = { String windowName, int iteration, int runSeq, String 
             if (path == '/api/tasks') {
                 require(data.items != null, 'calendar list items missing')
                 def expectedId = toLong(acc.calendar_task_id)
-                require(data.items.any { toLong(it.id) == expectedId },
-                        "calendar list missing fixture task ${expectedId}")
-                return [record_id: expectedId]
+                if (expectsFixtureTask) {
+                    require(data.items.any { toLong(it.id) == expectedId },
+                            "calendar list missing fixture task ${expectedId}")
+                    return [record_id: expectedId]
+                }
+                return [record_id: '']
             } else {
                 long expectedId = toLong(ranges.task_id)
                 require(toLong(data.id) == expectedId, 'calendar detail id mismatch')
@@ -545,6 +565,8 @@ def handleCustomerQuery = { String windowName, int iteration, int runSeq, String
     }
 }
 
+long lastJournalCreateStart = 0L
+
 def handleJournal = { String windowName, int iteration, int runSeq, Map keyInfo, String token ->
     String keyText = keyInfo.key
     int userId = toInt(keyInfo.user_id)
@@ -557,6 +579,7 @@ def handleJournal = { String windowName, int iteration, int runSeq, Map keyInfo,
     String contentUpdate = "update-${keyText}-${threadIndex}".toString()
     def createResp = httpCall('PUT', '/api/journals/daily', null, [:],
             [creatorId: userId, date: day, content: contentCreate], token)
+    lastJournalCreateStart = toLong(createResp.started_ms)
     long journalId = 0L
     stepSample('journal-create', createResp, 'create', windowName, iteration, keyText, userId, 'journal', [:]) { data ->
         require(data.saved == true, 'journal-create saved != true')
@@ -704,6 +727,11 @@ try {
                 }
                 continue
             }
+            long earliestStart = lastJournalCreateStart + 60000L
+            if (lastJournalCreateStart > 0L && now < earliestStart) {
+                Thread.sleep(Math.min(earliestStart - now, 1000L))
+                continue
+            }
             usedJournalBuckets.add(usedKey)
             logIteration = bucket
         }
@@ -754,6 +782,7 @@ try {
             }
         }
         runSeq++
+        if (props.get("iterations", "0").toString() == "1") break
         if (scenario == 'journal-write') {
             // 立即回到循环顶部，按 60 秒桶边界等待下一轮。
             continue

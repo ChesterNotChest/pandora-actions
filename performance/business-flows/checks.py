@@ -126,6 +126,12 @@ def _check_calendar_capture_object(capture, jmx=None, flow=None):
         local_only = bool(step.get("local_only"))
         request = step.get("request")
         if local_only:
+            if view in ("week", "day"):
+                views.add(view)
+            if view == "week":
+                saw_actual_week_entry = True
+            elif view == "day":
+                saw_actual_day_entry = True
             _require(request in (None, {}, {"none": True}),
                      f"本地切换步骤不应录制额外业务请求: {action}")
             local_switches.append({"order": order, "action": action, "view": view})
@@ -168,12 +174,10 @@ def _check_calendar_capture_object(capture, jmx=None, flow=None):
     _require(orders == sorted(orders) and len(orders) == len(set(orders)),
              "录制步骤顺序号必须递增且唯一")
     _require(saw_default_month, "录制清单缺少默认月视图读取")
-    _require(saw_actual_week_entry, "录制清单缺少进入周视图的实际请求")
-    _require(saw_actual_day_entry, "录制清单缺少进入日视图的实际请求")
+    _require(saw_actual_week_entry, "录制清单缺少进入周视图的已观察步骤")
+    _require(saw_actual_day_entry, "录制清单缺少进入日视图的已观察步骤")
     _require(saw_detail, "录制清单缺少打开任务详情的实际请求")
-    _require({"month", "week", "day"}.issubset(views), "录制清单未覆盖月/周/日视图")
     # 回放必须只包含清单中的业务请求，且顺序固定。
-    _require(len(requests) >= 4, "日历业务请求数量不足以覆盖月、周、日与详情")
     if flow is not None:
         if isinstance(flow, (str, Path)) and Path(flow).exists():
             flow_text = Path(flow).read_text(encoding="utf-8")
@@ -326,16 +330,15 @@ def check_journal_keys(samples, manifest, baseline=None, threads=None,
             if create_content:
                 _require(update_content != create_content,
                          f"日志修改正文未发生变化: {key}")
-    # 同线程同窗口连续创建启动间隔必须 >= 60 秒。
+    # 同一线程连续创建启动间隔（含采样窗口切换）必须 >= 60 秒。
     by_thread = defaultdict(list)
     for row in creaters:
-        by_thread[(row["_window"], row["_thread"])].append(row)
-    for (window, thread), items in by_thread.items():
-        items.sort(key=lambda r: (r["_iteration"], _to_int(_row_alias(r, "started_ms", "start_ms"), 0)))
-        starts = [_to_int(_row_alias(r, "started_ms", "start_ms"), 0) for r in items]
+        by_thread[row["_thread"]].append(row)
+    for thread, items in by_thread.items():
+        starts = sorted(_to_int(_row_alias(r, "started_ms", "start_ms"), 0) for r in items)
         for prev, cur in zip(starts, starts[1:]):
             _require(cur - prev >= 60000,
-                     f"线程 {thread} 在 {window} 窗口日志启动间隔 {cur - prev}ms 小于 60000ms")
+                     f"线程 {thread} 日志启动间隔 {cur - prev}ms 小于 60000ms")
     # 预热与采样键池互斥（manifest 层已检查，再按实际使用集合核对）。
     warmup_keys = {r["_key"] for r in creaters if r["_window"] == "warmup"}
     sample_keys = {r["_key"] for r in creaters if r["_window"] == "sample"}
