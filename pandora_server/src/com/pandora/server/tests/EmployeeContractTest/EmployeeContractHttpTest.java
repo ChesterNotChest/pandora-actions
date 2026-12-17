@@ -48,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -268,6 +269,7 @@ public class EmployeeContractHttpTest {
         assertEquals(secondName, encodedFileName(secondHeader));
         assertFalse(secondHeader.contains("\r"));
         assertFalse(secondHeader.contains("\n"));
+        assertEquals("nosniff", secondDownload.getResponse().getHeader("X-Content-Type-Options"));
         assertTrue(secondDownload.getResponse().getHeader("Cache-Control").contains("no-store"));
         assertArrayEquals(secondBytes,
                 secondDownload.getResponse().getContentAsByteArray());
@@ -431,6 +433,90 @@ public class EmployeeContractHttpTest {
                             .content("{\"userIds\":[%d]}".formatted(employee.id())))
                     .andExpect(status().isForbidden());
         }
+    }
+
+    @Test
+    @DisplayName("缺失/错名与重复/多余文件部分在认证后被拒绝且不写入")
+    void duplicateAndMultipleFilePartsRejected() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        var employee = users.create(Role.EMPLOYEE);
+        String adminToken = users.authorization(admin);
+        String employeeToken = users.authorization(employee);
+        String invalidToken = "Bearer unknown-token";
+        String url = "/api/users/%d/employee-contract-uploads".formatted(admin.id());
+
+        var memoryStorage = (EmployeeContractTestOss.MemoryOssStorage) storage;
+        int objectsBefore = memoryStorage.size();
+        int contractsBefore = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM employee_contract", Long.class).intValue();
+        int auditsBefore = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM business_audit_log WHERE action_code='EMPLOYEE_CONTRACT_UPLOAD'",
+                Long.class).intValue();
+
+        // 缺失 file：绑定阶段失败，400，字段级错误。
+        mvc.perform(multipart(url).header("Authorization", adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+
+        // 错误字段名：仅有 other 文件部分，绑定阶段失败。
+        mvc.perform(multipart(url)
+                        .file(new MockMultipartFile("other", "x.pdf", "application/pdf", pdf(1)))
+                        .header("Authorization", adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+
+        // 重复同名 file：认证通过后、进入服务前以 400 拒绝。
+        String rejected = mvc.perform(multipart(url)
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", pdf(1)))
+                        .file(new MockMultipartFile("file", "b.pdf", "application/pdf", pdf(1)))
+                        .header("Authorization", adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file")
+                        .value("仅支持上传单个 file 文件部分"))
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(rejected.contains("uploadReceipt"));
+        assertFalse(rejected.contains("contract-test/"));
+
+        // file + 额外文件字段：同样在认证后被拒绝。
+        mvc.perform(multipart(url)
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", pdf(1)))
+                        .file(new MockMultipartFile("extra", "b.pdf", "application/pdf", pdf(1)))
+                        .header("Authorization", adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+
+        // 无效令牌：认证优先，401。
+        mvc.perform(multipart(url)
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", pdf(1)))
+                        .file(new MockMultipartFile("file", "b.pdf", "application/pdf", pdf(1)))
+                        .header("Authorization", invalidToken))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+
+        // 已认证但无业务权限的账号畸形请求：形状校验先于 Service 权限矩阵，返回 400。
+        mvc.perform(multipart(url)
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", pdf(1)))
+                        .file(new MockMultipartFile("file", "b.pdf", "application/pdf", pdf(1)))
+                        .header("Authorization", employeeToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+
+        assertEquals(objectsBefore, memoryStorage.size(), "拒绝请求不得新增 OSS 对象");
+        assertEquals(contractsBefore, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM employee_contract", Long.class).intValue(),
+                "拒绝请求不得新增合同记录");
+        assertEquals(auditsBefore, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM business_audit_log WHERE action_code='EMPLOYEE_CONTRACT_UPLOAD'",
+                Long.class).intValue(), "拒绝请求不得新增成功上传审计");
     }
 
     @Test

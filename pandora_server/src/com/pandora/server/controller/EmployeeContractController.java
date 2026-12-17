@@ -7,6 +7,7 @@ import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.User
 import com.pandora.server.services.PermissionService;
 import com.pandora.server.services.shared.oss.OssStorage;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -77,8 +78,10 @@ public class EmployeeContractController {
     public ApiResponse<EmployeeContractDtos.UploadReceipt> upload(
             @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
             @PathVariable long userId,
-            @RequestPart("file") MultipartFile file) {
+            @RequestPart("file") MultipartFile file,
+            HttpServletRequest request) {
         UserFact actor = permissions.currentActor(token);
+        MultipartFileParts.requireSingleFilePart(request);
         return ApiResponse.ok(contracts.upload(actor, userId, file));
     }
 
@@ -119,6 +122,7 @@ public class EmployeeContractController {
             }
         };
         return ResponseEntity.ok()
+                .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment()
                                 .filename(file.fileName(), StandardCharsets.UTF_8)

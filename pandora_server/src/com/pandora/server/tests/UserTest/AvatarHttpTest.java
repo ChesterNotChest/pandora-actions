@@ -266,4 +266,106 @@ public class AvatarHttpTest {
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.file").exists());
     }
+
+    @Test
+    @DisplayName("缺失/错名与重复/多余文件部分被拒绝且不写入")
+    void duplicateAndMultipleFilePartsRejected() throws Exception {
+        // 先建立既有头像引用，作为“不变”基线。
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(pngFile())
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk());
+        String oldKey = users.findById(employee.getId()).orElseThrow().getAvatarObjectKey();
+        int puts = storage.putKeys.size();
+        int gets = storage.getKeys.size();
+        int deletes = storage.deleteKeys.size();
+
+        // 缺失 file：绑定阶段失败，400，沿用既有字段文案。
+        mvc.perform(multipart("/api/profile/avatar")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+
+        // 错误字段名：仅有 other 文件部分，绑定阶段失败。
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(new MockMultipartFile("other", "avatar.png", "image/png",
+                                AvatarTestImages.png(64, 64)))
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+
+        // 重复同名 file：认证通过后、进入服务前以 400 拒绝。
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(pngFile())
+                        .file(pngFile())
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file")
+                        .value("仅支持上传单个 file 文件部分"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("avatars/"))));
+
+        // file + 额外文件字段：同样在认证后被拒绝。
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(pngFile())
+                        .file(new MockMultipartFile("extra", "avatar.png", "image/png",
+                                AvatarTestImages.png(64, 64)))
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.file").exists());
+
+        // 无效令牌的同类请求：认证优先，返回 401 且不写入。
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(pngFile())
+                        .file(pngFile()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+
+        assertEquals(oldKey, users.findById(employee.getId()).orElseThrow().getAvatarObjectKey());
+        assertEquals(puts, storage.putKeys.size(), "拒绝请求不得写 OSS");
+        assertEquals(gets, storage.getKeys.size(), "拒绝请求不得 GET");
+        assertEquals(deletes, storage.deleteKeys.size(), "拒绝请求不得 DELETE");
+    }
+
+    @Test
+    @DisplayName("头像 200 与 304 响应带 nosniff 与私有缓存头")
+    void avatarResponsesSetNosniff() throws Exception {
+        mvc.perform(multipart("/api/profile/avatar")
+                        .file(pngFile())
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk());
+
+        MvcResult first = mvc.perform(get("/api/users/" + employee.getId() + "/avatar")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("private"),
+                        org.hamcrest.Matchers.containsString("no-cache"))))
+                .andExpect(header().exists("ETag"))
+                .andReturn();
+        String etag = first.getResponse().getHeader("ETag");
+        assertFalse(first.getResponse().getContentAsString().contains("avatars/"));
+        assertFalse(first.getResponse().getContentAsString().contains("storage"));
+
+        mvc.perform(get("/api/users/" + employee.getId() + "/avatar")
+                        .header("Authorization", "Bearer token")
+                        .header("If-None-Match", etag))
+                .andExpect(status().isNotModified())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("private"),
+                        org.hamcrest.Matchers.containsString("no-cache"))))
+                .andExpect(header().string("ETag", etag))
+                .andExpect(content().string(""));
+    }
 }
