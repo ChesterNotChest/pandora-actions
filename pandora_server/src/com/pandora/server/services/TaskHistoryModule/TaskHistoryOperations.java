@@ -179,8 +179,9 @@ public class TaskHistoryOperations {
             // 来源身份在任何写入前验证，不能借另一个任务的版本恢复。
             var source=detail(actor,taskId,request.versionId());
             var old=source.snapshot();
-            writeLock.prepareTaskWrite(taskId, () -> {
+            var prepared = writeLock.prepareTaskWrite(taskId, () -> {
                 Set<Long> affected = new TreeSet<>();
+                affected.add(actor.id());
                 if (request.restoreAssignees()) {
                     affected.addAll(taskRelations.findUserIdsByTaskId(taskId));
                     old.assignees().forEach(p -> affected.add(p.id()));
@@ -193,7 +194,6 @@ public class TaskHistoryOperations {
             if(request.restoreAssignees()) {
                 userLocks.addAll(taskRelations.findUserIdsByTaskId(taskId));
                 old.assignees().forEach(p->userLocks.add(p.id()));
-                people.lockAssignees(List.copyOf(userLocks));
             }
             Set<Long> tagLocks=new TreeSet<>();
             if(request.restoreTags()) {
@@ -205,6 +205,7 @@ public class TaskHistoryOperations {
             persistence.clear();
             if (!writeLock.tryLockTaskForWrite(taskId)) throw BusinessException.notFound();
             Task lockedTask = tasks.findByIdForUpdate(taskId).orElseThrow(BusinessException::notFound);
+            writeLock.requireCurrentLocked(prepared, lockedTask);
             if (!permission.isCurrentResponsible(actor.id(), lockedTask)) {
                 throw BusinessException.forbidden();
             }

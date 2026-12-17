@@ -82,12 +82,17 @@ public class TargetAccess {
     }
 
     public void require(PermissionEvaluator.UserFact actor, TargetType type, long id, boolean edit, boolean lock) {
+        require(actor, type, id, edit, lock, null);
+    }
+
+    public void require(PermissionEvaluator.UserFact actor, TargetType type, long id, boolean edit,
+                        boolean lock, TaskWriteDepartmentLock.PreparedTaskWrite prepared) {
         if (type == null || id <= 0) throw BusinessException.invalid("targetId", "请选择有效的任务或日志");
         if (type == TargetType.CUSTOMER_LIAISON) {
             throw BusinessException.invalid("targetType", "目标类型不支持");
         }
         if (type == TargetType.TASK) {
-            com.pandora.server.requests.TaskAccessSnapshot task = taskSnapshot(id, lock);
+            com.pandora.server.requests.TaskAccessSnapshot task = taskSnapshot(id, lock, prepared);
             if (task == null) throw BusinessException.notFound();
             if (edit) {
                 if (!tasks.isCurrentResponsible(actor.id(), task.departmentId(),
@@ -150,9 +155,19 @@ public class TargetAccess {
                 PermissionOperation.edit);
     }
     private com.pandora.server.requests.TaskAccessSnapshot taskSnapshot(long id, boolean lock) {
+        return taskSnapshot(id, lock, null);
+    }
+
+    private com.pandora.server.requests.TaskAccessSnapshot taskSnapshot(long id, boolean lock,
+                                                                        TaskWriteDepartmentLock.PreparedTaskWrite prepared) {
         if (!lock) return taskRepository.findAccessSnapshotById(id).orElse(null);
         writeLock.lockTaskForWrite(id);
-        return taskRepository.findAccessSnapshotByIdForUpdate(id).orElse(null);
+        com.pandora.server.requests.TaskAccessSnapshot current =
+                taskRepository.findAccessSnapshotByIdForUpdate(id).orElse(null);
+        if (current != null && prepared != null) {
+            writeLock.requireCurrentLocked(prepared, current);
+        }
+        return current;
     }
 
     public record TargetViewBatch(Map<TargetType, Map<Long, Boolean>> visibility,

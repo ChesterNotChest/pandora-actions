@@ -252,11 +252,12 @@ public class CustomerTaskOperations {
             customerUsers.findActiveGrantSnapshot(customerId, actorId, now())
                     .orElseThrow(BusinessException::forbidden);
 
-            // 固定锁序：用户 → 部门 → 任务 → 客户。
-            userLifecycleLock.lock(actorId);
+            // 固定锁序：相关用户 → 部门 → 任务 → 客户。
+            var prepared = writeLock.prepareTaskWrite(taskId, List.of(actorId));
             writeLock.lockTaskForWrite(taskId);
             TaskAccessSnapshot locked = tasks.findAccessSnapshotByIdForUpdate(taskId)
                     .orElseThrow(BusinessException::notFound);
+            writeLock.requireCurrentLocked(prepared, locked);
             requireTaskEdit(actorId, locked);
             customers.lockById(customerId).orElseThrow(BusinessException::notFound);
 

@@ -152,6 +152,28 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public List<Object[]> findFreshLoginFactRows(long userId) {
+        User user = byId.get(userId);
+        if (user == null) {
+            return List.of();
+        }
+        return List.<Object[]>of(new Object[]{user.getId(), user.getPosition(),
+                user.getStatus(), user.getPasswordHash()});
+    }
+
+    @Override
+    public int replacePasswordHashIfCurrent(long userId, String expectedHash, String newHash,
+                                            Instant updatedAt) {
+        User user = byId.get(userId);
+        if (user == null || !java.util.Objects.equals(user.getPasswordHash(), expectedHash)) {
+            return 0;
+        }
+        user.setPasswordHash(newHash);
+        EntityIds.assign(user, "updatedAt", updatedAt);
+        return 1;
+    }
+
+    @Override
     public Page<User> findByStatus(AccountStatus status, Pageable pageable) {
         List<User> matched = byId.values().stream()
                 .filter(user -> user.getStatus() == status)
