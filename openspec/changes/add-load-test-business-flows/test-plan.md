@@ -38,3 +38,8 @@
   - [ ] performance/business-flows/checks.py::check_run_report
 - Assertion scope: 每个场景有校准记录和三档独立采样结果，可核对实际线程数、采样窗口、整链及步骤响应时间与 P95、吞吐和错误率，并核对整链与步骤指标未重复累计。
 - Coverage note: 执行记录校验与汇总待实现。
+
+- Test/check:
+  - [ ] performance/business-flows/checks.py::check_shared_fixture
+- Assertion scope: 检查 JMeter 启动参数与统一 GUI 运行会话的后端 URL、MySQL 和 profile 一致，日志池容量满足 10／30／50 档的 110／330／550 个新增账号，预热和采样独立，日志账号实际主键及业务日期可以从 manifest 追溯。核对原 200 业务账号、创始人、探针和五个非日志场景的原基线及派生 ID 保持一致。验证运行器拒绝会话、端口、profile 或业务日期不匹配、账号池不足或重复、当天已有日志的运行。
+- Coverage note: 共享环境接线和容量校验待实现。
