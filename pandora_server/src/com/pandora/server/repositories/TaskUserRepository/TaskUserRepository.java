@@ -69,6 +69,23 @@ public interface TaskUserRepository extends Repository<TaskUser, Long> {
     /** 按任务读取有效关联人，稳定按行标识排序。 */
     List<TaskUser> findByTaskIdAndDisabledFalseOrderByIdAsc(Long taskId);
 
+    @Query("SELECT tu FROM TaskUser tu WHERE tu.taskId IN :taskIds AND tu.disabled = false ORDER BY tu.id ASC")
+    List<TaskUser> findActiveByTaskIdInChunk(@Param("taskIds") Collection<Long> taskIds);
+
+    /** 按任务标识集合批量读取有效关联人；每 500 个标识一条集合查询。 */
+    default List<TaskUser> findActiveByTaskIdIn(Collection<Long> taskIds) {
+        if (taskIds == null || taskIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ordered = new java.util.ArrayList<>(new java.util.LinkedHashSet<>(taskIds));
+        List<TaskUser> result = new java.util.ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += 500) {
+            result.addAll(findActiveByTaskIdInChunk(
+                    ordered.subList(start, Math.min(start + 500, ordered.size()))));
+        }
+        return result;
+    }
+
     /**
      * 按用户读取全部有效关系，稳定按行标识排序。
      *

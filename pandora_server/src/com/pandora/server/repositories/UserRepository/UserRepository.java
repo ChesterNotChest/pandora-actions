@@ -316,6 +316,25 @@ public interface UserRepository extends LogicalRepository<User, Long> {
     @Query("select u.id, u.position from User u where u.id = :id and u.status = :status")
     List<Object[]> findFreshScalar(@Param("id") long id, @Param("status") AccountStatus status);
 
+    @Query("select u.id, u.position from User u where u.id in :ids and u.status = :status")
+    List<Object[]> findFreshScalarRows(@Param("ids") Collection<Long> ids,
+                                       @Param("status") AccountStatus status);
+
+    default List<ScalarRecord> findFreshScalars(Collection<Long> ids, AccountStatus status) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ordered = new ArrayList<>(new java.util.LinkedHashSet<>(ids));
+        List<ScalarRecord> result = new ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += 500) {
+            List<Long> chunk = ordered.subList(start, Math.min(start + 500, ordered.size()));
+            for (Object[] row : findFreshScalarRows(chunk, status)) {
+                result.add(new ScalarRecord((Long) row[0], (Position) row[1]));
+            }
+        }
+        return result;
+    }
+
     /** 将标量行装配为内嵌投影；查询字段与状态过滤由 {@link #findFreshScalar} 承担。 */
     default Optional<ScalarRecord> findFreshIdentity(long id, AccountStatus status) {
         List<Object[]> rows = findFreshScalar(id, status);

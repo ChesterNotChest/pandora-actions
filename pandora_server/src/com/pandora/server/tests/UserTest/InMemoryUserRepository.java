@@ -83,6 +83,19 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public List<Object[]> findFreshScalarRows(java.util.Collection<Long> ids, AccountStatus status) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<Object[]> result = new ArrayList<>();
+        for (Long id : ids) {
+            User user = byId.get(id);
+            if (user != null && user.getStatus() == status) {
+                result.add(new Object[]{user.getId(), user.getPosition()});
+            }
+        }
+        return result;
+    }
+
+    @Override
     public Optional<UserRepository.ScalarRecord> findFreshIdentity(
             long id, AccountStatus status) {
         User user = byId.get(id);

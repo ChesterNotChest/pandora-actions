@@ -13,9 +13,11 @@ import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import com.pandora.server.services.JournalModule.JournalWriter;
@@ -82,6 +84,26 @@ public class UserFactsAdapter implements UserFactsPort {
         }
         return users.findFreshIdentity(id, AccountStatus.ENABLED)
                 .map(row -> new UserFact(row.id(), row.position().role()));
+    }
+
+    @Override
+    public Map<Long, UserFact> findFreshAll(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        if (entityManager == null) {
+            Map<Long, UserFact> result = new java.util.LinkedHashMap<>();
+            for (Long id : new java.util.LinkedHashSet<>(ids)) {
+                if (id == null) continue;
+                findFresh(id).ifPresent(fact -> result.put(id, fact));
+            }
+            return result;
+        }
+        Map<Long, UserFact> result = new java.util.LinkedHashMap<>();
+        for (UserRepository.ScalarRecord row : users.findFreshScalars(ids, AccountStatus.ENABLED)) {
+            result.put(row.id(), new UserFact(row.id(), row.position().role()));
+        }
+        return result;
     }
 
     @Override

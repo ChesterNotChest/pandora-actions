@@ -95,6 +95,15 @@ public final class FakeTaskUserRepository implements TaskUserRepository {
     }
 
     @Override
+    public List<TaskUser> findActiveByTaskIdInChunk(Collection<Long> taskIds) {
+        return store.values().stream()
+                .filter(relation -> taskIds.contains(relation.getTaskId()))
+                .filter(relation -> !relation.isDisabled())
+                .sorted(Comparator.comparing(TaskUser::getId))
+                .toList();
+    }
+
+    @Override
     public Optional<TaskUser> findByTaskIdAndUserId(Long taskId, Long userId) {
         return store.values().stream()
                 .filter(relation -> relation.getTaskId().equals(taskId)

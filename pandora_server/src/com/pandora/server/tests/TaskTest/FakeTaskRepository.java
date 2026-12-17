@@ -75,6 +75,14 @@ public final class FakeTaskRepository implements TaskRepository {
     }
 
     @Override
+    public List<Task> findActiveByIdInChunk(Collection<Long> ids) {
+        return store.values().stream()
+                .filter(task -> ids.contains(task.getId()))
+                .sorted(Comparator.comparing(Task::getId))
+                .toList();
+    }
+
+    @Override
     public Optional<Task> findByIdForUpdate(Long id) {
         lockedReads++;
         Task found = store.get(id);

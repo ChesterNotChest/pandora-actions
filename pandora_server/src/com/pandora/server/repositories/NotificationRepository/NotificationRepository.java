@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
@@ -161,6 +162,20 @@ public interface NotificationRepository extends Repository<Notification, Long>, 
     Optional<Notification> findById(Long id);
 
     boolean existsById(Long id);
+
+    @Query("select n from Notification n where n.id in :ids")
+    List<Notification> findAllByIdInChunk(@Param("ids") Collection<Long> ids);
+
+    default List<Notification> findAllByIdIn(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<Long> ordered = new java.util.ArrayList<>(new java.util.LinkedHashSet<>(ids));
+        List<Notification> result = new java.util.ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += 500) {
+            result.addAll(findAllByIdInChunk(
+                    ordered.subList(start, Math.min(start + 500, ordered.size()))));
+        }
+        return result;
+    }
 
     Optional<Notification> findByTargetTypeAndTargetIdAndTaskRevisionAndEventType(
             String type, long target, long revision, NotificationEventType event);

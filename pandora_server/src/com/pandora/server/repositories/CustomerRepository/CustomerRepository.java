@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +23,20 @@ public interface CustomerRepository extends Repository<Customer, Long> {
     Customer save(Customer customer);
 
     Optional<Customer> findById(Long id);
+
+    @Query("select c from Customer c where c.id in :ids")
+    List<Customer> findByIdInChunk(@Param("ids") Collection<Long> ids);
+
+    default List<Customer> findByIdIn(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<Long> ordered = new java.util.ArrayList<>(new java.util.LinkedHashSet<>(ids));
+        List<Customer> result = new java.util.ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += 500) {
+            result.addAll(findByIdInChunk(
+                    ordered.subList(start, Math.min(start + 500, ordered.size()))));
+        }
+        return result;
+    }
 
     boolean existsById(Long id);
 
