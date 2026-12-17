@@ -339,7 +339,7 @@ public class TaskOperations {
                     "associatedUserId", "associatedUserId 不能与 associatedOnly=true 同时使用",
                     "associatedOnly", "associatedOnly 不能与 associatedUserId 同时使用"));
         }
-        Paging.requireValid(page, size);
+        Paging.requireSafeOffset(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
         if (creatorFilter != null && creatorFilter <= 0) {
@@ -427,7 +427,7 @@ public class TaskOperations {
                                                     int page,
                                                     int size) {
         requireAdministrator(actorId);
-        Paging.requireValid(page, size);
+        Paging.requireSafeOffset(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
         if (departmentId != null && departmentId <= 0) {

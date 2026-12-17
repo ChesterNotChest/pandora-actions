@@ -109,6 +109,9 @@ public class AuditLogService {
         Instant to = times.startOfDay(range.end().plusDays(1));
         long total = logs.count(from, to, keyword, action, targetType, success);
         long offset = (long) page * size;
+        if (com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
         List<AuditLogItem> items = new ArrayList<>();
         if (offset < total) {
             for (BusinessAuditLog row : logs.page(from, to, keyword, action, targetType,

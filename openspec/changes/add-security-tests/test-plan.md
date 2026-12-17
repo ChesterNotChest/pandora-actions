@@ -51,8 +51,8 @@ skip_specs: true。本 Change 无规格场景映射，以下为 56 条安全测�
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityAuthTest.java::auth10TokenFormatAndRefresh
-- Assertion scope: AUTH-10：对受保护接口提交缺失/错误 `Bearer` 前缀、空令牌、随机令牌、重复或畸形 Authorization 头；再验证访问令牌与刷新令牌互换、刷新令牌轮换后旧凭据重放及并发刷新；预期：畸形头与无效令牌按认证合同拒绝且无业务数据；访问与刷新凭据不可互换；刷新轮换后旧刷新凭据重放被拒并按合同撤销会话族；并发刷新至多一个成功，不产生可用旧凭据
-- Coverage note: 规划中的新增测试定位符，尚未创建或核对实际断言，保持未勾选；实施时核对实际断言，如需改动定位符、Assertion scope 或覆盖说明须先重新发起独立 Anvil 复审。
+- Assertion scope: AUTH-10：对受保护接口提交缺失/错误 `Bearer` 前缀、空令牌、随机令牌、重复或畸形 Authorization 头；再验证访问令牌与刷新令牌互换、串行刷新与两次并发刷新；预期：畸形头与无效令牌按认证合同拒绝且无业务数据；访问与刷新凭据不可互换；刷新返回新访问凭据且 `refreshToken` 与登录时同值（`backend--user` 刷新同值不轮换）；同一刷新凭据可重复/并发换取各自可用的新访问凭据；退出后该刷新凭据及全部新访问凭据失效（401）
+- Coverage note: 已对齐 `backend--user` 的刷新同值合同与 `align-security-test-expectations` 的复审记录；定位符为 `SecurityAuthTest#auth10TokenFormatAndRefresh`。
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityAuthTest.java::auth11DisabledOrRoleChanged
@@ -138,8 +138,8 @@ skip_specs: true。本 Change 无规格场景映射，以下为 56 条安全测�
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityAccessTest.java::acl14NotificationUnreadDeleteDenied
-- Assertion scope: ACL-14：B 对仅投递给 A 的通知调用标未读 `PUT /api/notifications/{id}/unread` 和删除 `DELETE /api/notifications/{id}`，随后 A 查询详情、列表和未读数；预期：B 的请求被拒；A 的收件关系、`readAt`、删除状态和未读数保持原值，通知正文不泄露，审计无成功删除记录
-- Coverage note: 规划中的新增测试定位符，尚未创建或核对实际断言，保持未勾选；实施时核对实际断言，如需改动定位符、Assertion scope 或覆盖说明须先重新发起独立 Anvil 复审。
+- Assertion scope: ACL-14：B 对仅投递给 A 的通知调用标未读 `PUT /api/notifications/{id}/unread` 与删除 `DELETE /api/notifications/{id}`，随后 A 查询详情、列表和未读数；预期：B 未读被拒（403/404）且不改变 A 的读态与收件关系；B 删除按 `backend--notification` 个人删除关系不存在时幂等返回成功无操作（200），不建立 B 的收件关系、不改变 A 的 `read_at`/`deleted_at`、不删除通知事件、不泄露通知正文；删除前后通知事件行与全部 `notification_user` 行快照不变；A 的详情/列表/未读数保持原值；审计无成功删除记录
+- Coverage note: 已对齐 `backend--notification` 个人删除幂等合同与 `align-security-test-expectations` 的复审记录；定位符为 `SecurityAccessTest#acl14NotificationUnreadDeleteDenied`。
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityAccessTest.java::acl15CustomerAdminImportDenied

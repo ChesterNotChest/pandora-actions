@@ -6,6 +6,7 @@ package com.pandora.server.services.UserModule;
 
 
 import com.pandora.server.services.shared.ApiErrors;
+import com.pandora.server.services.shared.Paging;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
@@ -263,7 +264,10 @@ public class UserOperations {
                 tableText(input.username(), "username", 64), tableText(input.phone(), "phone", 32),
                 positions, statuses, sort, "DESC".equals(direction),
                 input.departmentId(), input.teamId(), input.pool());
-        PageRequest request = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Paging.requireSafeOffset(safePage, safeSize);
+        PageRequest request = PageRequest.of(safePage, safeSize);
         Page<UserListRow> found = organizationMembers
                 ? tableQuery.findOrganizationMembers(filter, request) : tableQuery.find(filter, request);
         return PageResult.of(found.getContent().stream().map(UserOperations::toSummary).toList(),
