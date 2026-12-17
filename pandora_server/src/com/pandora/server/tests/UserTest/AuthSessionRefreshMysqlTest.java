@@ -128,6 +128,7 @@ public class AuthSessionRefreshMysqlTest {
 
     @AfterEach
     void removeSessions() {
+        TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
         for (long userId : userIds) {
             jdbc.update("delete from auth_session where user_id=?", userId);
         }
