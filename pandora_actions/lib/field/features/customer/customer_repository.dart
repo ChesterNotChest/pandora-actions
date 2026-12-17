@@ -8,6 +8,15 @@ abstract interface class CustomerRepository {
     required int size,
   });
 
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  });
+
+  /// 同一登录会话内客户资料被成功修改的次数；详情返回据此判断是否刷新目录。
+  int get directoryRevision;
+
   Future<CustomerView> loadCustomer(int id);
   Future<CustomerView> createCustomer(CustomerInput input);
   Future<CustomerView> updateCustomer(int id, CustomerInput input);

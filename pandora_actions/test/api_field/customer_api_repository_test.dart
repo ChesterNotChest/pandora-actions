@@ -532,4 +532,136 @@ void main() {
     );
     expect(bodies[2], containsPair('revokeAt', '2027-01-02T03:04:00.000Z'));
   });
+  test('目录页解析分组位置及分页', () async {
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/customers/directory');
+      expect(request.url.queryParameters, containsPair('keyword', '商贸'));
+      expect(request.url.queryParameters, containsPair('page', '1'));
+      expect(request.url.queryParameters, containsPair('size', '2'));
+      return jsonResponse({
+        'sections': [
+          {'key': 'A', 'count': 2, 'firstOffset': 0},
+          {'key': 'Z', 'count': 3, 'firstOffset': 2},
+        ],
+        'result': {
+          'items': [
+            {
+              ..._base,
+              'id': 21,
+              'name': '浙江商贸',
+              'customerType': 'ENTERPRISE',
+              'address': '杭州',
+            },
+            {'id': 22, 'name': '浙江商贸二店', 'customerType': 'ORDINARY'},
+          ],
+          'page': 1,
+          'size': 2,
+          'total': 5,
+        },
+      });
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+
+    final directory = await repository.listCustomerDirectory(
+      keyword: '商贸',
+      page: 1,
+      size: 2,
+    );
+    expect(directory.sections.map((s) => s.key), ['A', 'Z']);
+    expect(directory.sections.last.count, 3);
+    expect(directory.sections.last.firstOffset, 2);
+    expect(directory.result.page, 1);
+    expect(directory.result.size, 2);
+    expect(directory.result.total, 5);
+    expect(directory.result.items.first.name, '浙江商贸');
+    expect(directory.result.items.first.type, CustomerType.enterprise);
+    expect(directory.result.items.first.address!.value, '杭州');
+    expect(directory.result.items.last.contact, isNull);
+    expect(
+      harness.requests.single.headers['Authorization'],
+      'Bearer test-token',
+    );
+    expect(harness.requests.map((r) => r.url.path), isNot(contains('/api/customers')));
+  });
+
+  test('目录页拒绝分组总数不一致的响应', () async {
+    final harness = FieldApiTestHarness((request) async {
+      return jsonResponse({
+        'sections': [
+          {'key': 'A', 'count': 2, 'firstOffset': 0},
+        ],
+        'result': {
+          'items': [_base],
+          'page': 0,
+          'size': 20,
+          'total': 3,
+        },
+      });
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+    await expectLater(
+      repository.listCustomerDirectory(keyword: '', page: 0, size: 20),
+      throwsA(
+        isA<AppFailure>().having(
+          (f) => f.kind,
+          'kind',
+          FailureKind.malformedResponse,
+        ),
+      ),
+    );
+  });
+
+  test('目录不可用时不切换普通列表', () async {
+    for (final status in [404, 403, 500]) {
+      final harness = FieldApiTestHarness((request) async {
+        return errorResponse(
+          status,
+          code: status == 403 ? 'FORBIDDEN' : 'ERROR',
+          message: '目录不可用',
+        );
+      });
+      addTearDown(harness.dispose);
+      final repository = FieldDataSources.fromApi(await harness.build())
+          .customerRepository!;
+      await expectLater(
+        repository.listCustomerDirectory(keyword: '', page: 0, size: 20),
+        throwsA(isA<AppFailure>()),
+      );
+      expect(harness.requests, hasLength(1));
+      expect(harness.requests.single.url.path, '/api/customers/directory');
+      expect(
+        harness.requests.any((r) => r.url.path == '/api/customers'),
+        isFalse,
+        reason: '目录失败不得回退普通客户列表',
+      );
+    }
+  });
+
+  test('directoryRevision 仅在客户保存成功后递增', () async {
+    var failUpdate = false;
+    final harness = FieldApiTestHarness((request) async {
+      if (failUpdate) {
+        return errorResponse(500, code: 'ERROR', message: '保存失败');
+      }
+      return jsonResponse(_base);
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+    expect(repository.directoryRevision, 0);
+    await repository.updateCustomer(9, _input);
+    expect(repository.directoryRevision, 1);
+    failUpdate = true;
+    await expectLater(
+      repository.updateCustomer(9, _input),
+      throwsA(isA<AppFailure>()),
+    );
+    expect(repository.directoryRevision, 1);
+  });
+
 }

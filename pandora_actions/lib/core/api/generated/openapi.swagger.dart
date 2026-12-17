@@ -1236,6 +1236,56 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponseCustomerDirectoryView>>
+  apiCustomersDirectoryGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerDirectoryView,
+      () => ApiResponseCustomerDirectoryView.fromJsonFactory,
+    );
+
+    return _apiCustomersDirectoryGet(
+      authorization: authorization?.toString(),
+      keyword: keyword,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  @GET(path: '/api/customers/directory')
+  Future<chopper.Response<ApiResponseCustomerDirectoryView>>
+  _apiCustomersDirectoryGet({
+    @Header('Authorization') String? authorization,
+    @Query('keyword') String? keyword,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'directory',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   Future<chopper.Response<ApiResponseCustomerImportResult>>
   apiCustomersImportPost({
     String? authorization,
@@ -6923,6 +6973,76 @@ extension $ApiResponseCustomerDetailExtension on ApiResponseCustomerDetail {
     Wrapped<bool?>? success,
   }) {
     return ApiResponseCustomerDetail(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerDirectoryView {
+  const ApiResponseCustomerDirectoryView({this.data, this.error, this.success});
+
+  factory ApiResponseCustomerDirectoryView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseCustomerDirectoryViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerDirectoryViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseCustomerDirectoryViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerDirectoryView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCustomerDirectoryViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerDirectoryView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerDirectoryViewExtension
+    on ApiResponseCustomerDirectoryView {
+  ApiResponseCustomerDirectoryView copyWith({
+    CustomerDirectoryView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerDirectoryView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerDirectoryView copyWithWrapped({
+    Wrapped<CustomerDirectoryView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerDirectoryView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -12796,6 +12916,141 @@ extension $CustomerDetailExtension on CustomerDetail {
       sourceOrderAt: (sourceOrderAt != null
           ? sourceOrderAt.value
           : this.sourceOrderAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerDirectorySection {
+  const CustomerDirectorySection({
+    required this.count,
+    required this.firstOffset,
+    required this.key,
+  });
+
+  factory CustomerDirectorySection.fromJson(Map<String, dynamic> json) =>
+      _$CustomerDirectorySectionFromJson(json);
+
+  static const toJsonFactory = _$CustomerDirectorySectionToJson;
+  Map<String, dynamic> toJson() => _$CustomerDirectorySectionToJson(this);
+
+  @JsonKey(name: 'count')
+  final int count;
+  @JsonKey(name: 'firstOffset')
+  final int firstOffset;
+  @JsonKey(name: 'key')
+  final String key;
+  static const fromJsonFactory = _$CustomerDirectorySectionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerDirectorySection &&
+            (identical(other.count, count) ||
+                const DeepCollectionEquality().equals(other.count, count)) &&
+            (identical(other.firstOffset, firstOffset) ||
+                const DeepCollectionEquality().equals(
+                  other.firstOffset,
+                  firstOffset,
+                )) &&
+            (identical(other.key, key) ||
+                const DeepCollectionEquality().equals(other.key, key)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(count) ^
+      const DeepCollectionEquality().hash(firstOffset) ^
+      const DeepCollectionEquality().hash(key) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerDirectorySectionExtension on CustomerDirectorySection {
+  CustomerDirectorySection copyWith({
+    int? count,
+    int? firstOffset,
+    String? key,
+  }) {
+    return CustomerDirectorySection(
+      count: count ?? this.count,
+      firstOffset: firstOffset ?? this.firstOffset,
+      key: key ?? this.key,
+    );
+  }
+
+  CustomerDirectorySection copyWithWrapped({
+    Wrapped<int>? count,
+    Wrapped<int>? firstOffset,
+    Wrapped<String>? key,
+  }) {
+    return CustomerDirectorySection(
+      count: (count != null ? count.value : this.count),
+      firstOffset: (firstOffset != null ? firstOffset.value : this.firstOffset),
+      key: (key != null ? key.value : this.key),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerDirectoryView {
+  const CustomerDirectoryView({required this.result, required this.sections});
+
+  factory CustomerDirectoryView.fromJson(Map<String, dynamic> json) =>
+      _$CustomerDirectoryViewFromJson(json);
+
+  static const toJsonFactory = _$CustomerDirectoryViewToJson;
+  Map<String, dynamic> toJson() => _$CustomerDirectoryViewToJson(this);
+
+  @JsonKey(name: 'result')
+  final PageResultCustomerDetail result;
+  @JsonKey(name: 'sections', defaultValue: <CustomerDirectorySection>[])
+  final List<CustomerDirectorySection> sections;
+  static const fromJsonFactory = _$CustomerDirectoryViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerDirectoryView &&
+            (identical(other.result, result) ||
+                const DeepCollectionEquality().equals(other.result, result)) &&
+            (identical(other.sections, sections) ||
+                const DeepCollectionEquality().equals(
+                  other.sections,
+                  sections,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(result) ^
+      const DeepCollectionEquality().hash(sections) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerDirectoryViewExtension on CustomerDirectoryView {
+  CustomerDirectoryView copyWith({
+    PageResultCustomerDetail? result,
+    List<CustomerDirectorySection>? sections,
+  }) {
+    return CustomerDirectoryView(
+      result: result ?? this.result,
+      sections: sections ?? this.sections,
+    );
+  }
+
+  CustomerDirectoryView copyWithWrapped({
+    Wrapped<PageResultCustomerDetail>? result,
+    Wrapped<List<CustomerDirectorySection>>? sections,
+  }) {
+    return CustomerDirectoryView(
+      result: (result != null ? result.value : this.result),
+      sections: (sections != null ? sections.value : this.sections),
     );
   }
 }

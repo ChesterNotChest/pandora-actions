@@ -8,7 +8,7 @@ import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'package:pandora_actions/field/features/customer/customer_repository.dart';
 import 'package:pandora_actions/field/navigation/field_page_router.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
-import 'package:pandora_actions/field/pages/field_customer_list_page.dart';
+import 'package:pandora_actions/field/pages/field_customer_directory_page.dart';
 
 import '../navigation/support/field_auth_harness.dart';
 
@@ -33,11 +33,119 @@ class _Repository implements CustomerRepository {
   }) async => CustomerPage(items: const [], page: page, size: size, total: 0);
 
   @override
+  int get directoryRevision => 0;
+
+  @override
   Future<CustomerPage<CustomerView>> listCustomers({
     required String keyword,
     required int page,
     required int size,
   }) async => CustomerPage(items: [view], page: page, size: size, total: 1);
+
+  @override
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async {
+    final matches = view.name.contains(keyword)
+        ? const <CustomerView>[view]
+        : const <CustomerView>[];
+    return CustomerDirectoryPage(
+      sections: matches.isEmpty
+          ? const []
+          : const [
+              CustomerDirectorySection(key: 'Q', count: 1, firstOffset: 0),
+            ],
+      result: CustomerPage(
+        items: page == 0 ? matches : const [],
+        page: page,
+        size: size,
+        total: matches.length,
+      ),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RevisionRepository implements CustomerRepository {
+  final entries = <(int, String, String)>[
+    (1, 'A', '安客户'),
+    (2, 'Z', '浙江商贸'),
+  ];
+  int revision = 0;
+  final directoryRequests = <(String, int)>[];
+
+  void bump() => revision++;
+
+  CustomerDirectoryPage _page(String keyword, int page, int size) {
+    final matches = entries.where((e) => e.$3.contains(keyword)).toList()
+      ..sort((a, b) => a.$2.compareTo(b.$2));
+    final sections = <CustomerDirectorySection>[];
+    var offset = 0;
+    for (final entry in matches) {
+      if (sections.isNotEmpty && sections.last.key == entry.$2) {
+        final last = sections.removeLast();
+        sections.add(
+          CustomerDirectorySection(
+            key: last.key,
+            count: last.count + 1,
+            firstOffset: last.firstOffset,
+          ),
+        );
+      } else {
+        sections.add(
+          CustomerDirectorySection(
+            key: entry.$2,
+            count: 1,
+            firstOffset: offset,
+          ),
+        );
+      }
+      offset++;
+    }
+    return CustomerDirectoryPage(
+      sections: sections,
+      result: CustomerPage(
+        items: matches
+            .skip(page * size)
+            .take(size)
+            .map(
+              (e) => CustomerView(
+                id: e.$1,
+                name: e.$3,
+                type: CustomerType.enterprise,
+              ),
+            )
+            .toList(),
+        page: page,
+        size: size,
+        total: matches.length,
+      ),
+    );
+  }
+
+  @override
+  int get directoryRevision => revision;
+
+  @override
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async {
+    directoryRequests.add((keyword, page));
+    return _page(keyword, page, size);
+  }
+
+  @override
+  Future<CustomerPage<CustomerView>> listCustomers({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async => throw StateError('legacy list must not be used');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -67,7 +175,7 @@ void main() {
     await tester.ensureVisible(find.text('客户'));
     await tester.tap(find.text('客户').hitTestable());
     await pumpFrames(tester);
-    expect(find.byType(FieldCustomerListPage), findsOneWidget);
+    expect(find.byType(FieldCustomerDirectoryPage), findsOneWidget);
     expect(find.text(_Repository.view.name), findsOneWidget);
     await tester.tap(find.byTooltip('返回上一页'));
     await pumpFrames(tester);
@@ -173,4 +281,78 @@ void main() {
     expect(find.text('客户入口'), findsOneWidget);
     expect(find.text('搜索客户名称'), findsNothing);
   });
+  testWidgets('搜索结果详情返回按会话变更刷新', (tester) async {
+    final repository = _RevisionRepository();
+    final router = GoRouter(
+      initialLocation: FieldRoutes.customers,
+      routes: [
+        GoRoute(
+          path: FieldRoutes.customers,
+          builder: (_, state) => FieldPageRouter.resolveCustomer(
+            location: state.uri.toString(),
+            repository: repository,
+            isFounder: true,
+          )!,
+        ),
+        GoRoute(
+          path: FieldRoutes.customerDetail,
+          builder: (context, state) => Scaffold(
+            body: Column(
+              children: [
+                const Text('详情页'),
+                TextButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Text('系统返回'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    repository.bump();
+                    repository.bump();
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('保存返回'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '商贸');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(repository.directoryRequests, [('', 0), ('商贸', 0)]);
+
+    await tester.tap(find.text('浙江商贸'));
+    await tester.pumpAndSettle();
+    expect(find.text('详情页'), findsOneWidget);
+    await tester.tap(find.text('系统返回'));
+    await tester.pumpAndSettle();
+    expect(repository.directoryRequests, [('', 0), ('商贸', 0)]);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '商贸',
+    );
+
+    await tester.tap(find.text('浙江商贸'));
+    await tester.pumpAndSettle();
+    repository.entries[1] = (2, 'Z', '浙江新商贸');
+    await tester.tap(find.text('保存返回'));
+    await tester.pumpAndSettle();
+    expect(repository.directoryRequests, [
+      ('', 0),
+      ('商贸', 0),
+      ('商贸', 0),
+    ]);
+    expect(find.text('浙江新商贸'), findsOneWidget);
+    expect(find.text('浙江商贸'), findsNothing);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '商贸',
+    );
+  });
+
 }

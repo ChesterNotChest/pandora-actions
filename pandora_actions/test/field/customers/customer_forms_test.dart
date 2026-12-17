@@ -8,11 +8,24 @@ class _Repository implements CustomerRepository {
   final submissions = <CustomerInput>[];
 
   @override
+  int get directoryRevision => 0;
+
+  @override
   Future<CustomerPage<CustomerView>> listCustomers({
     required String keyword,
     required int page,
     required int size,
   }) async => CustomerPage(items: [], page: page, size: size, total: 0);
+
+  @override
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async => CustomerDirectoryPage(
+    sections: const [],
+    result: CustomerPage(items: const [], page: page, size: size, total: 0),
+  );
 
   @override
   Future<CustomerView> createCustomer(CustomerInput input) async {

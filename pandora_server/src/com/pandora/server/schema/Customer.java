@@ -1,5 +1,6 @@
 package com.pandora.server.schema;
 
+import com.pandora.server.services.CustomerModule.CustomerDirectoryKeys;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,7 +10,9 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -31,6 +34,20 @@ public class Customer {
 
     @Column(name = "name", nullable = false, length = 128)
     private String name;
+
+    /** 目录分组：0–25 为 A–Z，26 为 #。由 name 通过版本固定纯函数派生。 */
+    @Column(name = "directory_group", nullable = false)
+    @JdbcTypeCode(SqlTypes.TINYINT)
+    private int directoryGroup;
+
+    /** 目录排序键：逐码点转换后拼接的 UTF-8 字节，最多 768 字节。 */
+    @Column(name = "directory_key", nullable = false, length = 768)
+    private byte[] directoryKey;
+
+    /** 原名二进制序，数据库生成列，仅只读映射用于排序复核。 */
+    @Column(name = "directory_name_bytes", nullable = false, length = 512,
+            insertable = false, updatable = false)
+    private byte[] directoryNameBytes;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "customer_type", nullable = false, length = 16)
@@ -100,6 +117,14 @@ public class Customer {
         this.benefitsReturnedAmount = benefitsReturnedAmount;
         this.activityParticipationCount = activityParticipationCount;
         this.noWinCount = noWinCount;
+        applyDirectory(name);
+    }
+
+    /** 名称变化时与写入同事务重算目录键，确保新建/改名/导入共用同一规则。 */
+    private void applyDirectory(String name) {
+        CustomerDirectoryKeys.Key key = CustomerDirectoryKeys.of(name);
+        this.directoryGroup = key.group();
+        this.directoryKey = key.key();
     }
 
     public Long getId() {
@@ -121,10 +146,19 @@ public class Customer {
         this.benefitsReturnedAmount = benefitsReturnedAmount;
         this.activityParticipationCount = activityParticipationCount;
         this.noWinCount = noWinCount;
+        applyDirectory(name);
     }
 
     public String getName() {
         return name;
+    }
+
+    public int getDirectoryGroup() {
+        return directoryGroup;
+    }
+
+    public byte[] getDirectoryKey() {
+        return directoryKey;
     }
 
     public CustomerType getCustomerType() {
