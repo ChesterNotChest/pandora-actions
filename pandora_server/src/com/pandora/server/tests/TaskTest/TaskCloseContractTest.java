@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
+import com.pandora.server.services.CustomerModule.CustomerDirectoryReadiness;
 import com.pandora.server.services.shared.OrganizationSchemaReadiness;
 import com.pandora.server.services.shared.TargetSchemaContractValidator;
 import java.net.URI;
@@ -34,6 +35,7 @@ public class TaskCloseContractTest {
      *  启动级 schema 校验由真实 MySQL 的 TargetSchemaContractTest 覆盖，不在契约导出用例里伪造。 */
     @MockitoBean OrganizationSchemaReadiness organizationSchemaReadiness;
     @MockitoBean TargetSchemaContractValidator targetSchemaContractValidator;
+    @MockitoBean CustomerDirectoryReadiness customerDirectoryReadiness;
     @LocalServerPort int port;
 
     @Test void contractIncludesClosureStateAndReviewSemantics() throws Exception {

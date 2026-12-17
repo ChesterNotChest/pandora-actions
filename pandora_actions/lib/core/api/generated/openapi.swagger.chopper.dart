@@ -1019,6 +1019,46 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseCustomerDirectoryView>> _apiCustomersDirectoryGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'directory',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/directory');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'keyword': keyword,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseCustomerDirectoryView,
+      ApiResponseCustomerDirectoryView
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseCustomerImportResult>> _apiCustomersImportPost({
     String? authorization,
     required CustomerImportRequest? body,

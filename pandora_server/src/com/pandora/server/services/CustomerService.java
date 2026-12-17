@@ -33,6 +33,12 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
+    public CustomerDtos.DirectoryView directory(PermissionEvaluator.UserFact actor,
+                                                 String keyword, int page, int size) {
+        return operations.directory(actor, keyword, page, size);
+    }
+
+    @Transactional(readOnly = true)
     public Map<String, Object> get(PermissionEvaluator.UserFact actor, long id) {
         return operations.get(actor, id);
     }

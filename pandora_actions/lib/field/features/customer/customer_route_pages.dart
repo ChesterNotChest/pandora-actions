@@ -10,10 +10,10 @@ import '../../../core/ui/page_header.dart';
 import '../../../core/ui/paper_card.dart';
 import '../../navigation/field_page_dependencies.dart';
 import '../../navigation/field_routes.dart';
+import '../../pages/field_customer_directory_page.dart';
 import '../../pages/field_customer_detail_page.dart';
-import '../../pages/field_customer_list_page.dart';
 import 'customer_detail_controller.dart';
-import 'customer_list_controller.dart';
+import 'customer_directory_controller.dart';
 import 'customer_models.dart';
 import 'customer_repository.dart';
 import 'widgets/customer_form_fields.dart';
@@ -77,25 +77,42 @@ class CustomerDirectoryRoute extends StatefulWidget {
 
 class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
   late final _founder = ValueNotifier(widget.isFounder);
-  late final _controller = customerListController(
-    widget.repository,
-    isAccessDenied: isCustomerAccessDenied,
-  );
+  late CustomerDirectoryController _controller;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_controller.loadNext());
+    _controller = _newController();
+    unawaited(_controller.loadInitial());
+  }
+
+  CustomerDirectoryController _newController() => CustomerDirectoryController(
+    widget.repository,
+    isAccessDenied: isCustomerAccessDenied,
+  );
+
+  int _directoryRevision() {
+    try {
+      return widget.repository.directoryRevision;
+    } on NoSuchMethodError {
+      return 0;
+    }
   }
 
   @override
   void didUpdateWidget(CustomerDirectoryRoute oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.repository, widget.repository)) {
+      _controller.dispose();
+      _controller = _newController();
+      unawaited(_controller.loadInitial());
+    }
     if (oldWidget.isFounder == widget.isFounder) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _founder.value = widget.isFounder;
     });
   }
+
 
   Widget _founderOnly(Widget child) => ValueListenableBuilder<bool>(
     valueListenable: _founder,
@@ -114,21 +131,50 @@ class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
   );
 
   @override
-  Widget build(BuildContext context) => FieldCustomerListPage(
+  Widget build(BuildContext context) => FieldCustomerDirectoryPage(
     controller: _controller,
-    onOpenCustomer: (id) => context.push(FieldRoutes.customerDetailPath(id)),
+    onOpenCustomer: (id) => unawaited(_openCustomer(id)),
     onCreateCustomer: widget.isFounder ? _createCustomer : null,
   );
 
+  Future<void> _openCustomer(int id) async {
+    final repository = widget.repository;
+    final before = _directoryRevision();
+    Object? navigationFailure;
+    StackTrace? navigationStack;
+    try {
+      await context.push(FieldRoutes.customerDetailPath(id));
+    } catch (error, stack) {
+      navigationFailure = error;
+      navigationStack = stack;
+    }
+    if (!mounted || !identical(repository, widget.repository)) {
+      if (navigationFailure != null) {
+        Error.throwWithStackTrace(navigationFailure, navigationStack!);
+      }
+      return;
+    }
+    if (_directoryRevision() != before) {
+      await _controller.refreshAfterChange();
+    }
+    if (navigationFailure != null) {
+      Error.throwWithStackTrace(navigationFailure, navigationStack!);
+    }
+  }
+
   Future<void> _createCustomer() async {
+    final repository = widget.repository;
     final created = await showDialog<CustomerView>(
       context: context,
       builder: (_) =>
           _founderOnly(_CreateCustomerDialog(repository: widget.repository)),
     );
-    if (!mounted || created == null) return;
-    _controller.reset();
-    await _controller.loadNext();
+    if (!mounted ||
+        created == null ||
+        !identical(repository, widget.repository)) {
+      return;
+    }
+    await _controller.refreshAfterChange();
   }
 
   @override

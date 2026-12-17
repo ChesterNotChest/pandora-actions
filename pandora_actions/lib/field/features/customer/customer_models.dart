@@ -24,6 +24,29 @@ final class CustomerPage<T> {
   bool get hasMore => (page + 1) * size < total;
 }
 
+final class CustomerDirectorySection {
+  const CustomerDirectorySection({
+    required this.key,
+    required this.count,
+    required this.firstOffset,
+  });
+
+  /// A-Z or #.
+  final String key;
+  final int count;
+  final int firstOffset;
+}
+
+final class CustomerDirectoryPage {
+  const CustomerDirectoryPage({
+    required this.sections,
+    required this.result,
+  });
+
+  final List<CustomerDirectorySection> sections;
+  final CustomerPage<CustomerView> result;
+}
+
 enum CustomerType { enterprise, ordinary }
 
 typedef CustomerContact = ({String? contactName, String? contactPhone});

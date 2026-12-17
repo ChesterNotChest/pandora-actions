@@ -8,6 +8,7 @@ import com.pandora.server.schema.CustomerType;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.CustomerImportService;
 import com.pandora.server.services.CustomerService;
+import com.pandora.server.services.CustomerModule.CustomerDirectoryKeys;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
@@ -27,6 +28,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -343,6 +345,35 @@ class CustomerImportMysqlTest {
         var sqlFailure = assertInstanceOf(SQLException.class, failure.getMostSpecificCause());
         assertEquals(3819, sqlFailure.getErrorCode());
         assertTrue(sqlFailure.getMessage().contains("ck_business_audit_target_present"));
+    }
+
+
+    @Test
+    void indexesImportedCustomerNames() {
+        var admin = users.create(Role.ADMIN);
+        var founder = users.create(Role.FOUNDER);
+        String aliceName = "阿" + prefix + "alice";
+        String zhangName = "张" + prefix + "三";
+        submit(admin, row(2, aliceName, null, "10.00", ORDER),
+                row(3, zhangName, null, "12.00", ORDER));
+        for (String name : List.of(aliceName, zhangName)) {
+            long id = jdbc.queryForObject(
+                    "select id from customer where name = ?", Long.class, name);
+            CustomerDirectoryKeys.Key expected = CustomerDirectoryKeys.of(name);
+            Map<String, Object> stored = jdbc.queryForMap(
+                    "select directory_group,directory_key,directory_name_bytes "
+                            + "from customer where id = ?", id);
+            assertEquals(expected.group(), ((Number) stored.get("directory_group")).intValue());
+            assertTrue(java.util.Arrays.equals(expected.key(), (byte[]) stored.get("directory_key")));
+            assertTrue(java.util.Arrays.equals(
+                    expected.nameBytes(), (byte[]) stored.get("directory_name_bytes")));
+            var view = customers.directory(founder, name, 0, 20);
+            assertEquals(1, view.result().total());
+            assertEquals(id, view.result().items().get(0).getId());
+            assertEquals(expected.group() == CustomerDirectoryKeys.HASH_GROUP ? "#"
+                            : String.valueOf((char) ('A' + expected.group())),
+                    view.sections().get(0).key());
+        }
     }
 
     private int audits(UserFact actor, boolean success) {
