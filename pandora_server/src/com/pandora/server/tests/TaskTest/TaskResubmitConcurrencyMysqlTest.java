@@ -241,7 +241,7 @@ public class TaskResubmitConcurrencyMysqlTest {
 
             int waiters = awaitLockWaiters(2, LOCK_WAIT_TIMEOUT);
             assertThat(waiters)
-                    .as("两个独立 HTTP 事务都已在 MySQL 的组织门闩/任务锁链上等待（数据库状态，非 sleep 猜时序）")
+                    .as("两个独立 HTTP 事务都已在 MySQL 的相关用户/任务锁链上等待（数据库状态，非 sleep 猜时序）")
                     .isEqualTo(2);
 
             release(control);
@@ -356,7 +356,7 @@ public class TaskResubmitConcurrencyMysqlTest {
                 JOIN performance_schema.data_locks l
                   ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
                 WHERE l.OBJECT_SCHEMA = DATABASE()
-                  AND l.OBJECT_NAME IN ('task', 'organization_write_guard')
+                  AND l.OBJECT_NAME IN ('task', 'organization_write_guard', 'app_user')
                 """, Integer.class);
         return count == null ? 0 : count;
     }

@@ -157,7 +157,11 @@ public class TagService {
             if (type == TargetType.TASK && taskWriteLock != null)
                 prepared = taskWriteLock.prepareTaskWrite(id, List.of(actor.id()));
             Tag tag = tags.lock(tagId).orElseThrow(BusinessException::notFound);
-            targets.require(actor, type, id, true, true, prepared);
+            if (prepared == null) {
+                targets.require(actor, type, id, true, true);
+            } else {
+                targets.require(actor, type, id, true, true, prepared);
+            }
             List<TagTarget> relations = tagTargets.lockRelations(type, id);
             TagTarget existing = relations.stream().filter(r -> r.getTagId() == tagId).findFirst().orElse(null);
             boolean selectedBefore = existing != null && !existing.isDisabled();
@@ -206,7 +210,11 @@ public class TagService {
         if (type == TargetType.TASK && taskWriteLock != null) {
             prepared = taskWriteLock.prepareTaskWrite(id, List.of(actor.id()));
         }
-        targets.require(actor, type, id, true, true, prepared);
+        if (prepared == null) {
+            targets.require(actor, type, id, true, true);
+        } else {
+            targets.require(actor, type, id, true, true, prepared);
+        }
         Map<Long, TagTarget> active = new HashMap<>();
         for (TagTarget relation : tagTargets.lockRelations(type, id)) {
             if (!relation.isDisabled()) active.put(relation.getTagId(), relation);
