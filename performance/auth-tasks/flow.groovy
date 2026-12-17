@@ -148,10 +148,14 @@ def loginRaw = { int accountUid ->
     require(password != null && !password.isEmpty(), 'PERF_PASSWORD missing')
     vars.remove('token')
     def response = request('POST', '/api/auth/login', null, [:], [username: "perf${accountUid}", password: password])
-    def data = okResponse(response, parseBody(response))
-    require(data.token != null && data.token.toString(), 'login token missing')
-    vars.put('token', data.token.toString())
-    [token: data.token.toString(), response: response]
+    try {
+        def data = okResponse(response, parseBody(response))
+        require(data.token != null && data.token.toString(), 'login token missing')
+        vars.put('token', data.token.toString())
+        [token: data.token.toString(), response: response]
+    } catch (AssertionError ex) {
+        [token: null, response: response, error: ex.message ?: 'assertion']
+    }
 }
 
 def defaultParams = { -> [[page: 0, size: getManifest().page_size as int]] }
@@ -201,7 +205,9 @@ def finish = { String sampleLabel, Map response, String error, Map fields = [:] 
     SampleResult.setEndTime(realStart + elapsedMs)
     SampleResult.setResponseCode(response?.code ? response.code.toString() : '0')
     SampleResult.setResponseMessage(error ? error : 'OK')
-    SampleResult.setResponseData(error ? error : 'OK', 'UTF-8')
+    def responseData = error ? error : 'OK'
+    if (error && response?.body) responseData = responseData + '\n' + response.body
+    SampleResult.setResponseData(responseData, 'UTF-8')
     if (error) {
         SampleResult.setSuccessful(false)
     } else {
@@ -246,10 +252,18 @@ try {
             } else {
                 try {
                     def login = loginRaw(uid)
-                    writeState(stateFile(), [token: login.token])
                     response = login.response
+                    if (login.error) {
+                        error = login.error.startsWith('http-') || login.error.startsWith('business-')
+                                ? login.error : 'assertion'
+                    } else {
+                        writeState(stateFile(), [token: login.token])
+                    }
+                } catch (AssertionError ex) {
+                    error = ex.message?.startsWith('http-') || ex.message?.startsWith('business-')
+                            ? ex.message : 'assertion'
                 } catch (Exception ex) {
-                    error = ex instanceof AssertionError ? 'assertion' : 'transport'
+                    error = 'transport'
                 }
             }
             fields.mode = reuseSession ? 'reuse-session' : 'login'
@@ -265,6 +279,7 @@ try {
             try {
                 def login = loginRaw(uid)
                 response = login.response
+                if (login.error) fail(login.error)
             } catch (AssertionError ex) {
                 error = ex.message?.startsWith('http-') || ex.message?.startsWith('business-') ? ex.message : 'assertion'
             }
@@ -463,6 +478,8 @@ try {
             if (mode == 'prime') {
                 try {
                     def login = loginRaw(uid)
+                    response = login.response
+                    if (login.error) fail(login.error)
                     response = request('GET', '/api/tasks', params, [:], null)
                     def data = okResponse(response, parseBody(response))
                     def acc = account()

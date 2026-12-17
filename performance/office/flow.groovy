@@ -35,8 +35,17 @@ def groupSettings = [
         'mixed-calendar': [range: '15000:15000'],
         'mixed-journal': [range: '60000:60000', min: '30000', max: '540000'],
 ]
-def groupConfig = groupSettings[threadGroupName] ?: [:]
+def resolveGroupConfig = { String name ->
+    if (groupSettings.containsKey(name)) return groupSettings[name]
+    if (name.startsWith('通知与日志') || name.startsWith('通知恢复')) {
+        return groupSettings['notifications-trigger']
+    }
+    if (name.startsWith('通知标记已读')) return groupSettings['notification-read']
+    [:]
+}
+def groupConfig = resolveGroupConfig(threadGroupName)
 def samplerUid = ctx.getCurrentSampler().getPropertyAsString('perfUid')?.trim()
+if (samplerUid == 'founder') groupConfig = groupSettings['founder-observer']
 def uidOverride = samplerUid ?: props.get('uid')
 def uid = (uidOverride && !(uidOverride in ['founder', 'read-probe'])) ? uidOverride.toInteger() : null
 def password = System.getenv('PERF_PASSWORD') ?: props.get('perfPassword')
@@ -62,6 +71,15 @@ def getClient = {
     client
 }
 
+def sinkFile = { ->
+    def configured = props.get('pushSink')
+    if (!configured) {
+        def out = props.get('guiOutDir')
+        configured = out ? out + '/push-sink.jsonl' : ''
+    }
+    return new File(configured)
+}
+
 def getManifest = {
     if (!manifestFile) return [:]
     // The fixture is read-only; share it across workers instead of parsing a copy per thread.
@@ -85,6 +103,9 @@ if (uid == null) {
         uid = ctx.getThreadNum() + 1
     }
 }
+
+def unifiedOfficeGroup = threadGroupName.startsWith('通知与日志') || threadGroupName.startsWith('通知恢复')
+def founderObserver = (uidOverride == 'founder') || (groupConfig.uid == 'founder')
 
 def account = { getManifest().accounts[uid.toString()] }
 
@@ -293,8 +314,27 @@ try {
             // Deterministic pacing and staggered login start BEFORE authentication so
             // many virtual users do not stampede the app/Tomcat at once. periodMs is
             // always set so a failed login cannot turn the action loop into a busy spin.
+            def warmupOverride = props.get('warmup_period_ms')
+            vars.put('warmupPeriodMs', String.valueOf(warmupOverride ?: '2000'))
+            def recoveryGroup = threadGroupName.startsWith('通知恢复')
+            if (unifiedOfficeGroup && !founderObserver) {
+                long minDelay = (props.get('offsetMinMs') ?: '30000').toLong()
+                long maxDelay = (props.get('offsetMaxMs') ?: (recoveryGroup ? '540000' : '480000')).toLong()
+                long h = ((uid.toLong() * 2654435761L) & 0x7fffffffL)
+                long journalDelay = minDelay + (h % (maxDelay - minDelay + 1L))
+                long calendarPeriod = (props.get('calendarPeriodMs') ?: '15000').toLong()
+                long journalTick = (journalDelay + calendarPeriod - 1L).intdiv(calendarPeriod)
+                if (journalTick < 1L) journalTick = 1L
+                vars.put('mixedJournalDelayMs', journalDelay.toString())
+                vars.put('mixedJournalTick', journalTick.toString())
+                vars.put('calendarPeriodMs', calendarPeriod.toString())
+                vars.put('formalTick', '0')
+                vars.put('notifyDue', 'false')
+                vars.put('journalDue', 'false')
+                vars.put('mixedJournalDone', 'false')
+            }
             try {
-                def override = props.get('warmup_period_ms')
+                def override = warmupOverride ?: ((recoveryGroup && !founderObserver) ? '1000' : null)
                 def spec = override ?: props.get('staggerRange') ?: groupConfig.range
                 if (spec) {
                     long minP, maxP
@@ -486,6 +526,15 @@ try {
             } catch (AssertionError ex) {
                 error = classifyError(ex)
             }
+            if (unifiedOfficeGroup && !founderObserver
+                    && (ctx.getCurrentSampler().getPropertyAsString('perfPhase') ?: '').trim() == 'formal') {
+                int tick = ((vars.get('formalTick') ?: '0') as int) + 1
+                vars.put('formalTick', tick.toString())
+                vars.put('notifyDue', (tick % 4 == 0) ? 'true' : 'false')
+                int jtick = (vars.get('mixedJournalTick') ?: '999999') as int
+                boolean done = vars.get('mixedJournalDone') == 'true'
+                vars.put('journalDue', (!done && tick == jtick) ? 'true' : 'false')
+            }
             finish(label, response, error, fields)
             return
         }
@@ -601,6 +650,10 @@ try {
                 }
             } catch (AssertionError ex) {
                 error = classifyError(ex)
+            }
+            if (unifiedOfficeGroup && !founderObserver) {
+                vars.put('mixedJournalDone', 'true')
+                vars.put('journalDue', 'false')
             }
             finish(label, response, error, fields)
             return
@@ -803,10 +856,10 @@ try {
                 require(reset.code == 200, 'push reset failed')
                 def manifest = getManifest()
                 def cid = manifest.customers[uid.toString()]
-                def sinkFile = new File(props.get('pushSink'))
+                def sink = sinkFile()
                 def beforeIds = new HashSet()
-                if (sinkFile.exists()) {
-                    sinkFile.eachLine('UTF-8') { line ->
+                if (sink.exists()) {
+                    sink.eachLine('UTF-8') { line ->
                         if (line.trim()) {
                             try {
                                 def obj = new JsonSlurper().parseText(line)
@@ -823,8 +876,8 @@ try {
                 long matched = -1
                 long deadline = System.currentTimeMillis() + 10000
                 while (System.currentTimeMillis() < deadline && matched < 0) {
-                    if (sinkFile.exists()) {
-                        sinkFile.eachLine('UTF-8') { line ->
+                    if (sink.exists()) {
+                        sink.eachLine('UTF-8') { line ->
                             if (line.trim() && matched < 0) {
                                 try {
                                     def obj = new JsonSlurper().parseText(line)
@@ -854,11 +907,11 @@ try {
             fields.mode = 'calibration'
             def manifest = getManifest()
             def cid = manifest.customers[uid.toString()]
-            def sinkFile = new File(props.get('pushSink'))
+            def sink = sinkFile()
             def readLines = { ->
                 def list = []
-                if (sinkFile.exists()) {
-                    sinkFile.eachLine('UTF-8') { line ->
+                if (sink.exists()) {
+                    sink.eachLine('UTF-8') { line ->
                         if (line.trim()) {
                             try { list.add(new JsonSlurper().parseText(line)) } catch (Exception ignoredParse) {}
                         }

@@ -214,7 +214,7 @@ def calendarParams = { ->
      ['associatedOnly', 'true'], ['page', '0'], ['size', '100'],
      ['rangeStart', m.month_start], ['rangeEnd', m.month_end]]
 }
-def inboxParams = { -> [[page: 0], [size: 20], [filter: 'ALL'], [category: 'ALL']] }
+def inboxParams = { -> [['page', 0], ['size', 20], ['filter', 'ALL'], ['category', 'ALL']] }
 def taskParams = { String name, int pageNo ->
     def params = [page: pageNo, size: 20]
     if (name == 'task-filter') params.put('keyword', 'PERFMATCH')

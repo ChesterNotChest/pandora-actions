@@ -45,12 +45,12 @@
 ### 原生 JMeter 总计划与容器生命周期
 
 1. `performance/load.cmd` 调用 `performance/load.ps1`，打开 `performance/gui/` 下的同一份完整原生总计划。打开阶段完成路径、参数和计划文件装载；容器启动、健康请求、数据种入及采集均由 JMeter Start 触发。Windows 开始菜单快捷方式启动普通中文 JMeter。
-2. 总计划完整包含四部分：登录与任务查询（含授权、稳定 304、失效重算、冷索引重启及月视图）；通知与日志（含业务触发、事务提交可见性、重试、对账及 mixed）；HTTP 线程/JVM/主机观测；MySQL SQL/锁/事务/Hikari 观测。可见节点用内容名称，移除“模块 A/B”“设施 A/B”“入口控制/入口对齐”等标签。删除自制 NativeJtlGui、历史扫描树及实时结果注入。
+2. 总计划实际包含四部分：登录与任务查询（含授权、稳定 304、失效重算、冷索引重启及月视图）；通知与日志（含业务触发、事务提交可见性、重试、预检/校准、对账、mixed-calendar、mixed-journal 及 founder-observer 观察；mixed 在既有 office ThreadGroup 的同一正式窗口执行，业务用户保持 N 个独立账号并另设 1 个独立观察者）；HTTP 线程/JVM/主机观测；MySQL SQL/锁/事务/Hikari 观测。独立 office runner 保留 mixed/founder-observer 现有能力。可见节点用内容名称，移除“模块 A/B”“设施 A/B”“入口控制/入口对齐”等标签。删除自制 NativeJtlGui、历史扫描树及实时结果注入。
 3. 以原生线程组、控制器和请求 sampler 展示各场景及 10/30/50/100/200 档，默认启用并顺序运行，用户可原生禁用某组。复用原业务 flow 的请求语义、标签和断言；每次请求的耗时与成败独立进入 JTL，整个测试集合保留可展开的业务节点。
 4. setUp Thread Group“准备测试环境”调用 `performance/gui/env_control.py` 的环境准备能力，启动一个 MySQL 容器和一个后端容器，等待容器就绪并完成建库迁移；各场景负责合成基线、会话准备与采集启动。所有场景及 GUI/CLI 共用这套容器，后端 JVM 在容器内运行。
 5. 复用 `performance/runtime/compose.yaml`、`performance/mysql/compose.yaml` 及所需本机连接配置。dev/loadtest 使用池 10，prod 观测使用池 30；场景切换时顺序重建同一后端容器，记录配置和实例变化。MySQL Performance Schema、history_long、管理端点、采集账户和原采集能力保持，管理连接限定在本机测试环境。
 6. GUI 和 CLI 复用同一总计划与参数。默认全量分档为 10/30/50/100/200，持续场景预热 60 s、采样 600 s，200 后回落至 10 人观察 180 s；登录保持每档 5 批。原有通知排空、独立校准和断言口径保留。显式试跑参数使用独立运行记录，正式采样参数保持原值。
-7. tearDown Thread Group“清理测试环境”调用外部脚本，结束采集、保存本轮 JTL/日志/观测数据并停止后端和 MySQL 容器。开启停止后执行 tearDown；准备失败或强制退出后的手动清理复用同一清理方法，结束后释放本轮容器资源。每个可继续执行的场景失败均记录原因，最后汇总实际失败。
+7. tearDown Thread Group“清理测试环境”调用外部脚本，结束采集、保存本轮 JTL/日志/观测数据并停止后端和 MySQL 容器。开启停止后执行 tearDown；prepare、推送校验或对账失败必须实际阻止后续业务请求并接入清理，准备失败或强制退出后的手动清理复用同一清理方法，结束后释放本轮容器资源。每个可继续执行的场景失败均记录原因，最后汇总实际失败。
 8. 原生聚合报告查看逐请求结果，历史 JTL 从原生监听器载入。JTL、采集、日志、截图写入忽略目录 `outputs/load-test/`，按同一 run ID、场景、档位和 UTC 时窗关联。既有原始证据原样保留。
 
 - 原生总计划执行类型/阶段备忘：每档准备数据使用前置单线程 `准备 · <线程组>` ThreadGroup + 共享 `performance/gui/prepare-tier.bsh`（原生 `BeanShellSampler` 实现 `Interruptible` 与 `interrupt()`，停止时终止 `prepare-tier` 子进程树；已核实 JMeter 5.6.3 OS Process Sampler/`SystemSampler` 未实现 `Interruptible`），准备成功仍 `SampleResult.setIgnore()`，准备失败/停止不执行后续业务。持续负载每档 10/30/50/100/200 人：预热 60 s、正式 600 s；登录固定 5 批；固定次数功能/预检/校准/对账/索引重启/失效重算/停止采样保持固定次数或单次；恢复观察 180 s（通知 200 档与 runtime/mysql 50、200 档）。阶段与执行类型由原生控制器、线程组和监听器 scope 区分：子树 `ResultCollector(SimpleDataWriter)` 分别写 `auth|office|runtime|mysql-<tier>-warmup.jtl`、`...-formal.jtl`、`...-recovery.jtl` 与固定路径 `...-login.jtl`/`...-fixed.jtl`/`...-checks.jtl`/`...-reconcile.jtl`/`...-journal-create.jtl`/`...-journal-probe.jtl`/`...-invalidation.jtl`/`...-stop.jtl` 等；动作 sampler 标签不变，flow 的 switch label 分派保持正确。根 `全阶段聚合` 写 `results.jtl` 仅供排查；正式阶段用原生 JMeter 打开对应 `*-formal.jtl` 或 `jmeter -g <phase>.jtl -o <dir>`，不把预热/固定路径/恢复与正式阶段混计；采集频率（1/2/10 s）保持不变。

@@ -12,7 +12,7 @@ skip_specs: true，无规格场景映射。以下为机械检查；执行结果�
 
 - Test/check:
   - [X] bash performance/runtime.sh http
-- Assertion scope: 按实例对照在途请求、线程忙闲、排队、超时与接口 P95，比较低档基线、高档和回低档末分钟的积压及延迟。同 run ID/实例/标签/角色/查询/并发档对齐线程、内存、CPU、GC 与 JMeter P95，按首读、稳定提前 304 和失效重算分组；冷启动首轮与稳定窗分开，高档混合降至低档后记 3 分钟及末分钟与低档基线对比。
+- Assertion scope: 按实例对照在途请求、线程忙闲、排队、超时与接口 P95，比较低档基线、高档和回低档末分钟的积压及延迟。同 run ID/实例/标签/角色/查询/并发档对齐线程、内存、CPU、GC 与 JMeter P95，按首读 200、条件 304 与带新正文的 200 分组；304 仅记录为条件 304，实际路径未分类，不声称提前命中或完整重算；冷启动首轮与稳定窗分开，高档混合降至低档后记 3 分钟及末分钟与低档基线对比。
 
 - Test/check:
   - [X] bash performance/runtime.sh jvm
@@ -33,7 +33,7 @@ skip_specs: true，无规格场景映射。以下为机械检查；执行结果�
 - Test/check:
   - [ ] bash performance/runtime.sh http
   - [ ] bash performance/runtime.sh jvm
-- Assertion scope: 200 独立用户基线与 manifest 实际人数，仅用于登录/浏览/混合办公等按用户量统计场景，推送队列/SQL/pool 按自身单位；既有 10/30/50 证据原样保留，可扩展新增 100/200；默认完整 10/30/50/100/200 档（warmup 预热保留；calibrate 保留为历史可选能力，不作本轮门槛）（60 s 预热/600 s 采样），200 后降 10 人恢复 180 s；office 多并行 ThreadGroup 实际线程为各组 VU 之和，区分独立账号人数与并行请求 worker，不把每个 worker 组等同独立用户数或强行大改；条件读取只按实际计算键数（runtime 5×200=1000、auth prime 2×200=400），实际超容量才最小必要分组，不改生产容量；短批 RPS 用最早 start 到最晚 end（`utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start），错误率按真实失败计数，失败保留报告后验证非零。
+- Assertion scope: 200 独立用户基线与 manifest 实际人数，仅用于登录/浏览/混合办公等按用户量统计场景，推送队列/SQL/pool 按自身单位；既有 10/30/50 证据原样保留，可扩展新增 100/200；默认完整 10/30/50/100/200 档（warmup 预热保留；calibrate 保留为历史可选能力，不作本轮门槛）（60 s 预热/600 s 采样），200 后降 10 人恢复 180 s；office 多并行 ThreadGroup 实际线程为各组 VU 之和，区分独立账号人数与并行请求 worker，不把每个 worker 组等同独立用户数或强行大改；条件读取只按实际计算键数（runtime 5×200=1000、auth prime 2×200=400），实际超容量才最小必要分组，不改生产容量；通知条件组保持现有 200/304 分类，带新正文的 200 记 recomputed，304 仅表示条件 304、实际路径未分类，不声称提前命中或完整重算；短批 RPS 用最早 start 到最晚 end（`utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start），错误率按真实失败计数，失败保留报告后验证非零。
 
 - Test/check:
   - [ ] performance/runtime/report.py render

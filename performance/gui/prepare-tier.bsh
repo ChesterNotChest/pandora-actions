@@ -78,6 +78,35 @@ writeFile(File file, String text) {
     }
 }
 
+resolvePython() {
+    String configured = (String) props.get("pythonExec");
+    if (configured != null && configured.length() > 0) return configured;
+    String os = System.getProperty("os.name");
+    List candidates = new ArrayList();
+    if (os != null && os.toLowerCase().contains("win")) {
+        candidates.add("python");
+        candidates.add("py");
+        candidates.add("python3");
+    } else {
+        candidates.add("python3");
+        candidates.add("python");
+    }
+    for (int i = 0; i < candidates.size(); i++) {
+        String candidate = (String) candidates.get(i);
+        try {
+            Process probe = new ProcessBuilder(candidate, "--version")
+                    .redirectErrorStream(true).start();
+            probe.waitFor();
+            if (probe.exitValue() == 0) {
+                props.setProperty("pythonExec", candidate);
+                return candidate;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+    return (String) candidates.get(0);
+}
+
 void runPrepare(String domain, String tier) {
     String run = (String) props.get("guiRunDir");
     if (run == null || run.length() == 0) {
@@ -107,7 +136,7 @@ void runPrepare(String domain, String tier) {
     Process proc = null;
     try {
         List cmd = new ArrayList();
-        cmd.add("python");
+        cmd.add(resolvePython());
         cmd.add("performance/gui/env_control.py");
         cmd.add("prepare-tier");
         cmd.add("--run");

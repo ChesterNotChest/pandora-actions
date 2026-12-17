@@ -187,6 +187,66 @@ def seed_fixture(state, tier: Path):
     return manifest
 
 
+def pid_alive(pid):
+    if pid is None:
+        return False
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def log_tail(path: Path, limit=1000):
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    return text[-limit:]
+
+
+def terminate_pid(pid):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+
+
+def first_pool_row(path: Path):
+    if not path.exists():
+        return False
+    try:
+        lines = [line for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+                 if line.strip()]
+    except OSError:
+        return False
+    return len(lines) >= 2
+
+
+def clear_prepared_markers(run: Path):
+    for pattern in ("prepared-*.ok", "prepared-*.failed"):
+        for path in run.glob(pattern):
+            if path.is_file():
+                path.unlink()
+
+
 def append_window_cmd(out: Path, *commands):
     out.mkdir(parents=True, exist_ok=True)
     with (out / "window-cmd").open("a", encoding="utf-8", newline="\n") as stream:
@@ -306,18 +366,41 @@ def start_sql_sampler(state, out: Path, window: str):
     env.update(COLLECTOR_PASSWORD=state["collectorPassword"], PERF_OUT=str(out),
                PERF_DB_HOST="127.0.0.1", PERF_DB_PORT=str(DB_PORT),
                PERF_MANAGEMENT_HOST="127.0.0.1", PERF_MANAGEMENT_PORT=str(MANAGEMENT_PORT))
-    log = (out / "sql-sampler.log").open("ab")
-    proc = subprocess.Popen(
-        [sys.executable, str(ROOT / "performance" / "mysql" / "sample.py"), "run"],
-        cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+    log_path = out / "sql-sampler.log"
+    with log_path.open("ab") as log:
+        proc = subprocess.Popen(
+            [sys.executable, str(ROOT / "performance" / "mysql" / "sample.py"), "run"],
+            cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
     state["sqlPid"] = proc.pid
     state["sqlOut"] = str(out)
     state["sqlWindow"] = window
     deadline = time.time() + 20
+    failure = None
     while time.time() < deadline:
-        if (out / "pool.csv").exists() and (out / "pool.csv").stat().st_size > 0:
+        code = proc.poll()
+        if code is not None:
+            failure = f"SQL sampler exited before first data (code {code})"
+            break
+        if first_pool_row(out / "pool.csv"):
             break
         time.sleep(0.5)
+    else:
+        failure = "SQL sampler produced no first data within 20s"
+    if failure is None:
+        code = proc.poll()
+        if code is not None:
+            failure = f"SQL sampler exited before traffic (code {code})"
+    if failure:
+        if proc.poll() is None:
+            terminate_pid(proc.pid)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+        state["sqlPid"] = None
+        state["sqlOut"] = None
+        state["sqlWindow"] = None
+        raise RuntimeError(failure + ": " + log_tail(log_path))
 
 
 def stop_sql_sampler(state):
@@ -333,14 +416,11 @@ def stop_sql_sampler(state):
     if pid:
         deadline = time.time() + 8
         while time.time() < deadline:
-            try:
-                os.kill(pid, 0)
-            except OSError:
+            if not pid_alive(pid):
                 break
             time.sleep(0.5)
         else:
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            terminate_pid(pid)
     state["sqlPid"] = None
     state["sqlOut"] = None
     state["sqlWindow"] = None
@@ -361,7 +441,6 @@ def prepare_database_and_app(state, tier: Path, out: Path, profile: str):
     organization_preflight(state, tier)
     start_app(state, tier, out, profile)
     manifest = seed_fixture(state, tier)
-    (tier / "push-sink.jsonl").touch()
     start_observer(state, out)
     window = f"{state.get('_window_prefix', 'stage')}"
     set_window(state, out, window)
@@ -374,7 +453,7 @@ def public_props(state, tier: Path, out: Path, window: str):
         "manifestFile": str(tier / "manifest.json"),
         "stateDir": str(tier / "state"),
         "captureDir": str(tier / "capture"),
-        "pushSink": str(tier / "push-sink.jsonl"),
+        "pushSink": str(out / "push-sink.jsonl"),
         "window": window,
         "perfPassword": state["perfPassword"],
         "save_journal_state": "true",
@@ -398,6 +477,7 @@ def write_env(run: Path, props: dict):
 def cmd_setup(args):
     run = Path(args.run).resolve()
     run.mkdir(parents=True, exist_ok=True)
+    clear_prepared_markers(run)
     state = {
         "runDir": str(run),
         "fixturePassword": secrets.token_urlsafe(24),
@@ -510,7 +590,7 @@ def cmd_reconcile(args):
     tier = run / domain_dir(args.domain) / str(args.tier)
     manifest = json.loads((tier / "manifest.json").read_text(encoding="utf-8"))
     founder = int(manifest["founder_id"])
-    sink = tier / "push-sink.jsonl"
+    sink = tier / "out" / "push-sink.jsonl"
     trigger_files = sorted((tier / "capture").glob("triggers-*.csv")) if (tier / "capture").exists() else []
     trigger_rows = []
     for path in trigger_files:

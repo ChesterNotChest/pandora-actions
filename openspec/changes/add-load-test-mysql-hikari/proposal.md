@@ -24,7 +24,7 @@
 
 ## 统一 JMeter 入口与 200 人分档
 
-- 四部分共同使用一个原生 JMeter 总计划，完整加载登录与任务、通知与日志、HTTP/JVM、MySQL/Hikari 的既有测试和观测。树节点按业务、观测内容及并发档命名，沿用 JMeter 原生线程组、Start、监听器和启用/禁用操作。
+- 四部分共同使用一个原生 JMeter 总计划，加载登录与任务、通知与日志、HTTP/JVM、MySQL/Hikari 已接入的测试和观测。mixed-calendar、mixed-journal 与 founder-observer 已接入统一 JMX 的通知与日志线程组，保持 N 个独立业务用户并另设 1 个独立观察者，在同一正式窗口执行；独立 office runner 现有能力保留。树节点按业务、观测内容及并发档命名，沿用 JMeter 原生线程组、Start、监听器和启用/禁用操作。
 - `performance/load.cmd` / `performance/load.ps1` 打开总计划，环境启动在点击 JMeter Start 后进行。开始菜单中的 Apache JMeter 是普通中文 JMeter 快捷方式。
 - JMeter 的 setUp Thread Group 调用外部环境脚本，启动同一套后端容器和 MySQL 容器，完成容器就绪检查与建库迁移；合成业务数据、会话及采集由各场景准备；tearDown Thread Group 调用清理脚本结束采集并停止这两个容器。停止测试和失败退出同样接入清理。
 - GUI 与 CLI 复用同一总计划、业务动作、断言、档位与采样参数；`performance/load.sh` 的命令行运行沿用同一容器环境和生命周期。原有分项脚本保留其复核能力。

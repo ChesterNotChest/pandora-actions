@@ -23,15 +23,22 @@ class Probe {
         requests = connector("GlobalRequestProcessor");
         memory = new ObjectName("java.lang:type=Memory");
         os = new ObjectName("java.lang:type=OperatingSystem");
-        var poolNames = server.queryNames(new ObjectName("com.zaxxer.hikari:type=Pool*"), null);
-        pool = poolNames.stream().findFirst().orElseThrow(() ->
-                new IOException("Missing HikariCP pool MBean: " + poolNames));
+        pool = selectPool(server);
         collectors = server.queryNames(new ObjectName("java.lang:type=GarbageCollector,*"), null);
         if (collectors.isEmpty()) throw new IOException("Missing GC beans");
         Files.writeString(Path.of("/out/beans.txt"), threads+"\n"+requests+"\n"+collectors+"\n"
                 + "cores="+attr(os,"AvailableProcessors")+" memoryBytes="+attr(os,"TotalMemorySize")+"\n");
         csv = new PrintWriter(new FileWriter("/out/jmx.csv"), true);
         csv.println("utc_ms,window,kind,busy,threads,max,requests,errors,heap_B,limit_B,cpu_ns,gc_count,gc_ms,recv_q,active,pending");
+    }
+
+    static ObjectName selectPool(MBeanServerConnection server) throws Exception {
+        var poolNames = server.queryNames(new ObjectName("com.zaxxer.hikari:*"), null);
+        return poolNames.stream().filter(n -> {
+            String type = n.getKeyProperty("type");
+            return type != null && (type.equals("Pool") || type.startsWith("Pool ("));
+        }).findFirst().orElseThrow(() ->
+                new IOException("Missing HikariCP pool MBean: " + poolNames));
     }
 
     ObjectName connector(String type) throws Exception {

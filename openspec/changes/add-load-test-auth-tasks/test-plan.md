@@ -36,7 +36,7 @@ skip_specs: true。勾选表示对应检查及断言已核对；本轮总计划�
 
 - Test/check:
   - [X] performance/auth-tasks.jmx::task-index-miss
-- Assertion scope: 固定单实例路由，先以同一账号、会话令牌、查询和页码 GET 建立 ETag，冻结相关写入，受控重启仅清除进程表示索引，等待健康后在其他流量进入前带原 ETag 重放。断言 304、原 ETag、空正文，窗口内完整列表 SQL > 0；紧接同键重放对照提前 304 的完整列表 SQL = 0。
+- Assertion scope: 固定单实例路由，先以同一账号、会话令牌、查询和页码 GET 建立 ETag，冻结相关写入，受控重启仅清除进程表示索引，等待健康后在其他流量进入前带原 ETag 重放。独立 auth-tasks runner 依据既有 `windows.csv` 断言完整列表 SQL > 0，紧接同键重放对照提前 304 的完整列表 SQL = 0；统一 JMX 的 replay/control 请求仅断言 304、原 ETag、空正文，不断言 SQL 窗口。
 
 - Test/check:
   - [X] performance/auth-tasks.jmx::task-calendar-full

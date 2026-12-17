@@ -16,7 +16,7 @@
 
 1.1 按修订设计恢复数据，核查采集通道、部署基线和路由。1.2、1.3 落实独立标签及断言。2.1 试跑核对冷首轮、预热、稳定和失效组。2.2、2.3 按修订窗口采样，保存原始记录并按同 run ID 交由模块 B 汇总。
 
-- [X] 1.4 实现 task-calendar-full/stable/changed 和 task-index-miss，验证参数、预期分页及 SQL 对照，交模块 B 调用月视图标签。
+- [X] 1.4 实现 task-calendar-full/stable/changed 和 task-index-miss，独立 auth-tasks runner 验证参数、预期分页及既有 `windows.csv` SQL 对照，交模块 B 调用月视图标签；统一 JMX 的索引 replay/control 不做 SQL 窗口断言。
 
 ## 3. 统一 JMeter、容器生命周期与 200 人扩档
 
@@ -28,6 +28,6 @@
 - [ ] 3.6 校验据 manifest 实际人数，保留登录/身份、业务授权、304、失效重算、索引缺失、月视图、推送对账、事务提交检查，不裁剪。以上新增项未运行，不勾选；既有 `20261215` 实测事实保留。
 - [ ] 3.7 将四部分完整测试装入同一原生 JMeter 总计划，节点按业务/观测内容及档位命名；复用全部业务动作、标签、断言与采样参数，提供原生启停、聚合报告及 JTL 载入。移除旧自制 GUI、历史扫描树及整轮黑盒入口。
 - [ ] 3.8 对齐加载与运行边界：load.cmd/load.ps1 打开总计划；JMeter setUp 调外部脚本启动同一套后端/MySQL 容器并等待容器就绪；各场景准备本档业务数据、会话和采集；tearDown 结束采集及停止两容器，接通停止/失败清理；GUI 与 CLI 复用生命周期。
-- [ ] 3.9 核对总计划完整包含登录、身份、查询授权、稳定 304、失效重算、受控重启后的索引缺失和月视图；核对默认全量档位、60/600 s 持续窗口、200 后 10 人恢复 180 s，以及 Start 前环境未启动、结束后容器已停止。
+- [ ] 3.9 核对总计划完整包含登录、身份、查询授权、稳定 304、失效重算、受控重启后的索引缺失和月视图；统一 JMX 的索引 replay/control 仅核对 304、原 ETag、空正文，完整列表 SQL > 0 与对照 SQL = 0 仍由独立 auth-tasks runner 既有 `windows.csv` 对照核对，不在统一入口新增 SQL 窗口断言；核对默认全量档位、60/600 s 持续窗口、200 后 10 人恢复 180 s，以及 Start 前环境未启动、结束后容器已停止。
 
 - 原生总计划执行类型/阶段备忘：每档准备数据使用前置单线程 `准备 · <线程组>` ThreadGroup + 共享 `performance/gui/prepare-tier.bsh`（原生 `BeanShellSampler` 实现 `Interruptible` 与 `interrupt()`，停止时终止 `prepare-tier` 子进程树；已核实 JMeter 5.6.3 OS Process Sampler/`SystemSampler` 未实现 `Interruptible`），准备成功仍 `SampleResult.setIgnore()`，准备失败/停止不执行后续业务。持续负载每档 10/30/50/100/200 人：预热 60 s、正式 600 s；登录固定 5 批；固定次数功能/预检/校准/对账/索引重启/失效重算/停止采样保持固定次数或单次；恢复观察 180 s（通知 200 档与 runtime/mysql 50、200 档）。阶段与执行类型由原生控制器、线程组和监听器 scope 区分：子树 `ResultCollector(SimpleDataWriter)` 分别写 `auth|office|runtime|mysql-<tier>-warmup.jtl`、`...-formal.jtl`、`...-recovery.jtl` 与固定路径 `...-login.jtl`/`...-fixed.jtl`/`...-checks.jtl`/`...-reconcile.jtl`/`...-journal-create.jtl`/`...-journal-probe.jtl`/`...-invalidation.jtl`/`...-stop.jtl` 等；动作 sampler 标签不变，flow 的 switch label 分派保持正确。根 `全阶段聚合` 写 `results.jtl` 仅供排查；正式阶段用原生 JMeter 打开对应 `*-formal.jtl` 或 `jmeter -g <phase>.jtl -o <dir>`，不把预热/固定路径/恢复与正式阶段混计；采集频率（1/2/10 s）保持不变。
