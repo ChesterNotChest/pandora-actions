@@ -298,6 +298,39 @@ void main() {
     expect(find.text('原备注'), findsNothing);
     expect(find.text('预览'), findsNothing);
   });
+  testWidgets('空态不展示必需列清单与备注映射提示', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomerImportPage(
+          pickFile: () async => XFile.fromData(
+            _workbook(
+              _headers.where((header) => header != '会员备注').toList(),
+              _row,
+            ),
+            name: '缺少会员备注.xlsx',
+            path: '缺少会员备注.xlsx',
+          ),
+          parseFile: (bytes) async => parseCustomerImportWorkbook(bytes),
+          gateway: _ImportGateway(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('从 Excel 导入客户'), findsOneWidget);
+    expect(find.textContaining('请选择不超过 5 MiB 的 .xlsx 文件'), findsOneWidget);
+    expect(find.text('选择 Excel'), findsOneWidget);
+    expect(find.text('必需列'), findsNothing);
+    expect(find.text(customerImportHeaders.join('、')), findsNothing);
+    expect(
+      find.text('会员备注将用作客户名称。客户备注可在草稿中单独编辑。'),
+      findsNothing,
+    );
+    await tester.tap(find.text('选择 Excel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('缺少必需列：会员备注'), findsOneWidget);
+    expect(find.text('预览'), findsNothing);
+  });
+
   testWidgets('导入页首屏选择Excel并生成草稿', (tester) async {
     var picks = 0;
     final gateway = _ImportGateway();
@@ -331,9 +364,13 @@ void main() {
       '123456789.10',
       '12',
       '3',
-      '2026-10-01 08:30:00',
     ]) {
       expect(find.text(value), findsOneWidget);
+    }
+    expect(find.text('2026-10-01 08:30:00'), findsNothing);
+    expect(find.text('下单时间（北京时间）'), findsNothing);
+    for (final column in ['序号', '用户名称', '会员名称', '联系方式', '收货地址']) {
+      expect(find.text(column), findsNothing);
     }
     expect(gateway.previewed, isNull);
     expect(gateway.committed, isNull);
@@ -424,22 +461,36 @@ void main() {
     expect(find.text('原备注'), findsOneWidget);
   });
 
-  testWidgets('精确金额空日期显示与只读下单时间', (tester) async {
-    await _openDraft(tester, _ImportGateway(), [
+  testWidgets('精确金额空日期显示且不展示下单时间', (tester) async {
+    final rows = [
       parseCustomerImportWorkbook(_workbook(_headers, _row)).single,
-    ]);
+    ];
+    final gateway = _ImportGateway();
+    await _openDraft(tester, gateway, rows);
     expect(find.text('未知'), findsOneWidget);
     expect(find.text('123456789.10'), findsOneWidget);
-    expect(find.text('2026-10-01 08:30:00'), findsOneWidget);
+    expect(find.text('2026-10-01 08:30:00'), findsNothing);
+    await tester.tap(find.text('预览'));
+    await tester.pumpAndSettle();
+    expect(
+      gateway.previewed!.single['sourceOrderAt'],
+      rows.single.sourceOrderAt,
+    );
+    await tester.tap(find.text('确认导入'));
+    await tester.pumpAndSettle();
+    expect(
+      gateway.committed!.single['sourceOrderAt'],
+      rows.single.sourceOrderAt,
+    );
+    expect(find.text('2026-10-01 08:30:00'), findsNothing);
   });
 
-  testWidgets('下单时间只读且无会员名称列', (tester) async {
+  testWidgets('不展示下单时间且无会员名称列', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1400, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await _openDraft(tester, _ImportGateway(), [_draftRow(4, '甲', '', '20')]);
-    await tester.tap(find.text('2026-10-01 08:30:00'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('下单时间（北京时间）'), findsNothing);
+    expect(find.text('2026-10-01 08:30:00'), findsNothing);
     for (final h in ['用户名称', '会员名称', '序号', '联系方式', '收货地址']) {
       expect(find.text(h), findsNothing);
     }
