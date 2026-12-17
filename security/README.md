@@ -23,5 +23,5 @@ bash security/run-security.sh report
 ## 产物
 
 - `security/check_sql_review.py` 与 `security/sql-review.json`：SQL-01/02/03 静态审查清单及确定性校验（按方法完整参数签名、字段类型、必需/禁止 token 和权威条目集合）。
-- `security/run_sqlmap_readonly.py`：SQL-09 只读扫描封装，先登录换内存令牌并发现可见目标，再按固定清单调用 sqlmap，输出 `summary.json`/`summary.md` 与脱敏日志。
+- `security/run_sqlmap_readonly.py`：SQL-09 只读扫描封装，先登录换内存令牌并发现可见目标，再按固定清单调用 sqlmap，输出 `summary.json`/`summary.md` 与脱敏日志（`security/evidence/sqlmap/sqlmap-*.txt`，不落盘原始 sqlmap 输出目录/令牌）。
 - `security/security-report.md`：`report` 生成的 56 条用例逐项执行状态、证据位置、失败/复测与阻塞说明。

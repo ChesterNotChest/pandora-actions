@@ -8,6 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -15,11 +16,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -62,7 +65,7 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
                 .content(json.writeValueAsString(Map.of("username", username, "password", password))));
         long elapsed = (System.nanoTime() - start) / 1_000_000L;
         assertThat(r.status()).isEqualTo(401);
-        assertThat(r.text()).doesNotContain("token").doesNotContain("refreshToken");
+        assertThat(r.text()).doesNotContain("token").doesNotContain("refreshToken").doesNotContain(password);
         assertNoSqlDetails(r);
         return elapsed;
     }
@@ -177,17 +180,34 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
     @Test
     @DisplayName("SQL-04 登录用户名 SQL 注入载荷")
     void sql04LoginPayloads() throws Exception {
-        String source = "203.0.113." + ((System.nanoTime() % 200) + 2);
-        int i = 0;
-        for (String payload : PAYLOADS) {
-            String src = "203.0.113." + (10 + (i++ % 100));
-            long elapsedWrong = loginPayload(payload, "wrong-password", src);
-            long elapsedRight = loginPayload(payload, PASSWORD, "203.0.113." + (150 + (i % 40)));
-            if (payload.contains("SLEEP(3)")) {
-                assertThat(elapsedWrong).isLessThan(2000L);
-                assertThat(elapsedRight).isLessThan(2000L);
+        long sessionsBefore = jdbc.queryForObject("select count(*) from auth_session", Long.class);
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> logAppender = new ch.qos.logback.core.read.ListAppender<>();
+        logAppender.start();
+        rootLogger.addAppender(logAppender);
+        try {
+            int i = 0;
+            for (String payload : PAYLOADS) {
+                String src = "203.0.113." + (10 + (i++ % 100));
+                long elapsedWrong = loginPayload(payload, "wrong-password", src);
+                long elapsedRight = loginPayload(payload, PASSWORD, "203.0.113." + (150 + (i % 40)));
+                if (payload.contains("SLEEP(3)")) {
+                    assertThat(elapsedWrong).isLessThan(2000L);
+                    assertThat(elapsedRight).isLessThan(2000L);
+                }
             }
+        } finally {
+            rootLogger.detachAppender(logAppender);
         }
+        for (ch.qos.logback.classic.spi.ILoggingEvent event : logAppender.list) {
+            String message = event.getFormattedMessage() == null ? "" : event.getFormattedMessage().toLowerCase();
+            assertThat(message).doesNotContain(PASSWORD).doesNotContain("wrong-password")
+                    .doesNotContain("sqlexception").doesNotContain("syntax error")
+                    .doesNotContain("stacktrace").doesNotContain("exception");
+        }
+        assertThat(jdbc.queryForObject("select count(*) from auth_session", Long.class)).isEqualTo(sessionsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from app_user", Long.class)).isEqualTo(usersBefore);
         assertThat(jdbc.queryForObject("select count(*) from app_user where position_name='管理员'", Long.class)).isLessThanOrEqualTo(1);
     }
 
@@ -344,15 +364,32 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
         int dept = deptOf(a.id());
         String deptName = "部门" + payload + uniq("");
         jdbc.update("update department set dept_name=? where dept_id=?", deptName.substring(0, Math.min(60, deptName.length())), dept);
+        String teamName = "团队" + payload + uniq("");
+        jdbc.update("insert into team(team_name,dept_id,leader_id,status,created_at,updated_at) values(?,?,null,'ENABLED',current_timestamp,current_timestamp)",
+                teamName, dept);
         String taskName = "任务" + payload;
         long ownTask = taskId(a, taskName, a.id());
         long cid = customerId(founder, "客户" + payload);
         grant(founder, cid, a.id(), false, false, false, false);
         long otherCustomer = customerId(founder, "未授权" + payload);
+        String tagText = "标签" + payload.substring(0, 10);
 
         R tag = callAs(founder, post("/api/tags").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("content", "标签" + payload.substring(0, 10), "colorTagHex", "#00FF00"))));
-        assertThat(tag.status()).isEqualTo(200);
+                .content(json.writeValueAsString(Map.of("content", tagText, "colorTagHex", "#00FF00"))));
+        assertThat(tag.status()).as(tag.text()).isEqualTo(200);
+        long tagId = tag.data().path("tagId").asLong();
+        R tagList = callAs(founder, get("/api/tags").param("page", "0").param("size", "100"));
+        assertThat(tagList.status()).isEqualTo(200);
+        boolean tagFound = false;
+        for (var item : tagList.data().path("items")) {
+            if (item.path("tagId").asLong() == tagId) {
+                tagFound = true;
+                assertThat(item.path("content").asText()).isEqualTo(tagText);
+            }
+        }
+        assertThat(tagFound).isTrue();
+        assertNoSqlDetails(tagList);
+
         R taskSearch = callAs(a, get("/api/tasks").param("keyword", payload).param("size", "50"));
         assertThat(taskSearch.status()).isEqualTo(200);
         assertThat(containsId(taskSearch, ownTask)).isTrue();
@@ -363,24 +400,40 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
         assertThat(containsId(customerSearch, otherCustomer)).isFalse();
         assertNoSqlDetails(customerSearch);
         R peopleSearch = callAs(a, get("/api/users").param("keyword", payload).param("size", "50"));
-        // 普通员工若无权访问人员管理接口则被拒；管理员查询不触发二次解析
-        assertThat(peopleSearch.status()).isIn(200, 403);
-        if (peopleSearch.status() == 200) {
-            assertThat(peopleSearch.text()).contains(payload);
-            assertNoSqlDetails(peopleSearch);
-        }
+        assertThat(peopleSearch.status()).isEqualTo(200);
+        assertThat(peopleSearch.text()).contains(payload);
+        assertNoSqlDetails(peopleSearch);
         UserFact admin = user(Role.ADMIN);
         R adminPeople = callAs(admin, get("/api/users").param("keyword", payload).param("size", "50"));
         assertThat(adminPeople.status()).isEqualTo(200);
         assertThat(adminPeople.text()).contains(payload);
         assertNoSqlDetails(adminPeople);
-        assertThat(callAs(a, get("/api/notifications").param("size", "20")).status()).isEqualTo(200);
+
+        R departments = callAs(a, get("/api/departments").param("size", "100"));
+        assertThat(departments.status()).isEqualTo(200);
+        assertThat(departments.text()).contains(payload);
+        assertNoSqlDetails(departments);
+        R teams = callAs(a, get("/api/teams").param("size", "100"));
+        assertThat(teams.status()).isEqualTo(200);
+        assertThat(teams.text()).contains(payload);
+        assertNoSqlDetails(teams);
+
+        String notificationTitle = "通知" + payload;
+        insertNotification(a.id(), ownTask, a.id(), notificationTitle);
+        R notifications = callAs(a, get("/api/notifications").param("size", "50"));
+        assertThat(notifications.status()).isEqualTo(200);
+        assertThat(notifications.text()).contains(notificationTitle);
+        assertNoSqlDetails(notifications);
+
         assertThat(jdbc.queryForObject("select username from app_user where user_id=?", String.class, a.id())).isEqualTo(username);
         assertThat(jdbc.queryForObject("select name from customer where id=?", String.class, cid)).contains(payload);
+        assertThat(jdbc.queryForObject("select content from tag where tag_id=?", String.class, tagId)).isEqualTo(tagText);
+        assertThat(jdbc.queryForObject("select team_name from team where dept_id=? order by team_id desc limit 1", String.class, dept)).isEqualTo(teamName);
         // b 没有任务和客户关系，不能通过载荷扩大可见范围
         R bSearch = callAs(b, get("/api/tasks").param("keyword", payload).param("size", "50"));
         assertThat(bSearch.status()).isEqualTo(200);
         assertThat(containsId(bSearch, ownTask)).isFalse();
+        assertNoSqlDetails(bSearch);
     }
 
     @Test
@@ -465,30 +518,52 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
                 Map.of("path", "/api/notifications", "param", "size", "value", "101"),
                 Map.of("path", "/api/journals", "param", "creatorId", "value", "-1")
         );
+        List<R> caseResponses = new ArrayList<>();
         for (Map<String, Object> c : cases) {
-            R r = callAs(a, get((String) c.get("path")).param((String) c.get("param"), (String) c.get("value")));
-            assertThat(r.status()).as(c.toString()).isBetween(200, 499).isNotEqualTo(500);
-            assertNoSqlDetails(r);
+            caseResponses.add(callAs(a, get((String) c.get("path")).param((String) c.get("param"), (String) c.get("value"))));
         }
-        for (String path : List.of("/api/tasks/-1", "/api/tasks/9223372036854775807", "/api/tasks/99999999999999999999999",
+        List<String> paths = List.of("/api/tasks/-1", "/api/tasks/9223372036854775807", "/api/tasks/99999999999999999999999",
                 "/api/customers/-1", "/api/customers/99999999999999999999999",
                 "/api/notifications/-1", "/api/notifications/9223372036854775807",
-                "/api/journals/-1", "/api/journals/99999999999999999999999")) {
-            R r = callAs(a, get(path));
-            assertThat(r.status()).as(path).isBetween(400, 499);
-            assertNoSqlDetails(r);
-        }
+                "/api/journals/-1", "/api/journals/99999999999999999999999");
+        List<R> pathResponses = new ArrayList<>();
+        for (String path : paths) pathResponses.add(callAs(a, get(path)));
         R badRange = callAs(a, get("/api/journals").param("creatorId", String.valueOf(a.id()))
                 .param("start", "bad").param("end", "2031-01-01"));
-        assertThat(badRange.status()).isEqualTo(400);
         R hugePage = callAs(a, get("/api/tasks").param("page", "2147483647").param("size", "2147483647"));
-        assertThat(hugePage.status()).isIn(200, 400);
-        assertThat(hugePage.text().length()).isLessThan(20000);
-        assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(taskCount);
-        assertThat(jdbc.queryForObject("select count(*) from customer", Long.class)).isEqualTo(customerCount);
-        assertThat(jdbc.queryForObject("select count(*) from journal", Long.class)).isEqualTo(journalCount);
-        assertThat(callAs(a, get("/api/tasks/" + tid)).status()).isEqualTo(200);
-        assertThat(cid).isPositive();
+        long taskCountAfter = jdbc.queryForObject("select count(*) from task", Long.class);
+        long customerCountAfter = jdbc.queryForObject("select count(*) from customer", Long.class);
+        long journalCountAfter = jdbc.queryForObject("select count(*) from journal", Long.class);
+        R ownTask = callAs(a, get("/api/tasks/" + tid));
+
+        List<Executable> checks = new ArrayList<>();
+        for (int i = 0; i < cases.size(); i++) {
+            final Map<String, Object> c = cases.get(i);
+            final R r = caseResponses.get(i);
+            checks.add(() -> {
+                assertThat(r.status()).as(c.toString()).isBetween(200, 499).isNotEqualTo(500);
+                assertNoSqlDetails(r);
+            });
+        }
+        for (int i = 0; i < paths.size(); i++) {
+            final String path = paths.get(i);
+            final R r = pathResponses.get(i);
+            checks.add(() -> {
+                assertThat(r.status()).as(path).isBetween(400, 499);
+                assertNoSqlDetails(r);
+            });
+        }
+        checks.add(() -> assertThat(badRange.status()).isEqualTo(400));
+        checks.add(() -> assertNoSqlDetails(badRange));
+        checks.add(() -> assertThat(hugePage.status()).as(hugePage.text()).isIn(200, 400));
+        checks.add(() -> assertThat(hugePage.text().length()).isLessThan(20000));
+        checks.add(() -> assertNoSqlDetails(hugePage));
+        checks.add(() -> assertThat(taskCountAfter).isEqualTo(taskCount));
+        checks.add(() -> assertThat(customerCountAfter).isEqualTo(customerCount));
+        checks.add(() -> assertThat(journalCountAfter).isEqualTo(journalCount));
+        checks.add(() -> assertThat(ownTask.status()).isEqualTo(200));
+        checks.add(() -> assertThat(cid).isPositive());
+        assertAll(checks);
     }
 
     @Test
@@ -501,20 +576,16 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
         long tasksBefore = jdbc.queryForObject("select count(*) from task", Long.class);
         long commentsBefore = jdbc.queryForObject("select count(*) from comment", Long.class);
         long customersBefore = jdbc.queryForObject("select count(*) from customer", Long.class);
-        // 畸形 JSON
-        for (String malformed : List.of("{", "{\"comment\":", "{\"targetType\":\"TASK\",\"targetId\":" + tid + ",\"comment\":\"x\"", "[]")) {
-            R r = callAs(a, post("/api/comments").contentType(MediaType.APPLICATION_JSON).content(malformed));
-            assertThat(r.status()).isIn(400, 415);
-            assertNoSqlDetails(r);
+        List<String> malformedInputs = List.of("{", "{\"comment\":", "{\"targetType\":\"TASK\",\"targetId\":" + tid + ",\"comment\":\"x\"", "[]");
+        List<R> malformedResponses = new ArrayList<>();
+        for (String malformed : malformedInputs) {
+            malformedResponses.add(callAs(a, post("/api/comments").contentType(MediaType.APPLICATION_JSON).content(malformed)));
         }
         // 错误 Content-Type
         R wrongType = callAs(a, post("/api/comments").contentType(MediaType.TEXT_PLAIN).content("not json"));
-        assertThat(wrongType.status()).isIn(400, 415);
         // 未知字段：按请求解析契约拒绝或忽略，不允许 500 或信息泄露
         R unknownField = callAs(a, post("/api/comments").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"targetType\":\"TASK\",\"targetId\":" + tid + ",\"comment\":\"ok\",\"unknownField\":\"DROP TABLE task\"}"));
-        assertThat(unknownField.status()).isIn(200, 400);
-        assertNoSqlDetails(unknownField);
         if (unknownField.status() == 200) {
             jdbc.update("delete from comment where comment_id=?", unknownField.data().path("commentId").asLong());
         }
@@ -522,7 +593,6 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
         R duplicateKey = callAs(a, post("/api/comments").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"targetType\":\"TASK\",\"targetType\":\"TASK\",\"targetId\":" + tid
                         + ",\"comment\":\"first\",\"comment\":\"second\"}"));
-        assertThat(duplicateKey.status()).isIn(200, 400);
         if (duplicateKey.status() == 200) {
             jdbc.update("delete from comment where comment_id=?", duplicateKey.data().path("commentId").asLong());
         }
@@ -532,18 +602,36 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
                 .content(json.writeValueAsString(Map.of("name", longName, "detail", "x",
                         "startTime", "2031-06-01T00:00:00Z", "endTime", "2031-06-01T01:00:00Z",
                         "assigneeUserIds", List.of(a.id())))));
-        assertThat(longTaskName.status()).isEqualTo(400);
         String longComment = "B".repeat(70000);
         R huge = callAs(a, post("/api/comments").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("targetType", "TASK", "targetId", tid, "comment", longComment))));
-        assertThat(huge.status()).isIn(200, 400, 413);
         if (huge.status() == 200) {
             jdbc.update("delete from comment where comment_id=?", huge.data().path("commentId").asLong());
         }
-        assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(tasksBefore);
-        assertThat(jdbc.queryForObject("select count(*) from comment", Long.class)).isEqualTo(commentsBefore);
-        assertThat(jdbc.queryForObject("select count(*) from customer", Long.class)).isEqualTo(customersBefore);
-        assertThat(cid).isPositive();
-        assertThat(tasksBefore).isPositive();
+        long tasksAfter = jdbc.queryForObject("select count(*) from task", Long.class);
+        long commentsAfter = jdbc.queryForObject("select count(*) from comment", Long.class);
+        long customersAfter = jdbc.queryForObject("select count(*) from customer", Long.class);
+        List<Executable> checks = new ArrayList<>();
+        for (R r : malformedResponses) {
+            checks.add(() -> {
+                assertThat(r.status()).isIn(400, 415);
+                assertNoSqlDetails(r);
+            });
+        }
+        checks.add(() -> assertThat(wrongType.status()).as(wrongType.text()).isIn(400, 415));
+        checks.add(() -> assertNoSqlDetails(wrongType));
+        checks.add(() -> assertThat(unknownField.status()).isIn(200, 400));
+        checks.add(() -> assertNoSqlDetails(unknownField));
+        checks.add(() -> assertThat(duplicateKey.status()).isIn(200, 400));
+        checks.add(() -> assertNoSqlDetails(duplicateKey));
+        checks.add(() -> assertThat(longTaskName.status()).isEqualTo(400));
+        checks.add(() -> assertThat(huge.status()).isIn(200, 400, 413));
+        checks.add(() -> assertThat(tasksAfter).isEqualTo(tasksBefore));
+        checks.add(() -> assertThat(commentsAfter).isEqualTo(commentsBefore));
+        checks.add(() -> assertThat(customersAfter).isEqualTo(customersBefore));
+        checks.add(() -> assertThat(cid).isPositive());
+        checks.add(() -> assertThat(tasksBefore).isPositive());
+        assertAll(checks);
     }
+
 }

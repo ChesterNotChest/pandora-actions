@@ -250,6 +250,12 @@ public class SecurityAuthTest {
         assertThat(lockedCorrect.body().path("error").path("code").asText()).isEqualTo("RATE_LIMITED");
         assertThat(lockedCorrect.text()).doesNotContainPattern("[0-9]");
         assertThat(jdbc.queryForObject("select count(*) from auth_session where user_id=?", Long.class, accountUser.getId())).isZero();
+        // 账号阈值锁不能通过更换来源绕过
+        Resp lockedOtherSource = login(accountUser.getUsername(), PASSWORD, nextSource());
+        assertThat(lockedOtherSource.status()).isEqualTo(429);
+        assertThat(lockedOtherSource.body().path("error").path("code").asText()).isEqualTo("RATE_LIMITED");
+        assertThat(lockedOtherSource.text()).doesNotContainPattern("[0-9]");
+        assertThat(jdbc.queryForObject("select count(*) from auth_session where user_id=?", Long.class, accountUser.getId())).isZero();
         Thread.sleep(1200);
         assertThat(login(accountUser.getUsername(), PASSWORD, source).status()).isEqualTo(200);
 
@@ -343,13 +349,14 @@ public class SecurityAuthTest {
     }
 
     @Test
-    @DisplayName("AUTH-10 令牌格式、通道隔离、刷新轮换与并发刷新")
+    @DisplayName("AUTH-10 令牌格式、通道隔离、刷新同值延续与并发刷新")
     void auth10TokenFormatAndRefresh() throws Exception {
         User user = makeUser("sec_auth10", Position.STAFF);
         Resp login = login(user.getUsername(), PASSWORD, nextSource());
-        String token = token(login);
+        String initialAccess = token(login);
         String refresh = login.data().path("refreshToken").asText();
-        for (String header : List.of("", "Bearer", "Bearer ", "Basic abc", "Bearer random-invalid-token", token)) {
+        assertThat(refresh).isNotBlank();
+        for (String header : List.of("", "Bearer", "Bearer ", "Basic abc", "Bearer random-invalid-token", initialAccess)) {
             Resp r = call(get("/api/notifications").header("Authorization", header));
             assertThat(r.status()).isIn(401, 403);
             assertThat(r.text()).doesNotContain("\"items\"");
@@ -360,41 +367,82 @@ public class SecurityAuthTest {
         assertThat(dup.status()).isIn(401, 403);
         assertThat(dup.text()).doesNotContain("\"items\"");
 
-        Resp accessAsRefresh = call(post("/api/auth/refresh").header("Authorization", "Bearer " + token));
+        Resp accessAsRefresh = call(post("/api/auth/refresh").header("Authorization", "Bearer " + initialAccess));
         assertThat(accessAsRefresh.status()).isEqualTo(401);
         Resp refreshAsAccess = call(get("/api/auth/me").header("Authorization", "Bearer " + refresh));
         assertThat(refreshAsAccess.status()).isEqualTo(401);
+
+        // 让初始访问凭据进入过期状态，验证刷新不会复活旧访问凭据
+        jdbc.update("update auth_session set expires_at=date_sub(utc_timestamp(3), interval 5 minute) where user_id=? and revoked=false", user.getId());
+        Resp expiredAccess = call(get("/api/auth/me").header("Authorization", "Bearer " + initialAccess));
+        assertThat(expiredAccess.status()).isEqualTo(401);
+        assertThat(expiredAccess.data().path("user").isMissingNode() || expiredAccess.data().path("user").isNull()).isTrue();
 
         Resp refreshed = call(post("/api/auth/refresh").header("Authorization", "Bearer " + refresh));
         assertThat(refreshed.status()).isEqualTo(200);
         String newRefresh = refreshed.data().path("refreshToken").asText();
         String newAccess = refreshed.data().path("token").asText();
-        assertThat(newAccess).isNotBlank();
-        assertThat(newRefresh).isNotBlank().isNotEqualTo(refresh);
-        Resp oldReplay = call(post("/api/auth/refresh").header("Authorization", "Bearer " + refresh));
-        assertThat(oldReplay.status()).isEqualTo(401);
+        assertThat(newAccess).isNotBlank().isNotEqualTo(initialAccess);
+        assertThat(newRefresh).isEqualTo(refresh);
+        Resp oldAccessAfterRefresh = call(get("/api/auth/me").header("Authorization", "Bearer " + initialAccess));
+        assertThat(oldAccessAfterRefresh.status()).isEqualTo(401);
+        assertThat(oldAccessAfterRefresh.data().path("user").isMissingNode() || oldAccessAfterRefresh.data().path("user").isNull()).isTrue();
+        Resp meAfterRefresh = call(get("/api/auth/me").header("Authorization", "Bearer " + newAccess));
+        assertThat(meAfterRefresh.status()).isEqualTo(200);
+        assertThat(meAfterRefresh.data().path("user").path("userId").asLong()).isEqualTo(user.getId());
 
-        // concurrent refresh using the newest refresh credential: at most one may succeed and no old credential is usable
+        // 同一刷新凭据可继续刷新，refreshToken 保持同值
+        Resp refreshedAgain = call(post("/api/auth/refresh").header("Authorization", "Bearer " + refresh));
+        assertThat(refreshedAgain.status()).isEqualTo(200);
+        assertThat(refreshedAgain.data().path("refreshToken").asText()).isEqualTo(refresh);
+        String secondAccess = refreshedAgain.data().path("token").asText();
+        assertThat(secondAccess).isNotBlank().isNotEqualTo(initialAccess).isNotEqualTo(newAccess);
+        Resp meAfterSecondRefresh = call(get("/api/auth/me").header("Authorization", "Bearer " + secondAccess));
+        assertThat(meAfterSecondRefresh.status()).isEqualTo(200);
+        assertThat(meAfterSecondRefresh.data().path("user").path("userId").asLong()).isEqualTo(user.getId());
+
+        // 并发刷新：两个请求都应成功，均返回同值 refreshToken 与各自可用的新访问令牌
+        java.util.Set<String> issuedTokens = new java.util.LinkedHashSet<>();
+        issuedTokens.add(initialAccess);
+        issuedTokens.add(newAccess);
+        issuedTokens.add(secondAccess);
         ExecutorService pool = Executors.newFixedThreadPool(2);
+        java.util.concurrent.CountDownLatch startGate = new java.util.concurrent.CountDownLatch(1);
         try {
             List<Future<Resp>> futures = new ArrayList<>();
             for (int i = 0; i < 2; i++) {
-                futures.add(pool.submit(() -> call(post("/api/auth/refresh").header("Authorization", "Bearer " + newRefresh))));
+                futures.add(pool.submit(() -> {
+                    startGate.await();
+                    return call(post("/api/auth/refresh").header("Authorization", "Bearer " + refresh));
+                }));
             }
-            int successes = 0;
+            startGate.countDown();
             for (Future<Resp> f : futures) {
                 Resp r = f.get();
-                if (r.status() == 200) {
-                    successes++;
-                    assertThat(r.data().path("token").asText()).isNotBlank();
-                } else {
-                    assertThat(r.status()).isEqualTo(401);
-                }
+                assertThat(r.status()).isEqualTo(200);
+                assertThat(r.data().path("refreshToken").asText()).isEqualTo(refresh);
+                String concurrentToken = r.data().path("token").asText();
+                assertThat(concurrentToken).isNotBlank();
+                assertThat(issuedTokens.add(concurrentToken)).isTrue();
+                Resp me = call(get("/api/auth/me").header("Authorization", "Bearer " + concurrentToken));
+                assertThat(me.status()).isEqualTo(200);
+                assertThat(me.data().path("user").path("userId").asLong()).isEqualTo(user.getId());
             }
-            assertThat(successes).isLessThanOrEqualTo(1);
         } finally {
             pool.shutdownNow();
         }
+
+        // 退出后同一刷新凭据下的全部访问记录与刷新凭据均失效
+        Resp logout = call(post("/api/auth/logout").header("Authorization", "Bearer " + newAccess));
+        assertThat(logout.status()).isEqualTo(200);
+        for (String issued : issuedTokens) {
+            Resp me = call(get("/api/auth/me").header("Authorization", "Bearer " + issued));
+            assertThat(me.status()).isEqualTo(401);
+            assertThat(me.data().path("user").isMissingNode() || me.data().path("user").isNull()).isTrue();
+        }
+        Resp refreshAfterLogout = call(post("/api/auth/refresh").header("Authorization", "Bearer " + refresh));
+        assertThat(refreshAfterLogout.status()).isEqualTo(401);
+        assertThat(refreshAfterLogout.data().path("token").asText()).isBlank();
     }
 
     @Test

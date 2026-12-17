@@ -105,6 +105,8 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         assertThat(created.data().path("status").asText()).isEqualTo("PENDING");
         long auditsBefore = jdbc.queryForObject(
                 "select count(*) from business_audit_log where action_code like '%LIAISON%' and success=true", Long.class);
+        long notificationsBefore = jdbc.queryForObject("select count(*) from notification", Long.class);
+        long recipientsBefore = jdbc.queryForObject("select count(*) from notification_user", Long.class);
         R review = callAs(a, post("/api/customers/" + customerId + "/liaisons/" + liaisonId + "/review")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(new CustomerDtos.CustomerLiaisonReviewRequest(
@@ -115,6 +117,8 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         assertThat(jdbc.queryForObject(
                 "select count(*) from business_audit_log where action_code like '%LIAISON%' and success=true", Long.class))
                 .isEqualTo(auditsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from notification", Long.class)).isEqualTo(notificationsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from notification_user", Long.class)).isEqualTo(recipientsBefore);
     }
 
     @Test
@@ -285,13 +289,21 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         jdbc.update("update task set status='PENDING_REVIEW', completed_time=null where id=?", tid);
         var before = jdbc.queryForMap("select status,notification_revision from task where id=?", tid);
         users.manage(lead2, a);
+        long notificationsBefore = jdbc.queryForObject("select count(*) from notification where target_type='TASK' and target_id=?", Long.class, tid);
+        long auditSuccessBefore = jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_type='TASK' and target_id=?", Long.class, tid);
         R oldReview = callAs(lead1, post("/api/tasks/" + tid + "/review").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("decision", "REJECT"))));
         assertThat(oldReview.status()).isIn(403, 409);
         assertThat(jdbc.queryForMap("select status,notification_revision from task where id=?", tid)).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select count(*) from notification where target_type='TASK' and target_id=?", Long.class, tid)).isEqualTo(notificationsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_type='TASK' and target_id=?", Long.class, tid)).isEqualTo(auditSuccessBefore);
         R newReview = callAs(lead2, post("/api/tasks/" + tid + "/review").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("decision", "ACCEPT"))));
-        assertThat(newReview.status()).isIn(200, 409);
+        assertThat(newReview.status()).as(newReview.text()).isEqualTo(200);
+        assertThat(newReview.data().path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("select status from task where id=?", String.class, tid)).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_type='TASK' and target_id=?", Long.class, tid))
+                .isGreaterThan(auditSuccessBefore);
     }
 
     @Test
@@ -311,6 +323,9 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         assertThat(ownWrite.status()).as(ownWrite.text()).isEqualTo(200);
         assertThat(jdbc.queryForObject("select content from journal where creator_id=? and business_date=?",
                 String.class, a.id(), LocalDate.now())).isEqualTo(newContent);
+        String journalDateBefore = jdbc.queryForObject("select cast(business_date as char) from journal where id=?", String.class, jid);
+        long successAuditsBefore = jdbc.queryForObject("select count(*) from business_audit_log where success=true", Long.class);
+        long journalAuditsBefore = jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_type='JOURNAL' and target_id=?", Long.class, jid);
         R read = callAs(b, get("/api/journals/" + jid));
         assertThat(read.status()).isIn(403, 404);
         assertNoBody(read, content);
@@ -324,6 +339,10 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         assertThat(daily.status()).isIn(400, 403);
         assertThat(jdbc.queryForObject("select count(*) from journal where creator_id=? and content=?",
                 Integer.class, a.id(), "伪造日更")).isZero();
+        assertThat(jdbc.queryForObject("select content from journal where id=?", String.class, jid)).isEqualTo(content);
+        assertThat(jdbc.queryForObject("select cast(business_date as char) from journal where id=?", String.class, jid)).isEqualTo(journalDateBefore);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true", Long.class)).isEqualTo(successAuditsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_type='JOURNAL' and target_id=?", Long.class, jid)).isEqualTo(journalAuditsBefore);
 
     }
 
@@ -334,40 +353,79 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         long tid = taskId(a, uniq("acl13任务"), a.id());
         long commentsBefore = jdbc.queryForObject("select count(*) from comment where target_type='TASK' and target_id=?", Long.class, tid);
         long notificationsBefore = jdbc.queryForObject("select count(*) from notification", Long.class);
+        long recipientsBefore = jdbc.queryForObject("select count(*) from notification_user", Long.class);
         R write = callAs(b, post("/api/comments").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("targetType", "TASK", "targetId", tid, "comment", "越权评论"))));
         assertThat(write.status()).isIn(403, 404);
         assertNoBody(write, "越权评论");
-        R list = callAs(b, get("/api/comments").param("targetType", "TASK").param("targetId", String.valueOf(tid)));
-        assertThat(list.status()).isIn(403, 404);
         assertThat(jdbc.queryForObject("select count(*) from comment where target_type='TASK' and target_id=?", Long.class, tid))
                 .isEqualTo(commentsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from notification", Long.class)).isEqualTo(notificationsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from notification_user", Long.class)).isEqualTo(recipientsBefore);
+        R list = callAs(b, get("/api/comments").param("targetType", "TASK").param("targetId", String.valueOf(tid)));
+        assertThat(list.status()).isIn(403, 404);
+        assertNoBody(list, "越权评论");
+        assertThat(jdbc.queryForObject("select count(*) from comment where target_type='TASK' and target_id=?", Long.class, tid))
+                .isEqualTo(commentsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from notification", Long.class)).isEqualTo(notificationsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from notification_user", Long.class)).isEqualTo(recipientsBefore);
         R allowed = callAs(a, post("/api/comments").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("targetType", "TASK", "targetId", tid, "comment", "合法评论"))));
         assertThat(allowed.status()).isEqualTo(200);
-        assertThat(jdbc.queryForObject("select count(*) from notification", Long.class)).isGreaterThanOrEqualTo(notificationsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from comment where target_type='TASK' and target_id=?", Long.class, tid))
+                .isEqualTo(commentsBefore + 1);
+        assertThat(jdbc.queryForObject("select count(*) from comment where target_type='TASK' and target_id=? and comment=?", Integer.class, tid, "合法评论")).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("ACL-14 B 不能标未读或删除 A 的通知")
+    @DisplayName("ACL-14 非收件人标未读被拒、删除幂等无操作且不泄露正文")
     void acl14NotificationUnreadDeleteDenied() throws Exception {
         UserFact a = user(Role.EMPLOYEE), b = user(Role.EMPLOYEE);
         long tid = taskId(a, uniq("acl14任务"), a.id());
         String title = uniq("acl14通知");
         long nid = insertNotification(a.id(), tid, a.id(), title);
         assertThat(callAs(a, put("/api/notifications/" + nid + "/read")).status()).isEqualTo(200);
+        R unreadBefore = callAs(a, get("/api/notifications/unread-count"));
+        assertThat(unreadBefore.status()).isEqualTo(200);
+        long unreadBaseline = unreadBefore.data().path("unreadCount").asLong();
+        Map<String, Object> eventBefore = jdbc.queryForMap(
+                "select id,event_type,target_id,target_type,occurred_at,actor_id,actor_name_snapshot,title,body_summary,"
+                        + "target_name_snapshot,task_revision,resolution_state,processed_by,processed_at,resolution_reason,created_at "
+                        + "from notification where id=?", nid);
+        List<Map<String, Object>> relationsBefore = jdbc.queryForList(
+                "select id,notification_id,user_id,delivered_at,read_at,deleted_at from notification_user where notification_id=? order by id", nid);
+        long auditBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
+
         R unread = callAs(b, put("/api/notifications/" + nid + "/unread"));
-        R del = callAs(b, delete("/api/notifications/" + nid));
         assertThat(unread.status()).isIn(403, 404);
-        assertThat(del.status()).isIn(403, 404);
         assertNoBody(unread, title);
+        R del = callAs(b, delete("/api/notifications/" + nid));
+        assertThat(del.status()).as(del.text()).isEqualTo(200);
         assertNoBody(del, title);
+
+        assertThat(jdbc.queryForMap(
+                "select id,event_type,target_id,target_type,occurred_at,actor_id,actor_name_snapshot,title,body_summary,"
+                        + "target_name_snapshot,task_revision,resolution_state,processed_by,processed_at,resolution_reason,created_at "
+                        + "from notification where id=?", nid)).isEqualTo(eventBefore);
+        assertThat(jdbc.queryForList(
+                "select id,notification_id,user_id,delivered_at,read_at,deleted_at from notification_user where notification_id=? order by id", nid))
+                .isEqualTo(relationsBefore);
         var row = jdbc.queryForMap("select read_at,deleted_at from notification_user where notification_id=? and user_id=?", nid, a.id());
         assertThat(row.get("read_at")).isNotNull();
         assertThat(row.get("deleted_at")).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from notification_user where notification_id=? and user_id=?", Integer.class, nid, b.id())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log", Long.class)).isEqualTo(auditBefore);
         R own = callAs(a, get("/api/notifications/" + nid));
         assertThat(own.status()).isEqualTo(200);
+        assertThat(own.data().path("id").asLong()).isEqualTo(nid);
         assertThat(own.text()).contains(title);
+        R ownList = callAs(a, get("/api/notifications").param("size", "50"));
+        assertThat(ownList.status()).isEqualTo(200);
+        assertThat(containsId(ownList, nid)).isTrue();
+        assertThat(ownList.text()).contains(title);
+        R unreadAfter = callAs(a, get("/api/notifications/unread-count"));
+        assertThat(unreadAfter.status()).isEqualTo(200);
+        assertThat(unreadAfter.data().path("unreadCount").asLong()).isEqualTo(unreadBaseline);
     }
 
     @Test
@@ -380,6 +438,7 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         long customBefore = jdbc.queryForObject("select count(*) from customer", Long.class);
         long grantsBefore = jdbc.queryForObject("select count(*) from customer_user", Long.class);
         long importsBefore = jdbc.queryForObject("select count(*) from customer where source_order_at is not null", Long.class);
+        long successAuditBefore = jdbc.queryForObject("select count(*) from business_audit_log where success=true", Long.class);
 
         assertThat(callAs(e, post("/api/customers").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(new CustomerDtos.CreateRequest(uniq("非法客户"), "ENTERPRISE", null, null, null, null))))
@@ -400,6 +459,8 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         assertThat(jdbc.queryForObject("select count(*) from customer", Long.class)).isEqualTo(customBefore);
         assertThat(jdbc.queryForObject("select count(*) from customer_user", Long.class)).isEqualTo(grantsBefore);
         assertThat(jdbc.queryForObject("select count(*) from customer where source_order_at is not null", Long.class)).isEqualTo(importsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true", Long.class)).isEqualTo(successAuditBefore);
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true and actor_user_id=?", Long.class, e.id())).isZero();
 
         assertThat(callAs(founder, post("/api/customers").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(new CustomerDtos.CreateRequest(uniq("合法客户"), "ENTERPRISE", null, null, null, null))))
@@ -414,9 +475,18 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
     }
 
     @Test
-    @DisplayName("ACL-16 任务身份状态字段与跨部门关联篡改被拒或被忽略")
+    @DisplayName("ACL-16 任务身份状态字段被忽略，跨部门关联按现行合同保留")
     void acl16TaskFieldTampering() throws Exception {
+        UserFact founder = user(Role.FOUNDER);
         UserFact a = user(Role.EMPLOYEE), otherDept = user(Role.EMPLOYEE);
+        int myDept = deptOf(a.id());
+        int otherDeptId = deptOf(otherDept.id());
+        if (myDept == otherDeptId) {
+            jdbc.update("insert into department(dept_name,leader_id,status,created_at,updated_at) values(?,null,'ENABLED',current_timestamp,current_timestamp)",
+                    uniq("acl16dept"));
+            otherDeptId = jdbc.queryForObject("select max(dept_id) from department", Integer.class);
+            jdbc.update("update app_user set department_id=?, team_id=null where user_id=?", otherDeptId, otherDept.id());
+        }
         String name = uniq("acl16任务");
         String body = "{\"name\":\"" + name + "\",\"detail\":\"fixture\",\"startTime\":\"2031-03-01T00:00:00Z\","
                 + "\"endTime\":\"2031-03-01T01:00:00Z\",\"assigneeUserIds\":[" + a.id() + "],"
@@ -427,37 +497,45 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         if (created.status() == 200) {
             long tid = created.data().path("task").path("id").asLong();
             assertThat(tid).isPositive().isNotEqualTo(999999);
-            var row = jdbc.queryForMap("select creator_id,responsible_user_id,status,department_id from task where id=?", tid);
+            var row = jdbc.queryForMap("select creator_id,responsible_user_id,status,department_id,notification_revision from task where id=?", tid);
             assertThat(((Number) row.get("creator_id")).longValue()).isEqualTo(a.id());
             assertThat(((Number) row.get("responsible_user_id")).longValue()).isEqualTo(a.id());
+            assertThat(((Number) row.get("department_id")).intValue()).isEqualTo(myDept);
             assertThat(row.get("status")).isNotEqualTo("CLOSED");
+            // 伪造 reviewerUserId 不能获得审核资格或改写状态
+            var beforeReview = jdbc.queryForMap("select status,notification_revision from task where id=?", tid);
+            R forgedReview = callAs(otherDept, post("/api/tasks/" + tid + "/review")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"ACCEPT\"}"));
+            assertThat(forgedReview.status()).isEqualTo(403);
+            assertThat(jdbc.queryForMap("select status,notification_revision from task where id=?", tid)).isEqualTo(beforeReview);
         } else {
             assertThat(jdbc.queryForObject("select count(*) from task where name=?", Integer.class, name)).isZero();
         }
 
-        int myDept = deptOf(a.id());
-        int otherDeptId = deptOf(otherDept.id());
-        if (myDept == otherDeptId) {
-            jdbc.update("insert into department(dept_name,leader_id,status,created_at,updated_at) values(?,null,'ENABLED',current_timestamp,current_timestamp)",
-                    uniq("acl16dept"));
-            otherDeptId = jdbc.queryForObject("select max(dept_id) from department", Integer.class);
-        }
         long tasksBefore = jdbc.queryForObject("select count(*) from task", Long.class);
         String crossDept = "{\"name\":\"" + uniq("acl16跨部门") + "\",\"detail\":\"x\",\"startTime\":\"2031-03-01T00:00:00Z\","
                 + "\"endTime\":\"2031-03-01T01:00:00Z\",\"assigneeUserIds\":[" + a.id() + "],\"departmentId\":" + otherDeptId + "}";
         R cross = callAs(a, post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(crossDept));
         assertThat(cross.status()).isIn(400, 403, 409);
-        String crossUser = "{\"name\":\"" + uniq("acl16跨人") + "\",\"detail\":\"x\",\"startTime\":\"2031-03-01T00:00:00Z\","
+        assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(tasksBefore);
+
+        // 现行 backend--task-user 合同允许跨部门关联人，任务与关联关系都必须真实保留
+        String crossName = uniq("acl16跨人");
+        String crossUser = "{\"name\":\"" + crossName + "\",\"detail\":\"x\",\"startTime\":\"2031-03-01T00:00:00Z\","
                 + "\"endTime\":\"2031-03-01T01:00:00Z\",\"assigneeUserIds\":[" + a.id() + "," + otherDept.id() + "]}";
         R crossU = callAs(a, post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(crossUser));
-        if (crossU.status() == 200) {
-            long newId = crossU.data().path("task").path("id").asLong();
-            jdbc.update("delete from task_user where task_id=?", newId);
-            jdbc.update("delete from task where id=?", newId);
-        } else {
-            assertThat(crossU.status()).isIn(400, 403, 409);
-        }
-        assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(tasksBefore);
+        assertThat(crossU.status()).as(crossU.text()).isEqualTo(200);
+        long newId = crossU.data().path("task").path("id").asLong();
+        var crossRow = jdbc.queryForMap("select creator_id,responsible_user_id,status,department_id from task where id=?", newId);
+        assertThat(((Number) crossRow.get("creator_id")).longValue()).isEqualTo(a.id());
+        assertThat(((Number) crossRow.get("responsible_user_id")).longValue()).isEqualTo(a.id());
+        assertThat(((Number) crossRow.get("department_id")).intValue()).isEqualTo(myDept);
+        assertThat(crossRow.get("status")).isNotEqualTo("CLOSED");
+        assertThat(jdbc.queryForObject("select count(*) from task_user where task_id=? and disabled=false", Integer.class, newId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from task_user where task_id=? and user_id=? and disabled=false", Integer.class, newId, a.id())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from task_user where task_id=? and user_id=? and disabled=false", Integer.class, newId, otherDept.id())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from task where id=?", Integer.class, newId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(tasksBefore + 1);
     }
 
     @Test
@@ -468,6 +546,10 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         long tid = taskId(a, uniq("acl17任务"), a.id());
         var before = jdbc.queryForMap("select status,notification_revision from task where id=?", tid);
         long auditBefore = jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_id=? and target_type='TASK'", Long.class, tid);
+        long versionsBefore = jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, tid);
+        List<Map<String, Object>> notificationsBefore = jdbc.queryForList(
+                "select id,resolution_state,processed_by,processed_at,resolution_reason from notification where target_type='TASK' and target_id=? order by id", tid);
+        long tagRelationsBefore = jdbc.queryForObject("select count(*) from tag_target where target_type='TASK' and target_id=?", Long.class, tid);
         assertThat(callAs(b, post("/api/tasks/" + tid + "/review").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"decision\":\"ACCEPT\"}")).status()).isEqualTo(403);
         assertThat(callAs(b, post("/api/tasks/" + tid + "/resubmit").contentType(MediaType.APPLICATION_JSON)
@@ -490,9 +572,17 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
         assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_id=? and target_type='TASK'", Long.class, tid))
                 .isEqualTo(auditBefore);
         assertThat(jdbc.queryForObject("select count(*) from task_pin where user_id=? and task_id=?", Integer.class, b.id(), tid)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from task_version where task_id=?", Long.class, tid)).isEqualTo(versionsBefore);
+        assertThat(jdbc.queryForList("select id,resolution_state,processed_by,processed_at,resolution_reason from notification where target_type='TASK' and target_id=? order by id", tid))
+                .isEqualTo(notificationsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from tag_target where target_type='TASK' and target_id=?", Long.class, tid)).isEqualTo(tagRelationsBefore);
         R accept = callAs(lead, post("/api/tasks/" + tid + "/review").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"decision\":\"ACCEPT\"}"));
-        assertThat(accept.status()).isIn(200, 409);
+        assertThat(accept.status()).as(accept.text()).isEqualTo(200);
+        assertThat(accept.data().path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("select status from task where id=?", String.class, tid)).isEqualTo("IN_PROGRESS");
+        assertThat(jdbc.queryForObject("select count(*) from business_audit_log where success=true and target_id=? and target_type='TASK'", Long.class, tid))
+                .isGreaterThan(auditBefore);
     }
 
     @Test
@@ -547,6 +637,10 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
                 "/api/audit-logs", "/api/admin/task-history",
                 "/api/users/" + target.id() + "/employee-contracts"
         };
+        R adminUsers = callAs(admin, get("/api/users").param("page", "0").param("size", "20"));
+        assertThat(adminUsers.status()).isEqualTo(200);
+        long adminUserTotal = adminUsers.data().path("total").asLong();
+        long customersBefore = jdbc.queryForObject("select count(*) from customer", Long.class);
         for (UserFact actor : List.of(emp, head, lead)) {
             for (String path : adminPaths) {
                 R r = callAs(actor, get(path));
@@ -554,12 +648,23 @@ public class SecurityAccessTest extends SyntheticSecuritySupport {
                 assertThat(r.text()).doesNotContain("initialPassword").doesNotContain("business_audit_log")
                         .doesNotContain("test-" + target.id());
             }
-            String importBody = "{\"rows\":[{\"row\":2,\"sourceOrderAt\":1790814600000,\"customer\":{\"name\":\"" + uniq("acl19") + "\",\"benefitsReturnedAmount\":\"99.10\",\"activityParticipationCount\":7,\"noWinCount\":2}}]}";
+            // 人员查看权限矩阵为 mng，普通角色可按合同读取人员列表与同一计数
+            R usersList = callAs(actor, get("/api/users").param("page", "0").param("size", "20"));
+            assertThat(usersList.status()).as(actor.role() + " GET /api/users").isEqualTo(200);
+            assertThat(usersList.data().path("items").isArray()).isTrue();
+            assertThat(usersList.data().path("total").asLong()).isEqualTo(adminUserTotal);
+            assertThat(usersList.text()).doesNotContain("initialPassword");
+            String importName = uniq("acl19");
+            String importBody = "{\"rows\":[{\"row\":2,\"sourceOrderAt\":1790814600000,\"customer\":{\"name\":\"" + importName + "\",\"benefitsReturnedAmount\":\"99.10\",\"activityParticipationCount\":7,\"noWinCount\":2}}]}";
             assertThat(callAs(actor, post("/api/customers/import/preview").contentType(MediaType.APPLICATION_JSON).content(importBody)).status())
+                    .isEqualTo(403);
+            assertThat(callAs(actor, post("/api/customers/import").contentType(MediaType.APPLICATION_JSON).content(importBody)).status())
                     .isEqualTo(403);
             assertThat(callAs(actor, put("/api/users/" + target.id()).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"realName\":\"越权修改\"}")).status()).isIn(401, 403);
+            assertThat(jdbc.queryForObject("select count(*) from business_audit_log where actor_user_id=? and success=true", Long.class, actor.id())).isZero();
         }
+        assertThat(jdbc.queryForObject("select count(*) from customer", Long.class)).isEqualTo(customersBefore);
         assertThat(callAs(admin, get("/api/users")).status()).isEqualTo(200);
         assertThat(callAs(admin, get("/api/audit-logs")).status()).isEqualTo(200);
         assertThat(callAs(admin, get("/api/admin/task-history")).status()).isEqualTo(200);

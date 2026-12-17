@@ -131,7 +131,8 @@ def read_sqlmap():
 def sanitize(text, limit=320):
     text = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+", r"\1<redacted>", text or "")
     text = re.sub(r"(?i)(password['\"\s:=]+)[^'\"\s,}]+", r"\1<redacted>", text)
-    text = re.sub(r'"([A-Za-z0-9_-]{24,})"', '"<redacted>"', text)
+    text = re.sub(r'"uploadReceipt"\s*:\s*"[^"]*"', '"uploadReceipt":"<redacted>"', text)
+    text = re.sub(r'"([A-Za-z0-9_./|=-]{24,})"', '"<redacted>"', text)
     text = text.replace("\r", " ").replace("\n", " ")
     return text[:limit] + ("…" if len(text) > limit else "")
 
@@ -147,6 +148,19 @@ def command_output(cmd):
         return ""
     except Exception:  # noqa: BLE001
         return ""
+
+
+def worktree_dirty():
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain", "--",
+             "pandora_server/src/com/pandora/server/tests/SecurityTest",
+             "security", "openspec/changes/add-security-tests"],
+            cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=20)
+        return bool(proc.stdout.strip())
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def status_label(status):
@@ -221,7 +235,7 @@ def main():
         "# Pandora 后端安全测试报告",
         "",
         f"- 执行日期（UTC）：{datetime.now(timezone.utc).isoformat(timespec='seconds')}",
-        f"- 当前提交：`{commit}`；基线对照：`a2b3bbcd`（安全规划基线）",
+        f"- 当前提交：`{commit}`；工作树：{'含未提交修改（本报告基于当前测试资产与脚本工作树生成）' if worktree_dirty() else '干净'}；基线对照：`a2b3bbcd`（安全规划基线）",
         f"- 环境：{platform.system()} {platform.release()}；JDK：{java_version}；Python：{platform.python_version()}",
         f"- 测试库配置：DB_HOST={os.environ.get('DB_HOST', '未设置')}，DB_PORT={os.environ.get('DB_PORT', '未设置')}，"
         f"TEST_DB_NAME={os.environ.get('TEST_DB_NAME', os.environ.get('DB_NAME', '未设置'))}（隔离 pandora_test* 库）",
@@ -266,7 +280,7 @@ def main():
         "",
         "- Surefire 明细：`pandora_server/target/surefire-reports/TEST-com.pandora.server.tests.SecurityTest.*.xml`",
         "- 静态审查：`bash security/run-security.sh static`（`security/sql-review.json`、`security/check_sql_review.py`）",
-        "- 只读扫描：`bash security/run-security.sh sqlmap`（脱敏摘要 `security/evidence/sqlmap/summary.json` / `summary.md`）",
+        "- 只读扫描：`bash security/run-security.sh sqlmap`（脱敏摘要 `security/evidence/sqlmap/summary.json` / `summary.md`，脱敏日志 `security/evidence/sqlmap/sqlmap-*.txt`）",
         "- 复测：`PANDORA_MYSQL_TEST=true bash security/run-security.sh suite`，再执行 `bash security/run-security.sh report`",
         "- 所有载荷均为合成测试数据；报告与证据不包含真实令牌、口令或生产数据。",
         "",
