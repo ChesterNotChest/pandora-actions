@@ -33,8 +33,8 @@
 
 1. 保持应用关闭，不删除 `customer_directory_migration_state`，不回滚或修改已成功的 Flyway 记录，
    不手工重建目标表，不做运行时双写。
-2. 根据 Flyway 报错定位失败阶段与问题行：
-   - `COLUMNS` 名称校验失败：修正非法名称（保持业务含义与时间戳）；
+2. 根据 Flyway 报错定位失败阶段与问题行（名称校验位于业务基线记录之前，修正后可重新记录基线）：
+   - `PREPARED` 名称校验失败：修正非法名称（保持业务含义与时间戳）；
    - `BACKFILL`/`VALIDATE` 校验失败：按纯函数 `CustomerDirectoryKeys.of(name)` 修正错误键或补齐缺失行，
      只更新目录列，显式保持原 `updated_at`（例如 `updated_at=updated_at`）；
    - `CONSTRAINTS`/`FINALIZED` 缺失约束或索引：按迁移定义补齐缺失的最终约束/索引。

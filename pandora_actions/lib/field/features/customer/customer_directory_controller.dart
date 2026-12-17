@@ -24,7 +24,6 @@ final class CustomerDirectoryController extends ChangeNotifier {
 
   bool _disposed = false;
   int _generation = 0;
-  int _nextRequestId = 0;
   bool _hasSnapshot = false;
   bool _loadingInitial = false;
   bool _accessDenied = false;
@@ -35,7 +34,10 @@ final class CustomerDirectoryController extends ChangeNotifier {
   List<CustomerDirectorySection> _sections = const [];
   int _total = 0;
   final Map<int, List<CustomerView>> _pages = <int, List<CustomerView>>{};
-  final Map<int, int> _activeRequests = <int, int>{};
+  final Map<int, Completer<bool>> _pageRequests = <int, Completer<bool>>{};
+  final Map<int, Object> _pageFailures = <int, Object>{};
+  int _nextJumpId = 0;
+  int? _latestJumpId;
   Object? _error;
   int? _errorPage;
   String? _currentGroupKey;
@@ -70,7 +72,9 @@ final class CustomerDirectoryController extends ChangeNotifier {
     return null;
   }
 
-  bool isPageLoading(int page) => _activeRequests.containsKey(page);
+  bool isPageLoading(int page) => _pageRequests.containsKey(page);
+
+  Set<int> get failedPages => Set<int>.unmodifiable(_pageFailures.keys);
 
   List<CustomerView>? pageItems(int page) => _pages[page];
 
@@ -109,8 +113,12 @@ final class CustomerDirectoryController extends ChangeNotifier {
   ///
   /// The previous keyword is preserved. Pages are discarded so stale rows can
   /// never be merged with the new snapshot.
-  Future<void> refreshAfterChange({String? anchor}) =>
-      _loadFirst(clearKeyword: false, anchor: anchor, keepKeyword: true);
+  Future<void> refreshAfterChange({String? anchor}) => _loadFirst(
+        clearKeyword: false,
+        anchor: anchor,
+        keepKeyword: true,
+        preserveAnchor: anchor == null,
+      );
 
   Future<void> manualRefresh() async {
     if (_disposed) return;
@@ -125,8 +133,8 @@ final class CustomerDirectoryController extends ChangeNotifier {
     bool preserveAnchor = false,
   }) async {
     if (_disposed) return;
-    final String? targetAnchor = anchor ??
-        (preserveAnchor ? _anchorGroupKey : _anchorGroupKey);
+    final String? targetAnchor =
+        anchor ?? (preserveAnchor ? _anchorGroupKey : null);
     if (clearKeyword) {
       _keywordError = null;
     }
@@ -139,6 +147,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
     _manualRefreshRequired = false;
     _recovering = false;
     _pages.clear();
+    _pageFailures.clear();
     _sections = const [];
     _total = 0;
     _hasSnapshot = false;
@@ -165,17 +174,24 @@ final class CustomerDirectoryController extends ChangeNotifier {
     if (_sections.isEmpty) {
       _anchorGroupKey = null;
       _currentGroupKey = null;
+      final jumpId = ++_nextJumpId;
+      _latestJumpId = jumpId;
       _issueScroll(0);
       notifyListeners();
       return;
     }
     if (targetAnchor != null && sectionFor(targetAnchor) != null) {
-      _anchorGroupKey = targetAnchor;
-      _currentGroupKey = targetAnchor;
-      await _jumpToSection(sectionFor(targetAnchor)!, generation);
+      final section = sectionFor(targetAnchor)!;
+      final jumpId = ++_nextJumpId;
+      _latestJumpId = jumpId;
+      _anchorGroupKey = section.key;
+      _currentGroupKey = section.key;
+      await _jumpToSection(section, generation, jumpId);
       return;
     }
     final first = _sections.first;
+    final jumpId = ++_nextJumpId;
+    _latestJumpId = jumpId;
     _anchorGroupKey = first.key;
     _currentGroupKey = first.key;
     _issueScroll(first.firstOffset);
@@ -193,8 +209,10 @@ final class CustomerDirectoryController extends ChangeNotifier {
     if (jumpKey != null) {
       final section = sectionFor(jumpKey);
       if (section != null) {
+        final jumpId = ++_nextJumpId;
+        _latestJumpId = jumpId;
         _pendingErrorJumpGroup = null;
-        await _jumpToSection(section, generation);
+        await _jumpToSection(section, generation, jumpId);
         return;
       }
     }
@@ -211,20 +229,26 @@ final class CustomerDirectoryController extends ChangeNotifier {
     if (_disposed || _accessDenied || _manualRefreshRequired) return;
     final section = sectionFor(key);
     if (section == null || section.count <= 0) return;
+    final jumpId = ++_nextJumpId;
+    _latestJumpId = jumpId;
     _pendingErrorJumpGroup = null;
     _anchorGroupKey = key;
     _currentGroupKey = key;
     notifyListeners();
-    await _jumpToSection(section, _generation);
+    await _jumpToSection(section, _generation, jumpId);
   }
+
+  bool _isCurrentJump(int generation, int jumpId) =>
+      !_disposed && generation == _generation && _latestJumpId == jumpId;
 
   Future<void> _jumpToSection(
     CustomerDirectorySection section,
     int generation,
+    int jumpId,
   ) async {
     final page = section.firstOffset ~/ pageSize;
     if (_pages.containsKey(page)) {
-      if (_disposed || generation != _generation) return;
+      if (!_isCurrentJump(generation, jumpId)) return;
       final current = sectionFor(section.key);
       if (current == null) return;
       _pendingErrorJumpGroup = null;
@@ -233,8 +257,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
       return;
     }
     final ok = await _fetchPage(page, generation: generation);
-    if (_disposed) return;
-    if (generation != _generation) return;
+    if (!_isCurrentJump(generation, jumpId)) return;
     if (!ok) {
       if (_error != null && _errorPage == page && !_accessDenied) {
         _pendingErrorJumpGroup = section.key;
@@ -264,7 +287,9 @@ final class CustomerDirectoryController extends ChangeNotifier {
     final firstPage = start ~/ pageSize;
     final lastPage = end ~/ pageSize;
     for (var page = firstPage; page <= lastPage; page++) {
-      if (_pages.containsKey(page) || _activeRequests.containsKey(page)) {
+      if (_pages.containsKey(page) ||
+          _pageRequests.containsKey(page) ||
+          _pageFailures.containsKey(page)) {
         continue;
       }
       unawaited(_loadBackgroundPage(page, _generation));
@@ -305,13 +330,16 @@ final class CustomerDirectoryController extends ChangeNotifier {
   }) async {
     if (_disposed || generation != _generation) return false;
     if (!replace && _pages.containsKey(page)) return true;
-    if (_activeRequests.containsKey(page)) {
-      // Another request for the same page is already running; wait for it
-      // indirectly by reporting success once it completes through notify.
-      return true;
+    final pending = _pageRequests[page];
+    if (pending != null) {
+      // Callers waiting on the same page must observe its real outcome instead
+      // of assuming success and issuing a premature scroll.
+      final shared = await pending.future;
+      return !_disposed && generation == _generation && shared;
     }
-    final requestId = ++_nextRequestId;
-    _activeRequests[page] = requestId;
+    final completer = Completer<bool>();
+    _pageRequests[page] = completer;
+    var outcome = false;
     try {
       final result = await repository.listCustomerDirectory(
         keyword: _keyword,
@@ -329,16 +357,28 @@ final class CustomerDirectoryController extends ChangeNotifier {
         _hasSnapshot = true;
       }
       _pages[page] = List.unmodifiable(result.result.items);
-      _error = null;
-      _errorPage = null;
+      _pageFailures.remove(page);
+      if (_errorPage == page) {
+        if (_pageFailures.isEmpty) {
+          _error = null;
+          _errorPage = null;
+        } else {
+          _errorPage = _pageFailures.keys.first;
+          _error = _pageFailures[_errorPage];
+        }
+      }
+      outcome = true;
       return true;
     } catch (failure) {
       if (_disposed || generation != _generation) return false;
       _handleFailure(failure, page);
       return false;
     } finally {
-      if (_activeRequests[page] == requestId) {
-        _activeRequests.remove(page);
+      if (identical(_pageRequests[page], completer)) {
+        _pageRequests.remove(page);
+      }
+      if (!completer.isCompleted) {
+        completer.complete(_disposed || generation != _generation ? false : outcome);
       }
     }
   }
@@ -381,8 +421,8 @@ final class CustomerDirectoryController extends ChangeNotifier {
     if (_disposed) return;
     if (_recovering) {
       _bumpGeneration();
-      _activeRequests.clear();
       _pages.clear();
+      _pageFailures.clear();
       _sections = const [];
       _total = 0;
       _hasSnapshot = false;
@@ -404,6 +444,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
     _error = null;
     _errorPage = null;
     _pages.clear();
+    _pageFailures.clear();
     _sections = const [];
     _total = 0;
     _hasSnapshot = false;
@@ -432,8 +473,8 @@ final class CustomerDirectoryController extends ChangeNotifier {
     _recovering = false;
     if (isAccessDenied?.call(failure) == true) {
       _bumpGeneration();
-      _activeRequests.clear();
       _pages.clear();
+      _pageFailures.clear();
       _sections = const [];
       _total = 0;
       _hasSnapshot = false;
@@ -448,6 +489,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    _pageFailures[page] = failure;
     _error = failure;
     _errorPage = page;
     notifyListeners();
@@ -456,8 +498,8 @@ final class CustomerDirectoryController extends ChangeNotifier {
   void clearForSession() {
     if (_disposed) return;
     _bumpGeneration();
-    _activeRequests.clear();
     _pages.clear();
+    _pageFailures.clear();
     _sections = const [];
     _total = 0;
     _hasSnapshot = false;
@@ -484,14 +526,16 @@ final class CustomerDirectoryController extends ChangeNotifier {
 
   void _bumpGeneration() {
     _generation++;
-    _activeRequests.clear();
+    for (final pending in _pageRequests.values) {
+      if (!pending.isCompleted) pending.complete(false);
+    }
+    _pageRequests.clear();
   }
 
   @override
   void dispose() {
     _disposed = true;
     _bumpGeneration();
-    _activeRequests.clear();
     super.dispose();
   }
 }

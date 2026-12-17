@@ -1678,16 +1678,25 @@
         "properties": {
           "count": {
             "format": "int64",
+            "minimum": 1,
             "type": "integer"
           },
           "firstOffset": {
+            "description": "组内首条的全局从 0 起下标",
             "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "key": {
+            "description": "A–Z 或 #",
             "type": "string"
           }
         },
+        "required": [
+          "count",
+          "firstOffset",
+          "key"
+        ],
         "type": "object"
       },
       "CustomerDirectoryView": {
@@ -1702,6 +1711,10 @@
             "type": "array"
           }
         },
+        "required": [
+          "result",
+          "sections"
+        ],
         "type": "object"
       },
       "CustomerImportExisting": {

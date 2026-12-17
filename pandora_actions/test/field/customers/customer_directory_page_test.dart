@@ -800,4 +800,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('浙江新客户'), findsOneWidget);
   });
+
+  testWidgets('可见页失败后等待显式重试不再自动请求', (tester) async {
+    final repository = _FakeRepository(_groupedEntries());
+    await _pumpDirectory(tester, repository);
+    var failPage1 = true;
+    repository.responder = (keyword, page, call) async {
+      if (page == 1 && failPage1) throw StateError('timeout');
+      return repository.buildPage(keyword, page);
+    };
+    await tester.tap(find.byKey(const ValueKey('directory-index-Z')));
+    await tester.pumpAndSettle();
+    tester.widget<ListView>(_list).controller!.jumpTo(1800);
+    for (var frame = 0; frame < 6; frame++) {
+      await tester.pump();
+    }
+    expect(repository.requests.where((request) => request.$2 == 1).length, 1);
+    expect(find.text('客户读取失败，重试'), findsOneWidget);
+
+    // The error stays until the user retries; unrelated rebuilds do not retry.
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('客户读取失败，重试'), findsOneWidget);
+    expect(repository.requests.where((request) => request.$2 == 1).length, 1);
+
+    failPage1 = false;
+    await tester.tap(find.text('客户读取失败，重试'));
+    await tester.pumpAndSettle();
+    expect(find.text('客户读取失败，重试'), findsNothing);
+    expect(repository.requests.where((request) => request.$2 == 1).length, 2);
+  });
+
+  testWidgets('清空搜索回首组而不复用旧定位', (tester) async {
+    final repository = _FakeRepository(_groupedEntries());
+    await _pumpDirectory(tester, repository);
+    await tester.enterText(find.byType(TextField), '客户');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('directory-index-Z')));
+    await tester.pumpAndSettle();
+    final beforeClear = tester.widget<ListView>(_list).controller!.offset;
+    expect(beforeClear, greaterThan(1000));
+    expect(find.byKey(const ValueKey('directory-section-Z')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('清空搜索'));
+    await tester.pumpAndSettle();
+    final afterClear = tester.widget<ListView>(_list).controller!.offset;
+    expect(afterClear, lessThan(200));
+    expect(find.byKey(const ValueKey('directory-section-A')), findsOneWidget);
+    expect(find.text('安客户01'), findsOneWidget);
+    expect(repository.requests.last, ('', 0));
+    expect(repository.requests.where((request) => request.$2 == 2).length, 1);
+  });
+
+  testWidgets('旧定位结果不能覆盖更新的组选择', (tester) async {
+    final repository = _FakeRepository(_groupedEntries());
+    await _pumpDirectory(tester, repository);
+    final zGate = Completer<CustomerDirectoryPage>();
+    repository.responder = (keyword, page, call) async {
+      if (page == 2 && call == 1) return zGate.future;
+      return repository.buildPage(keyword, page);
+    };
+
+    await tester.tap(find.byKey(const ValueKey('directory-index-Z')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('directory-index-B')));
+    await tester.pumpAndSettle();
+    expect(find.text('北客户01'), findsOneWidget);
+    final offsetB = tester.widget<ListView>(_list).controller!.offset;
+
+    zGate.complete(repository.buildPage('', 2));
+    await tester.pumpAndSettle();
+    expect(find.text('北客户01'), findsOneWidget);
+    expect(find.text('浙客户01'), findsNothing);
+    expect(tester.widget<ListView>(_list).controller!.offset, closeTo(offsetB, 1));
+  });
 }

@@ -29,6 +29,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -112,8 +113,8 @@ public class CustomerDirectoryMigrationMysqlTest {
                     CustomerDirectoryKeys.Key expected = CustomerDirectoryKeys.of(entry.getValue());
                     Map<String, Object> row = connectionRow(connection, entry.getKey());
                     assertEquals(expected.group(), ((Number) row.get("grp")).intValue());
-                    assertEquals(HexFormat.of().formatHex(expected.key()), row.get("key_hex"));
-                    assertEquals(HexFormat.of().formatHex(expected.nameBytes()), row.get("name_hex"));
+                    assertEquals(HexFormat.of().withUpperCase().formatHex(expected.key()), row.get("key_hex"));
+                    assertEquals(HexFormat.of().withUpperCase().formatHex(expected.nameBytes()), row.get("name_hex"));
                     assertEquals(updatedAt.get(entry.getKey()), row.get("updated_at"));
                 }
                 assertEquals(0, queryInt(connection,
@@ -260,7 +261,7 @@ public class CustomerDirectoryMigrationMysqlTest {
                 CustomerDirectoryKeys.Key expected902 = CustomerDirectoryKeys.of("张三");
                 Map<String, Object> filled = connectionRow(connection, 902);
                 assertEquals(expected902.group(), ((Number) filled.get("grp")).intValue());
-                assertEquals(HexFormat.of().formatHex(expected902.key()), filled.get("key_hex"));
+                assertEquals(HexFormat.of().withUpperCase().formatHex(expected902.key()), filled.get("key_hex"));
                 assertEquals(original902, filled.get("updated_at"));
 
                 // 修复失败记录（仅目录列，不改变业务时间），再清理失败历史并向前完成。
@@ -285,6 +286,64 @@ public class CustomerDirectoryMigrationMysqlTest {
                         "select phase from customer_directory_migration_state where id=1"));
                 assertEquals(original901, connectionRow(connection, 901).get("updated_at"));
                 assertEquals(original902, connectionRow(connection, 902).get("updated_at"));
+            }
+            readiness(config).afterPropertiesSet();
+        } finally {
+            dropSchema(config);
+        }
+    }
+
+    @Test
+    @DisplayName("非法名称在基线之前阻断，修正后可向前续迁成功")
+    void resumesAfterInvalidNameFix() throws Exception {
+        Config config = Config.require();
+        try {
+            recreateSchema(config);
+            migrateTo(config, "48");
+            runOrganizationPreflight(config);
+            migrateTo(config, "67.1");
+            Timestamp original = Timestamp.valueOf("2024-07-08 09:10:11.123");
+            try (Connection connection = connect(config)) {
+                execute(connection,
+                        "insert into customer(id,name,customer_type,updated_at) values "
+                                + "(901,'   ','ENTERPRISE','2024-07-08 09:10:11.123')");
+            }
+
+            FlywayException failure = assertThrows(FlywayException.class,
+                    () -> migrateTo(config, "68"));
+            assertTrue(failureMessages(failure).contains("存在无法生成目录排序键"),
+                    "迁移须在记录基线前校验名称：" + failureMessages(failure));
+            try (Connection connection = connect(config)) {
+                assertEquals(0, queryInt(connection,
+                        "select count(*) from flyway_schema_history where version='68' and success=1"));
+                assertEquals("PREPARED", queryString(connection,
+                        "select phase from customer_directory_migration_state where id=1"));
+                assertNull(queryString(connection,
+                        "select note from customer_directory_migration_state where id=1"));
+                assertEquals("   ", queryString(connection,
+                        "select name from customer where id=901"));
+            }
+
+            try (Connection connection = connect(config)) {
+                execute(connection,
+                        "update customer set name='修正客户', updated_at=updated_at where id=901");
+            }
+            flyway(config, "68").repair();
+            var resumed = migrateToResult(config, "68");
+            assertEquals(1, resumed.migrationsExecuted);
+            CustomerDirectoryKeys.Key expected = CustomerDirectoryKeys.of("修正客户");
+            try (Connection connection = connect(config)) {
+                assertEquals(1, queryInt(connection,
+                        "select count(*) from flyway_schema_history where version='68' and success=1"));
+                assertEquals("FINALIZED", queryString(connection,
+                        "select phase from customer_directory_migration_state where id=1"));
+                assertFalse(queryString(connection,
+                        "select note from customer_directory_migration_state where id=1").isBlank());
+                Map<String, Object> row = connectionRow(connection, 901);
+                assertEquals(expected.group(), ((Number) row.get("grp")).intValue());
+                assertEquals(HexFormat.of().withUpperCase().formatHex(expected.key()),
+                        row.get("key_hex"));
+                assertEquals(original, row.get("updated_at"));
             }
             readiness(config).afterPropertiesSet();
         } finally {
@@ -325,13 +384,46 @@ public class CustomerDirectoryMigrationMysqlTest {
             try (Connection connection = connect(config)) {
                 execute(connection, "alter table customer drop index idx_customer_directory");
             }
-            IllegalStateException indexFailure = assertThrows(IllegalStateException.class,
+            IllegalStateException indexMissing = assertThrows(IllegalStateException.class,
                     () -> readiness(config).afterPropertiesSet());
-            assertTrue(indexFailure.getMessage().contains("索引未就绪"));
+            assertTrue(indexMissing.getMessage().contains("索引列序不完整"));
             try (Connection connection = connect(config)) {
                 execute(connection,
                         "alter table customer add index idx_customer_directory "
+                                + "(directory_group, directory_key(32), directory_name_bytes, id)");
+            }
+            IllegalStateException prefixFailure = assertThrows(IllegalStateException.class,
+                    () -> readiness(config).afterPropertiesSet());
+            assertTrue(prefixFailure.getMessage().contains("索引含前缀"));
+            try (Connection connection = connect(config)) {
+                execute(connection, "alter table customer drop index idx_customer_directory");
+                execute(connection,
+                        "alter table customer add index idx_customer_directory "
                                 + "(directory_group, directory_key, directory_name_bytes, id)");
+            }
+            readiness(config).afterPropertiesSet();
+
+            try (Connection connection = connect(config)) {
+                execute(connection, "alter table customer modify directory_key varbinary(768) null");
+            }
+            IllegalStateException nullableFailure = assertThrows(IllegalStateException.class,
+                    () -> readiness(config).afterPropertiesSet());
+            assertTrue(nullableFailure.getMessage().contains("非空约束未就绪"));
+            try (Connection connection = connect(config)) {
+                execute(connection, "alter table customer modify directory_key varbinary(768) not null");
+            }
+            readiness(config).afterPropertiesSet();
+
+            try (Connection connection = connect(config)) {
+                execute(connection,
+                        "alter table customer alter check ck_customer_directory_key not enforced");
+            }
+            IllegalStateException checkFailure = assertThrows(IllegalStateException.class,
+                    () -> readiness(config).afterPropertiesSet());
+            assertTrue(checkFailure.getMessage().contains("CHECK 未启用"));
+            try (Connection connection = connect(config)) {
+                execute(connection,
+                        "alter table customer alter check ck_customer_directory_key enforced");
             }
             readiness(config).afterPropertiesSet();
         } finally {

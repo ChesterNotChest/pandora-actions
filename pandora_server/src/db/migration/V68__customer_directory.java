@@ -33,6 +33,9 @@ public class V68__customer_directory extends BaseJavaMigration {
         Connection c = context.getConnection();
         preflightStorage(c);
         ensureStateTable(c);
+        // Names must be validated before the baseline is recorded. Otherwise a
+        // repaired illegal name would still be compared against the old digest.
+        verifyNames(c);
         String phase = phase(c);
         if ("FINALIZED".equals(phase)) {
             verifyFinalSchema(c);
@@ -47,7 +50,6 @@ public class V68__customer_directory extends BaseJavaMigration {
 
         if ("COLUMNS".equals(phase)) {
             addColumns(c);
-            verifyNames(c);
             setPhase(c, "BACKFILL");
             phase = "BACKFILL";
         }
@@ -274,7 +276,9 @@ public class V68__customer_directory extends BaseJavaMigration {
         }
         if (!OrganizationMigrationChecks.constraint(c, "customer", "ck_customer_directory_name_bytes")) {
             OrganizationMigrationChecks.execute(c,
-                    "ALTER TABLE customer ADD CONSTRAINT ck_customer_directory_name_bytes "
+                    "ALTER TABLE customer MODIFY directory_name_bytes VARBINARY(512) "
+                            + "GENERATED ALWAYS AS (CAST(name AS BINARY)) STORED NOT NULL, "
+                            + "ADD CONSTRAINT ck_customer_directory_name_bytes "
                             + "CHECK (OCTET_LENGTH(directory_name_bytes) BETWEEN 1 AND 512 "
                             + "AND directory_name_bytes = CAST(name AS BINARY))");
         }
@@ -294,6 +298,19 @@ public class V68__customer_directory extends BaseJavaMigration {
                         && OrganizationMigrationChecks.constraint(c, "customer", "ck_customer_directory_key")
                         && OrganizationMigrationChecks.constraint(c, "customer", "ck_customer_directory_name_bytes"),
                 "客户目录最终约束缺失，保持应用关闭");
+        require(OrganizationMigrationChecks.count(c,
+                "SELECT COUNT(*) FROM information_schema.columns "
+                        + "WHERE table_schema=DATABASE() AND table_name='customer' "
+                        + "AND column_name IN ('directory_group','directory_key','directory_name_bytes') "
+                        + "AND IS_NULLABLE='NO'") == 3,
+                "客户目录列非空约束缺失，保持应用关闭");
+        require(OrganizationMigrationChecks.count(c,
+                "SELECT COUNT(*) FROM information_schema.table_constraints "
+                        + "WHERE table_schema=DATABASE() AND table_name='customer' "
+                        + "AND constraint_type='CHECK' AND ENFORCED='YES' "
+                        + "AND constraint_name IN ('ck_customer_directory_group',"
+                        + "'ck_customer_directory_key','ck_customer_directory_name_bytes')") == 3,
+                "客户目录 CHECK 未启用，保持应用关闭");
         require(java.util.List.of("directory_group", "directory_key", "directory_name_bytes", "id")
                         .equals(indexColumns(c, "idx_customer_directory")),
                 "客户目录索引列序不完整或使用了前缀索引");

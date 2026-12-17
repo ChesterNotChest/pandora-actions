@@ -1796,9 +1796,9 @@ Map<String, dynamic> _$CustomerDetailToJson(CustomerDetail instance) =>
 CustomerDirectorySection _$CustomerDirectorySectionFromJson(
   Map<String, dynamic> json,
 ) => CustomerDirectorySection(
-  count: (json['count'] as num?)?.toInt(),
-  firstOffset: (json['firstOffset'] as num?)?.toInt(),
-  key: json['key'] as String?,
+  count: (json['count'] as num).toInt(),
+  firstOffset: (json['firstOffset'] as num).toInt(),
+  key: json['key'] as String,
 );
 
 Map<String, dynamic> _$CustomerDirectorySectionToJson(
@@ -1812,11 +1812,9 @@ Map<String, dynamic> _$CustomerDirectorySectionToJson(
 CustomerDirectoryView _$CustomerDirectoryViewFromJson(
   Map<String, dynamic> json,
 ) => CustomerDirectoryView(
-  result: json['result'] == null
-      ? null
-      : PageResultCustomerDetail.fromJson(
-          json['result'] as Map<String, dynamic>,
-        ),
+  result: PageResultCustomerDetail.fromJson(
+    json['result'] as Map<String, dynamic>,
+  ),
   sections:
       (json['sections'] as List<dynamic>?)
           ?.map(
@@ -1829,8 +1827,8 @@ CustomerDirectoryView _$CustomerDirectoryViewFromJson(
 Map<String, dynamic> _$CustomerDirectoryViewToJson(
   CustomerDirectoryView instance,
 ) => <String, dynamic>{
-  'result': instance.result?.toJson(),
-  'sections': instance.sections?.map((e) => e.toJson()).toList(),
+  'result': instance.result.toJson(),
+  'sections': instance.sections.map((e) => e.toJson()).toList(),
 };
 
 CustomerImportExisting _$CustomerImportExistingFromJson(

@@ -30,20 +30,34 @@ public class CustomerDirectoryReadiness implements InitializingBean {
     public void afterPropertiesSet() {
         require(longQuery(CHECK) == 3, "客户目录列未就绪：保持应用关闭并完成 V68 前向迁移");
 
+        require(longQuery("SELECT COUNT(*) FROM information_schema.columns "
+                        + "WHERE table_schema=DATABASE() AND table_name='customer' "
+                        + "AND column_name IN ('directory_group','directory_key','directory_name_bytes') "
+                        + "AND IS_NULLABLE='NO'") == 3,
+                "客户目录列非空约束未就绪：保持应用关闭并完成 V68 前向迁移");
+
         require(longQuery("SELECT COUNT(*) FROM information_schema.table_constraints "
                         + "WHERE table_schema=DATABASE() AND table_name='customer' "
+                        + "AND constraint_type='CHECK' AND ENFORCED='YES' "
                         + "AND constraint_name IN ('ck_customer_directory_group',"
                         + "'ck_customer_directory_key','ck_customer_directory_name_bytes')") == 3,
-                "客户目录约束未就绪：保持应用关闭并完成 V68 前向迁移");
+                "客户目录 CHECK 未启用：保持应用关闭并完成 V68 前向迁移");
 
-        var indexColumns = db.queryForList(
-                "SELECT column_name FROM information_schema.statistics "
+        var indexRows = db.queryForList(
+                "SELECT column_name,sub_part,non_unique FROM information_schema.statistics "
                         + "WHERE table_schema=DATABASE() AND table_name='customer' "
-                        + "AND index_name='idx_customer_directory' ORDER BY seq_in_index",
-                String.class);
+                        + "AND index_name='idx_customer_directory' ORDER BY seq_in_index");
+        var indexColumns = indexRows.stream()
+                .map(row -> String.valueOf(row.get("COLUMN_NAME")))
+                .toList();
         require(indexColumns.equals(java.util.List.of(
                         "directory_group", "directory_key", "directory_name_bytes", "id")),
-                "客户目录索引未就绪或含前缀：保持应用关闭并完成 V68 前向迁移");
+                "客户目录索引列序不完整：保持应用关闭并完成 V68 前向迁移");
+        require(indexRows.stream().allMatch(row -> row.get("SUB_PART") == null),
+                "客户目录索引含前缀：保持应用关闭并完成 V68 前向迁移");
+        require(indexRows.stream().allMatch(row ->
+                        row.get("NON_UNIQUE") instanceof Number number && number.intValue() == 1),
+                "客户目录索引不是普通索引：保持应用关闭并完成 V68 前向迁移");
 
         require(longQuery("SELECT COUNT(*) FROM customer WHERE directory_key IS NULL "
                         + "OR directory_key='' OR OCTET_LENGTH(directory_key)>768 "

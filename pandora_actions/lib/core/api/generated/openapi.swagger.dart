@@ -12922,7 +12922,11 @@ extension $CustomerDetailExtension on CustomerDetail {
 
 @JsonSerializable(explicitToJson: true)
 class CustomerDirectorySection {
-  const CustomerDirectorySection({this.count, this.firstOffset, this.key});
+  const CustomerDirectorySection({
+    required this.count,
+    required this.firstOffset,
+    required this.key,
+  });
 
   factory CustomerDirectorySection.fromJson(Map<String, dynamic> json) =>
       _$CustomerDirectorySectionFromJson(json);
@@ -12931,11 +12935,11 @@ class CustomerDirectorySection {
   Map<String, dynamic> toJson() => _$CustomerDirectorySectionToJson(this);
 
   @JsonKey(name: 'count')
-  final int? count;
+  final int count;
   @JsonKey(name: 'firstOffset')
-  final int? firstOffset;
+  final int firstOffset;
   @JsonKey(name: 'key')
-  final String? key;
+  final String key;
   static const fromJsonFactory = _$CustomerDirectorySectionFromJson;
 
   @override
@@ -12978,9 +12982,9 @@ extension $CustomerDirectorySectionExtension on CustomerDirectorySection {
   }
 
   CustomerDirectorySection copyWithWrapped({
-    Wrapped<int?>? count,
-    Wrapped<int?>? firstOffset,
-    Wrapped<String?>? key,
+    Wrapped<int>? count,
+    Wrapped<int>? firstOffset,
+    Wrapped<String>? key,
   }) {
     return CustomerDirectorySection(
       count: (count != null ? count.value : this.count),
@@ -12992,7 +12996,7 @@ extension $CustomerDirectorySectionExtension on CustomerDirectorySection {
 
 @JsonSerializable(explicitToJson: true)
 class CustomerDirectoryView {
-  const CustomerDirectoryView({this.result, this.sections});
+  const CustomerDirectoryView({required this.result, required this.sections});
 
   factory CustomerDirectoryView.fromJson(Map<String, dynamic> json) =>
       _$CustomerDirectoryViewFromJson(json);
@@ -13001,9 +13005,9 @@ class CustomerDirectoryView {
   Map<String, dynamic> toJson() => _$CustomerDirectoryViewToJson(this);
 
   @JsonKey(name: 'result')
-  final PageResultCustomerDetail? result;
+  final PageResultCustomerDetail result;
   @JsonKey(name: 'sections', defaultValue: <CustomerDirectorySection>[])
-  final List<CustomerDirectorySection>? sections;
+  final List<CustomerDirectorySection> sections;
   static const fromJsonFactory = _$CustomerDirectoryViewFromJson;
 
   @override
@@ -13041,8 +13045,8 @@ extension $CustomerDirectoryViewExtension on CustomerDirectoryView {
   }
 
   CustomerDirectoryView copyWithWrapped({
-    Wrapped<PageResultCustomerDetail?>? result,
-    Wrapped<List<CustomerDirectorySection>?>? sections,
+    Wrapped<PageResultCustomerDetail>? result,
+    Wrapped<List<CustomerDirectorySection>>? sections,
   }) {
     return CustomerDirectoryView(
       result: (result != null ? result.value : this.result),

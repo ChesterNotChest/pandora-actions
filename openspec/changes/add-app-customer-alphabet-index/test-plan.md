@@ -9,6 +9,7 @@
 - Test/check:
   - [x] `pandora_actions/test/field/customers/customer_directory_page_test.dart::直达远端分组并双向跨页`
   - [x] `pandora_actions/test/api_field/customer_api_repository_test.dart::目录页解析分组位置及分页`
+  - [x] `pandora_actions/test/field/customers/customer_directory_page_test.dart::旧定位结果不能覆盖更新的组选择`
 - Assertion scope: 直接定位 Z 组标题与第一条客户，无需依次加载中间页；向上可查看前组，向下可到 #，当前字母随顶部组更新，无重复或遗漏。以 Z 的 firstOffset=43、size=20 核对直达 page=2 页内第 4 条，记录请求序列、相邻行 ID 与末组对齐。
 - Coverage note: 以上用例已创建并通过 `flutter test`/`dart analyze`。
 
@@ -32,6 +33,7 @@
 
 - Test/check:
   - [x] `pandora_actions/test/field/customers/customer_directory_page_test.dart::关键词与索引联动并丢弃迟到响应`
+  - [x] `pandora_actions/test/field/customers/customer_directory_page_test.dart::清空搜索回首组而不复用旧定位`
 - Assertion scope: 字母只跳转匹配结果且保留关键词；清空后恢复全部可见客户并回到首组，旧响应不覆盖；无匹配时显示空态且无法跳转。验证「商贸」仅启用 A/Z，倒序完成响应，空结果禁用全部字母。
 - Coverage note: 以上用例已创建并通过 `flutter test`/`dart analyze`。
 
@@ -39,6 +41,7 @@
 
 - Test/check:
   - [x] `pandora_actions/test/field/customers/customer_directory_page_test.dart::跨组失败重试与失权清理`
+  - [x] `pandora_actions/test/field/customers/customer_directory_page_test.dart::可见页失败后等待显式重试不再自动请求`
 - Assertion scope: 普通失败保留已有内容、位置和关键词，可重试目标页；失权或切换账号立即清空旧条目、索引和预览，延迟响应不得恢复它们。模拟超时、重试成功、403、账号切换和旧请求迟到。
 - Coverage note: 以上用例已创建并通过 `flutter test`/`dart analyze`。已有「列表失败分页与搜索」只覆盖原分页重试。
 
@@ -94,6 +97,7 @@
 
 - Test/check:
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::resumesFailedBackfillForwardOnly`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::resumesAfterInvalidNameFix`
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::rejectsIncompleteDirectorySchemaAtStartup`
   - [x] `pandora_actions/test/api_field/customer_api_repository_test.dart::目录不可用时不切换普通列表`
 - Assertion scope: 制造回填校验失败，验证迁移报告原因、无目标成功记录、服务不就绪。按已完成阶段修复后向前续迁，验证已填行无损、缺失项补齐并通过目标校验。另在已迁库移除目标约束，断言只读启动检查报错并阻止开放，修复后才就绪。目录 404、403 或服务错误不向普通列表发送请求。
