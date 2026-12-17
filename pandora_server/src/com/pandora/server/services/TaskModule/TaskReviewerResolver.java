@@ -9,6 +9,9 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.schema.Task;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -42,13 +45,19 @@ public class TaskReviewerResolver {
     }
 
     public Optional<Long> resolve(Integer taskDepartmentId, Long taskResponsibleUserId) {
+        return resolve(taskDepartmentId, taskResponsibleUserId, facts, hierarchy);
+    }
+
+    private Optional<Long> resolve(Integer taskDepartmentId, Long taskResponsibleUserId,
+                                   TaskOrganizationFacts source,
+                                   OrganizationHierarchy viewHierarchy) {
         if (taskDepartmentId == null || taskResponsibleUserId == null) {
             return Optional.empty();
         }
         int departmentId = taskDepartmentId;
         TaskOrganizationFacts.Person responsible =
-                facts.findPerson(taskResponsibleUserId).orElse(null);
-        if (!hierarchy.belongsToDepartmentOrAbove(responsible, departmentId)) {
+                source.findPerson(taskResponsibleUserId).orElse(null);
+        if (!viewHierarchy.belongsToDepartmentOrAbove(responsible, departmentId)) {
             return Optional.empty();
         }
 
@@ -57,32 +66,48 @@ public class TaskReviewerResolver {
             if (responsible.role() == Role.FOUNDER) {
                 return Optional.of(responsible.id());
             }
-            return facts.founderId().filter(id -> id != responsible.id());
+            return source.founderId().filter(id -> id != responsible.id());
         }
 
         TaskOrganizationFacts.DepartmentFact department =
-                hierarchy.activeDepartment(departmentId).orElse(null);
+                viewHierarchy.activeDepartment(departmentId).orElse(null);
         if (department == null) {
             return Optional.empty();
         }
 
         if (responsible.teamId() != null) {
             TaskOrganizationFacts.TeamFact team =
-                    hierarchy.activeTeam(responsible.teamId()).orElse(null);
+                    viewHierarchy.activeTeam(responsible.teamId()).orElse(null);
             if (team != null
                     && team.departmentId() == departmentId
-                    && hierarchy.validTeamLeader(team, team.leaderId() == null ? -1 : team.leaderId())
+                    && viewHierarchy.validTeamLeader(team, team.leaderId() == null ? -1 : team.leaderId())
                     && !Objects.equals(team.leaderId(), responsible.id())) {
                 return Optional.of(team.leaderId());
             }
         }
 
-        if (hierarchy.validDepartmentLeader(department, department.leaderId() == null ? -1 : department.leaderId())
+        if (viewHierarchy.validDepartmentLeader(department, department.leaderId() == null ? -1 : department.leaderId())
                 && !Objects.equals(department.leaderId(), responsible.id())) {
             return Optional.of(department.leaderId());
         }
 
-        return facts.founderId();
+        return source.founderId();
+    }
+
+    public Map<Long, Optional<Long>> resolveAll(Collection<Task> tasks,
+                                                TaskOrganizationFacts.Snapshot snapshot) {
+        if (tasks == null || tasks.isEmpty()) {
+            return Map.of();
+        }
+        TaskOrganizationFacts.SnapshotView source = new TaskOrganizationFacts.SnapshotView(snapshot);
+        OrganizationHierarchy viewHierarchy = OrganizationHierarchy.fromSnapshot(snapshot);
+        Map<Long, Optional<Long>> result = new LinkedHashMap<>();
+        for (Task task : tasks) {
+            if (task == null || task.getId() == null) continue;
+            result.put(task.getId(), resolve(task.getDepartmentId(), task.getResponsibleUserId(),
+                    source, viewHierarchy));
+        }
+        return result;
     }
 
     public boolean isCurrentReviewer(long actorId, Task task) {

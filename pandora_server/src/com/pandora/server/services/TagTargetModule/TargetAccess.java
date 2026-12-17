@@ -13,6 +13,7 @@ import com.pandora.server.services.*;
 
 
 import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.repositories.CustomerLiaisonRepository.CustomerLiaisonRepository;
@@ -21,6 +22,16 @@ import com.pandora.server.schema.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import com.pandora.server.requests.TaskAccessSnapshot;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /** 附属评论/标记共享真实目标授权；写入在目标行锁内重新检查生命周期。 */
 @Component
@@ -34,20 +45,30 @@ public class TargetAccess {
     private final TaskWriteDepartmentLock writeLock;
     private final CustomerLiaisonRepository liaisons;
     private final CustomerOperations customers;
+    private final TaskOrganizationFacts organizationFacts;
 
     /** 兼容仅使用 TASK/JOURNAL 的既有测试夹具；生产装配使用下方完整构造器。 */
     public TargetAccess(JournalRepository journalRepository, TaskRepository taskRepository,
                         TaskPermission tasks, JournalAccess journals, UserFactsPort users,
                         BusinessDate dates, TaskWriteDepartmentLock writeLock) {
         this(journalRepository, taskRepository, tasks, journals, users, dates, writeLock,
-                null, null);
+                null, null, null);
+    }
+
+    public TargetAccess(JournalRepository journalRepository, TaskRepository taskRepository,
+                        TaskPermission tasks, JournalAccess journals, UserFactsPort users,
+                        BusinessDate dates, TaskWriteDepartmentLock writeLock,
+                        CustomerLiaisonRepository liaisons, CustomerOperations customers) {
+        this(journalRepository, taskRepository, tasks, journals, users, dates, writeLock,
+                liaisons, customers, null);
     }
 
     @Autowired
     public TargetAccess(JournalRepository journalRepository, TaskRepository taskRepository,
                         TaskPermission tasks, JournalAccess journals, UserFactsPort users,
                         BusinessDate dates, TaskWriteDepartmentLock writeLock,
-                        CustomerLiaisonRepository liaisons, CustomerOperations customers) {
+                        CustomerLiaisonRepository liaisons, CustomerOperations customers,
+                        TaskOrganizationFacts organizationFacts) {
         this.journalRepository = journalRepository;
         this.taskRepository = taskRepository;
         this.tasks = tasks;
@@ -57,6 +78,7 @@ public class TargetAccess {
         this.writeLock = writeLock;
         this.liaisons = liaisons;
         this.customers = customers;
+        this.organizationFacts = organizationFacts;
     }
 
     public void require(PermissionEvaluator.UserFact actor, TargetType type, long id, boolean edit, boolean lock) {
@@ -131,6 +153,121 @@ public class TargetAccess {
         if (!lock) return taskRepository.findAccessSnapshotById(id).orElse(null);
         writeLock.lockTaskForWrite(id);
         return taskRepository.findAccessSnapshotByIdForUpdate(id).orElse(null);
+    }
+
+    public record TargetViewBatch(Map<TargetType, Map<Long, Boolean>> visibility,
+                                  Map<Long, Task> tasks,
+                                  Map<Long, List<Long>> taskActiveAssigneeIds,
+                                  Map<Long, Optional<Long>> taskCurrentReviewers,
+                                  Map<Long, Journal> journals,
+                                  Map<Long, Liaison> liaisons,
+                                  TaskOrganizationFacts.Snapshot organizationSnapshot) {
+        public TargetViewBatch {
+            Map<TargetType, Map<Long, Boolean>> copiedVisibility = new EnumMap<>(TargetType.class);
+            visibility.forEach((type, values) -> copiedVisibility.put(type, Map.copyOf(values)));
+            visibility = Map.copyOf(copiedVisibility);
+            tasks = Map.copyOf(tasks);
+            Map<Long, List<Long>> copiedAssignees = new LinkedHashMap<>();
+            taskActiveAssigneeIds.forEach((id, users) -> copiedAssignees.put(id, List.copyOf(users)));
+            taskActiveAssigneeIds = Map.copyOf(copiedAssignees);
+            taskCurrentReviewers = Map.copyOf(taskCurrentReviewers);
+            journals = Map.copyOf(journals);
+            liaisons = Map.copyOf(liaisons);
+        }
+
+        public boolean canView(TargetType type, long targetId) {
+            Map<Long, Boolean> values = visibility.get(type);
+            return values != null && Boolean.TRUE.equals(values.get(targetId));
+        }
+    }
+
+    public TargetViewBatch viewBatch(PermissionEvaluator.UserFact actor,
+                                     Map<TargetType, Collection<Long>> idsByType) {
+        return viewBatch(actor, idsByType, null, null, null);
+    }
+
+    public TargetViewBatch viewBatch(PermissionEvaluator.UserFact actor,
+                                     Map<TargetType, Collection<Long>> idsByType,
+                                     com.pandora.server.schema.PermissionCriterion customerViewCriterion,
+                                     com.pandora.server.schema.PermissionCriterion taskViewCriterion) {
+        return viewBatch(actor, idsByType, customerViewCriterion, taskViewCriterion, null);
+    }
+
+    public TargetViewBatch viewBatch(PermissionEvaluator.UserFact actor,
+                                     Map<TargetType, Collection<Long>> idsByType,
+                                     com.pandora.server.schema.PermissionCriterion customerViewCriterion,
+                                     com.pandora.server.schema.PermissionCriterion taskViewCriterion,
+                                     TaskOrganizationFacts.Snapshot existingSnapshot) {
+        if (actor == null || idsByType == null || idsByType.isEmpty()) {
+            return new TargetViewBatch(Map.of(), Map.of(), Map.of(), Map.of(),
+                    Map.of(), Map.of(), existingSnapshot);
+        }
+        Map<TargetType, Map<Long, Boolean>> visibility = new EnumMap<>(TargetType.class);
+        Map<Long, Task> taskRows = new LinkedHashMap<>();
+        Map<Long, List<Long>> taskAssignees = new LinkedHashMap<>();
+        Map<Long, Optional<Long>> taskReviewers = new LinkedHashMap<>();
+        Map<Long, Journal> journalRows = new LinkedHashMap<>();
+        Map<Long, Liaison> liaisonRows = new LinkedHashMap<>();
+        TaskOrganizationFacts.Snapshot snapshot = existingSnapshot;
+        Collection<Long> taskIds = idsByType.getOrDefault(TargetType.TASK, List.of());
+        Collection<Long> journalIds = idsByType.getOrDefault(TargetType.JOURNAL, List.of());
+        if ((!taskIds.isEmpty() || !journalIds.isEmpty())
+                && snapshot == null && organizationFacts != null) {
+            snapshot = organizationFacts.snapshot();
+        }
+
+        if (!taskIds.isEmpty()) {
+            TaskPermission.TaskViewBatch batch = tasks.viewBatch(
+                    actor.id(), taskIds, snapshot, taskViewCriterion);
+            snapshot = batch.organizationSnapshot() != null
+                    ? batch.organizationSnapshot() : snapshot;
+            visibility.put(TargetType.TASK, batch.visibility());
+            taskRows.putAll(batch.tasks());
+            taskAssignees.putAll(batch.activeAssigneeIds());
+            taskReviewers.putAll(batch.currentReviewers());
+        }
+
+        if (!journalIds.isEmpty()) {
+            JournalAccess.JournalViewBatch batch = journals.viewBatch(actor, journalIds, snapshot);
+            if (batch != null) {
+                visibility.put(TargetType.JOURNAL, batch.visibility());
+                journalRows.putAll(batch.journals());
+            } else {
+                Map<Long, Boolean> journalVisibility = new LinkedHashMap<>();
+                for (Long id : journalIds) {
+                    if (id == null) continue;
+                    Journal journal = journalRepository.findForTargetAccess(id, false);
+                    if (journal != null) journalRows.put(id, journal);
+                    journalVisibility.put(id, canView(actor, TargetType.JOURNAL, id));
+                }
+                visibility.put(TargetType.JOURNAL, journalVisibility);
+            }
+        }
+
+        Collection<Long> liaisonIds = idsByType.getOrDefault(TargetType.CUSTOMER_LIAISON, List.of());
+        if (!liaisonIds.isEmpty()) {
+            Map<Long, Boolean> liaisonVisibility = new LinkedHashMap<>();
+            for (Long id : liaisonIds) if (id != null) liaisonVisibility.put(id, false);
+            if (liaisons != null && customers != null) {
+                List<Liaison> rows = liaisons.findByIdIn(liaisonIds);
+                Set<Long> customerIds = new LinkedHashSet<>();
+                for (Liaison liaison : rows) {
+                    liaisonRows.put(liaison.getId(), liaison);
+                    customerIds.add(liaison.getCustomerId());
+                }
+                Map<Long, Boolean> customerVisibility = customerViewCriterion != null
+                        ? customers.canViewBatch(actor, customerIds, customerViewCriterion)
+                        : customers.canViewBatch(actor, customerIds);
+                for (Liaison liaison : rows) {
+                    liaisonVisibility.put(liaison.getId(),
+                            Boolean.TRUE.equals(customerVisibility.get(liaison.getCustomerId())));
+                }
+            }
+            visibility.put(TargetType.CUSTOMER_LIAISON, liaisonVisibility);
+        }
+
+        return new TargetViewBatch(visibility, taskRows, taskAssignees, taskReviewers,
+                journalRows, liaisonRows, snapshot);
     }
 
 }

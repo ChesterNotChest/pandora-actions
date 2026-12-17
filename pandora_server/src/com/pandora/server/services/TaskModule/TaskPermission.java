@@ -6,6 +6,7 @@ import com.pandora.server.services.*;
 
 import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
@@ -13,12 +14,17 @@ import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.schema.Task;
 import com.pandora.server.schema.TaskStatus;
 import com.pandora.server.schema.TaskUser;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * 任务查看、维护与审核资格的唯一判定点。
@@ -47,21 +53,38 @@ public class TaskPermission {
     private final TaskReviewerResolver reviewers;
     private final TaskUserRepository taskUsers;
     private final PermissionCriteria criteria;
+    private final TaskRepository taskRepository;
 
     public TaskPermission(TaskOrganizationFacts facts,
                           OrganizationHierarchy hierarchy,
                           TaskReviewerResolver reviewers,
                           TaskUserRepository taskUsers,
                           PermissionCriteria criteria) {
+        this(facts, hierarchy, reviewers, taskUsers, criteria, null);
+    }
+
+    @Autowired
+    public TaskPermission(TaskOrganizationFacts facts,
+                          OrganizationHierarchy hierarchy,
+                          TaskReviewerResolver reviewers,
+                          TaskUserRepository taskUsers,
+                          PermissionCriteria criteria,
+                          TaskRepository taskRepository) {
         this.facts = facts;
         this.hierarchy = hierarchy;
         this.reviewers = reviewers;
         this.taskUsers = taskUsers;
         this.criteria = criteria;
+        this.taskRepository = taskRepository;
     }
 
     private PermissionCriterion criterion(long actorId, PermissionOperation operation) {
-        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        return criterion(actorId, operation, facts);
+    }
+
+    private PermissionCriterion criterion(long actorId, PermissionOperation operation,
+                                          TaskOrganizationFacts source) {
+        TaskOrganizationFacts.Person actor = source.findPerson(actorId).orElse(null);
         if (actor == null) {
             return PermissionCriterion.stp;
         }
@@ -100,31 +123,43 @@ public class TaskPermission {
     }
 
     public boolean canView(long actorId, long taskId, Integer departmentId, long responsibleUserId) {
-        if (departmentId == null || hierarchy.activeDepartment(departmentId).isEmpty()) {
+        return canView(actorId, taskId, departmentId, responsibleUserId, facts, hierarchy,
+                () -> criterion(actorId, PermissionOperation.view),
+                () -> activeAssigneeIds(taskId));
+    }
+
+    private boolean canView(long actorId, long taskId, Integer departmentId, long responsibleUserId,
+                            TaskOrganizationFacts source, OrganizationHierarchy viewHierarchy,
+                            Supplier<PermissionCriterion> criterionSupplier,
+                            Supplier<List<Long>> assigneeIds) {
+        if (departmentId == null || viewHierarchy.activeDepartment(departmentId).isEmpty()) {
             return false;
         }
-        PermissionCriterion criterion = criterion(actorId, PermissionOperation.view);
-        return switch (criterion) {
+        return switch (criterionSupplier.get()) {
             case stp -> false;
             case crt -> actorId == responsibleUserId
-                    && validPersonAnchor(responsibleUserId, departmentId);
-            case slf -> selfAssociationAnchorHit(actorId, taskId, departmentId, responsibleUserId);
-            case hie, mng -> hierarchyAnchorHit(actorId, taskId, departmentId, responsibleUserId);
+                    && validPersonAnchor(responsibleUserId, departmentId, source, viewHierarchy);
+            case slf -> selfAssociationAnchorHit(actorId, taskId, departmentId, responsibleUserId,
+                    source, viewHierarchy, assigneeIds);
+            case hie, mng -> hierarchyAnchorHit(actorId, taskId, departmentId, responsibleUserId,
+                    source, viewHierarchy, assigneeIds);
         };
     }
 
     private boolean hierarchyAnchorHit(long actorId, long taskId, int departmentId,
-                                       long responsibleUserId) {
-        if (hierarchy.departmentAnchorHit(departmentId, actorId)) {
+                                       long responsibleUserId, TaskOrganizationFacts source,
+                                       OrganizationHierarchy viewHierarchy,
+                                       Supplier<List<Long>> assigneeIds) {
+        if (viewHierarchy.departmentAnchorHit(departmentId, actorId)) {
             return true;
         }
-        if (validPersonAnchor(responsibleUserId, departmentId)
-                && hierarchy.personAnchorHit(responsibleUserId, actorId)) {
+        if (validPersonAnchor(responsibleUserId, departmentId, source, viewHierarchy)
+                && viewHierarchy.personAnchorHit(responsibleUserId, actorId)) {
             return true;
         }
-        for (long assigneeId : activeAssigneeIds(taskId)) {
-            if (validPersonAnchor(assigneeId, departmentId)
-                    && hierarchy.personAnchorHit(assigneeId, actorId)) {
+        for (long assigneeId : assigneeIds.get()) {
+            if (validPersonAnchor(assigneeId, departmentId, source, viewHierarchy)
+                    && viewHierarchy.personAnchorHit(assigneeId, actorId)) {
                 return true;
             }
         }
@@ -132,17 +167,162 @@ public class TaskPermission {
     }
 
     private boolean selfAssociationAnchorHit(long actorId, long taskId, int departmentId,
-                                             long responsibleUserId) {
+                                             long responsibleUserId, TaskOrganizationFacts source,
+                                             OrganizationHierarchy viewHierarchy,
+                                             Supplier<List<Long>> assigneeIds) {
         if (actorId == responsibleUserId
-                && validPersonAnchor(responsibleUserId, departmentId)) {
+                && validPersonAnchor(responsibleUserId, departmentId, source, viewHierarchy)) {
             return true;
         }
-        for (long assigneeId : activeAssigneeIds(taskId)) {
-            if (actorId == assigneeId && validPersonAnchor(assigneeId, departmentId)) {
+        for (long assigneeId : assigneeIds.get()) {
+            if (actorId == assigneeId
+                    && validPersonAnchor(assigneeId, departmentId, source, viewHierarchy)) {
                 return true;
             }
         }
         return false;
+    }
+
+    public record TaskViewBatch(Map<Long, Boolean> visibility,
+                                Map<Long, Task> tasks,
+                                Map<Long, List<Long>> activeAssigneeIds,
+                                Map<Long, Optional<Long>> currentReviewers,
+                                TaskOrganizationFacts.Snapshot organizationSnapshot) {
+        public TaskViewBatch {
+            visibility = Map.copyOf(visibility);
+            tasks = Map.copyOf(tasks);
+            Map<Long, List<Long>> assignees = new LinkedHashMap<>();
+            activeAssigneeIds.forEach((id, users) -> assignees.put(id, List.copyOf(users)));
+            activeAssigneeIds = Map.copyOf(assignees);
+            currentReviewers = Map.copyOf(currentReviewers);
+        }
+
+        public boolean canView(long taskId) {
+            return Boolean.TRUE.equals(visibility.get(taskId));
+        }
+    }
+
+    public PermissionCriterion viewCriterion(long actorId) {
+        return criterion(actorId, PermissionOperation.view);
+    }
+
+    public record TaskViewResolution(PermissionCriterion criterion, TaskViewScope scope) {
+    }
+
+    public TaskViewResolution viewScopeWithCriterion(long actorId) {
+        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        if (actor == null || !actor.active()) {
+            return new TaskViewResolution(PermissionCriterion.stp, TaskViewScope.none());
+        }
+        PermissionCriterion criterion = criteria.criterion(
+                actor.role(), PermissionOperation.view, PermissionResource.task);
+        return new TaskViewResolution(criterion,
+                viewScope(actorId, actor, facts, hierarchy, criterion));
+    }
+
+    public TaskViewScope viewScope(long actorId, PermissionCriterion criterion) {
+        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
+        return viewScope(actorId, actor, facts, hierarchy, criterion);
+    }
+
+    private TaskViewScope viewScope(long actorId, TaskOrganizationFacts.Person actor,
+                                    TaskOrganizationFacts source,
+                                    OrganizationHierarchy viewHierarchy,
+                                    PermissionCriterion criterion) {
+        if (actor == null || !actor.active()) {
+            return TaskViewScope.none();
+        }
+        if (criterion == PermissionCriterion.stp) {
+            return TaskViewScope.none();
+        }
+        if (criterion == PermissionCriterion.crt) {
+            if (actor.departmentId() == null) {
+                return OrganizationHierarchy.isRootRole(actor.role())
+                        ? TaskViewScope.owner(actorId, null) : TaskViewScope.none();
+            }
+            return viewHierarchy.hasEffectiveAffiliation(actor)
+                    ? TaskViewScope.owner(actorId, actor.departmentId())
+                    : TaskViewScope.none();
+        }
+        if (criterion == PermissionCriterion.slf) {
+            if (OrganizationHierarchy.isRootRole(actor.role())) {
+                return viewHierarchy.hasEffectiveAffiliation(actor)
+                        ? TaskViewScope.selfAny(actorId) : TaskViewScope.none();
+            }
+            if (actor.departmentId() == null || !viewHierarchy.hasEffectiveAffiliation(actor)) {
+                return TaskViewScope.none();
+            }
+            return TaskViewScope.self(actorId, actor.departmentId());
+        }
+        OrganizationHierarchy.CollectionScope scope = viewHierarchy.collectionScope(actorId, actor);
+        return switch (scope.kind()) {
+            case ALL -> TaskViewScope.all(actorId);
+            case DEPARTMENT -> TaskViewScope.department(actorId, scope.departmentId());
+            case TEAM -> TaskViewScope.team(actorId, scope.departmentId(), scope.teamId(),
+                    source.activeMemberIdsOfTeam(scope.teamId()));
+            case SELF -> TaskViewScope.self(actorId, scope.departmentId());
+            case NONE -> TaskViewScope.none();
+        };
+    }
+
+    public TaskViewBatch viewBatch(long actorId, Collection<Long> taskIds,
+                                   TaskOrganizationFacts.Snapshot organizationSnapshot) {
+        return viewBatch(actorId, taskIds, organizationSnapshot, null);
+    }
+
+    public TaskViewBatch viewBatch(long actorId, Collection<Long> taskIds,
+                                   TaskOrganizationFacts.Snapshot organizationSnapshot,
+                                   PermissionCriterion resolvedCriterion) {
+        if (taskIds == null || taskIds.isEmpty()) {
+            return new TaskViewBatch(Map.of(), Map.of(), Map.of(), Map.of(), organizationSnapshot);
+        }
+        if (taskRepository == null) {
+            throw new IllegalStateException("TaskRepository is required for batch task view");
+        }
+        TaskOrganizationFacts.Snapshot snapshot =
+                organizationSnapshot != null ? organizationSnapshot : hierarchy.snapshot();
+        TaskOrganizationFacts.SnapshotView source = new TaskOrganizationFacts.SnapshotView(snapshot);
+        OrganizationHierarchy viewHierarchy = OrganizationHierarchy.fromSnapshot(snapshot);
+        List<Task> taskRows = taskRepository.findActiveByIdIn(taskIds);
+        Map<Long, Task> taskMap = new LinkedHashMap<>();
+        for (Task task : taskRows) {
+            taskMap.put(task.getId(), task);
+        }
+        Map<Long, List<Long>> assignees = new LinkedHashMap<>();
+        for (TaskUser relation : taskUsers.findActiveByTaskIdIn(taskIds)) {
+            assignees.computeIfAbsent(relation.getTaskId(), ignored -> new ArrayList<>())
+                    .add(relation.getUserId());
+        }
+        PermissionCriterion criterion = resolvedCriterion != null
+                ? resolvedCriterion : criterion(actorId, PermissionOperation.view, source);
+        Map<Long, Boolean> visibility = new LinkedHashMap<>();
+        for (Long taskId : taskIds) {
+            if (taskId == null) continue;
+            Task task = taskMap.get(taskId);
+            boolean visible = task != null && canView(actorId, task.getId(),
+                    task.getDepartmentId(), task.getResponsibleUserId(),
+                    source, viewHierarchy, () -> criterion,
+                    () -> assignees.getOrDefault(taskId, List.of()));
+            visibility.put(taskId, visible);
+        }
+        Map<Long, Optional<Long>> reviewerMap = reviewers.resolveAll(taskRows, snapshot);
+        return new TaskViewBatch(visibility, taskMap, assignees, reviewerMap, snapshot);
+    }
+
+    public Map<Long, Optional<Long>> currentReviewers(Collection<Task> tasks,
+                                                      TaskOrganizationFacts.Snapshot snapshot) {
+        return reviewers.resolveAll(tasks, snapshot);
+    }
+
+    public Map<Long, Optional<Long>> currentReviewers(Collection<Long> taskIds) {
+        if (taskIds == null || taskIds.isEmpty()) {
+            return Map.of();
+        }
+        if (taskRepository == null) {
+            throw new IllegalStateException("TaskRepository is required for batch reviewer resolution");
+        }
+        List<Task> taskRows = taskRepository.findActiveByIdIn(taskIds);
+        return reviewers.resolveAll(taskRows, hierarchy.snapshot());
     }
 
     /** 当前合法负责人身份本身；不含状态前提，供服务层区分为 403 还是 409。 */
@@ -273,43 +453,7 @@ public class TaskPermission {
      * 布尔/部门/团队/本人参数，不复制组织树。
      */
     public TaskViewScope viewScope(long actorId) {
-        TaskOrganizationFacts.Person actor = facts.findPerson(actorId).orElse(null);
-        if (actor == null || !actor.active()) {
-            return TaskViewScope.none();
-        }
-        PermissionCriterion criterion = criteria.criterion(
-                actor.role(), PermissionOperation.view, PermissionResource.task);
-        if (criterion == PermissionCriterion.stp) {
-            return TaskViewScope.none();
-        }
-        if (criterion == PermissionCriterion.crt) {
-            if (actor.departmentId() == null) {
-                return OrganizationHierarchy.isRootRole(actor.role())
-                        ? TaskViewScope.owner(actorId, null) : TaskViewScope.none();
-            }
-            return hierarchy.hasEffectiveAffiliation(actor)
-                    ? TaskViewScope.owner(actorId, actor.departmentId())
-                    : TaskViewScope.none();
-        }
-        if (criterion == PermissionCriterion.slf) {
-            if (OrganizationHierarchy.isRootRole(actor.role())) {
-                return hierarchy.hasEffectiveAffiliation(actor)
-                        ? TaskViewScope.selfAny(actorId) : TaskViewScope.none();
-            }
-            if (actor.departmentId() == null || !hierarchy.hasEffectiveAffiliation(actor)) {
-                return TaskViewScope.none();
-            }
-            return TaskViewScope.self(actorId, actor.departmentId());
-        }
-        OrganizationHierarchy.CollectionScope scope = hierarchy.collectionScope(actorId);
-        return switch (scope.kind()) {
-            case ALL -> TaskViewScope.all(actorId);
-            case DEPARTMENT -> TaskViewScope.department(actorId, scope.departmentId());
-            case TEAM -> TaskViewScope.team(actorId, scope.departmentId(), scope.teamId(),
-                    facts.activeMemberIdsOfTeam(scope.teamId()));
-            case SELF -> TaskViewScope.self(actorId, scope.departmentId());
-            case NONE -> TaskViewScope.none();
-        };
+        return viewScopeWithCriterion(actorId).scope();
     }
 
     private List<Long> activeAssigneeIds(long taskId) {
@@ -321,8 +465,14 @@ public class TaskPermission {
     }
 
     private boolean validPersonAnchor(long personId, int departmentId) {
-        TaskOrganizationFacts.Person person = facts.findPerson(personId).orElse(null);
-        return hierarchy.belongsToDepartmentOrAbove(person, departmentId);
+        return validPersonAnchor(personId, departmentId, facts, hierarchy);
+    }
+
+    private boolean validPersonAnchor(long personId, int departmentId,
+                                      TaskOrganizationFacts source,
+                                      OrganizationHierarchy viewHierarchy) {
+        TaskOrganizationFacts.Person person = source.findPerson(personId).orElse(null);
+        return viewHierarchy.belongsToDepartmentOrAbove(person, departmentId);
     }
 
     /**

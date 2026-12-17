@@ -25,7 +25,10 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -80,15 +83,33 @@ public class CustomerOperations {
 
     /** view=mng 时可无 customer_user 关系读取全部客户与全部分组。 */
     public boolean viewAll(PermissionEvaluator.UserFact actor) {
-        return criterion(actor, PermissionOperation.view) == PermissionCriterion.mng;
+        return viewAll(actor, viewCriterion(actor));
+    }
+
+    /** 读取一次 cust:view 准则，供请求级批次共享。 */
+    public PermissionCriterion viewCriterion(PermissionEvaluator.UserFact actor) {
+        return actor == null ? PermissionCriterion.stp : criterion(actor, PermissionOperation.view);
+    }
+
+    public boolean viewAll(PermissionEvaluator.UserFact actor, PermissionCriterion criterion) {
+        return criterion == PermissionCriterion.mng;
     }
 
     /** 客户编辑管理资格：与 {@link #requireManagement} 使用同一 mng 判定。 */
     public boolean canManage(PermissionEvaluator.UserFact actor) {
+        return canManage(actor, managementCriterion(actor));
+    }
+
+    /** 读取一次 cust:edit 准则，供请求级批次共享。 */
+    public PermissionCriterion managementCriterion(PermissionEvaluator.UserFact actor) {
+        return actor == null ? PermissionCriterion.stp : criterion(actor, PermissionOperation.edit);
+    }
+
+    /** 以已解析的 cust:edit 准则完成管理判定，不再重复读取权限矩阵。 */
+    public boolean canManage(PermissionEvaluator.UserFact actor, PermissionCriterion criterion) {
         return actor != null
-                && permissions.can(actor, PermissionOperation.edit, PermissionResource.cust,
-                        self(actor))
-                && criterion(actor, PermissionOperation.edit) == PermissionCriterion.mng;
+                && permissions.can(actor, criterion, self(actor))
+                && criterion == PermissionCriterion.mng;
     }
 
     public boolean canEdit(PermissionEvaluator.UserFact actor) {
@@ -107,6 +128,59 @@ public class CustomerOperations {
         return customerUsers.findByCustomerIdAndUserId(customerId, actor.id())
                 .filter(relation -> relation.isActiveAt(now))
                 .isPresent();
+    }
+
+    private static final int IN_CHUNK_SIZE = 500;
+
+    /** 批量客户查看权：客户存在 + view=mng 或本人当前有效 customer_user；准则只读一次。 */
+    public Map<Long, Boolean> canViewBatch(PermissionEvaluator.UserFact actor,
+                                           Collection<Long> customerIds) {
+        if (customerIds == null || customerIds.isEmpty()) {
+            return Map.of();
+        }
+        return canViewBatch(actor, customerIds, viewCriterion(actor));
+    }
+
+    public Map<Long, Boolean> canViewBatch(PermissionEvaluator.UserFact actor,
+                                           Collection<Long> customerIds,
+                                           PermissionCriterion viewCriterion) {
+        if (customerIds == null || customerIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Boolean> result = new LinkedHashMap<>();
+        if (actor == null) {
+            for (Long id : customerIds) if (id != null) result.put(id, false);
+            return result;
+        }
+        List<Long> ordered = new ArrayList<>(new LinkedHashSet<>(customerIds));
+        ordered.removeIf(id -> id == null || id <= 0);
+        Map<Long, Boolean> exists = new LinkedHashMap<>();
+        for (Long id : ordered) exists.put(id, false);
+        for (int start = 0; start < ordered.size(); start += IN_CHUNK_SIZE) {
+            List<Long> chunk = ordered.subList(start, Math.min(start + IN_CHUNK_SIZE, ordered.size()));
+            for (Customer customer : customers.findByIdIn(chunk)) {
+                exists.put(customer.getId(), true);
+            }
+        }
+        boolean full = viewCriterion == PermissionCriterion.mng;
+        java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        java.util.Set<Long> granted = new java.util.HashSet<>();
+        if (!full) {
+            for (int start = 0; start < ordered.size(); start += IN_CHUNK_SIZE) {
+                List<Long> chunk = ordered.subList(start, Math.min(start + IN_CHUNK_SIZE, ordered.size()));
+                for (CustomerUserGrantSnapshot grant : customerUsers.findActiveGrantSnapshots(
+                        actor.id(), chunk, now)) {
+                    granted.add(grant.customerId());
+                }
+            }
+        }
+        for (Long id : ordered) {
+            result.put(id, Boolean.TRUE.equals(exists.get(id)) && (full || granted.contains(id)));
+        }
+        for (Long id : customerIds) {
+            if (id != null && !result.containsKey(id)) result.put(id, false);
+        }
+        return result;
     }
 
     public PageResult<Map<String, Object>> page(PermissionEvaluator.UserFact actor,
