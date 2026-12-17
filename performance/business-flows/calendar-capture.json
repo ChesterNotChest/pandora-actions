@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "status": "blocked",
+  "recorded": false,
+  "redacted": false,
+  "source": "Android emulator (not available on this host)",
+  "device": null,
+  "blocking_reason": "本机 Android SDK 缺少 emulator 与 system-images，未创建 AVD，adb 无设备且虚拟化未启用；无法在 Android 模拟器实际录制月、周、日视图和任务详情请求，因此未伪造请求清单。",
+  "required_operations": [
+    "打开应用进入默认月视图：记录 GET /api/tasks 的实际筛选参数与响应中可见任务",
+    "在月视图点击日期或任务行进入周视图：记录实际进入周视图产生的 GET /api/tasks 请求；仅本地切换不产生请求的步骤标记 local_only=true",
+    "在周视图点击日期进入日视图：记录实际进入日视图产生的 GET /api/tasks 请求；仅本地切换步骤标记 local_only=true",
+    "在周/日视图点击可见任务打开详情：记录 GET /api/tasks/{task_id}",
+    "保存脱敏后的步骤顺序、方法、路径、参数与视图标记，凭据替换为 <redacted>"
+  ],
+  "steps": []
+}

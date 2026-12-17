@@ -170,7 +170,8 @@ def stop_app(state, out: Path, profile="dev"):
     dc(state, out, profile, "stop", "app", check=False)
 
 
-def seed_fixture(state, tier: Path):
+def seed_fixture(state, tier: Path, journal_threads=0, journal_warmup_seconds=60,
+                 journal_sample_seconds=600):
     auth_path = str(ROOT / "performance" / "auth-tasks")
     if auth_path not in sys.path:
         sys.path.insert(0, auth_path)
@@ -184,6 +185,18 @@ def seed_fixture(state, tier: Path):
                                    state["fixturePassword"], DB_NAME, hashed, tier, 200)
     require(manifest.get("founder_id") and manifest.get("customers"),
             "office fixture manifest missing founder/customers")
+    if int(journal_threads or 0) > 0:
+        journal_spec = importlib.util.spec_from_file_location(
+            "business_flows_fixture_unified",
+            ROOT / "performance" / "business-flows" / "fixture.py")
+        journal_fixture = importlib.util.module_from_spec(journal_spec)
+        journal_spec.loader.exec_module(journal_fixture)
+        manifest = journal_fixture.extend_journal_pool(
+            "127.0.0.1", DB_PORT, "fixture", state["fixturePassword"], DB_NAME,
+            hashed, tier, int(journal_threads), int(journal_warmup_seconds),
+            int(journal_sample_seconds))
+        require(manifest.get("journal_pool"),
+                "journal fixture manifest missing journal_pool")
     return manifest
 
 
@@ -426,7 +439,14 @@ def stop_sql_sampler(state):
     state["sqlWindow"] = None
 
 
-def prepare_database_and_app(state, tier: Path, out: Path, profile: str):
+def active_profile_name(state):
+    current = state.get("currentProfile") or state.get("profile") or "dev"
+    return "prod" if current == "prod" else "dev,loadtest"
+
+
+def prepare_database_and_app(state, tier: Path, out: Path, profile: str,
+                             journal_threads=0, journal_warmup_seconds=60,
+                             journal_sample_seconds=600):
     tier.mkdir(parents=True, exist_ok=True)
     (tier / "capture").mkdir(exist_ok=True)
     (tier / "state").mkdir(exist_ok=True)
@@ -440,7 +460,9 @@ def prepare_database_and_app(state, tier: Path, out: Path, profile: str):
     baseline_migrate(state, tier)
     organization_preflight(state, tier)
     start_app(state, tier, out, profile)
-    manifest = seed_fixture(state, tier)
+    manifest = seed_fixture(state, tier, journal_threads=journal_threads,
+                            journal_warmup_seconds=journal_warmup_seconds,
+                            journal_sample_seconds=journal_sample_seconds)
     start_observer(state, out)
     window = f"{state.get('_window_prefix', 'stage')}"
     set_window(state, out, window)
@@ -450,7 +472,13 @@ def prepare_database_and_app(state, tier: Path, out: Path, profile: str):
 def public_props(state, tier: Path, out: Path, window: str):
     return {
         "baseUrl": f"http://127.0.0.1:{APP_PORT}",
+        "dbHost": "127.0.0.1",
+        "dbPort": str(DB_PORT),
+        "dbName": DB_NAME,
+        "dbUser": "fixture",
+        "profile": active_profile_name(state),
         "manifestFile": str(tier / "manifest.json"),
+        "baselineFile": str(tier / "baseline.json"),
         "stateDir": str(tier / "state"),
         "captureDir": str(tier / "capture"),
         "pushSink": str(out / "push-sink.jsonl"),
@@ -511,7 +539,9 @@ def cmd_setup(args):
 
 def domain_dir(domain: str):
     return {"auth": "auth", "office": "office", "runtime": "runtime",
-            "mysql": "mysql", "index": "index", "invalidation": "invalidation"}[domain]
+            "mysql": "mysql", "index": "index", "invalidation": "invalidation",
+            "business": "business-flows",
+            "business-flows": "business-flows"}[domain]
 
 
 def cmd_prepare_tier(args):
@@ -524,13 +554,23 @@ def cmd_prepare_tier(args):
     if tier.exists():
         shutil.rmtree(tier)
     state["_window_prefix"] = f"{args.domain}-{tier_label}"
-    manifest, window = prepare_database_and_app(state, tier, out, profile)
+    journal_threads = int(getattr(args, "journal_threads", 0) or 0)
+    journal_warmup_seconds = int(getattr(args, "journal_warmup_seconds", 60))
+    journal_sample_seconds = int(getattr(args, "journal_sample_seconds", 600))
+    manifest, window = prepare_database_and_app(
+        state, tier, out, profile,
+        journal_threads=journal_threads,
+        journal_warmup_seconds=journal_warmup_seconds,
+        journal_sample_seconds=journal_sample_seconds)
     if args.domain == "mysql":
         start_sql_sampler(state, out, window)
     state["profile"] = profile
     state["currentTier"] = str(tier)
     state["currentOut"] = str(out)
     state["currentProfile"] = profile
+    state["journalThreads"] = journal_threads
+    state["journalWarmupSeconds"] = journal_warmup_seconds
+    state["journalSampleSeconds"] = journal_sample_seconds
     save_state(run, state)
     props = public_props(state, tier, out, window)
     print(json.dumps(write_env(run, props), ensure_ascii=False))
@@ -734,6 +774,9 @@ def main():
     p.add_argument("--run", required=True)
     p.add_argument("--domain", required=True)
     p.add_argument("--tier", required=True)
+    p.add_argument("--journal-threads", type=int, default=0)
+    p.add_argument("--journal-warmup-seconds", type=int, default=60)
+    p.add_argument("--journal-sample-seconds", type=int, default=600)
     p.set_defaults(func=cmd_prepare_tier)
     p = sub.add_parser("restart-app")
     p.add_argument("--run", required=True)

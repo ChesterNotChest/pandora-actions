@@ -1,0 +1,67 @@
+{
+  "scenario": "customer-query",
+  "threads": 1,
+  "warmup_seconds": 3,
+  "sample_seconds": 5,
+  "window_seconds": 5.0,
+  "sample_start_ms": 1797515590466,
+  "sample_end_ms": 1797515595466,
+  "metrics": {
+    "chain": {
+      "count": 25,
+      "success_count": 25,
+      "error_count": 0,
+      "p95_ms": 39.0,
+      "p50_ms": 29.0,
+      "min_ms": 22.0,
+      "max_ms": 43.0,
+      "avg_ms": 29.12,
+      "throughput_per_s": 5.0,
+      "error_rate": 0.0
+    },
+    "steps": {
+      "customer-detail": {
+        "count": 25,
+        "success_count": 25,
+        "error_count": 0,
+        "p95_ms": 15.0,
+        "p50_ms": 12.0,
+        "min_ms": 8.0,
+        "max_ms": 16.0,
+        "avg_ms": 12.0,
+        "throughput_per_s": 5.0,
+        "error_rate": 0.0
+      },
+      "customer-list": {
+        "count": 25,
+        "success_count": 25,
+        "error_count": 0,
+        "p95_ms": 23.0,
+        "p50_ms": 15.0,
+        "min_ms": 10.0,
+        "max_ms": 24.0,
+        "avg_ms": 15.96,
+        "throughput_per_s": 5.0,
+        "error_rate": 0.0
+      }
+    },
+    "warmup_chain": {
+      "count": 15,
+      "success_count": 15,
+      "error_count": 0,
+      "p95_ms": 62.0,
+      "p50_ms": 29.0,
+      "min_ms": 23.0,
+      "max_ms": 62.0,
+      "avg_ms": 31.867,
+      "throughput_per_s": 5.0,
+      "error_rate": 0.0
+    }
+  },
+  "aggregation": {
+    "chain_metric_excludes_step_samples": true,
+    "step_metric_separate": true,
+    "no_double_count": true,
+    "note": "整链只统计 sample_type=chain 样本；步骤只统计 sample_type=step 样本，二者不合并吞吐。"
+  }
+}
