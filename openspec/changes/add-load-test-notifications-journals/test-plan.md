@@ -31,9 +31,9 @@ skip_specs: true。本 Change 无规格场景映射。勾选表示具体检查�
   - [X] performance/office.jmx::mixed
 - Assertion scope: 同机执行任务日历、日志及通知业务和页面读取流量。独立列出各标签，并以相同 UTC 窗口与两组设施证据关联。保留共享修订失效重算和真实采样占比，整体 P95 按原始样本计算。
 
-**覆盖说明** 新的推送和混合定位待实现。日志定位及既有分档证据由实现方逐项复核后确认。
+**覆盖说明** 上述为既有通知、日志和 mixed 检查；本轮总计划及容器接线列在后续待办中。
 
-## 统一与 200 人扩档检查（未实现，未勾选）
+## 统一与 200 人扩档检查
 
 - Test/check:
   - [ ] performance/office/fixture.py::200-independent-users
@@ -41,11 +41,11 @@ skip_specs: true。本 Change 无规格场景映射。勾选表示具体检查�
 
 - Test/check:
   - [ ] performance/office/run.py::tier-set-and-fallback
-- Assertion scope: 既有 10/30/50 证据原样保留，可扩展新增 100/200；本轮新增 2 人校准 + 200 人正式（按用户量场景，60 s 预热/600 s 采样），200 后降 10 人恢复观察 180 s；通知与 mixed 沿用同一档位规则。
+- Assertion scope: 既有 10/30/50 证据原样保留，可扩展新增 100/200；默认完整 10/30/50/100/200 档（warmup 预热保留；calibrate 保留为历史可选能力，不作本轮门槛）（按用户量场景，60 s 预热/600 s 采样），200 后降 10 人恢复观察 180 s；通知与 mixed 沿用同一档位规则。
 
 - Test/check:
   - [ ] performance/office/run.py::user-session-vs-worker
-- Assertion scope: office 多并行 ThreadGroup 实际线程为各组 VU 之和，精确区分独立账号人数与并行请求 worker；不把每个请求 worker 组等同独立用户数或强行大改，不重写业务 auth-tasks.jmx/office.jmx，按原业务节奏调度用户会话。
+- Assertion scope: office 多并行 ThreadGroup 实际线程为各组 VU 之和，精确区分独立账号人数与并行请求 worker；不把每个请求 worker 组等同独立用户数或强行大改，复用业务 auth-tasks.jmx/office.jmx 的请求语义和断言，按原业务节奏调度用户会话。
 
 - Test/check:
   - [ ] performance/office/run.py::push-reconciliation-and-calibration
@@ -64,3 +64,20 @@ skip_specs: true。本 Change 无规格场景映射。勾选表示具体检查�
 - Assertion scope: 通知列表条件读取不预设 1024 分窗；按实际计算 distinct 键（runtime 5×200=1000、auth prime 2×200=400），仅实际超容量时最小必要分组并记录实际键数，绝不调整生产容量。
 
 - Coverage note: 以上为统一与 200 扩档新增项，未实现/未运行，全部未勾选；既有通知/日志/mixed 检查保留不变，旧证据保留。
+
+## 原生总计划与容器生命周期检查
+
+- Test/check:
+  - [ ] performance/load.cmd / performance/load.ps1
+- Assertion scope: 打开同一份完整原生 JMeter 总计划，包含登录与任务、通知与日志、HTTP/JVM、MySQL/Hikari 全部既有场景和观测。打开阶段完成计划装载，点击 Start 后开始容器准备、就绪请求和数据种入；开始菜单快捷方式启动普通中文 JMeter。
+
+- Test/check:
+  - [ ] performance/gui/*.jmx::准备测试环境 / 清理测试环境
+  - [ ] performance/gui/env_control.py
+- Assertion scope: 原生 setUp 调外部脚本启动一个后端容器与一个 MySQL 容器，完成容器就绪与建库迁移，各场景负责合成业务基线、会话和采集；各场景共用同一套容器，按 profile 顺序切换后端。tearDown 保存本轮结果、结束采集并停止两个容器；正常结束、用户停止和准备失败均能执行相应清理。
+
+- Test/check:
+  - [ ] performance/gui/*.jmx::分档与原生报告
+- Assertion scope: 原生线程组默认启用 10/30/50/100/200 档并顺序执行，可逐组启停；持续场景预热 60 s、采样 600 s，200 后 10 人恢复 180 s，登录每档 5 批。GUI 与 CLI 共用测试、断言及参数；原生聚合报告按逐请求 JTL 展示耗时、吞吐及真实错误，历史结果通过原生监听器载入。
+
+- 原生总计划执行类型/阶段备忘：每档准备数据使用前置单线程 `准备 · <线程组>` ThreadGroup + 共享 `performance/gui/prepare-tier.bsh`（原生 `BeanShellSampler` 实现 `Interruptible` 与 `interrupt()`，停止时终止 `prepare-tier` 子进程树；已核实 JMeter 5.6.3 OS Process Sampler/`SystemSampler` 未实现 `Interruptible`），准备成功仍 `SampleResult.setIgnore()`，准备失败/停止不执行后续业务。持续负载每档 10/30/50/100/200 人：预热 60 s、正式 600 s；登录固定 5 批；固定次数功能/预检/校准/对账/索引重启/失效重算/停止采样保持固定次数或单次；恢复观察 180 s（通知 200 档与 runtime/mysql 50、200 档）。阶段与执行类型由原生控制器、线程组和监听器 scope 区分：子树 `ResultCollector(SimpleDataWriter)` 分别写 `auth|office|runtime|mysql-<tier>-warmup.jtl`、`...-formal.jtl`、`...-recovery.jtl` 与固定路径 `...-login.jtl`/`...-fixed.jtl`/`...-checks.jtl`/`...-reconcile.jtl`/`...-journal-create.jtl`/`...-journal-probe.jtl`/`...-invalidation.jtl`/`...-stop.jtl` 等；动作 sampler 标签不变，flow 的 switch label 分派保持正确。根 `全阶段聚合` 写 `results.jtl` 仅供排查；正式阶段用原生 JMeter 打开对应 `*-formal.jtl` 或 `jmeter -g <phase>.jtl -o <dir>`，不把预热/固定路径/恢复与正式阶段混计；采集频率（1/2/10 s）保持不变。

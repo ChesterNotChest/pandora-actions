@@ -6,7 +6,7 @@
 
 ## What Changes
 
-设施 A · 提供 MySQL 与 HikariCP 只读采集步骤、分档结果表和定位记录。
+提供 MySQL 与 HikariCP 只读采集步骤、分档结果表和定位记录。
 
 ## Capabilities
 
@@ -22,12 +22,14 @@
 
 范围限于独立性能测试环境和 performance/ 下的测试资产。使用合成数据，报告仅保存脱敏统计。
 
-## 统一化与 200 人扩档修订（计划）
+## 统一 JMeter 入口与 200 人分档
 
-- 走 JMeter：`performance/runtime/load.py` 原小 Locust 驱动迁为共用 JMeter 驱动，`performance/mysql/traffic.py` 复用同驱动替换 Locust 流量，并保留其 Performance Schema 锚定（`Boundary`）采集；既有业务 `auth-tasks.jmx`/`office.jmx` 继续，不重写。
-- 一键入口 `performance/load.sh` 顺序调用各场景/脚本，不同时并开四套后端；保留既有 `performance/mysql/compose.yaml` overlay、运行时 compose、`dev`/`prod` profile、设施 prod 池 30/dev 池 10 与现有采集，不合并/删除 overlay、不改池配置。
-- 200 个独立用户基线（来自模块 A 完整数据）主要用于登录/浏览/混合办公等按用户量场景；SQL/锁、连接池、触发量/队列等按自身单位统计，不机械套 200。档位保留既有 10/30/50 证据原样，默认档可扩展新增 100/200；本轮新增 2 人校准 + 200 人正式（60 s 预热/600 s 采样），200 后降 10 人恢复观察 180 s。
-- 不预设 1024 分窗：按实际计算 distinct 键（runtime 5 键×200=1000、auth prime 2 键×200=400），仅实际超容量时做最小必要分组，绝不调整生产容量。
-- 短批 RPS 用最早 start 到最晚 end（现有样本 `utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start）；错误率按真实失败计数，失败仍保留报告再验证非零；原始 CSV 不改。
-- 以 JMeter 原生界面/聚合/HTML（JTL 逐请求真实 elapsed/label/success 可见）与现有 Markdown 查看指标并保留 MySQL/SQL、Hikari 观测；不建设自定义四指标仪表盘/复杂转换器/录制平台，不专项做回放；本地替身，无云。
-- 保留旧实测事实（`20261213t181547z`、`20261213t191126z`）；新增任务未跑不勾选。
+- 四部分共同使用一个原生 JMeter 总计划，完整加载登录与任务、通知与日志、HTTP/JVM、MySQL/Hikari 的既有测试和观测。树节点按业务、观测内容及并发档命名，沿用 JMeter 原生线程组、Start、监听器和启用/禁用操作。
+- `performance/load.cmd` / `performance/load.ps1` 打开总计划，环境启动在点击 JMeter Start 后进行。开始菜单中的 Apache JMeter 是普通中文 JMeter 快捷方式。
+- JMeter 的 setUp Thread Group 调用外部环境脚本，启动同一套后端容器和 MySQL 容器，完成容器就绪检查与建库迁移；合成业务数据、会话及采集由各场景准备；tearDown Thread Group 调用清理脚本结束采集并停止这两个容器。停止测试和失败退出同样接入清理。
+- GUI 与 CLI 复用同一总计划、业务动作、断言、档位与采样参数；`performance/load.sh` 的命令行运行沿用同一容器环境和生命周期。原有分项脚本保留其复核能力。
+- 默认顺序执行 10/30/50/100/200 人档。持续场景每档预热 60 s、正式采样 600 s，200 人后降至 10 人观察恢复 180 s；集中登录每档保持 5 批。人员数适用于按用户量统计的场景，推送、SQL、锁和连接池沿用各自计量单位。
+- 200 个独立业务账号对应 20 部门、40 团队、12000 个任务，保留权限、关联及通知历史。每线程使用独立用户会话；报告分别记录独立账号数与并行请求 worker 数。
+- 复用既有 runtime compose、MySQL overlay、Performance Schema 和采集脚本；dev 池 10、prod 池 30 保持原值，按场景顺序切换同一后端容器的配置，并记录实例和窗口边界。
+- 保留全部业务检查、通知重试与对账、索引重启、月视图及设施观测。JMeter 原生聚合报告、JTL 和 HTML 展示并发、响应时间、吞吐量及错误率，历史 JTL 从原生监听器载入；旧原始证据保留。
+- 短批 RPS 使用最早请求开始到最晚请求结束，错误率取真实失败数；失败时保存证据及错误。新入口及容器生命周期按 tasks.md 的待办完成并核对。
