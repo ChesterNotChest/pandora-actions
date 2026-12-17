@@ -43,6 +43,9 @@ import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 /** 头像 HTTP 合同：本人 multipart 上传、认证取图、ETag/304 与失败状态。 */
 public class AvatarHttpTest {
 
+    /** 被 actor port 明确拒绝的无效令牌，用于覆盖“无效令牌 401”分支。 */
+    private static final String INVALID_TOKEN = "Bearer invalid-token";
+
     @TempDir
     Path temp;
 
@@ -58,7 +61,8 @@ public class AvatarHttpTest {
         employee = users.saveWithPassword(new User("alice", "爱丽丝", Position.STAFF), "password-1");
         storage = new TestOssStorage(temp.resolve("storage-root"));
         CurrentActorPort actors = authorization -> {
-            if (authorization == null || authorization.isBlank()) {
+            if (authorization == null || authorization.isBlank()
+                    || INVALID_TOKEN.equals(authorization)) {
                 throw new BusinessException("UNAUTHENTICATED", 401, "登录信息无效或已过期");
             }
             return employee.getId();
@@ -322,10 +326,11 @@ public class AvatarHttpTest {
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.error.fields.file").exists());
 
-        // 无效令牌的同类请求：认证优先，返回 401 且不写入。
+        // 无效令牌的同类请求：认证解析在形状校验之前，返回 401 且不写入。
         mvc.perform(multipart("/api/profile/avatar")
                         .file(pngFile())
-                        .file(pngFile()))
+                        .file(pngFile())
+                        .header("Authorization", INVALID_TOKEN))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
 
