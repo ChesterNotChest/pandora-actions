@@ -11899,6 +11899,1006 @@ if (code != 0) {
         </JSR223Sampler>
         <hashTree/>
       </hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="准备 · 业务链混合 · 10人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <BeanShellSampler guiclass="BeanShellSamplerGui" testclass="BeanShellSampler" testname="准备本档数据（业务链混合 · 10人）" enabled="true">
+          <stringProp name="BeanShellSampler.filename">performance/gui/prepare-tier.bsh</stringProp>
+          <stringProp name="BeanShellSampler.parameters">business 10 10 ${__P(business_warmup_seconds,60)} ${__P(business_sample_seconds,600)}</stringProp>
+        </BeanShellSampler>
+        <hashTree>
+          <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="业务链混合 · 10人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">10</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="固定会话准备 · 业务链混合 · 10人" enabled="true"/>
+        <hashTree>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">10</stringProp>
+            <stringProp name="perfThreads">10</stringProp>
+            <stringProp name="perfPhase">setup</stringProp>
+          </JSR223Sampler>
+          <hashTree>
+            <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+          </hashTree>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合预热（共享窗口） · 10人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedWarmupEnd_10') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_10') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 预热 · 业务链混合 · 10人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-10-warmup.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">10</stringProp>
+            <stringProp name="perfPhase">warmup</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合正式采样（共享窗口） · 10人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedFormalEnd_10') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_10') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 正式 · 业务链混合 · 10人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-10-formal.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">10</stringProp>
+            <stringProp name="perfPhase">sample</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="准备 · 业务链混合 · 30人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <BeanShellSampler guiclass="BeanShellSamplerGui" testclass="BeanShellSampler" testname="准备本档数据（业务链混合 · 30人）" enabled="true">
+          <stringProp name="BeanShellSampler.filename">performance/gui/prepare-tier.bsh</stringProp>
+          <stringProp name="BeanShellSampler.parameters">business 30 30 ${__P(business_warmup_seconds,60)} ${__P(business_sample_seconds,600)}</stringProp>
+        </BeanShellSampler>
+        <hashTree>
+          <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="业务链混合 · 30人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">30</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="固定会话准备 · 业务链混合 · 30人" enabled="true"/>
+        <hashTree>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">30</stringProp>
+            <stringProp name="perfThreads">30</stringProp>
+            <stringProp name="perfPhase">setup</stringProp>
+          </JSR223Sampler>
+          <hashTree>
+            <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+          </hashTree>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合预热（共享窗口） · 30人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedWarmupEnd_30') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_30') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 预热 · 业务链混合 · 30人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-30-warmup.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">30</stringProp>
+            <stringProp name="perfPhase">warmup</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合正式采样（共享窗口） · 30人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedFormalEnd_30') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_30') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 正式 · 业务链混合 · 30人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-30-formal.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">30</stringProp>
+            <stringProp name="perfPhase">sample</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="准备 · 业务链混合 · 50人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <BeanShellSampler guiclass="BeanShellSamplerGui" testclass="BeanShellSampler" testname="准备本档数据（业务链混合 · 50人）" enabled="true">
+          <stringProp name="BeanShellSampler.filename">performance/gui/prepare-tier.bsh</stringProp>
+          <stringProp name="BeanShellSampler.parameters">business 50 50 ${__P(business_warmup_seconds,60)} ${__P(business_sample_seconds,600)}</stringProp>
+        </BeanShellSampler>
+        <hashTree>
+          <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="业务链混合 · 50人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">50</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="固定会话准备 · 业务链混合 · 50人" enabled="true"/>
+        <hashTree>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">50</stringProp>
+            <stringProp name="perfThreads">50</stringProp>
+            <stringProp name="perfPhase">setup</stringProp>
+          </JSR223Sampler>
+          <hashTree>
+            <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+          </hashTree>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合预热（共享窗口） · 50人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedWarmupEnd_50') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_50') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 预热 · 业务链混合 · 50人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-50-warmup.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">50</stringProp>
+            <stringProp name="perfPhase">warmup</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合正式采样（共享窗口） · 50人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedFormalEnd_50') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_50') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 正式 · 业务链混合 · 50人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-50-formal.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">50</stringProp>
+            <stringProp name="perfPhase">sample</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="准备 · 业务链混合 · 100人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <BeanShellSampler guiclass="BeanShellSamplerGui" testclass="BeanShellSampler" testname="准备本档数据（业务链混合 · 100人）" enabled="true">
+          <stringProp name="BeanShellSampler.filename">performance/gui/prepare-tier.bsh</stringProp>
+          <stringProp name="BeanShellSampler.parameters">business 100 100 ${__P(business_warmup_seconds,60)} ${__P(business_sample_seconds,600)}</stringProp>
+        </BeanShellSampler>
+        <hashTree>
+          <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="业务链混合 · 100人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">100</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="固定会话准备 · 业务链混合 · 100人" enabled="true"/>
+        <hashTree>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">100</stringProp>
+            <stringProp name="perfThreads">100</stringProp>
+            <stringProp name="perfPhase">setup</stringProp>
+          </JSR223Sampler>
+          <hashTree>
+            <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+          </hashTree>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合预热（共享窗口） · 100人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedWarmupEnd_100') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_100') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 预热 · 业务链混合 · 100人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-100-warmup.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">100</stringProp>
+            <stringProp name="perfPhase">warmup</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合正式采样（共享窗口） · 100人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedFormalEnd_100') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_100') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 正式 · 业务链混合 · 100人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-100-formal.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">100</stringProp>
+            <stringProp name="perfPhase">sample</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="准备 · 业务链混合 · 200人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <BeanShellSampler guiclass="BeanShellSamplerGui" testclass="BeanShellSampler" testname="准备本档数据（业务链混合 · 200人）" enabled="true">
+          <stringProp name="BeanShellSampler.filename">performance/gui/prepare-tier.bsh</stringProp>
+          <stringProp name="BeanShellSampler.parameters">business 200 200 ${__P(business_warmup_seconds,60)} ${__P(business_sample_seconds,600)}</stringProp>
+        </BeanShellSampler>
+        <hashTree>
+          <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+        </hashTree>
+      </hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="业务链混合 · 200人" enabled="true">
+        <intProp name="ThreadGroup.num_threads">200</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="失败保护（停止后续请求）" enabled="true">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">if (props.get('perfAborted') == 'true') {
+  SampleResult.setIgnore()
+  try { ctx.getThread().stop() } catch (Throwable ignored) {}
+} else {
+  SampleResult.setIgnore()
+}</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="固定会话准备 · 业务链混合 · 200人" enabled="true"/>
+        <hashTree>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">200</stringProp>
+            <stringProp name="perfThreads">200</stringProp>
+            <stringProp name="perfPhase">setup</stringProp>
+          </JSR223Sampler>
+          <hashTree>
+            <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="失败保护（记录中断）" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">if (!prev.isSuccessful()) {
+  props.put('perfAborted', 'true')
+}</stringProp>
+          </JSR223PostProcessor>
+          </hashTree>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合预热（共享窗口） · 200人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedWarmupEnd_200') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_200') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 预热 · 业务链混合 · 200人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-200-warmup.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">200</stringProp>
+            <stringProp name="perfPhase">warmup</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+        <WhileController guiclass="WhileControllerGui" testclass="WhileController" testname="业务链混合正式采样（共享窗口） · 200人" enabled="true">
+          <stringProp name="WhileController.condition">${__groovy(System.currentTimeMillis() &lt; Long.parseLong((props.get('businessMixedFormalEnd_200') ?: '0').toString()) &amp;&amp; (props.get('businessMixedAborted_200') ?: '') != 'true' &amp;&amp; (props.get('perfAborted') ?: '') != 'true')}</stringProp>
+        </WhileController>
+        <hashTree>
+          <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="JTL 正式 · 业务链混合 · 200人" enabled="true">
+            <boolProp name="ResultCollector.error_logging">false</boolProp>
+            <objProp>
+              <name>saveConfig</name>
+              <value class="SampleSaveConfiguration">
+                <time>true</time>
+                <latency>true</latency>
+                <timestamp>true</timestamp>
+                <success>true</success>
+                <label>true</label>
+                <code>true</code>
+                <message>true</message>
+                <threadName>true</threadName>
+                <dataType>true</dataType>
+                <encoding>false</encoding>
+                <assertions>true</assertions>
+                <subresults>true</subresults>
+                <responseData>false</responseData>
+                <samplerData>false</samplerData>
+                <xml>false</xml>
+                <fieldNames>true</fieldNames>
+                <responseHeaders>false</responseHeaders>
+                <requestHeaders>false</requestHeaders>
+                <responseDataOnError>false</responseDataOnError>
+                <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+                <assertionsResultsToSave>0</assertionsResultsToSave>
+                <bytes>true</bytes>
+                <sentBytes>true</sentBytes>
+                <url>true</url>
+                <threadCounts>true</threadCounts>
+                <idleTime>true</idleTime>
+                <connectTime>true</connectTime>
+              </value>
+            </objProp>
+            <stringProp name="filename">${__P(guiRunDir,outputs/load-test/gui)}/business-200-formal.jtl</stringProp>
+            <boolProp name="useGroupName">true</boolProp>
+          </ResultCollector>
+
+          <hashTree/>
+          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="business-chain" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp>
+            <stringProp name="filename">performance/business-flows/flow.groovy</stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="cacheKey">business-mixed-flow</stringProp>
+            <stringProp name="script"></stringProp>
+            <stringProp name="perfMode">mixed</stringProp>
+            <stringProp name="perfTier">200</stringProp>
+            <stringProp name="perfPhase">sample</stringProp>
+          </JSR223Sampler>
+          <hashTree/>
+        </hashTree>
+      </hashTree>
       <PostThreadGroup guiclass="PostThreadGroupGui" testclass="PostThreadGroup" testname="清理测试环境" enabled="true">
         <intProp name="ThreadGroup.num_threads">1</intProp>
         <intProp name="ThreadGroup.ramp_time">0</intProp>

@@ -192,6 +192,45 @@ class UnifiedPlanTests(unittest.TestCase):
         self.assertIn("notifyDue", self.flow)
         self.assertIn("journalDue", self.flow)
 
+    def test_business_mixed_groups_and_prepare_args(self):
+        groups = {g.get("testname"): g for g in self.plan.iter("ThreadGroup")}
+        bean = (ROOT / "performance" / "gui" / "prepare-tier.bsh").read_text(encoding="utf-8")
+        self.assertIn("--journal-threads", bean)
+        self.assertIn("--journal-warmup-seconds", bean)
+        self.assertIn("--journal-sample-seconds", bean)
+        flow = (ROOT / "performance" / "business-flows" / "flow.groovy").read_text(encoding="utf-8")
+        for token in ("mixedMode", "businessMixedRunStart_", "businessMixedWarmupEnd_",
+                      "businessMixedFormalEnd_", "addNativeStepResult",
+                      "business-step:", "business-chain:", "usedBuckets",
+                      "ThreadLocalRandom", "mixedLastCreate"):
+            self.assertIn(token, flow)
+        for n in (10, 30, 50, 100, 200):
+            self.assertIn(f"准备 · 业务链混合 · {n}人", groups)
+            self.assertIn(f"业务链混合 · {n}人", groups)
+            prep_name = f"准备本档数据（业务链混合 · {n}人）"
+            prep = next(s for s in self.plan.iter("BeanShellSampler")
+                        if s.get("testname") == prep_name)
+            params = prep.findtext("stringProp[@name='BeanShellSampler.parameters']") or ""
+            self.assertIn(f"business {n} {n}", params)
+            self.assertIn("${__P(business_warmup_seconds,60)}", params)
+            self.assertIn("${__P(business_sample_seconds,600)}", params)
+            warm_name = f"JTL 预热 · 业务链混合 · {n}人"
+            formal_name = f"JTL 正式 · 业务链混合 · {n}人"
+            for name, suffix in ((warm_name, f"business-{n}-warmup.jtl"),
+                                 (formal_name, f"business-{n}-formal.jtl")):
+                collector = next(c for c in self.plan.iter("ResultCollector")
+                                 if c.get("testname") == name)
+                self.assertIn(suffix, collector.findtext("stringProp[@name='filename']") or "")
+                save = collector.find(".//value[@class='SampleSaveConfiguration']")
+                self.assertEqual(save.findtext("subresults"), "true")
+                self.assertEqual(save.findtext("fieldNames"), "true")
+        self.assertIn("testname=\"业务链混合预热（共享窗口） · 200人\"", self.jmx_text)
+        self.assertIn("businessMixedWarmupEnd_200", self.jmx_text)
+        self.assertIn("businessMixedFormalEnd_200", self.jmx_text)
+        self.assertIn("perfMode\">mixed", self.jmx_text)
+        self.assertEqual(self.jmx_text.count('testname="失败保护（停止后续请求）"'),
+                         len(list(self.plan.iter("ThreadGroup"))))
+
 
 if __name__ == "__main__":
     unittest.main()

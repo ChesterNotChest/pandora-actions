@@ -107,7 +107,7 @@ resolvePython() {
     return (String) candidates.get(0);
 }
 
-void runPrepare(String domain, String tier) {
+void runPrepare(String domain, String tier, String journalThreads, String journalWarmup, String journalSample) {
     String run = (String) props.get("guiRunDir");
     if (run == null || run.length() == 0) {
         reportFailure("guiRunDir missing; open the plan through performance/load.cmd");
@@ -145,6 +145,18 @@ void runPrepare(String domain, String tier) {
         cmd.add(domain);
         cmd.add("--tier");
         cmd.add(tier);
+        if (journalThreads != null && journalThreads.length() > 0) {
+            cmd.add("--journal-threads");
+            cmd.add(journalThreads);
+            if (journalWarmup != null && journalWarmup.length() > 0) {
+                cmd.add("--journal-warmup-seconds");
+                cmd.add(journalWarmup);
+            }
+            if (journalSample != null && journalSample.length() > 0) {
+                cmd.add("--journal-sample-seconds");
+                cmd.add(journalSample);
+            }
+        }
         ProcessBuilder pb = new ProcessBuilder(cmd);
         pb.directory(new File(repo));
         pb.redirectErrorStream(true);
@@ -216,5 +228,8 @@ String[] parts = paramText.split("\\s+");
 if (parts.length < 2) {
     reportFailure("prepare-tier parameters must be: domain tier");
 } else {
-    runPrepare(parts[0], parts[1]);
+    String journalThreads = parts.length > 2 ? parts[2] : "";
+    String journalWarmup = parts.length > 3 ? parts[3] : "";
+    String journalSample = parts.length > 4 ? parts[4] : "";
+    runPrepare(parts[0], parts[1], journalThreads, journalWarmup, journalSample);
 }
