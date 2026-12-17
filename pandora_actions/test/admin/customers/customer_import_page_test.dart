@@ -28,10 +28,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('企业'), findsNWidgets(2));
     expect(find.text('库内备注'), findsNWidgets(2));
-    expect(
-      find.textContaining('库内到期日 2027-01-01 · 库内下单时间 2026-10-01 08:30:00'),
-      findsNWidgets(2),
-    );
+    expect(find.textContaining('库内到期日 2027-01-01'), findsNWidgets(2));
+    expect(find.textContaining('库内下单时间'), findsNothing);
+    expect(find.text('下单时间（北京时间）'), findsNothing);
+    expect(find.textContaining('2026-10-01 08:30:00'), findsNothing);
     expect(find.text('联系方式'), findsNothing);
     await tester.tap(find.text('确认导入'));
     await tester.pumpAndSettle();

@@ -324,20 +324,6 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                 if (_busy) const LinearProgressIndicator(),
                 if (_error case final error?)
                   Text(error, style: TextStyle(color: theme.colorScheme.error)),
-                const Divider(height: 40),
-                Text(
-                  '必需列',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(customerImportHeaders.join('、')),
-                const SizedBox(height: 8),
-                Text(
-                  '会员备注将用作客户名称。客户备注可在草稿中单独编辑。',
-                  style: theme.textTheme.bodyMedium,
-                ),
               ],
             ),
           ),
@@ -471,7 +457,6 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     128,
     106,
     106,
-    178,
   ];
 
   Widget _cell(int column, Widget child) => SizedBox(
@@ -505,7 +490,6 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                     '权益已返金额',
                     '活动参与次数',
                     '未中奖次数',
-                    '下单时间（北京时间）',
                   ].indexed)
                     _cell(
                       index,
@@ -574,20 +558,11 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     CustomerImportSelection selection,
   ) {
     final expiry = row.membershipExpiresOn?.toIso8601String().split('T').first;
-    final orderMillis = row.sourceOrderAt;
     final values = [...row.source];
     if (expiry != null) values[1] = expiry;
     if (values[1].isEmpty) values[1] = '未知';
-    if (orderMillis != null) values[5] = _orderTime(orderMillis);
     return _draftRow(context, row, values, selection);
   }
-
-  String _orderTime(int millis) =>
-      DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true)
-          .add(const Duration(hours: 8))
-          .toIso8601String()
-          .replaceFirst('T', ' ')
-          .replaceFirst(RegExp(r'(?:\.000)?Z$'), '');
 
   Widget _draftRow(
     BuildContext context,
@@ -608,7 +583,6 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     final previousExpiry = existing is Map
         ? existing['membershipExpiresOn']
         : null;
-    final previousOrder = existing is Map ? existing['sourceOrderAt'] : null;
     final notes = edits?.notesPresent == true ? edits!.notes : initialNotes;
     final errors = [
       ...row.errors.entries.map((item) => '${item.key}：${item.value}'),
@@ -687,15 +661,10 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                 ),
               ),
               _cell(4, _editableCell(row, -1, notes ?? '', editable)),
-              for (var field = 1; field < values.length; field++)
+              for (var field = 1; field < 5; field++)
                 _cell(
                   field + 4,
-                  _editableCell(
-                    row,
-                    field,
-                    values[field],
-                    editable && field != 5,
-                  ),
+                  _editableCell(row, field, values[field], editable),
                 ),
             ],
           ),
@@ -703,8 +672,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
             Padding(
               padding: const EdgeInsets.only(left: 48, bottom: 4),
               child: Text(
-                '库内到期日 ${previousExpiry ?? '未知'} · 库内下单时间 '
-                '${previousOrder is int ? _orderTime(previousOrder) : '未知'}',
+                '库内到期日 ${previousExpiry ?? '未知'}',
                 style: const TextStyle(fontSize: 14),
               ),
             ),
