@@ -36,9 +36,10 @@ def groupSettings = [
         'mixed-journal': [range: '60000:60000', min: '30000', max: '540000'],
 ]
 def groupConfig = groupSettings[threadGroupName] ?: [:]
-def uidOverride = props.get('uid')
-def uid = uidOverride ? uidOverride.toInteger() : null
-def password = System.getenv('PERF_PASSWORD')
+def samplerUid = ctx.getCurrentSampler().getPropertyAsString('perfUid')?.trim()
+def uidOverride = samplerUid ?: props.get('uid')
+def uid = (uidOverride && !(uidOverride in ['founder', 'read-probe'])) ? uidOverride.toInteger() : null
+def password = System.getenv('PERF_PASSWORD') ?: props.get('perfPassword')
 def reuseSession = (props.get('reuse_session', 'false') == 'true')
 
 def fail = { String message -> throw new AssertionError(message) }
@@ -62,18 +63,23 @@ def getClient = {
 }
 
 def getManifest = {
-    def manifest = vars.getObject('perfManifest')
-    if (manifest == null) {
-        manifest = new JsonSlurper().parse(new File(manifestFile))
-        vars.putObject('perfManifest', manifest)
+    if (!manifestFile) return [:]
+    // The fixture is read-only; share it across workers instead of parsing a copy per thread.
+    synchronized (props) {
+        def key = 'perfManifest:' + manifestFile
+        def manifest = props.get(key)
+        if (manifest == null) {
+            manifest = new groovy.json.JsonSlurperClassic().parse(new File(manifestFile))
+            props.put(key, manifest)
+        }
+        manifest
     }
-    manifest
 }
 
 if (uid == null) {
-    if (groupConfig.uid == 'founder') {
+    if (uidOverride == 'founder' || groupConfig.uid == 'founder') {
         uid = (getManifest().founder_id ?: 51) as int
-    } else if (groupConfig.uid == 'read-probe') {
+    } else if (uidOverride == 'read-probe' || groupConfig.uid == 'read-probe') {
         uid = (getManifest().read_probe_id ?: 52) as int
     } else {
         uid = ctx.getThreadNum() + 1

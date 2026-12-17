@@ -21,7 +21,7 @@ def manifestFile = props.get('manifestFile')
 def groupName = (ctx.getThreadGroup()?.getName() ?: 'runtime').replaceAll('[^A-Za-z0-9_-]', '_')
 def index = props.get('userIndex') ? props.get('userIndex').toInteger() : ctx.getThreadNum()
 def uid = index + 1
-def password = System.getenv('PERF_PASSWORD')
+def password = System.getenv('PERF_PASSWORD') ?: props.get('perfPassword')
 def historySizes = [20, 100, 500]
 def unreadSizes = [5, 20, 100]
 def role = (index % 10 == 0) ? 'head' : 'employee'
@@ -38,12 +38,17 @@ def classify = { Throwable ex ->
 }
 
 def getManifest = {
-    def manifest = vars.getObject('perfManifest')
-    if (manifest == null && manifestFile) {
-        manifest = new JsonSlurper().parse(new File(manifestFile))
-        vars.putObject('perfManifest', manifest)
+    if (!manifestFile) return [:]
+    // The fixture is read-only; share it across workers instead of parsing a copy per thread.
+    synchronized (props) {
+        def key = 'perfManifest:' + manifestFile
+        def manifest = props.get(key)
+        if (manifest == null) {
+            manifest = new groovy.json.JsonSlurperClassic().parse(new File(manifestFile))
+            props.put(key, manifest)
+        }
+        manifest
     }
-    manifest ?: [:]
 }
 
 def stateLock = System.getProperties()

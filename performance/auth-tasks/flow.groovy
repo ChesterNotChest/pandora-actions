@@ -19,8 +19,10 @@ def window = props.get('window', label)
 def captureDir = props.get('captureDir')
 def stateDir = props.get('stateDir')
 def manifestFile = props.get('manifestFile')
-def uid = props.get('uid') ? props.get('uid').toInteger() : (ctx.getThreadNum() + 1)
-def password = System.getenv('PERF_PASSWORD')
+def samplerEl = ctx.getCurrentSampler()
+def perfUid = samplerEl.getPropertyAsString('perfUid')?.trim()
+def uid = perfUid ? perfUid.toInteger() : (props.get('uid') ? props.get('uid').toInteger() : (ctx.getThreadNum() + 1))
+def password = System.getenv('PERF_PASSWORD') ?: props.get('perfPassword')
 def reuseSession = (props.get('reuse_session', 'false') == 'true')
 
 def fail = { String message -> throw new AssertionError(message) }
@@ -40,12 +42,17 @@ def getClient = {
 }
 
 def getManifest = {
-    def manifest = vars.getObject('perfManifest')
-    if (manifest == null) {
-        manifest = new JsonSlurper().parse(new File(manifestFile))
-        vars.putObject('perfManifest', manifest)
+    if (!manifestFile) return [:]
+    // The fixture is read-only; share it across workers instead of parsing a copy per thread.
+    synchronized (props) {
+        def key = 'perfManifest:' + manifestFile
+        def manifest = props.get(key)
+        if (manifest == null) {
+            manifest = new groovy.json.JsonSlurperClassic().parse(new File(manifestFile))
+            props.put(key, manifest)
+        }
+        manifest
     }
-    manifest
 }
 
 def account = { getManifest().accounts[uid.toString()] }
@@ -86,6 +93,9 @@ def request = { String method, String path, params, Map headers, Object body ->
     def builder = HttpRequest.newBuilder(java.net.URI.create(url)).timeout(Duration.ofSeconds(30))
     headers.each { k, v -> if (v != null) builder.header(k.toString(), v.toString()) }
     def token = vars.get('token')
+    if (!token) {
+        try { token = readState(stateFile()).get('token') } catch (Exception ignoredToken) {}
+    }
     if (token && !headers.containsKey('Authorization')) builder.header('Authorization', 'Bearer ' + token)
     if (body != null) {
         builder.header('Content-Type', 'application/json')
@@ -445,7 +455,8 @@ try {
             return
         }
         case 'task-index-miss': {
-            def mode = props.get('indexMode', 'prime')
+            def mode = ctx.getCurrentSampler().getPropertyAsString('perfMode')?.trim() ?:
+                    props.get('indexMode', 'prime')
             fields.mode = mode
             fields.page = 0
             def params = taskPageParams(0, 20)

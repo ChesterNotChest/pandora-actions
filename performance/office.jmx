@@ -31,7 +31,7 @@
   <stringProp name="script"></stringProp>
 </JSR223Sampler>
 <hashTree/>
-<SyncTimer guiclass="SyncTimerGui" testclass="SyncTimer" testname="batch-sync" enabled="true">
+<SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="batch-sync" enabled="true">
   <stringProp name="SyncTimer.groupSize">${__P(journal_threads,1)}</stringProp>
   <stringProp name="SyncTimer.timeout">30000</stringProp>
 </SyncTimer>

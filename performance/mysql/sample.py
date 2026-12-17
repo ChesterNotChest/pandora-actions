@@ -27,7 +27,7 @@ import urllib.request
 
 import pymysql
 
-OUT = "/out"
+OUT = os.environ.get("PERF_OUT", "/out")
 SCHEMA = "runtime_test"
 TICK_SECONDS = 5
 POOL_METRICS = ("active", "idle", "pending", "max", "acquire", "timeout")
@@ -42,13 +42,16 @@ def management_port():
 
 
 def connect():
-    return pymysql.connect(host="127.0.0.1", user="collector",
+    return pymysql.connect(host=os.environ.get("PERF_DB_HOST", "127.0.0.1"),
+                           port=int(os.environ.get("PERF_DB_PORT", "3306")),
+                           user="collector",
                            password=os.environ["COLLECTOR_PASSWORD"],
                            autocommit=True)
 
 
 def actuator(name):
-    url = (f"http://127.0.0.1:{management_port()}/actuator/metrics/"
+    host = os.environ.get("PERF_MANAGEMENT_HOST", "127.0.0.1")
+    url = (f"http://{host}:{management_port()}/actuator/metrics/"
            f"hikaricp.connections.{name}")
     with urllib.request.urlopen(url, timeout=10) as response:
         return json.load(response)

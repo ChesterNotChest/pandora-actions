@@ -23,7 +23,7 @@
         <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
       </ThreadGroup>
       <hashTree>
-        <SyncTimer guiclass="SyncTimerGui" testclass="SyncTimer" testname="batch-sync" enabled="true">
+        <SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="batch-sync" enabled="true">
           <stringProp name="SyncTimer.groupSize">${__P(login_threads,1)}</stringProp>
           <stringProp name="SyncTimer.timeout">30000</stringProp>
         </SyncTimer>
