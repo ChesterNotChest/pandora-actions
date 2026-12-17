@@ -69,3 +69,60 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::创建更新跳过摘要`
 - Assertion scope: 普通 create/PATCH 带 sourceOrderAt 返回 VALIDATION_FAILED 并定位该字段，整单不写入；管理员导入后，由创始人通过普通接口读回 UTC 毫秒，不能被普通编辑改写。
 - Coverage note: 已实现；不重复断言 A 的四个客户字段。
+
+### Requirement: 按客户名称生成稳定目录
+
+#### Scenario: 中英文及特殊名称
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMysqlTest.java::ordersCustomersByNameOnly`
+- Assertion scope: 张三在 Z，alice 和阿明在 A，数字和符号在 #；多音字只入一个固定组，同名以标识区分，重复分页顺序一致，联系人和会员状态不影响分组。固定「重」取 Z，核对空白、大小写、组内全名拼音、原名、ID 次序和 # 末位。遍历固定字典核对规范化音节最长 6 字节；128 个「庄」产生 768 字节，128 个四字节补充字符产生 512 字节，核对只在末码点不同的长名仍完整排序。
+- Coverage note: 隔离 MySQL 用例源码已创建；本机未配置隔离 MySQL，映射与断言待运行确认。
+
+#### Scenario: 历史数据和各写入路径一致
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::migratesExistingDirectoryKeys`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMysqlTest.java::indexesManuallyCreatedCustomer`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMysqlTest.java::keepsDirectoryKeysCurrent`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::indexesImportedCustomerNames`
+- Assertion scope: 通过真实 Flyway 升级前置库验证历史客户排序键，分别通过普通新建入口与 Web 导入提交新建同规则样本，核对查询可定位且与历史样本归组一致。改名成功后仅新组命中，改名失败时原名称、键和分组均不变。
+- Coverage note: 隔离 MySQL 用例源码已创建；本机未配置隔离 MySQL，映射与断言待运行确认。
+
+### Requirement: 目录排序数据一次性前向迁移
+
+#### Scenario: 存量客户升级与重复启动
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::migratesExistingDirectoryKeys`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::doesNotRewriteOnSecondMigrate`
+- Assertion scope: 在隔离的真实 MySQL 库用 Flyway 迁至目标前一版本，插入含授权关系、中英文、多音字、特殊字符及 128 码点边界的客户，再迁至目标。检查迁移结果成功且本次执行目标版本一次，历史表仅一条对应成功记录。逐 ID 比对预期组序、完整拼音键及原名字节，核对总数、ID 集合、业务字段（含 updated_at）及授权不变，空值、空串、超长、错键和非法组序均为零。检查最终类型、NOT NULL、CHECK 拒绝非法写入和四列索引顺序、无前缀。再次 migrate 执行数为零，成功记录仍唯一，数据快照不变。
+- Coverage note: 隔离 MySQL 用例源码已创建；本机未配置隔离 MySQL，映射与断言待运行确认。
+
+#### Scenario: 迁移中断或目标结构异常
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::resumesFailedBackfillForwardOnly`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::resumesAfterInvalidNameFix`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMigrationMysqlTest.java::rejectsIncompleteDirectorySchemaAtStartup`
+  - [x] `pandora_actions/test/api_field/customer_api_repository_test.dart::目录不可用时不切换普通列表`
+- Assertion scope: 制造回填校验失败，验证迁移报告原因、无目标成功记录、服务不就绪。按已完成阶段修复后向前续迁，验证已填行无损、缺失项补齐并通过目标校验。另在已迁库移除目标约束，断言只读启动检查报错并阻止开放，修复后才就绪。目录 404、403 或服务错误不向普通列表发送请求。
+- Coverage note: 失败恢复与启动校验的隔离 MySQL 用例源码已创建但本机未执行，映射与断言待运行确认；客户端不可用分支已由 Flutter 用例覆盖。
+
+### Requirement: 可见目录分页与分组位置
+
+#### Scenario: 可见范围与名称匹配
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::scopesDirectoryToVisibleNames`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMysqlTest.java::excludesRevokedCustomersFromSections`
+- Assertion scope: 只返回当前可见且名称匹配的客户；分组和总数不包含隐藏客户，未授权字段缺席，无会员信息仍可见基本资料；无查看权时拒绝读取。对比创始人与管理员的 items、sections、total，核对六项字段开关和拒绝响应。
+- Coverage note: 隔离 MySQL 用例源码已创建；本机未配置隔离 MySQL，映射与断言待运行确认。
+
+#### Scenario: 全局位置与分页边界
+
+- Test/check:
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerHttpTest.java::returnsGlobalOffsetsAndValidatesPaging`
+  - [ ] `pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerDirectoryMysqlTest.java::matchesPageRowsToSectionOffsets`
+- Assertion scope: 每个非空组给出从零开始的首条全局位置和数量，各页分组信息一致，分页总数等于组数量之和；空结果无分组；默认第 0 页每页 20，页码非负且每页 1 至 100，越界返回参数错误，原列表契约不变。检查 1、100、0、101、负页号、last、items、空组跳过、各组首条与前缀和，原接口仍为标准分页。
+- Coverage note: 隔离 MySQL 用例源码已创建；本机未配置隔离 MySQL，映射与断言待运行确认。
