@@ -135,3 +135,82 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+
+# Implementation Review — 2026-12-17（独立实现走审）
+
+## Review Record
+
+- Change: `add-security-tests`；被审提交：`f3bcf2a61177260e27f711488523ef0fb5cc51a8`（`origin/feat-change`）；对照基线：`origin/dev` `b127171d`，规划基线 `a2b3bbcd`
+- Reviewer: 独立审查者；本文件仅追加本节，未修改任何代码、测试、报告或证据，未执行 Git 提交/合并/归档，未启动容器/服务/扫描
+- Reviewed: 全部 24 个改动文件（6 个 SecurityTest Java 文件、`security/` 全部脚本/报告/证据、`openspec/changes/add-security-tests/` 全部文档）已逐文件读取；另只读核对了 `ModuleTestConfiguration`、`AuthSessionOperations`、`NotificationOperations`、`TaskOperations`/`TaskReviewerResolver`/`TaskPermission`、`EmployeeContractOperations`/`EmployeeContractDtos`、`GlobalExceptionHandler` 及相关现行主规格
+- Verification performed: 读取并核对 `security-report.md` 的 56 行结果统计（50 通过/6 失败）；执行了轻量只读静态校验 `python security/check_sql_review.py`（exit 0，`OK: 9 SQL review entries verified`）；读取了 `E:/AI/pandora-actions/outputs/reviews/pr146/evidence/sqlmap-error-repro/` 的摘要与日志。未重跑完整 JUnit/sqlmap（工作区无 Surefire 明细，且任务要求不无故全量重跑），因此“50/6”的逐方法结果以提交的报告/证据为原始记录核对，而非本次重新执行所得
+- Scope limit: 审查安全测试资产与报告真实性；不要求修复生产行为，也不以将来 PR147 计划豁免当前测试自身错误
+
+## 结果分类核对
+
+- `SECURITY-REPORT` 中 56 条、50 通过、6 失败、0 阻塞与报告表格一致；静态 SQL 审查清单 9 条与设计权威清单一致且脚本当前返回 0。
+- SQL-12/SQL-13、FILE-09/FILE-11 的失败现象与现有生产实现一致（SQL-12 的 `page=2147483647` 进入未捕获异常路径返回 500；SQL-13 的 `text/plain` 触发 `HttpMediaTypeNotSupportedException` 未被 `GlobalExceptionHandler` 专用处理而落入 500；FILE-09 重复 multipart 字段被接受返回 200；FILE-11 头像下载缺少 `X-Content-Type-Options`）。这些是已如实记录的当前生产差异，本身不作为该测试 PR 的生产修复缺陷；但下文指出的测试未执行范围、错误预期和虚假通过风险属于测试资产自身问题。
+- Synthetic token 核对：`SecurityAuthTest` 未导入 `ModuleTestConfiguration`，使用真实登录令牌和真实 `app_user`/`auth_session`；`SecurityAccessTest`/`SecuritySqlInjectionTest`/`SecurityFileTest` 使用 `ModuleTestConfiguration.TestUsers` 合成令牌。合成令牌只替换 `CurrentActorPort` 身份解析，被测控制器/服务仍走生产资源权限、数据库事实和文件存储替身；在 ACL-05/ACL-18 等失权用例中观察到数据库授权撤销后请求被拒。未发现合成令牌直接绕过本 PR 所验证资源权限的实现路径；但下文的错误预期和掩盖性删除仍需单独处理。
+
+## Blocking Findings
+
+### 1. SQL-09 wrapper 将连接失败/非零退出误判为 clean 0，且正常路径不会创建证据目录（真实虚假通过）
+
+- 位置：`security/run_sqlmap_readonly.py:102-117`。`proc.returncode == 1` 且输出无 `MARKERS` 命中时，第 115 行条件 `if proc.returncode not in (0, 1) and not marker:` 不会进入 blocked，循环结束后第 117 行返回 `status="clean", exit_code=0`；`MARKERS`（第 10 行）也不识别 `[CRITICAL] unable to connect to the target URL`。
+- 复现证据：在隔离的封装脚本检查中，以合成 HTTP 基线响应及扫描器退出码 1、输出 `[CRITICAL] unable to connect to the target URL` 执行结果分类。`E:/AI/pandora-actions/outputs/reviews/pr146/evidence/sqlmap-error-repro/` 的 8 个日志均记录该错误，`summary.json` 却返回 `"status": "clean", "exitCode": 0, "reason": "scan completed"`。此检查复现了封装脚本的错误分类；本轮未实际运行 sqlmap 扫描。
+- 违反合同：`design.md:50` 明确“工具不可用/限流/目标非本机/连通失败或 sqlmap 因环境非零退出为 2（blocked），发现标记为 1，全部清单端点成功完成且未发现注入为 0；无论退出码为何都写入 `summary.json`/`summary.md`”；`test-plan.md:216` 同义要求工具/目标阻塞返回 2，仅全部端点完成且无注入返回 0。
+- 连带影响：`security/report.py:109-128` 按 `summary.exitCode` 映射，错误生成的 clean 摘要会被报告计为 SQL-09 PASS。当前提交的报告记录了历史 SQL-09 PASS，而对应脱敏扫描日志未随仓库提供；应修复分类后重新取得扫描证据并更新报告。
+- 目录缺陷：`write_summary()` 在第 13 行才 `evidence.mkdir`，而正常扫描路径在第 112 行直接写 `sqlmap-*.log` 前没有创建目录；若 `--evidence-dir` 指向不存在目录，第一次成功请求会抛 `FileNotFoundError`，既不写日志也不写 summary，违反 `design.md:50`“无论结果都输出 summary”。另 `subprocess.run(..., timeout=180)` 的 `TimeoutExpired` 等异常未捕获，同样不会产出 summary。
+- 最小修正：在 wrapper 中把 sqlmap 任何非零退出（且无有效注入标记）及连接/CRITICAL 输出归类为 blocked exit 2；只有全部清单命令 `returncode == 0` 且无注入标记才返回 clean 0；`evidence.mkdir(parents=True, exist_ok=True)` 放在首次写日志前，并用异常兜底保证始终写 summary；随后重新执行 SQL-09、保留脱敏日志并重新生成 `security-report.md`/`security-issues.md`。
+
+### 2. AUTH-10 断言与现行正式 SPEC 相反（刷新凭据同值，不是轮换）
+
+- 位置：`pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityAuthTest.java:368-376`。测试断言刷新返回的 `refreshToken` 必须 `isNotEqualTo(refresh)`（第 373 行），并断言用旧 `refresh` 重放必须返回 401（第 374-375 行）。
+- 正式 SPEC 依据：`openspec/specs/backend--user/spec.md:682` 规定“刷新 SHALL 只签发新的访问记录”，`openspec/specs/backend--user/spec.md:686-692` 场景明确“刷新凭据本身继续有效直到显式退出或安全撤销”；`openspec/specs/backend--user/test-plan.md:1033` 明确“刷新凭据本身保持同值，新访问记录写入摘要”。现行生产实现 `AuthSessionOperations.java:144-188` 返回同一个 `refreshToken`，既有正式测试 `AuthServiceTest.java:99-112`、`AuthSessionServiceTest.java:67-87` 也断言同值。
+- 影响：该错误预期直接导致 AUTH-10 失败（报告失败信息正是 `isNotEqualTo`），且失败发生在第 373 行，使后续并发刷新断言（第 377-397 行）完全未执行；不能据此宣称并发表述已验证。PR147 `align-security-test-expectations` 可承接计划对齐，但当前 PR146 测试自身仍是错误预期，不能按现状宣称 AUTH-10 断言正确。
+- 最小修正：按正式 SPEC 改为断言刷新后 `refreshToken` 保持同值且仍可继续刷新、新访问凭据生效、旧访问凭据不能访问；如需验证“刷新轮换/旧刷新拒绝”的安全期望，必须先在独立计划复审中将其明确标记为与现行 SPEC 的冲突/未满足项，而不是作为现行合同断言或虚假失败项。
+
+### 3. ACL-14 删除断言与现行正式 SPEC 相反，且遗漏计划要求的审计/列表/未读数断言
+
+- 位置：`SecurityAccessTest.java:359-362` 对非收件人 B 的 `DELETE /api/notifications/{id}` 断言状态在 `[403, 404]`。
+- 正式 SPEC 依据：`openspec/specs/backend--notification/spec.md:234` 规定删除 SHALL 幂等；`spec.md:372-374` 场景“个人删除关系幂等”明确“关系存在时写入本人的 `deletedAt`；关系不存在时按幂等成功处理，不报错、不建立关系、不修改通知事件或其他收件人关系”。生产 `NotificationOperations.java:510-518` 正是对无收件关系返回成功无操作（`readAt`/`deletedAt` 不变）。B 对仅 A 的通知没有本人关系，返回 200 是当前正式合同，不是生产缺陷。
+- 覆盖缺口：即使按计划 `test-plan.md:141`，也要求“审计无成功删除记录”并核对 A 查询详情、列表和未读数原值；当前测试只在第 365-370 行核对 A 的一行数据库字段和详情正文，没有核对 A 的列表、未读数、删除审计记录，也没有核对被拒写入没有新审计。
+- 最小修正：删除断言按正式 SPEC 改为幂等成功无操作（或若坚持“非收件人必须拒绝”的安全期望，通过独立计划复审明确记录为与正式 SPEC 冲突的阻塞项，不能伪装为当前合同失败）；补齐 A 的列表/未读数/审计不变断言。PR147 可承接计划对齐，但当前测试预期和覆盖缺口仍须如实修正。
+
+### 4. ACL-16 跨部门关联计划范围与正式 SPEC 相反，测试用手工删除掩盖了 200 接受
+
+- 位置：`SecurityAccessTest.java:438-460`。跨部门 `assigneeUserIds` 请求若返回 200，测试在第 454-456 行直接 `delete from task_user`/`delete from task` 手工清理，再以第 460 行 `task` 总数未变作为通过条件；这掩盖了当前合同实际接受跨部门关联的结果。
+- 正式 SPEC 依据：`openspec/specs/backend--task-user/spec.md:42-47` 明确“任务关联 SHALL 允许指定上级或跨部门的用户，SHALL NOT 因职位高于创建者或没有共同部门而拒绝关系”，场景“员工关联跨部门上级”要求接受该关联；`backend--task/spec.md:1021-1025` 只禁止写请求改写部门/负责人/创建者字段，并不禁止跨部门关联人。因此 `test-plan.md:151` 中“跨部门关联被拒且无任务或关联关系残留”是计划范围与现行合同冲突，不是生产漏拒。
+- 影响：测试在允许 200 后删除业务数据，既未验证“被拒且无残留”的计划预期，也未验证当前合同应有的“接受且关系保留”，属于掩盖合同差异的虚假通过路径。
+- 最小修正：按现行 `backend--task-user` 合同断言跨部门关联被接受、任务与 `task_user` 关系真实保留、任务归属/负责人/状态未被额外字段篡改，并移除手工删除掩盖；若产品确实要新增“拒绝跨部门关联”的规则，必须走独立规格/计划变更，不能在本 PR 改生产或让测试条件删除掩盖。另第 421-436 行对 `reviewerUserId` 等字段篡改未断言审核人不变，应补上。
+
+### 5. 多处断言弱化/遗漏导致“通过”未覆盖 Assertion scope
+
+以下均位于本次新增 SecurityTest 资产，属于测试自身覆盖问题，不要求修改生产：
+
+- `SecurityAccessTest.java:292-294`（ACL-11 现审核人正向处理）与 `SecurityAccessTest.java:493-495`（ACL-17 合法审核人正向处理）均以 `isIn(200, 409)` 接受冲突结果；`test-plan.md:125-127`、`test-plan.md:155-157` 要求现审核人/合法角色“可处理/可执行”，接受 409 会在正向控制实际未生效时仍通过。最小修正：断言预期 200 及状态/审计/轮次实际变化（或明确记录 409 对应的合同限制并调整计划）。
+- `SecurityAccessTest.java:333-348`（ACL-13）：B 越权评论被拒后，只在 A 合法评论后断言 `notification` 总数 `>= notificationsBefore`，没有在拒绝请求后立即断言通知事件/收件关系未新增；`test-plan.md:135-137` 要求“无通知事件或收件关系新增”，当前断言恒真，存在虚假通过。应快照通知及 `notification_user` 并在拒绝后立即断言不变，同时检查被拒目标正文不泄露。
+- `SecurityAccessTest.java:106-117`（ACL-03）只查审核状态和成功审计，未查计划要求的“无结果通知”；`SecurityAccessTest.java:308-326`（ACL-12）未查审计无变化；`SecurityAccessTest.java:380-413`（ACL-15）未查“无成功审计”；`SecurityAccessTest.java:469-491`（ACL-17）未查标签关系/通知处理状态不变；`SecurityAccessTest.java:546-567`（ACL-19）未对非管理员覆盖 `GET /api/users` 列表计数及 `POST /api/customers/import` 提交接口。均需补齐对应断言。
+- `SecurityFileTest.java:242-260`（FILE-06）与 `SecurityFileTest.java:490-494`（FILE-11）只断言 `Content-Disposition` 以 `attachment;` 开头且不含 `..`/`contract-test/`；虽然测试用含 `/`、`:` 的合同编号，但没有断言安全规范化后的具体文件名/编码，`test-plan.md:267-269` 与 `backend--employee-contract/spec.md:129-135` 要求的“安全规范化文件名”未被验证。应断言安全规范名及无原始分隔符/响应头注入。
+- `SecurityFileTest.java:286-314`（FILE-08）未逐例保存对象键并验证“不覆盖已有对象”，拒绝分支也未验证存储/数据库无残留；当前仅检查最终 `storage.size() >= 1` 和键无穿越字符，未覆盖 `test-plan.md:277-279` 的不覆盖/无残留预期。
+- `SecurityFileTest.java:461-468`（FILE-10 伪造对象键）：`forged` 请求使用的是已绑定原目标 `target` 的 `receipt`，而请求目标是 `other`，因此 400/403/409 很可能来自收据目标不匹配；且 `EmployeeContractDtos.CreateRequest`（`EmployeeContractDtos.java:47-56`）没有 `attachmentObjectKey` 字段，未知字段不会参与入库。该断言未隔离验证“伪造对象键”场景，也未核对失败请求无新审计。应使用匹配操作者/目标的独立有效凭据测试未知对象键字段，并验证合同仅引用收据对象键且无伪造对象/记录/成功审计。
+- `SecurityAuthTest.java:256-267`（AUTH-08）未验证账号锁定不能通过换来源绕过（仅同一来源达到账号阈值），`test-plan.md:43-45` 要求账号与来源阈值互不绕过；应补同账号换来源仍被拒断言。
+- `SecuritySqlInjectionTest.java:177-192`（SQL-04）未检查响应/日志中 SQL 语法、堆栈、表结构信息及明文口令，也未断言失败登录未产生成功会话；`test-plan.md:190-192` 明确要求响应与日志检查及成功会话检查。`SecuritySqlInjectionTest.java:337-384`（SQL-10）创建了标签但未通过标签检索，通知只断言状态 200 而未做载荷检索/无 SQL 详情断言，部门名/团队名也未覆盖检索，未完整覆盖 `test-plan.md:220-222`。
+- `SecurityFileTest.java:341-374`（FILE-09）与 `SecurityFileTest.java:481-514`（FILE-11）、`SecuritySqlInjectionTest.java:494-548`（SQL-13）、`SecuritySqlInjectionTest.java:443-492`（SQL-12）在单个断言失败后直接终止：记录到的 FILE-09 失败发生在第 345 行重复头像字段，后续多文件字段及真实 HTTP 21MB/22MB 容器上限（第 347-374 行）未执行；FILE-11 失败在第 485 行头像 `nosniff`，后续合同下载头与多态文件拒绝（第 487-514 行）未执行；SQL-13 失败在第 512 行错误 Content-Type，后续未知字段/重复键/超长/超限（第 513-547 行）未执行；SQL-12 失败在第 470 行 `page=2147483647`，其余分页/日期用例未执行。报告虽将这些用例标为失败，但没有记录这些子场景未执行，不能宣称其断言已验证；应拆分独立测试/断言或在报告和 Coverage note 中明确列出未执行范围，并重跑补齐。
+
+## 报告记录补充
+
+- `security/security-report.md:4` 记录执行时 HEAD 和基线均为 `a2b3bbcd`，测试资产随后在 `f3bcf2a6` 提交。执行发生在未提交工作树时，这两个 SHA 可以相同；请补充当时的工作树资产说明，或在修复后的提交上记录新的执行版本，便于定位被测代码与测试脚本。
+- `security/security-issues.md:76` 引用 `security/evidence/sqlmap/sqlmap-*.log`，但当前仓库只有 `security/evidence/sqlmap/summary.json` 与 `summary.md` 被跟踪，缺少所引用日志；同时 SQL-09 报告 PASS 依赖的 clean 摘要在 wrapper 连接失败复现下可被伪造成同样输出。应保留脱敏日志或修正引用，并在修复 wrapper 后重新取得有效证据，再更新报告/问题清单的 SQL-09 结论。
+
+## Non-blocking / Verified Items
+
+- `security/check_sql_review.py` 与 `security/sql-review.json` 的当前 9 条权威清单在本次只读执行中返回 exit 0；条目键、完整参数签名、字段签名及必需/禁止 token 的校验结构与 `design.md:43,49`、`test-plan.md:174/180/186` 一致。
+- `SecurityAuthTest` 使用真实登录与 `app_user`/`auth_session`，其余三类使用 `ModuleTestConfiguration` 合成令牌；在已执行通过的失权、权限隔离、文件上传路径中未观察到合成令牌绕过生产权限判断。
+- 其余已通过且未列入上文的用例，其执行路径与报告结果未发现新的虚假通过；SQL-12/13、FILE-09/11 的生产差异记录与代码路径基本吻合（但注意上述未执行子范围）。
+
+## Verdict
+
+VERDICT: REVISE
+
+阻塞点：SQL-09 wrapper 的虚假 clean/缺失 summary 目录缺陷；AUTH-10/ACL-14 与现行正式 SPEC 相反的测试预期（PR147 对齐计划可承接修改，但当前资产不能按现状视为正确）；ACL-16 跨部门关联的计划范围错误与手工删除掩盖；以及多处可导致虚假通过的弱断言/遗漏断言和报告证据引用缺失。修正测试预期与覆盖、修复 wrapper 并重新生成可复现证据/报告后，方可再评估 LGTM。
