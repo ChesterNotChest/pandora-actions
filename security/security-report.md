@@ -1,7 +1,7 @@
 # Pandora 后端安全测试报告
 
-- 执行日期（UTC）：2026-12-17T10:22:05+00:00
-- 当前提交：`11a3fdb6`；工作树：含未提交修改（本报告基于当前测试资产与脚本工作树生成）；基线对照：`a2b3bbcd`（安全规划基线）
+- 执行日期（UTC）：2026-12-17T10:25:34+00:00
+- 当前提交：`64fe6bbc`；工作树：干净；基线对照：`a2b3bbcd`（安全规划基线）
 - 环境：Windows 11；JDK：java version "24.0.1" 2025-04-15；Python：3.12.9
 - 测试库配置：DB_HOST=127.0.0.1，DB_PORT=33307，TEST_DB_NAME=pandora_test_security（隔离 pandora_test* 库）
 - 执行命令：`PANDORA_MYSQL_TEST=true bash security/run-security.sh suite`、`bash security/run-security.sh static`、`bash security/run-security.sh sqlmap`、`bash security/run-security.sh report`
