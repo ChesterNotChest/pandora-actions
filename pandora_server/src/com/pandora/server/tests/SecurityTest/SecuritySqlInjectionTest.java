@@ -493,6 +493,54 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
     }
 
     @Test
+    @DisplayName("SQL-12 任务列表超大页码被拒绝")
+    void sql12OversizedTaskPageRejected() throws Exception {
+        UserFact a = user(Role.EMPLOYEE);
+        taskId(a, uniq("sql12page任务"), a.id());
+        long tasksBefore = jdbc.queryForObject("select count(*) from task", Long.class);
+
+        R single = callAs(a, get("/api/tasks").param("page", "2147483647"));
+        assertThat(single.status()).isEqualTo(400);
+        assertThat(single.body().path("success").asBoolean()).isFalse();
+        assertThat(single.body().path("data").isNull()).isTrue();
+        assertThat(single.body().path("error").path("code").asText()).isEqualTo("VALIDATION_FAILED");
+        assertThat(single.body().path("error").path("fields").path("page").isMissingNode()).isFalse();
+        assertNoSqlDetails(single);
+
+        R product = callAs(a, get("/api/tasks")
+                .param("page", "2147483647").param("size", "2147483647"));
+        assertThat(product.status()).isEqualTo(400);
+        assertThat(product.body().path("success").asBoolean()).isFalse();
+        assertThat(product.body().path("data").isNull()).isTrue();
+        assertThat(product.body().path("error").path("code").asText()).isEqualTo("VALIDATION_FAILED");
+        assertThat(product.body().path("error").path("fields").path("page").isMissingNode()).isFalse();
+        assertNoSqlDetails(product);
+
+        assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(tasksBefore);
+    }
+
+    @Test
+    @DisplayName("SQL-13 错误 Content-Type 返回结构化 400")
+    void sql13WrongContentTypeStructured400() throws Exception {
+        UserFact a = user(Role.EMPLOYEE);
+        taskId(a, uniq("sql13type任务"), a.id());
+        long commentsBefore = jdbc.queryForObject("select count(*) from comment", Long.class);
+
+        R wrong = callAs(a, post("/api/comments")
+                .contentType(MediaType.TEXT_PLAIN).content("not json"));
+
+        assertThat(wrong.status()).isEqualTo(400);
+        assertThat(wrong.body().path("success").asBoolean()).isFalse();
+        assertThat(wrong.body().path("data").isNull()).isTrue();
+        assertThat(wrong.body().path("error").path("code").asText()).isEqualTo("VALIDATION_FAILED");
+        assertThat(wrong.body().path("error").path("fields").path("contentType").isMissingNode()).isFalse();
+        assertThat(wrong.text()).doesNotContain("Exception");
+        assertThat(wrong.text()).doesNotContain("HttpMediaTypeNotSupportedException");
+        assertNoSqlDetails(wrong);
+        assertThat(jdbc.queryForObject("select count(*) from comment", Long.class)).isEqualTo(commentsBefore);
+    }
+
+    @Test
     @DisplayName("SQL-12 分页、数字与日期参数边界")
     void sql12PaginationNumberAndDate() throws Exception {
         UserFact a = user(Role.EMPLOYEE), founder = user(Role.FOUNDER);

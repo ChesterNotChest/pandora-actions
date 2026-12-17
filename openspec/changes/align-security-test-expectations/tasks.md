@@ -2,9 +2,9 @@
 
 ## 1. 更新安全测试计划并完成独立复审
 
-- [ ] 1.1 更新 `openspec/changes/add-security-tests/test-plan.md` 中 AUTH-10、ACL-14 的 Assertion scope 与 Coverage note，使其对齐主规格 `backend--user` 刷新同值与 `backend--notification` 个人删除幂等；保留 `- [ ] <路径>::<方法>` 定位符格式和 `Assertion scope: AUTH-10`/`ACL-14` 前缀，核对 `add-security-tests/design.md` 旧的“刷新重放/刷新轮换”措辞并按需修订；按该计划要求发起新的独立 Anvil 复审并在 `add-security-tests/review.md` 追加记录取得 `VERDICT: APPROVE`；验证 `openspec validate add-security-tests --strict` 通过。未取得 APPROVE 前不进入 1.2。
-- [ ] 1.2 改写 `SecurityAuthTest#auth10TokenFormatAndRefresh` 断言，覆盖 `align-security-test-expectations/test-plan.md` 的 SecurityAuthTest 检查范围：畸形头拒绝、令牌通道隔离、串行刷新返回新访问令牌且 `refreshToken` 同值、两次并发刷新均 200 且各自返回同值 refreshToken 与可用新访问令牌、记录全部访问令牌、置出后逐枚 401 且刷新 401；运行 `PANDORA_MYSQL_TEST=true mvn -f pandora_server/pom.xml -Dtest=SecurityAuthTest#auth10TokenFormatAndRefresh test` 通过。
-- [ ] 1.3 改写 `SecurityAccessTest#acl14NotificationUnreadDeleteDenied` 断言，覆盖 `align-security-test-expectations/test-plan.md` 的 SecurityAccessTest 检查范围：删除前后通知事件行与全部 `notification_user` 行快照不变、两个响应不泄露正文、B 未读拒绝、删除幂等 200、A 详情/列表/未读数保持；运行 `PANDORA_MYSQL_TEST=true mvn -f pandora_server/pom.xml -Dtest=SecurityAccessTest#acl14NotificationUnreadDeleteDenied test` 通过。
+- [x] 1.1 更新 `openspec/changes/add-security-tests/test-plan.md` 中 AUTH-10、ACL-14 的 Assertion scope 与 Coverage note，使其对齐主规格 `backend--user` 刷新同值与 `backend--notification` 个人删除幂等；保留 `- [ ] <路径>::<方法>` 定位符格式和 `Assertion scope: AUTH-10`/`ACL-14` 前缀，核对 `add-security-tests/design.md` 旧的“刷新重放/刷新轮换”措辞并按需修订；按该计划要求发起新的独立 Anvil 复审并在 `add-security-tests/review.md` 追加记录取得 `VERDICT: APPROVE`；验证 `openspec validate add-security-tests --strict` 通过。未取得 APPROVE 前不进入 1.2。
+- [x] 1.2 改写 `SecurityAuthTest#auth10TokenFormatAndRefresh` 断言，覆盖 `align-security-test-expectations/test-plan.md` 的 SecurityAuthTest 检查范围：畸形头拒绝、令牌通道隔离、串行刷新返回新访问令牌且 `refreshToken` 同值、两次并发刷新均 200 且各自返回同值 refreshToken 与可用新访问令牌、记录全部访问令牌、置出后逐枚 401 且刷新 401；运行 `PANDORA_MYSQL_TEST=true mvn -f pandora_server/pom.xml -Dtest=SecurityAuthTest#auth10TokenFormatAndRefresh test` 通过。
+- [x] 1.3 改写 `SecurityAccessTest#acl14NotificationUnreadDeleteDenied` 断言，覆盖 `align-security-test-expectations/test-plan.md` 的 SecurityAccessTest 检查范围：删除前后通知事件行与全部 `notification_user` 行快照不变、两个响应不泄露正文、B 未读拒绝、删除幂等 200、A 详情/列表/未读数保持；运行 `PANDORA_MYSQL_TEST=true mvn -f pandora_server/pom.xml -Dtest=SecurityAccessTest#acl14NotificationUnreadDeleteDenied test` 通过。
 
 ## 2. 套件回归与文档收尾
 

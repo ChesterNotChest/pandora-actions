@@ -47,9 +47,11 @@ public final class Paging {
      * {@code VALIDATION_FAILED} 并指明 {@code page}。
      */
     public static void requireSafeOffset(int page, int size) {
-        requireValid(page, size);
-        if (beyondIntOffset(offset(page, size))) {
+        // 偏移溢出优先归到 page 字段：page=size=Integer.MAX_VALUE 时
+        // size 虽超上限，但场景要求 error.fields.page 而不是 fields.size。
+        if (page >= 0 && size >= 1 && beyondIntOffset(offset(page, size))) {
             throw ApiException.validation("page", "分页偏移超出可表示范围");
         }
+        requireValid(page, size);
     }
 }

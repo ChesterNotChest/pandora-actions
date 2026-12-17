@@ -56,6 +56,15 @@ public class CoreInputPartitionTest {
         org.junit.jupiter.api.Assertions.assertTrue(
                 Paging.beyondIntOffset((long) Integer.MAX_VALUE * 100));
         org.junit.jupiter.api.Assertions.assertFalse(Paging.beyondIntOffset(Integer.MAX_VALUE));
+        // page=size=Integer.MAX_VALUE：size 虽超上限，偏移溢出仍优先归到 page。
+        ApiException both = assertThrows(ApiException.class,
+                () -> Paging.requireSafeOffset(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        assertEquals(ErrorCode.VALIDATION_FAILED, both.getCode());
+        assertEquals(java.util.Set.of("page"), both.getFields().keySet());
+        // 仅 size 超限、偏移不溢出时仍归到 size。
+        ApiException sizeOnly = assertThrows(ApiException.class,
+                () -> Paging.requireSafeOffset(0, Integer.MAX_VALUE));
+        assertEquals(java.util.Set.of("size"), sizeOnly.getFields().keySet());
     }
 
     @Test void passwordNormal() {

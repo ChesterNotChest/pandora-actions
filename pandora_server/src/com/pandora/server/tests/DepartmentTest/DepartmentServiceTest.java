@@ -621,4 +621,18 @@ public class DepartmentServiceTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+
+    @Test
+    @DisplayName("溢出偏移在分页查询前被拒绝")
+    void readDepartmentsRejectsOverflowingOffsetBeforeQuery() {
+        givenOperator(Role.ADMIN);
+        givenCriterion(Role.ADMIN, PermissionOperation.view, PermissionResource.dept, "mng:view:dept");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> departmentService.readDepartments(null, Integer.MAX_VALUE, 100))
+                .isInstanceOf(com.pandora.server.services.shared.ApiException.class);
+        org.mockito.Mockito.verify(departmentRepository, org.mockito.Mockito.never())
+                .findSummaries(any(), any(), any());
+    }
+
 }
