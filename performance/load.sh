@@ -1,89 +1,25 @@
 #!/usr/bin/env bash
-# One-click local entry for the four performance changes.
-# It never starts four application backends at once: each script stack is brought
-# up, exercised and torn down before the next part starts. The MySQL facility
-# overlay (prod profile, pool 30) and runtime dev profile (pool 10) stay unchanged.
+# Unified CLI entry for the full native JMeter performance plan.
+# It only opens/runs performance/gui/完整性能测试.jmx in non-GUI mode; the plan's
+# native setUp/tearDown own the one-MySQL + one-backend container lifecycle.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-base=performance/runtime
-load_out=performance/.runtime
-db_name=pandora-performance-load-db
-db_env="$load_out/load-db.env"
-db_port="${DB_PORT:-3306}"
-
 jmeter_dir="$PWD/outputs/tools/apache-jmeter-5.6.3/bin"
-if [[ -z "${JMETER_BIN:-}" ]]; then
-  if [[ "${OS:-}" == "Windows_NT" && -f "$jmeter_dir/jmeter.bat" ]]; then
-    if command -v cygpath >/dev/null 2>&1; then
-      export JMETER_BIN="$(cygpath -w "$jmeter_dir/jmeter.bat")"
-    else
-      export JMETER_BIN="$jmeter_dir/jmeter.bat"
-    fi
-  elif [[ -f "$jmeter_dir/jmeter" ]]; then
-    export JMETER_BIN="$jmeter_dir/jmeter"
-  fi
-fi
 
-local_docker() {
-  endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
-  case "$endpoint" in
-    unix:///*|npipe:////./pipe/*) ;;
-    *) echo 'Local Docker socket required' >&2; exit 2 ;;
-  esac
-}
-
-db_running() {
-  [[ "$(docker inspect -f '{{.State.Running}}' "$db_name" 2>/dev/null || true)" == "true" ]]
-}
-
-start_db() {
-  mkdir -p "$load_out"
-  if db_running; then
-    return 0
-  fi
-  local_docker
-  if [[ ! -f "$db_env" ]]; then
-    cat > "$db_env" <<EOF
-DB_HOST=127.0.0.1
-DB_PORT=$db_port
-DB_ADMIN_USER=root
-DB_ADMIN_PASSWORD=
-DB_USER=fixture
-DB_PASSWORD=perf_local_fixture_password
-EOF
-  fi
-  # shellcheck disable=SC1090
-  source "$db_env"
-  docker rm -f "$db_name" >/dev/null 2>&1 || true
-  docker run -d --name "$db_name" \
-    -p "127.0.0.1:${db_port}:3306" \
-    -e MYSQL_ALLOW_EMPTY_PASSWORD=yes \
-    -e MYSQL_ROOT_HOST=% \
-    mysql:8.4 \
-    --performance-schema=ON --innodb-buffer-pool-size=64M --skip-log-bin >/dev/null
-  for _ in {1..90}; do
-    if docker exec "$db_name" mysqladmin ping -h127.0.0.1 --silent >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 2
-  done
-  docker logs "$db_name" --tail 80
-  exit 1
-}
-
-stop_db() {
-  if db_running; then
-    docker rm -f "$db_name" >/dev/null 2>&1 || true
+native_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -m "$1"
+  else
+    printf '%s' "$1"
   fi
 }
 
-host_env() {
-  source "$db_env"
-  export DB_HOST DB_PORT DB_ADMIN_USER DB_ADMIN_PASSWORD DB_USER DB_PASSWORD
-  if [[ -z "${JMETER_BIN:-}" ]]; then
-    echo 'JMETER_BIN is required (Apache JMeter 5.6.3)' >&2
-    exit 2
+windows_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    printf '%s' "$1"
   fi
 }
 
@@ -92,49 +28,55 @@ case "$action" in
   build)
     bash performance/runtime.sh build
     ;;
-  up)
-    start_db
-    ;;
-  down)
-    stop_db
-    ;;
   run)
-    trap 'stop_db' EXIT
-    parts=${LOAD_PARTS:-"auth office runtime database"}
-    batch="outputs/load-test/batch-$(date -u +%Y%m%dt%H%M%Sz)"
-    mkdir -p "$batch"
-    result=0
-    printf 'part\texit\n' > "$batch/results.tsv"
-    echo "Batch logs: $batch"
-    for part in $parts; do
-      echo "Starting $part (200-user scenarios)"
-      if (
-        case "$part" in
-          auth) start_db && host_env && bash performance/auth-tasks.sh measure 200 ;;
-          office) start_db && host_env && bash performance/office.sh measure 200 ;;
-          runtime) stop_db && bash performance/runtime.sh measure 200 ;;
-          database) stop_db && bash performance/database.sh measure 200 ;;
-          *) echo "unknown LOAD_PARTS item: $part" >&2; exit 2 ;;
-        esac
-      ) > "$batch/$part.log" 2>&1; then
-        code=0
+    plan="$PWD/performance/gui/完整性能测试.jmx"
+    if [[ ! -f "$plan" ]]; then
+      echo "missing unified plan: $plan" >&2
+      exit 2
+    fi
+    jmeter_bin="${JMETER_BIN:-}"
+    if [[ -z "$jmeter_bin" ]]; then
+      if [[ -f "$jmeter_dir/jmeter.bat" ]]; then
+        jmeter_bin="$jmeter_dir/jmeter.bat"
+      elif [[ -f "$jmeter_dir/jmeter" ]]; then
+        jmeter_bin="$jmeter_dir/jmeter"
       else
-        code=$?
-        result=1
+        echo 'Apache JMeter 5.6.3 is required (set JMETER_BIN or provide outputs/tools/apache-jmeter-5.6.3)' >&2
+        exit 2
       fi
-      printf '%s\t%s\n' "$part" "$code" >> "$batch/results.tsv"
-      echo "Finished $part: exit=$code; log=$batch/$part.log"
-    done
-    stop_db
-    exit "$result"
+    fi
+    run_id=$(date -u +%Y%m%dt%H%M%SZ)
+    run_dir="$PWD/outputs/load-test/cli/$run_id"
+    mkdir -p "$run_dir"
+    props="$run_dir/session.properties"
+    jtl="$run_dir/results.jtl"
+    log="$run_dir/jmeter.log"
+    printf 'guiRepo=%s\nguiRunDir=%s\nguiJtl=%s\n' \
+      "$(native_path "$PWD")" "$(native_path "$run_dir")" "$(native_path "$jtl")" > "$props"
+    echo "Unified JMeter plan: $plan"
+    echo "Run directory: $run_dir"
+    # jmeter.bat uses JMETER_BIN for its own bin directory; hide the lookup variable
+    # from the child process after resolving the executable path above.
+    unset JMETER_BIN
+    if [[ "$jmeter_bin" == *.bat || "$jmeter_bin" == *.cmd ]]; then
+      if command -v cmd.exe >/dev/null 2>&1; then
+        MSYS_NO_PATHCONV=1 cmd.exe /d /c "$(windows_path "$jmeter_bin")" \
+          -n -t "$(windows_path "$plan")" -q "$(windows_path "$props")" -j "$(windows_path "$log")"
+      else
+        "$jmeter_bin" -n -t "$plan" -q "$props" -j "$log"
+      fi
+    else
+      "$jmeter_bin" -n -t "$plan" -q "$props" -j "$log"
+    fi
     ;;
   render)
     python performance/report.py
     ;;
   *)
-    echo 'usage: performance/load.sh build|up|down|run|render' >&2
-    echo '  run executes auth -> office -> runtime -> database in one batch at the 200-person tier.' >&2
-    echo '  LOAD_PARTS="auth office runtime database" can select a subset.' >&2
+    echo 'usage: performance/load.sh build|run|render' >&2
+    echo '  run executes the complete native plan performance/gui/完整性能测试.jmx (all 10/30/50/100/200 tiers).' >&2
+    echo '  setUp/tearDown manage the single MySQL + single backend container pair.' >&2
+    echo '  Original per-item scripts (auth-tasks.sh/office.sh/runtime.sh/database.sh) remain for targeted checks.' >&2
     exit 2
     ;;
 esac
