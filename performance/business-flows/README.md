@@ -1,38 +1,42 @@
-# 业务链独立压测
+# 业务链独立与混合压测
 
-本目录实现 `openspec/changes/add-load-test-business-flows`：在统一 GUI 压测会话提供的同一套后端与 MySQL 上，按场景独立回放六条业务链。
+本目录实现 `openspec/changes/add-load-test-business-flows`：在统一 GUI 压测会话提供的同一套后端与 MySQL 上，提供六条独立业务链入口（单次路径核对）以及统一原生计划中的持续混合档。
 
 ## 文件
 
-- `performance/business-flows.jmx`：六个独立线程组（`task-query`、`task-write`、`task-calendar-browse`、`journal-write`、`customer-query`、`task-review-and-acceptance`），仅当前场景线程数属性非零。
-- `performance/business-flows/flow.groovy`：JSR223 回放逻辑、整链/分步骤样本输出，令牌与口令不落盘。
+- `performance/gui/完整性能测试.jmx`：主入口使用的统一原生计划，新增 `准备 · 业务链混合 · 10/30/50/100/200人` 与 `业务链混合 · 10/30/50/100/200人`，原有 71 个线程组保留。混合档默认 60 秒预热 + 600 秒正式采样，使用共享 `run_start/warmup_end/formal_end` 时钟、分阶段原生 JTL 与共享窗口门控。
+- `performance/business-flows.jmx`：六个独立线程组（`task-query`、`task-write`、`task-calendar-browse`、`journal-write`、`customer-query`、`task-review-and-acceptance`），仅当前场景线程数属性非零；保留用于单次路径核对/针对性验证。
+- `performance/business-flows/flow.groovy`：JSR223 回放逻辑、固定主/审核会话、等权随机候选链选择、日志冷却跳过、混合原生整链/步骤样本输出及单链 CSV 输出；令牌与口令不落盘。
 - `performance/business-flows/fixture.py`：共享 `seed_fixture` 调用的日志账号池追加逻辑。
 - `performance/business-flows/validate.py`：会话、端口、profile、日期、容量、账号与已有日志的运行前校验。
-- `performance/business-flows/checks.py`：四个计划检查 `check_shared_fixture`、`check_calendar_capture`、`check_journal_keys`、`check_run_report`。
-- `performance/business-flows/run.py`：运行器与报告汇总。
-- `performance/business-flows/calendar-recording-checklist.md`：Android 模拟器录制步骤；当前环境缺口与状态见 `calendar-capture.json`。
+- `performance/business-flows/checks.py`：`check_shared_fixture`、`check_calendar_capture`、`check_journal_keys`、`check_run_report`、`check_mixed_native`。
+- `performance/business-flows/run.py`：独立场景运行器与报告汇总；保留单次路径入口。
+- `performance/business-flows/calendar-recording-checklist.md`：Android 模拟器录制步骤；当前环境状态见 `calendar-capture.json`。
 
 ## 共享 GUI 接线
 
-`performance/gui/env_control.py` 沿用 `PROJECT=pandora-performance-unified`、`DB_PORT=33306`、`APP_PORT=18080`、`MANAGEMENT_PORT=9280`、`DB_NAME=runtime_test`、profile `dev,loadtest`（或 `prod`）。`seed_fixture` 新增可选参数：
+`performance/load.cmd` 经 `load.ps1` 加载 `performance/gui/完整性能测试.jmx`；`performance/load.sh run` 以非 GUI 运行同一计划。两者复用 `performance/gui/env_control.py` 的一后端一 MySQL 生命周期，端口 `33306/18080/9280` 与 profile `dev,loadtest`（或 `prod`）不变。
+
+`seed_fixture` 支持可选日志账号参数：
 
 - `journal_threads`（默认 0，不追加日志账号）
 - `journal_warmup_seconds`（默认 60）
 - `journal_sample_seconds`（默认 600）
 
-统一入口可执行：
+日志账号按 `线程数 × ceil(窗口秒数 / 60)` 计算，默认 60/600 下 10/30/50/100/200 档分别需要 110/330/550/1100/2200 个账号。混合档通过 `prepare-tier.bsh` 将 `business <tier> <tier> <warmup> <sample>` 传入现有 `env_control.py prepare-tier`，默认仍为 60+600；每个档自行准备/清理其夹具与专用 `perfjournal-` 部门，原 200 业务账号、创始人（201）、探针（202）及客户/任务/日历派生 ID 保持。
 
-```bash
-python performance/gui/env_control.py prepare-tier --run <gui-run-dir> \
-  --domain business --tier 10 \
-  --journal-threads 50 --journal-warmup-seconds 60 --journal-sample-seconds 600
-```
+## 混合档行为
 
-日志账号按 `线程数 × ceil(窗口秒数 / 60)` 计算：10/30/50 线程默认分别需要 110/330/550 个账号。使用一次 `--journal-threads 50` 的 550 账号池可分别支持 10/30/50 档；每次独立运行仍应通过统一入口重置夹具。追加逻辑保留原 200 个业务账号、创始人（201）、探针（202）、客户与任务/日历派生 ID，专用部门与 `perfjournal-` 命名空间独立；主键由数据库自增插入结果取得并以用户名业务键回查。
+- 六条现有链作为操作候选池，每个 VU 在窗口内等权随机选择当前可执行链，整链执行完再选下一条；不做 6! 排列，不以六条独立串行替代混合。
+- 每 VU 固定合法员工主会话，审核链固定同部门合法负责人独立会话；仅初始化阶段登录一次，令牌在预热/正式阶段复用，不重登/登出。日志链使用独立键池账号。
+- 日志每线程每 60 秒至多一轮，键迭代号按阶段内经过的 60 秒桶计算，与 VU 轮次序号分离；冷却期间跳过日志并继续其他链，不阻塞线程；跨 warmup/sample 边界仍遵守 60 秒创建间隔。
+- 所有目标 VU 完成会话和日志键准备后通过就绪同步进入共享窗口；预热只在 `[run_start, warmup_end)`、正式只在 `[warmup_end, formal_end)` 启动轮次。
+- 每轮输出一个顶层原生 `SampleResult`，标签 `business-chain:<scenario>`（六种操作标签可在原生 Aggregate 查看操作指标）；步骤以 `subresults=true` 的子结果写入，标签 `business-step:<scenario>:<step>`，分阶段 JTL 为 `business-<tier>-warmup.jtl` / `business-<tier>-formal.jtl`（含表头 CSV）。`checks.py mixed-native` 按标签前缀分开统计，吞吐只按整链行计算；GUI TOTAL 不作为链/步骤去重口径。准备/登录/会话阶段不进入业务 JTL。
+- Stop/StopNow 可中断等待与会话准备；准备子进程沿用 `prepare-tier.bsh` 的中断终止逻辑；进行中轮次在收到中断后不再发起新 HTTP 请求，日志冷却不 sleep 等待。
 
-## 单场景运行
+## 独立场景与单次路径核对
 
-前置：统一 GUI 会话已准备（`<gui-run-dir>/env.json`、`state.json`、`manifest.json`、`baseline.json` 存在），本机可用 JMeter 5.6.3。运行器先校验会话/URL/MySQL/端口/profile/日期/容量/账号/空日志，再启动 JMeter；实际采样窗口为 60 秒预热 + 600 秒正式采样（可用参数调整，校准建议 1～2 线程）。
+前置：统一 GUI 会话已准备（`<gui-run-dir>/env.json`、`state.json`、`manifest.json`、`baseline.json` 存在），本机可用 JMeter 5.6.3 与 Java 17。独立运行器先校验会话/URL/MySQL/端口/profile/日期/容量/账号/空日志，再启动 JMeter；默认窗口为 60 秒预热 + 600 秒正式采样。
 
 ```bash
 python performance/business-flows/run.py run --run <gui-run-dir> \
@@ -41,32 +45,7 @@ python performance/business-flows/run.py run --run <gui-run-dir> \
   --scenario task-query --threads 10 --label 10
 ```
 
-`--jmeter` 或 `JMETER_HOME` 指定 JMeter（5.6.3 的 Groovy 3 需使用 Java 17 等兼容 JDK；可设置 `JAVA_HOME`，运行器会将其 `bin` 置于子进程 `PATH` 前）。日志链正式采样前会核对数据库业务日为空及日志账号主键/部门与 manifest 一致；采样后核对数据库实际新日志。日历链要求先完成 Android 模拟器录制，否则运行器与流脚本都会明确拒绝（`--calendar-capture` 可指定录制文件路径，但同样必须通过录制与脱敏检查）。
-
-## 证据与指标
-
-每次运行在 `performance/evidence/business-flows/<scenario>/<label>/` 写入脱敏证据：
-
-- `samples.csv`：整链（`sample_type=chain`）与分步骤（`sample_type=step`）样本；每条包含 `window`、`scenario`、`step`、`thread`、`iteration`、匿名 `key`、`user_id`、`business_date`、`operation`、`code`、`success`、`elapsed_ms`、`started_ms`、`ended_ms`、`error`、`record_id`、`content`。
-- `run.json` / `metrics.json`：实际线程数、采样窗口、整链与每条步骤的 `count`、`p95_ms`、`throughput_per_s`、`error_rate`，以及 `aggregation` 声明整链与步骤分开统计。
-- `journal-db.json`：日志链数据库实际创建记录（实际主键、账号、业务日期、最终正文）。
-- `checks.json` 对应检查结果写入 `run.json.checks` 或单独文件；日志链运行后执行 `check_journal_keys`。
-- `results.jtl` / `jmeter.log`：JMeter 原始结果（不含凭据）。
-
-汇总与校验：
-
-```bash
-python performance/business-flows/run.py aggregate \
-  --evidence performance/evidence/business-flows --out performance/evidence/business-flows/summary.json
-python performance/business-flows/checks.py run-report \
-  --report performance/evidence/business-flows/summary.json
-```
-
-空日志键池与限速：`journal-write` 每线程每 60 秒至多启动一轮，预热池与采样池互斥；键池耗尽、键复用、跨业务日或发现业务日已有日志时中止并报错。报告单独注明日志限速，不将整链和步骤样本重复计入同一吞吐指标。
-
-## 单次业务路径核对
-
-选择一个场景，用一个虚拟用户执行一遍整链。将证据目录与正式分档结果分开。这里的采样窗口作为最长启动窗口，整链完成后立即退出。路径验收看步骤、业务断言和整链成功状态。
+单次路径核对保留，选择一个场景、一个虚拟用户执行一遍整链：
 
 ```bash
 python performance/business-flows/run.py run --run <gui-run-dir> \
@@ -74,4 +53,17 @@ python performance/business-flows/run.py run --run <gui-run-dir> \
   --iterations 1 --label path-check --evidence-dir performance/evidence/business-flows/path-check
 ```
 
-核对日志路径前，使用同一窗口配置准备当天的空日志键。日历路径仍需本机 Android 模拟器的实际录制。各次结果以对应目录的 `samples.csv`、`run.json` 和 `checks.json` 为准。
+旧路径证据保留在 `performance/evidence/business-flows/path-check`，不作为默认 60+600 五档正式结果。
+
+## 检查与证据
+
+独立场景证据写入 `performance/evidence/business-flows/<scenario>/<label>/`；检查命令：
+
+```bash
+python performance/business-flows/run.py aggregate --evidence performance/evidence/business-flows --out performance/evidence/business-flows/summary.json
+python performance/business-flows/checks.py run-report --report performance/evidence/business-flows/summary.json
+python performance/business-flows/checks.py journal-keys --samples <samples.csv> --manifest <manifest.json>
+python performance/business-flows/checks.py mixed-native --evidence <gui-run-dir> --tiers 10
+```
+
+混合档短窗验证证据保存在 `outputs/reviews/mixed-business/`，实际时长以窗口元数据及 JTL 时间戳为准；未执行默认 660 秒完整档位时不得标记正式采样完成。
