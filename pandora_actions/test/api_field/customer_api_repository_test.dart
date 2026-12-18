@@ -584,7 +584,10 @@ void main() {
       harness.requests.single.headers['Authorization'],
       'Bearer test-token',
     );
-    expect(harness.requests.map((r) => r.url.path), isNot(contains('/api/customers')));
+    expect(
+      harness.requests.map((r) => r.url.path),
+      isNot(contains('/api/customers')),
+    );
   });
 
   test('目录页拒绝分组总数不一致的响应', () async {
@@ -663,5 +666,4 @@ void main() {
     );
     expect(repository.directoryRevision, 1);
   });
-
 }

@@ -28,6 +28,15 @@ public class V68__customer_directory extends BaseJavaMigration {
 
     private static final int BATCH = 500;
 
+    /**
+     * 不套用 Flyway 外层事务：迁移含 MySQL 隐式提交的 DDL、按阶段持久化的状态表和自管事务的
+     * 分批回填；失败时必须保留已完成阶段与已回填数据，供修复后向前续迁。
+     */
+    @Override
+    public boolean canExecuteInTransaction() {
+        return false;
+    }
+
     @Override
     public void migrate(Context context) throws Exception {
         Connection c = context.getConnection();

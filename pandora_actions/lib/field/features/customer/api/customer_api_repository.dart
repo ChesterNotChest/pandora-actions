@@ -269,7 +269,8 @@ final class CustomerApiRepository implements CustomerRepository {
           clearContactPhone:
               input.contactPhone != null &&
               _optional(input.contactPhone) == null,
-          clearAddress: input.address != null && _optional(input.address) == null,
+          clearAddress:
+              input.address != null && _optional(input.address) == null,
           clearNotes: input.notes != null && _optional(input.notes) == null,
           clearMembershipExpiresOn: input.membershipExpiresOn == null,
           clearBenefitsReturnedAmount:
