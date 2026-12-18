@@ -5,6 +5,7 @@ import com.pandora.server.requests.UserDtos;
 import com.pandora.server.services.AvatarService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.PermissionService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -42,8 +43,10 @@ public class AvatarController {
     @PostMapping(value = "/profile/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<UserDtos.AvatarUpload> uploadOwn(
             @RequestHeader(value = "Authorization", required = false) String token,
-            @RequestPart("file") MultipartFile file) {
+            @RequestPart("file") MultipartFile file,
+            HttpServletRequest request) {
         UserFact actor = permissions.currentActor(token);
+        MultipartFileParts.requireSingleFilePart(request);
         return ApiResponse.ok(avatars.uploadOwn(actor, file));
     }
 
@@ -59,11 +62,13 @@ public class AvatarController {
         AvatarService.AvatarContent content = avatars.read(actor, userId);
         if (content.etag().equals(ifNoneMatch)) {
             return ResponseEntity.status(304)
+                    .header("X-Content-Type-Options", "nosniff")
                     .eTag(content.etag())
                     .cacheControl(CacheControl.noCache().cachePrivate())
                     .build();
         }
         return ResponseEntity.ok()
+                .header("X-Content-Type-Options", "nosniff")
                 .contentType(MediaType.IMAGE_PNG)
                 .cacheControl(CacheControl.noCache().cachePrivate())
                 .eTag(content.etag())
