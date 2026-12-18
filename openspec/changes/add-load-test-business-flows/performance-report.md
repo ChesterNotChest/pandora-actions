@@ -57,7 +57,7 @@
 - 错误率 = success=false 样本数 ÷ 样本数。
 - 平均响应时间、P95、P99 均取 JTL 的 elapsed 原始值；P95、P99 采用 JMeter 百分位口径（位置 p × (n + 1)，1 起始线性插值），与 report/statistics.json 中各标签的 pct2ResTime、pct3ResTime 一致。
 - 吞吐仅在模块×档位×操作同期样本内计算：样本数 ÷（最晚 timeStamp+elapsed − 最早 timeStamp）的秒数；不同档位、阶段之间不合并吞吐。
-- 业务链混合的整链标签 business-chain:<scenario> 与步骤子结果标签 business-step:<scenario>:<step> 分别汇总；整链吞吐只按整链样本计算，步骤吞吐单列，整链与步骤不合并为同一吞吐口径。
+- 业务链混合的整链标签 business-chain:场景 与步骤子结果标签 business-step:场景:步骤 分别汇总；整链吞吐只按整链样本计算，步骤吞吐单列，整链与步骤不合并为同一吞吐口径。
 
 ### 1.4 执行环境
 
