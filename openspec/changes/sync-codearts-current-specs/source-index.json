@@ -1,7 +1,7 @@
 {
   "purpose": "清单来源与规格的机械索引；不代表语义复核、远端当前状态或历史写前证据。in_prior_baseline 只表示 ID 是否在更新前清单，不单独证明后续创建过程。问题编号仅提取 Requirement 正文和场景内的 Q-数字。",
   "hash_convention": "UTF-8 文本按 LF 换行计算 SHA256；与本地原始缓存的字节哈希不同。",
-  "manifest_sha256": "ea64150b4b024bfaf7383ff2a6fdff906c92397b0d2d964d4d7658482e1e7bdc",
+  "manifest_sha256": "d5bf40d3ca8d653b04baf40444b11fe1e010fc67b74089c9bb992760b66be49e",
   "baseline_index_sha256": "caefad24ad7f86ea359ac0fb374975462cad7a4baf00e8531fd7f609c38c8c0f",
   "spec_sha256": {
     "backend--admin-audit-log": "9c4db8a7b8c88d4abc301043631093499ebf3a7d6579a9060597885ff640686a",
@@ -14,7 +14,7 @@
     "backend--customer-user": "21d1d40454a5ba40879b986c10e85c1e9d56c00336b09f426b02fac022130f95",
     "backend--daily-item": "aad2bcca693626d25dba38221b298cc8a8649ef88efd443848e5cccc2b8df0f7",
     "backend--department": "ccbe450ee2ec2254133b62fe94acd9ce807c99059bbb31d31a29e09ea3f161fe",
-    "backend--employee-contract": "34c4779f18cc3b8396c0d0fdd7c7fe014774fc51663f7082e5acd47ece52f842",
+    "backend--employee-contract": "8287cb814c5f52ec0ac2703026fdad83625bdb26745802f788bd413dd3b7bd22",
     "backend--goal": "185d1787a65f3b1cae47db0e7e14860886eede97e1f84c1d44d4ef08f2d1bac7",
     "backend--holiday-calendar": "6342c79f5195867f6cbe600c97bf4886798166a8c0e5210973ce55218fe41a56",
     "backend--journal": "822ab1f2fb0b65fe7e377ed2ba2af99a6036376cdb131be72e120e8ffbae74ff",
@@ -26,7 +26,7 @@
     "backend--task-history": "fc36c0b2a978b97f3f79f2f43b74db82814e221787459418eb038318e0392dce",
     "backend--task-user": "4c97621d532a289dc56c08c2a8830fb667a60bc8295b9946c3252a537caabd51",
     "backend--team": "06fed0c5358dd2af0a9841301de51352f97d72eaf52d09b512185b5f7cd973c5",
-    "backend--user": "871d0f67a88c3fd231e8c53045ba63ad860d730cd8a396c2b4650eec62ac7fd6",
+    "backend--user": "ec5fca8a55cbeb81b1c8450adb415d03fe08c1e9cdbec3fb9304fa24763ecad4",
     "backend--user-department": "fa05171685da37c7fa917fb4371b0fa7fdccb75546b351776a5f8ea8b150f719",
     "backend--user-team": "784abd938d5768bf426be4f7cbe80336e534daa42383f4c086e47815c54865c1",
     "frontend--admin-customer-import": "8dafcbe9f24fd3313295798e9544a5ac0d16c184d3a73cc87e531e1dec1e499b",
@@ -44,14 +44,14 @@
     "frontend--field-ai": "80cda418410c7e4540b43490139cfb3280d54018fe5c2f73813295c019977f0e",
     "frontend--field-background-notifications": "2e0568e10f11f04bbabadf9e1e4493e3f93d14a964099f47bd11f38be29b0dd9",
     "frontend--field-calendar": "738f982afd006a0187763bad8fbcd14494ecae5911dc860745ce6cfad293313d",
-    "frontend--field-customer-detail": "f42b0eefce0ec4396246ff74fa78960c70b024af7bbe0639861f8179ebef5d90",
-    "frontend--field-customer-list": "5524d4024511bac89db2fa45d794a717df555d0959d6269b467eed760cb8926b",
+    "frontend--field-customer-detail": "97e61e5ab31ba0f5569306db355a70f66f6a77afe302d938662ab0066e05ba7d",
+    "frontend--field-customer-list": "de04f9150e3cde4caa52ec20b5a9fa118c3becf91e132a204cf05ae19e538e23",
     "frontend--field-daily-plans": "4ab8a2fc733deea998361ffa5623616869ef6b9a325fae7f5a35e7fdf2d61566",
     "frontend--field-holiday-calendar": "8b11bdddf06f491d0dda9a24a6427371efa28df8296ecda93de1da27f5d303c2",
     "frontend--field-home": "53c2649b6a476ed46490151d24e1000660918795fae7b2d05e2bcce121501c81",
     "frontend--field-home-expanded": "802fd78acd44c9a776db550f7bfdec557b236012c98d41cfba4ae374aaea034b",
     "frontend--field-journal": "cf703132c0c322867bc10aa5aa2619a8e4139c96c7043511331524030926a98d",
-    "frontend--field-navigation": "a9648a1b4525568b080e88e2189110151207e10b66b63e0f7aa4ef11d73c3a71",
+    "frontend--field-navigation": "deb4360bd724adc1b9e616205848d63ae963e363b58beeeee8cd0d1da99de01a",
     "frontend--field-notification": "aa89130b9923b3d56c9bb78cc0d21ee4a9364b919c6a2347b5f8ad58ab554fd1",
     "frontend--field-person-calendar": "63b091bdb612ee962fe8689bf7ff430c851f932496c5f57868a3f22d4e185b59",
     "frontend--field-personal-top-tasks": "67064ab2181106cdca3500a7c42ad5f74f531110b0488e2a9c904053c5d4c78c",
@@ -65,12 +65,12 @@
     "procedure--spec-naming": "286868310eafcfc119b57ee44cd2f23e146528b1a88701402c6257372cfcee47",
     "standard--api-read-pattern": "04acfdabb9130c1db09c8714cc1a4a15661855cb0128f7abba2bed5d3bf13c5a",
     "standard--backend-admin-web-hosting": "5fe2d909694cf1a1d9ee265e3205b3638e8275c81e7dda9b09ae8aa13b3f6d96",
-    "standard--backend-api-contract": "73ad65c3b67d875aac44c1cecd1df92752c023294d1748a5777f05d19edc6e0f",
+    "standard--backend-api-contract": "ced33279c4d5447c471fcd759c388e029540abe4dd394f82a54ae2c5b1cdc955",
     "standard--backend-containerized-deployment": "c01833a171812d0abb56403a189168351b63d41ba543388f8c77e86d2d965a1d",
     "standard--backend-data-access": "13ebc59259fa8646a808fa3da59107c9374cdd6e8c1745ab9ed655970cba5fd7",
     "standard--backend-data-model-common": "bf39522669f05845a890785d49988d4cc95e0ca6de9cce67fa88ab0dd658dc17",
     "standard--backend-object-storage": "0c26253cbca4fdb4da473cd73e3a7b4c8020b203181440f2961b96802c64ad92",
-    "standard--backend-server-foundation": "0114e316270416914c044de5e99c13f6bfc875052641879094971c95abc8a8fb",
+    "standard--backend-server-foundation": "28716d6d02507ec3257df0a27fe020a59fd5196d0cfa7c1b9867dc5e24601af4",
     "standard--backend-transport-security": "636fe0a07721ea98ee14a95522ca63ddf9d9d2363cc049da9f9fe521d0f2b3f6",
     "standard--client-certificate-trust": "fe765e14e627e501bed880c42adbd3b7ac2d5afed305fde872fb35d76d1db065",
     "standard--code-style": "7c28733a356ba2ef092d87d67a67aed32a8bfa095b129ac25eea46058aa1a160",
@@ -799,6 +799,24 @@
                 "崩溃与补偿失败后回收",
                 "清理不干扰在途替换",
                 "未知命名与其他业务对象保留"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "头像上传只接受单个文件部分",
+              "scenarios": [
+                "缺失或错误字段名沿用绑定失败",
+                "重复或多余文件部分在认证后被拒绝",
+                "合法单文件上传保持成功"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "头像响应禁止 MIME 嗅探",
+              "scenarios": [
+                "头像 200 与 304 响应带 nosniff"
               ],
               "questions": []
             }
@@ -9526,64 +9544,6 @@
         }
       ]
     },
-    "membership": {
-      "name": "会员定义",
-      "items": [
-        {
-          "id": 71310033,
-          "name": "会员定义与目录维护",
-          "tracker_id": 5,
-          "parent_id": null,
-          "in_prior_baseline": false,
-          "sources": []
-        },
-        {
-          "id": 71310034,
-          "name": "会员定义与目录",
-          "tracker_id": 6,
-          "parent_id": 71310033,
-          "in_prior_baseline": false,
-          "sources": []
-        },
-        {
-          "id": 71310035,
-          "name": "创始人维护会员定义与目录",
-          "tracker_id": 7,
-          "parent_id": 71310034,
-          "in_prior_baseline": false,
-          "sources": []
-        }
-      ]
-    },
-    "customer-membership": {
-      "name": "客户会员关系",
-      "items": [
-        {
-          "id": 71310050,
-          "name": "客户会员合同与投影",
-          "tracker_id": 5,
-          "parent_id": null,
-          "in_prior_baseline": false,
-          "sources": []
-        },
-        {
-          "id": 71310052,
-          "name": "会员合同与授权投影",
-          "tracker_id": 6,
-          "parent_id": 71310050,
-          "in_prior_baseline": false,
-          "sources": []
-        },
-        {
-          "id": 71310053,
-          "name": "客户会员记录、权限投影与详情",
-          "tracker_id": 7,
-          "parent_id": 71310052,
-          "in_prior_baseline": false,
-          "sources": []
-        }
-      ]
-    },
     "customer-task": {
       "name": "客户任务关系",
       "items": [
@@ -9868,6 +9828,24 @@
               "questions": []
             },
             {
+              "spec": "backend--employee-contract",
+              "requirement": "合同上传只接受单个文件部分",
+              "scenarios": [
+                "缺失或错误字段名沿用绑定失败",
+                "重复或多余文件部分在认证后被拒绝",
+                "合法单文件上传保持成功"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--employee-contract",
+              "requirement": "合同附件下载响应禁止 MIME 嗅探",
+              "scenarios": [
+                "合同附件下载带 nosniff 与受控响应头"
+              ],
+              "questions": []
+            },
+            {
               "spec": "frontend--admin-personnel",
               "requirement": "完整表单与附件成功后提交",
               "scenarios": [
@@ -10100,6 +10078,15 @@
               "scenarios": [
                 "成功响应",
                 "失败响应"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--backend-server-foundation",
+              "requirement": "不支持的请求媒体类型返回统一失败",
+              "scenarios": [
+                "非 JSON 请求体在评论接口被拒绝",
+                "全局媒体类型异常处理器返回统一结构"
               ],
               "questions": []
             },
@@ -13169,6 +13156,18 @@
               "scenarios": [
                 "PATH 中有另一份 Dart",
                 "缺少配对 Dart"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--backend-api-contract",
+              "requirement": "分页偏移溢出不得导致服务端错误",
+              "scenarios": [
+                "任务列表超大页码被拒绝",
+                "页码与页大小乘积溢出被拒绝",
+                "其余整型分页入口拒绝溢出偏移",
+                "既有越界空分页端点保持成功响应",
+                "短路分页端点在超大总数下仍安全空分页"
               ],
               "questions": []
             }

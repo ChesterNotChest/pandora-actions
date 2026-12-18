@@ -80,13 +80,12 @@ class _PreviewRepository implements CustomerRepository {
   final entries = _entries();
 
   List<_Entry> _sorted(String keyword) {
-    final matches = entries
-        .where((entry) => entry.name.contains(keyword))
-        .toList()
-      ..sort((a, b) {
-        final group = _keyOrder(a.key).compareTo(_keyOrder(b.key));
-        return group != 0 ? group : a.order.compareTo(b.order);
-      });
+    final matches =
+        entries.where((entry) => entry.name.contains(keyword)).toList()
+          ..sort((a, b) {
+            final group = _keyOrder(a.key).compareTo(_keyOrder(b.key));
+            return group != 0 ? group : a.order.compareTo(b.order);
+          });
     return matches;
   }
 
@@ -140,12 +139,7 @@ class _PreviewRepository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
-  }) async => CustomerPage(
-    items: const [],
-    page: page,
-    size: size,
-    total: 0,
-  );
+  }) async => CustomerPage(items: const [], page: page, size: size, total: 0);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -300,7 +294,10 @@ void main() {
     final gesture = await tester.startGesture(start);
     await gesture.moveTo(target);
     await tester.pump();
-    expect(find.byKey(const ValueKey('directory-index-preview')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('directory-index-preview')),
+      findsOneWidget,
+    );
     await _capture(tester, '04-drag-preview');
     await gesture.up();
     await tester.pumpWidget(const SizedBox.shrink());

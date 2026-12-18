@@ -88,9 +88,7 @@ python -B openspec/codearts/scripts/manifest_store.py build --source-revision <4
 | tag | 标签 | backend--tag | 共享标签定义、创始人管理及变更传播 |
 | tag-target | 标签目标关系 | backend--tag-target | 任务和日志的有序标记、编辑资格与页面交互 |
 | task-history | 任务历史 | backend--task-history | 任务版本记录、管理员访问和历史恢复 |
-| customer | 客户 | backend--customer | 客户基础资料、权限裁剪及 App 客户列表与详情；会员和关联能力另行同步 |
-| membership | 会员定义 | backend--membership | 会员名称与权益定义、创始人目录管理 |
-| customer-membership | 客户会员关系 | backend--customer-membership | 客户会员合同、历史分页及授权投影 |
+| customer | 客户 | backend--customer | 客户基础资料、权限裁剪及 App 客户列表与详情 |
 | customer-task | 客户任务关系 | backend--customer-task | 任务客户绑定、双重资格和授权候选读取 |
 | customer-user | 客户用户授权 | backend--customer-user | 创始人维护客户人员授权和五项字段范围 |
 | employee-contract | 劳动合同 | backend--employee-contract | 合同事实、受控附件、默认合同与到期提醒 |

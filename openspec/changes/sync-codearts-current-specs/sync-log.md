@@ -8,6 +8,8 @@
 - 此前勾选的基线、draft／checkpoint、关联区及验收任务对应旧规格；因规格基线已变化，tasks 全部保持未完成。原有历史证据和记录保持不变。
 - 离线回归：scripts/tests 125 项、audit/tests 62 项均通过。`verify.py --require-remote --strict` 因本机无 25 个模块 remote.json（`.cache` 不入库）且规格基线重置后覆盖归零而报 FAIL 1305；`assoc_footer.py check` 因缺 draft 条目返回 0 份。这些是证据未入库与基线刷新所致，非本次合入引入的回归，不追改工件求转绿。
 - 同日并入远端 `moyi-feat-codearts` 的清单同步提交：`manifest.json` 移除已删规格引用、登记会员规格迁移，并把 dev 新增需求挂接到既有 Story；`manifest_store.py check` 通过（25 模块／353 项／78 规格／964 需求全覆盖）。据此按最终 manifest 重建 `source-index.json`，未映射 0、失效来源 0，机械映射差异清零。
+- 合入前最小修补：将本轮新增的 6 条 Requirement 挂接到既有 Story 并更新对应主 SPEC 的 Epic/Feature/Story 关联覆盖行——`backend--employee-contract` 的「合同上传只接受单个文件部分」「合同附件下载响应禁止 MIME 嗅探」挂到 `71310366`；`backend--user` 的「头像上传只接受单个文件部分」「头像响应禁止 MIME 嗅探」挂到 `71303655`；`standard--backend-api-contract` 的「分页偏移溢出不得导致服务端错误」挂到 `71305943`；`standard--backend-server-foundation` 的「不支持的请求媒体类型返回统一失败」挂到 `71163326`。未改业务正文、未写远端 CodeArts。`manifest_store.py check` 通过（25 模块／353 项／78 规格／970 需求全覆盖），重建 `source-index.json` 后未映射 0、失效来源 0。最小修复 `plan_tool` 缺缓存/缺完整清单错误文案并仅复跑原失败用例 `test_default_manifest_is_the_repo_manifest_not_the_cache` 通过。
+- 退役会员两模块收尾：dev 已删除 `backend--membership`、`backend--customer-membership` 主规格，故从当前 `manifest.json`、`manifest_store.MODULE_ORDER`、`audit/verify.py` 的 `MODULES` 与 `FRONTEND_SEGMENT_OWNERS`、`README` 模块表及两份客户前端主规格尾注中移除这两个已退役模块及其 6 个工作项（模块历史 ID `6025624`、`6025625`；工作项历史 ID `71310033`、`71310034`、`71310035`、`71310050`、`71310052`、`71310053`）。历史别名仅保留在 `spec-migrations.json`；未删除任何远端工作项。重建后当前清单为 23 模块／347 项／78 规格／970 需求全覆盖，`source-index.json` 未映射 0、失效来源 0。
 
 ## 2026-12-03：同步新的 dev 规格基线
 

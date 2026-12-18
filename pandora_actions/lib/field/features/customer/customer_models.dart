@@ -38,10 +38,7 @@ final class CustomerDirectorySection {
 }
 
 final class CustomerDirectoryPage {
-  const CustomerDirectoryPage({
-    required this.sections,
-    required this.result,
-  });
+  const CustomerDirectoryPage({required this.sections, required this.result});
 
   final List<CustomerDirectorySection> sections;
   final CustomerPage<CustomerView> result;

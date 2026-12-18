@@ -49,7 +49,9 @@ class _Directory implements CustomerRepository {
       page: page,
       size: size,
     );
-    final all = visible.where((customer) => customer.name.contains(keyword)).toList();
+    final all = visible
+        .where((customer) => customer.name.contains(keyword))
+        .toList();
     final byKey = <String, List<CustomerView>>{};
     for (final customer in all) {
       final key = customer.name.isEmpty ? '#' : customer.name[0].toUpperCase();
@@ -58,11 +60,20 @@ class _Directory implements CustomerRepository {
     }
     var offset = 0;
     final sections = <CustomerDirectorySection>[];
-    final orderedKeys = [...byKey.keys.where((k) => k != '#'), if (byKey.containsKey('#')) '#'];
+    final orderedKeys = [
+      ...byKey.keys.where((k) => k != '#'),
+      if (byKey.containsKey('#')) '#',
+    ];
     orderedKeys.sort((a, b) => a == '#' ? 1 : (b == '#' ? -1 : a.compareTo(b)));
     for (final key in orderedKeys) {
       final list = byKey[key]!;
-      sections.add(CustomerDirectorySection(key: key, count: list.length, firstOffset: offset));
+      sections.add(
+        CustomerDirectorySection(
+          key: key,
+          count: list.length,
+          firstOffset: offset,
+        ),
+      );
       offset += list.length;
     }
     return CustomerDirectoryPage(sections: sections, result: result);

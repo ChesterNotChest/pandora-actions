@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 import com.pandora.server.repositories.DepartmentRepository.DepartmentRepository;
+import com.pandora.server.services.shared.Paging;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
@@ -62,7 +63,10 @@ public class DepartmentService {
     public PageResult<DepartmentListSummary> readDepartments(String name, Integer page, Integer size) {
         UserFact actor = current.currentOperator();
         permissions.require(actor, PermissionOperation.view, PermissionResource.dept, noFacts());
-        var request = PageRequest.of(page(page), size(size));
+        int safePage = page(page);
+        int safeSize = size(size);
+        Paging.requireSafeOffset(safePage, safeSize);
+        var request = PageRequest.of(safePage, safeSize);
         var result = departments.findSummaries(RecordStatus.ENABLED, name == null ? "" : name.trim(), request);
         var items = withRestrictedBusiness(result.getContent(), actor);
         return PageResult.of(items, request.getPageNumber(), request.getPageSize(), result.getTotalElements());

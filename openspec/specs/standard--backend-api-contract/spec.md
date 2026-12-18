@@ -128,6 +128,35 @@
 - **WHEN** 所选 Flutter SDK 中找不到可运行的 Dart
 - **THEN** 生成在修改客户端契约前失败，并给出所缺工具的定位信息
 
+### Requirement: 分页偏移溢出不得导致服务端错误
+
+服务端 SHALL 用长整型计算分页偏移 `(long) page * size`。对使用 JPA `PageRequest` 或等价整型偏移接口且 `offset > Integer.MAX_VALUE` 的请求，服务端 SHALL 在发起分页查询前返回 HTTP 400 `VALIDATION_FAILED`，由 `error.fields.page` 指明页码无效。已使用长整型短路的既有端点 SHALL 在 `offset >= total` 或 `offset > Integer.MAX_VALUE` 时返回既有 HTTP 200 空分页响应（`items` 为空、`last=true`），不得改为 400 或调用整型偏移分页查询。任何端点 MUST NOT 因偏移溢出返回 500；合法范围内的分页结果、`total` 与 `last` 保持不变。
+
+#### Scenario: 任务列表超大页码被拒绝
+
+- **WHEN** 已认证用户请求 `GET /api/tasks?page=2147483647&size=20`
+- **THEN** 返回 HTTP 400、`success=false`、`data=null`、`error.code=VALIDATION_FAILED`，`error.fields.page` 非空；不返回 500、堆栈或 SQL 细节，任务数据不变
+
+#### Scenario: 页码与页大小乘积溢出被拒绝
+
+- **WHEN** 已认证用户请求 `GET /api/tasks?page=2147483647&size=2147483647`
+- **THEN** 返回 HTTP 400、`success=false`、`data=null`、`error.code=VALIDATION_FAILED`，`error.fields.page` 非空；不返回 500、堆栈或 SQL 细节，任务数据不变
+
+#### Scenario: 其余整型分页入口拒绝溢出偏移
+
+- **WHEN** 已认证用户请求部门列表、团队列表、人员表格列表、劳动合同列表、组织归档列表、任务归档列表、任务历史列表或候选任务列表，并提交使 `(long) page * size > Integer.MAX_VALUE` 的 `page`/`size`
+- **THEN** 各入口在发起分页查询前返回 HTTP 400（服务层调用为 `VALIDATION_FAILED`）且 `error.fields.page` 指明页码无效，不返回 500、堆栈或 SQL 细节，数据不变
+
+#### Scenario: 既有越界空分页端点保持成功响应
+
+- **WHEN** 在已按长整型判断越界并返回空分页的客户对接列表请求 `page=2147483647&size=20`（总数小于偏移）
+- **THEN** 仍返回 HTTP 200、原 `total`、空 `items`、回显 `page`/`size` 且 `last=true`，不改为 500 或 400
+
+#### Scenario: 短路分页端点在超大总数下仍安全空分页
+
+- **WHEN** 评论、日志、标签、审计日志、客户、客户任务、客户用户、目标、通知或客户对接等已使用长整型短路的端点，其过滤后总数大于 `offset > Integer.MAX_VALUE`
+- **THEN** 返回成功空分页（`items` 为空且 `last=true`），保持既有 HTTP 200/成功结果，不调用整型偏移分页查询、不抛出 `ArithmeticException` 或返回 500
+
 ## 边界
 
 本规格不规定非法或越界 `page` / `size`（例如负数、0、超过 100）是拒绝还是裁剪；该行为沿用各端点既有实现，已有更具体规格者从其规定，本约定不据此统一或扩大决定。具体端点、方法、请求/响应字段与 OpenAPI 中的参数约束以同源导出的契约文档为准，本规格不重复列举。
@@ -140,9 +169,9 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 两端由契约生成 API 客户端、分页读取使用统一参数与结果、契约导出、契约链路纳入持续集成、对外集合资源路径使用英文复数、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致 |
-| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 两端由契约生成 API 客户端、分页读取使用统一参数与结果、契约导出、契约链路纳入持续集成、对外集合资源路径使用英文复数、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 两端由契约生成 API 客户端、分页读取使用统一参数与结果、契约导出、契约链路纳入持续集成、对外集合资源路径使用英文复数、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致、分页偏移溢出不得导致服务端错误 |
+| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 两端由契约生成 API 客户端、分页读取使用统一参数与结果、契约导出、契约链路纳入持续集成、对外集合资源路径使用英文复数、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致、分页偏移溢出不得导致服务端错误 |
 | 公共能力 | Story | [71163411 服务端派生并提交契约](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163411) | 契约导出 |
 | 公共能力 | Story | [71163412 两端共用一份契约生成客户端](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163412) | 两端由契约生成 API 客户端 |
 | 公共能力 | Story | [71163413 契约链路纳入持续集成](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163413) | 契约链路纳入持续集成 |
-| 公共能力 | Story | [71305943 接口契约路径分页与时刻](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305943) | 对外集合资源路径使用英文复数、分页读取使用统一参数与结果、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致 |
+| 公共能力 | Story | [71305943 接口契约路径分页与时刻](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305943) | 对外集合资源路径使用英文复数、分页读取使用统一参数与结果、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致、分页偏移溢出不得导致服务端错误 |

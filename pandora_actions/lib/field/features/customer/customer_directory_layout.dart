@@ -114,7 +114,10 @@ final class CustomerDirectoryLayout {
   }
 
   double maxScrollExtent(double viewportHeight) {
-    final trailing = math.max(0.0, math.min(viewportHeight, viewportHeight - lastGroupExtent()));
+    final trailing = math.max(
+      0.0,
+      math.min(viewportHeight, viewportHeight - lastGroupExtent()),
+    );
     final content = totalExtent + trailing;
     return math.max(0.0, content - viewportHeight);
   }

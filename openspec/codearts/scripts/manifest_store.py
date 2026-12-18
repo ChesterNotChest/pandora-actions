@@ -88,7 +88,7 @@ def load_migrations(path: Optional[Path] = None) -> tuple[Any, list[str]]:
 #: 固定模块顺序（与 README 模块表一致），保证清单 diff 稳定。
 MODULE_ORDER = ["user", "task", "journal", "goal", "task-user", "department",
                 "user-department", "team", "user-team", "role-permission",
-                "ai-report", "audit-log", "comment", "daily-item", "notification", "tag", "tag-target", "task-history", "customer", "membership", "customer-membership", "customer-task", "customer-user", "employee-contract", "common"]
+                "ai-report", "audit-log", "comment", "daily-item", "notification", "tag", "tag-target", "task-history", "customer", "customer-task", "customer-user", "employee-contract", "common"]
 
 TRACKER_EPIC, TRACKER_FEATURE, TRACKER_STORY = 5, 6, 7
 #: 清单只承载这三种 tracker（**结构约束**，不是规模契约）。

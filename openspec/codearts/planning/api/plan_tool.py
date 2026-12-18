@@ -355,7 +355,8 @@ def load_expected_tree(modules_dir: Optional[Path] = None, *, manifest_path: Any
                     break
         if root is None or not list(root.glob("*/remote.json")):
             raise cr.PreconditionError(
-                "没有可用的期望树来源：manifest 缺失，且本地镜像/仓库模块均无 remote.json；"
+                "没有可用的期望树来源：缺少包含 source_revision 的完整清单（manifest 缺失或被显式跳过），"
+                "且本地镜像/仓库模块均无 remote.json；"
                 f"先运行清单生成或恢复 {CACHE_MODULES_DIR}")
         module_count = len(list(root.glob("*/remote.json")))
         expected = _tree_from_nodes(_nodes_from_modules(root), origin=str(root))

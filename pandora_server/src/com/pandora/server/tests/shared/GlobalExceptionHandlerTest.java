@@ -97,6 +97,23 @@ public class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.error.message").value("服务内部错误"));
     }
 
+
+    @Test
+    @DisplayName("不支持的请求媒体类型：统一 400 结构且不泄露内部信息")
+    void unsupportedMediaTypeReturnsStructured400() throws Exception {
+        mockMvc.perform(post("/test/body").contentType(MediaType.TEXT_PLAIN)
+                        .content("plain-text-probe"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data").isEmpty())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.contentType").exists())
+                .andExpect(content().string(not(containsString("HttpMediaTypeNotSupportedException"))))
+                .andExpect(content().string(not(containsString("Exception"))))
+                .andExpect(content().string(not(containsString("SELECT"))))
+                .andExpect(content().string(not(containsString("plain-text-probe"))));
+    }
+
     @Test
     @DisplayName("正常端点不受异常处理影响")
     void healthyEndpointIsUnaffected() throws Exception {

@@ -77,10 +77,12 @@ public class CustomerUserService {
         customers.findById(customerId).orElseThrow(BusinessException::notFound);
         Instant now = now();
         long total = customerUsers.countActiveAtByCustomerId(customerId, now);
-        List<Object[]> rows = (long) page * size >= total
-                ? List.of()
-                : customerUsers.findActiveRowsByCustomerId(customerId, now,
-                        PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<Object[]> rows = customerUsers.findActiveRowsByCustomerId(customerId, now,
+                PageRequest.of(page, size));
         return PageResult.of(rows.stream()
                 .map(row -> view((CustomerUser) row[0], (String) row[1]))
                 .toList(), page, size, total);

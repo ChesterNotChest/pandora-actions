@@ -94,9 +94,11 @@ public class CustomerTaskOperations {
         // 集合读取入口取一次 now：count 与分页同源，授权中途到期不会半数失配。
         Instant now = now();
         long total = customers.countAuthorizedCandidates(pattern, actorId, now);
-        List<Customer> rows = (long) page * size >= total
-                ? List.of()
-                : customers.findAuthorizedCandidates(pattern, actorId, now, PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<Customer> rows = customers.findAuthorizedCandidates(pattern, actorId, now, PageRequest.of(page, size));
         return PageResult.of(rows.stream()
                 .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
                         customer.getCustomerType()))
@@ -119,9 +121,11 @@ public class CustomerTaskOperations {
         // 集合读取入口取一次 now：count 与分页同源，授权中途到期不会半数失配。
         Instant now = now();
         long total = customers.countAuthorizedCandidates(pattern, actorId, now);
-        List<Customer> rows = (long) page * size >= total
-                ? List.of()
-                : customers.findAuthorizedCandidates(pattern, actorId, now, PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<Customer> rows = customers.findAuthorizedCandidates(pattern, actorId, now, PageRequest.of(page, size));
         return PageResult.of(rows.stream()
                 .map(customer -> new CustomerDtos.Summary(customer.getId(), customer.getName(),
                         customer.getCustomerType()))
@@ -203,9 +207,11 @@ public class CustomerTaskOperations {
         // 集合/total/投影三方不一致或 requireGrant 失配。
         Instant now = now();
         long total = customers.countTaskCustomers(taskId, actorId, now);
-        List<Customer> rows = (long) page * size >= total
-                ? List.of()
-                : customers.findTaskCustomers(taskId, actorId, now, PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<Customer> rows = customers.findTaskCustomers(taskId, actorId, now, PageRequest.of(page, size));
         if (rows.isEmpty()) {
             return PageResult.of(List.of(), page, size, total);
         }

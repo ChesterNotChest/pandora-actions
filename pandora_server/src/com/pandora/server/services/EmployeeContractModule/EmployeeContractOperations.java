@@ -1,6 +1,7 @@
 package com.pandora.server.services.EmployeeContractModule;
 
 import com.pandora.server.repositories.EmployeeContractRepository.EmployeeContractRepository;
+import com.pandora.server.services.shared.Paging;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.EmployeeContractDtos;
 import com.pandora.server.schema.AuditAction;
@@ -66,6 +67,7 @@ public class EmployeeContractOperations {
         requireUser(userId);
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
+        Paging.requireSafeOffset(safePage, safeSize);
         LocalDate today = businessDate.today();
         long total = contracts.countByUserId(userId);
         List<EmployeeContract> pageItems = contracts.findByUserIdOrderByStartsOnDescIdDesc(

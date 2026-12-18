@@ -78,7 +78,7 @@ public class TaskHistoryOperations {
         }
     }
     public PageResult<TaskHistoryTask> tasks(UserFact actor,String keyword,int page,int size) {
-        administrator(actor); Paging.requireValid(page,size);
+        administrator(actor); Paging.requireSafeOffset(page,size);
         String query=keyword==null?"":keyword.strip();
         if(query.length()>200) throw BusinessException.invalid("keyword","关键词不超过200字符");
         String normalized = query.isEmpty() ? null : query;
@@ -128,7 +128,7 @@ public class TaskHistoryOperations {
 
     /** 管理员归档任务历史列表；只通过归档投影确认范围，不进入普通详情/恢复。 */
     public PageResult<TaskHistoryTask> archivedTasks(UserFact actor,String keyword,int page,int size) {
-        administrator(actor); Paging.requireValid(page,size);
+        administrator(actor); Paging.requireSafeOffset(page,size);
         String query=keyword==null?"":keyword.strip();
         if(query.length()>200) throw BusinessException.invalid("keyword","关键词不超过200字符");
         String pattern="%"+query.replace("!","!!").replace("%","!%").replace("_","!_")+"%";

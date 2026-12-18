@@ -81,6 +81,3 @@ APP SHALL 保留客户名称搜索，索引只定位当前结果，搜索切换�
 | 客户 | Epic | [71310015 客户资料与访问](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310015) | 客户列表与创始人动作 |
 | 客户 | Feature | [71310016 客户资料、范围与 App 交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310016) | 客户列表与创始人动作 |
 | 客户 | Story | [71310017 客户基础资料与类型](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310017) | 客户列表与创始人动作 |
-| 会员定义 | Epic | [71310033 会员定义与目录维护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310033) | 会员目录子流程静态校验 |
-| 会员定义 | Feature | [71310034 会员定义与目录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310034) | 会员目录子流程静态校验 |
-| 会员定义 | Story | [71310035 创始人维护会员定义与目录](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310035) | 会员目录子流程静态校验 |
