@@ -502,6 +502,24 @@ public class TaskClosedLifecycleSqliteTest {
     }
 
     @Test
+    @DisplayName("SQLite：归档任务列表溢出页码在查询前拒绝且归档数据不变")
+    void oversizedArchivedPageRejected() {
+        long archived = seedArchivedTask();
+        String stateBefore = taskState(archived);
+        int taskCountBefore = countRows("task");
+        int relationCountBefore = countRows("task_user");
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.archived(ADMIN, null, null, null, null,
+                        null, null, null, Integer.MAX_VALUE, 20));
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(failure.getFields().containsKey("page"));
+        assertEquals(taskCountBefore, countRows("task"));
+        assertEquals(relationCountBefore, countRows("task_user"));
+        assertEquals(stateBefore, taskState(archived));
+    }
+
+    @Test
     @DisplayName("SQLite：归档关键词只搜索归档关联人员，不调用普通人员 getter")
     void archivedKeywordSearchesOnlyArchivedPeople() {
         long archived = seedArchivedTask(11, 1, 3, "普通归档");

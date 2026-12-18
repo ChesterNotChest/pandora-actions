@@ -439,6 +439,7 @@ public class TaskOperations {
         if (responsibleFilter != null && responsibleFilter <= 0) {
             throw ApiException.validation("responsibleUserId", "负责人筛选必须为正整数");
         }
+        Paging.requireSafeOffset(page, size);
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values()) : List.copyOf(statuses);
         List<com.pandora.server.requests.TaskSearchPerson> people =

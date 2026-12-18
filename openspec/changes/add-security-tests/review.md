@@ -230,3 +230,9 @@ VERDICT: APPROVE
 ## 关闭说明（基于 64fe6bbc 及后续修复分支）
 
 前文 Implementation Review 的 REVISE 阻塞项已在 `64fe6bbc` 修复并随 PR #146 合入 dev：SQL-09 wrapper 对非零退出/连接阻断按 blocked 记录、AUTH-10/ACL-14 预期已对齐主规格、ACL-16 跨部门关联按 `backend--task-user` 保留关系、弱断言/遗漏断言已补齐、报告与脱敏证据引用已更新。本节之后的 AUTH-10/ACL-14 复审（VERDICT: APPROVE）只覆盖该项对齐，不改变上述关闭结论；最终状态以本节为准。
+
+## CI 修复记录：SQL-10 全量测试库分页定位（2026-12-18）
+
+- Jenkins #158 在 `SecuritySqlInjectionTest#sql10StoredFieldSecondOrder` 第 390 行 `tagFound` 失败：共享测试库已有超过 100 个标签时，新创建标签不保证位于 `GET /api/tags?page=0&size=100` 第一页。同一用例对全局 `/api/departments`、`/api/teams` 列表也存在同样的第一页假设。
+- 修正仅调整测试的读取方式：按既有端点正常分页逐页查找新创建标签、含载荷部门和团队，保持 SQL 注入文本完整回读、`assertNoSqlDetails` 与既有业务排序不变，不清理共享测试库、不改排序、不减少原断言。
+- 本次在独立隔离库定向复测 `sql10StoredFieldSecondOrder` 通过；其余未受影响的 SQL 用例与 AUTH/ACL/FILE 类复用 Jenkins #158 结果。

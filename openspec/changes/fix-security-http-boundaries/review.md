@@ -69,3 +69,11 @@ VERDICT: APPROVE
 前次的共享校验顺序问题已修复，`fields.page` 路径及相应 Core 测试已接通；媒体类型统一 400、长偏移空页 `last=true`、AUTH-10/ACL-14 的主规格对齐也已核对通过。前次冲突已解除，当前复审集中于上面三项。
 
 本轮核对源码及现有记录，未重跑该 PR 的测试。
+
+## 实现收尾记录（2026-12-18，基于 `17a4b320` 工作树）
+
+- 归档入口：`TaskOperations.archived` 在既有管理员与筛选校验后、分页仓储调用前接入 `Paging.requireSafeOffset(page, size)`。
+- 已规划回归与精确断言：补齐 `TaskUserServiceTest#candidateTasksRejectsOverflowingOffsetBeforeQuery`（仓储调用计数为 0）、`UserControllerTest#oversizedPageRejected`、`EmployeeContractHttpTest#oversizedPageRejected`、`TaskClosedLifecycleSqliteTest#oversizedArchivedPageRejected`、`TaskHistoryMysqlTest#oversizedTaskHistoryPageRejected`；Department/Team/OrganizationArchive 溢出用例补齐 `VALIDATION_FAILED` 与 `fields.page` 断言；`sql12OversizedTaskPageRejected` 补齐任务字段前后不变断言；同步勾选 fix change 的 test-plan/tasks（1.2、1.3、2.2、2.3、2.1 既有项）。
+- 定向验证（隔离库 `pandora_test_pr150_cleanup`，从持有 61 条成功迁移历史的隔离库克隆，验证后清理）：`mvn -o -f pandora_server/pom.xml -DskipTests test-compile` 成功；上述 6 个非 MySQL/切片/SQLite 用例（Department、Team、TaskUser、OrganizationArchive、UserController、TaskClosedLifecycle）全部通过；MySQL 用例 `EmployeeContractHttpTest#oversizedPageRejected`、`TaskHistoryMysqlTest#oversizedTaskHistoryPageRejected` 通过；`SecuritySqlInjectionTest` 受影响方法 `sql10StoredFieldSecondOrder`、`sql12PaginationNumberAndDate`、`sql12OversizedTaskPageRejected`、`sql13MalformedRequests`、`sql13WrongContentTypeStructured400` 全部通过。既有成功且未受影响用例未重跑，复用 Jenkins #158 结果。
+- 安全记录：复用 Jenkins #158 未受影响的 `SecurityAuthTest`/`SecurityAccessTest`/`SecurityFileTest` Surefire 结果，结合本次 SQL 受影响方法定向复测，使用既有 `security/report.py` 生成 `security/security-report.md`（56 条：54 通过、2 失败、0 阻塞，仅保留 FILE-09、FILE-11 失败）并同步 `security/security-issues.md`；证据来源已在报告头部明确标注，未将未复测的旧失败改写为通过。
+- 以上为实施收尾记录，最终复审结论由父代理复核后追加。

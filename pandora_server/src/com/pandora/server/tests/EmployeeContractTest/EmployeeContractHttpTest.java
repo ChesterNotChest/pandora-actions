@@ -48,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -431,6 +432,40 @@ public class EmployeeContractHttpTest {
                             .content("{\"userIds\":[%d]}".formatted(employee.id())))
                     .andExpect(status().isForbidden());
         }
+    }
+
+    @Test
+    @DisplayName("劳动合同列表超大页码返回结构化 400 且合同数据不变")
+    void oversizedPageRejected() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+        String receipt = upload(admin.id(), token, pdf(1), "oversized-page.pdf");
+        JsonNode contract = create(admin.id(), token, "OVER-" + java.util.UUID.randomUUID().toString().substring(0, 8),
+                "FIXED", LocalDate.of(2030, 1, 1), LocalDate.of(2030, 1, 1),
+                LocalDate.of(2030, 12, 31), receipt);
+        long contractId = contract.path("contractId").asLong();
+        long contractsBefore = jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Long.class, admin.id());
+        Map<String, Object> rowBefore = jdbc.queryForMap(
+                "select * from employee_contract where contract_id=?", contractId);
+
+        var result = mvc.perform(get("/api/users/%d/employee-contracts".formatted(admin.id()))
+                        .header("Authorization", token)
+                        .param("page", "2147483647").param("size", "20"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data").isEmpty())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.page").exists())
+                .andReturn();
+        String body = result.getResponse().getContentAsString();
+        assertFalse(body.contains("Exception"));
+        assertFalse(body.contains("stacktrace"));
+        assertFalse(body.contains("SQL"));
+        assertEquals(contractsBefore, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Long.class, admin.id()));
+        assertEquals(rowBefore, jdbc.queryForMap(
+                "select * from employee_contract where contract_id=?", contractId));
     }
 
     @Test

@@ -589,6 +589,18 @@ public class TaskUserServiceTest {
         assertEquals(ErrorCode.VALIDATION_FAILED, negative.getCode());
     }
 
+    @Test
+    @DisplayName("候选分页偏移溢出在仓储查询前拒绝")
+    void candidateTasksRejectsOverflowingOffsetBeforeQuery() {
+        int callsBefore = fixture.repository.assignedRowsFilteredCalls;
+        ApiException failure = assertThrows(ApiException.class, () ->
+                fixture.taskUserService.candidateTasks(TaskFixture.员工, Integer.MAX_VALUE, 20));
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(failure.getFields().containsKey("page"));
+        assertEquals(callsBefore, fixture.repository.assignedRowsFilteredCalls,
+                "偏移溢出不得调用候选分页仓储");
+    }
+
     // ── 个人十大任务 ─────────────────────────────────────────────
 
     @Test

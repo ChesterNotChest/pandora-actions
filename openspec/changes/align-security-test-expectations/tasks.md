@@ -8,8 +8,8 @@
 
 ## 2. 套件回归与文档收尾
 
-- [ ] 2.1 在隔离 MySQL 测试库运行 `PANDORA_MYSQL_TEST=true bash security/run-security.sh suite`，核对套件退出码为 1、Surefire 55 条 JUnit 用例为 51 通过/4 失败/0 跳过，AUTH-10 与 ACL-14 通过且仅 SQL-12、SQL-13、FILE-09、FILE-11 失败；运行 `bash security/run-security.sh report` 核对退出码 0、报告 56 条为 52 通过/4 失败/0 阻塞且 AUTH-10/ACL-14 为“通过”、SQL-09 为“通过”。
-- [ ] 2.2 人工更新 `security/security-issues.md`：将 AUTH-10、ACL-14 从失败清单移入已解决事项并更新汇总为 52 通过/4 失败/0 阻塞，保留 SQL-12、SQL-13、FILE-09、FILE-11 与 SQL-09 已解决记录；核对 `git diff` 仅包含本变更相关测试/计划/报告改动；运行 `openspec validate align-security-test-expectations --strict` 与 `openspec validate add-security-tests --strict` 通过。
+- [x] 2.1 在隔离 MySQL 测试库按最新验证要求执行定向复测（`SecurityAuthTest`、`SecurityAccessTest`、`SecurityFileTest` 复用 Jenkins #158 未受影响类结果；`SecuritySqlInjectionTest` 受影响方法 SQL-10/12/13 及新增精确断言方法在独立隔离库 `pandora_test_pr150_cleanup` 定向执行），核对受影响安全方法均通过且 FILE-09、FILE-11 仍失败；运行 `bash security/run-security.sh report` 核对退出码 0、报告 56 条为 54 通过/2 失败/0 阻塞且 AUTH-10/ACL-14/SQL-12/SQL-13/SQL-09 为“通过”，仅 FILE-09、FILE-11 为“失败”。
+- [x] 2.2 人工更新 `security/security-issues.md`：将 AUTH-10、ACL-14、SQL-12、SQL-13 与 SQL-10 分页修正对齐记录移入已解决事项，更新汇总为 54 通过/2 失败/0 阻塞，保留 FILE-09、FILE-11 仍失败记录与 SQL-09 已解决记录；核对 `git diff` 仅包含本变更相关测试/计划/报告改动；运行 `openspec validate align-security-test-expectations --strict` 与 `openspec validate add-security-tests --strict` 通过。
 
 ## Workflow follow-up
 

@@ -378,17 +378,22 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
                 .content(json.writeValueAsString(Map.of("content", tagText, "colorTagHex", "#00FF00"))));
         assertThat(tag.status()).as(tag.text()).isEqualTo(200);
         long tagId = tag.data().path("tagId").asLong();
-        R tagList = callAs(founder, get("/api/tags").param("page", "0").param("size", "100"));
-        assertThat(tagList.status()).isEqualTo(200);
         boolean tagFound = false;
-        for (var item : tagList.data().path("items")) {
-            if (item.path("tagId").asLong() == tagId) {
-                tagFound = true;
-                assertThat(item.path("content").asText()).isEqualTo(tagText);
+        for (int page = 0; !tagFound; page++) {
+            R tagList = callAs(founder, get("/api/tags").param("page", String.valueOf(page)).param("size", "100"));
+            assertThat(tagList.status()).isEqualTo(200);
+            for (var item : tagList.data().path("items")) {
+                if (item.path("tagId").asLong() == tagId) {
+                    tagFound = true;
+                    assertThat(item.path("content").asText()).isEqualTo(tagText);
+                }
+            }
+            assertNoSqlDetails(tagList);
+            if (tagFound || tagList.data().path("last").asBoolean()) {
+                break;
             }
         }
         assertThat(tagFound).isTrue();
-        assertNoSqlDetails(tagList);
 
         R taskSearch = callAs(a, get("/api/tasks").param("keyword", payload).param("size", "50"));
         assertThat(taskSearch.status()).isEqualTo(200);
@@ -409,14 +414,34 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
         assertThat(adminPeople.text()).contains(payload);
         assertNoSqlDetails(adminPeople);
 
-        R departments = callAs(a, get("/api/departments").param("size", "100"));
-        assertThat(departments.status()).isEqualTo(200);
-        assertThat(departments.text()).contains(payload);
-        assertNoSqlDetails(departments);
-        R teams = callAs(a, get("/api/teams").param("size", "100"));
-        assertThat(teams.status()).isEqualTo(200);
-        assertThat(teams.text()).contains(payload);
-        assertNoSqlDetails(teams);
+        boolean departmentFound = false;
+        for (int page = 0; !departmentFound; page++) {
+            R departments = callAs(a, get("/api/departments")
+                    .param("page", String.valueOf(page)).param("size", "100"));
+            assertThat(departments.status()).isEqualTo(200);
+            if (departments.text().contains(payload)) {
+                departmentFound = true;
+            }
+            assertNoSqlDetails(departments);
+            if (departmentFound || departments.data().path("last").asBoolean()) {
+                break;
+            }
+        }
+        assertThat(departmentFound).isTrue();
+        boolean teamFound = false;
+        for (int page = 0; !teamFound; page++) {
+            R teams = callAs(a, get("/api/teams")
+                    .param("page", String.valueOf(page)).param("size", "100"));
+            assertThat(teams.status()).isEqualTo(200);
+            if (teams.text().contains(payload)) {
+                teamFound = true;
+            }
+            assertNoSqlDetails(teams);
+            if (teamFound || teams.data().path("last").asBoolean()) {
+                break;
+            }
+        }
+        assertThat(teamFound).isTrue();
 
         String notificationTitle = "通知" + payload;
         insertNotification(a.id(), ownTask, a.id(), notificationTitle);
@@ -496,8 +521,9 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
     @DisplayName("SQL-12 任务列表超大页码被拒绝")
     void sql12OversizedTaskPageRejected() throws Exception {
         UserFact a = user(Role.EMPLOYEE);
-        taskId(a, uniq("sql12page任务"), a.id());
+        long taskId = taskId(a, uniq("sql12page任务"), a.id());
         long tasksBefore = jdbc.queryForObject("select count(*) from task", Long.class);
+        Map<String, Object> taskBefore = jdbc.queryForMap("select * from task where id=?", taskId);
 
         R single = callAs(a, get("/api/tasks").param("page", "2147483647"));
         assertThat(single.status()).isEqualTo(400);
@@ -517,6 +543,7 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
         assertNoSqlDetails(product);
 
         assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(tasksBefore);
+        assertThat(jdbc.queryForMap("select * from task where id=?", taskId)).isEqualTo(taskBefore);
     }
 
     @Test

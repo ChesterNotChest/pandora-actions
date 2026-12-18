@@ -73,3 +73,9 @@ VERDICT: APPROVE
 前次的共享校验顺序问题已修复，`fields.page` 路径及相应 Core 测试已接通；媒体类型统一 400、长偏移空页 `last=true`、AUTH-10/ACL-14 的主规格对齐也已核对通过。前次冲突已解除，当前复审集中于上面三项。
 
 本轮核对源码及现有记录，未重跑该 PR 的测试。
+
+## 实现收尾记录（2026-12-18，基于 `17a4b320` 工作树）
+
+- AUTH-10、ACL-14 断言已按主规格对齐并在 Jenkins #158 未受影响类结果中通过；本次未重跑这两个类。
+- 安全报告证据按最新验证要求组合：复用 Jenkins #158 的 `SecurityAuthTest`、`SecurityAccessTest`、`SecurityFileTest`（保留 FILE-09、FILE-11 失败）结果；在隔离库 `pandora_test_pr150_cleanup` 定向复测 `SecuritySqlInjectionTest` 受影响方法 SQL-10、SQL-12、SQL-13 与新增精确断言方法，全部通过；其余未受影响 SQL 方法复用 Jenkins #158 结果。使用既有 `security/report.py` 生成报告（56 条：54 通过、2 失败、0 阻塞），同步 `security/security-issues.md`，并更新本 change 的 test-plan 预期与 tasks 2.1/2.2。
+- 说明：本变更为实施收尾记录；test-plan 的预期结果随真实复测更新，最终复审结论由父代理复核后追加。

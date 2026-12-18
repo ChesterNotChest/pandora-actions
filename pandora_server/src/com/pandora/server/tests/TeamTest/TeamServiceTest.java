@@ -415,9 +415,13 @@ public class TeamServiceTest {
         when(currentOperatorProvider.currentOperator())
                 .thenReturn(OrganizationFixtures.userFact(100L, Role.ADMIN));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> teamService.readTeams(null, Integer.MAX_VALUE, 100))
-                .isInstanceOf(com.pandora.server.services.shared.ApiException.class);
+        com.pandora.server.services.shared.ApiException failure =
+                org.junit.jupiter.api.Assertions.assertThrows(
+                        com.pandora.server.services.shared.ApiException.class,
+                        () -> teamService.readTeams(null, Integer.MAX_VALUE, 100));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                com.pandora.server.services.shared.ErrorCode.VALIDATION_FAILED, failure.getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(failure.getFields().containsKey("page"));
         org.mockito.Mockito.verify(teamRepository, org.mockito.Mockito.never())
                 .findSummaries(any(), any(), any());
     }
