@@ -77,3 +77,8 @@ VERDICT: APPROVE
 - 定向验证（隔离库 `pandora_test_pr150_cleanup`，从持有 61 条成功迁移历史的隔离库克隆，验证后清理）：`mvn -o -f pandora_server/pom.xml -DskipTests test-compile` 成功；上述 6 个非 MySQL/切片/SQLite 用例（Department、Team、TaskUser、OrganizationArchive、UserController、TaskClosedLifecycle）全部通过；MySQL 用例 `EmployeeContractHttpTest#oversizedPageRejected`、`TaskHistoryMysqlTest#oversizedTaskHistoryPageRejected` 通过；`SecuritySqlInjectionTest` 受影响方法 `sql10StoredFieldSecondOrder`、`sql12PaginationNumberAndDate`、`sql12OversizedTaskPageRejected`、`sql13MalformedRequests`、`sql13WrongContentTypeStructured400` 全部通过。既有成功且未受影响用例未重跑，复用 Jenkins #158 结果。
 - 安全记录：复用 Jenkins #158 未受影响的 `SecurityAuthTest`/`SecurityAccessTest`/`SecurityFileTest` Surefire 结果，结合本次 SQL 受影响方法定向复测，使用既有 `security/report.py` 生成 `security/security-report.md`（56 条：54 通过、2 失败、0 阻塞，仅保留 FILE-09、FILE-11 失败）并同步 `security/security-issues.md`；证据来源已在报告头部明确标注，未将未复测的旧失败改写为通过。
 - 以上为实施收尾记录，最终复审结论由父代理复核后追加。
+
+
+## 接管补齐最终复核（2026-12-18）
+
+父代理复核归档分页入口、所有新增边界断言、SQL-10逐页查找及定向执行记录；原三个阻断项已闭合，LGTM。合作者 f869f0ce 与接管提交均保留在合并历史，重叠断言等价合并。主规格与测试映射已同步，变更归档。
