@@ -1236,6 +1236,56 @@ abstract class Openapi extends ChopperService {
 
   ///
   ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  Future<chopper.Response<ApiResponseCustomerDirectoryView>>
+  apiCustomersDirectoryGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerDirectoryView,
+      () => ApiResponseCustomerDirectoryView.fromJsonFactory,
+    );
+
+    return _apiCustomersDirectoryGet(
+      authorization: authorization?.toString(),
+      keyword: keyword,
+      page: page,
+      size: size,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param keyword
+  ///@param page
+  ///@param size
+  @GET(path: '/api/customers/directory')
+  Future<chopper.Response<ApiResponseCustomerDirectoryView>>
+  _apiCustomersDirectoryGet({
+    @Header('Authorization') String? authorization,
+    @Query('keyword') String? keyword,
+    @Query('page') int? page,
+    @Query('size') int? size,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'directory',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
   Future<chopper.Response<ApiResponseCustomerImportResult>>
   apiCustomersImportPost({
     String? authorization,
@@ -1576,6 +1626,102 @@ abstract class Openapi extends ChopperService {
       description: '',
       summary: '',
       operationId: 'createLiaison',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param liaisonId
+  Future<chopper.Response<ApiResponseCustomerLiaison>>
+  apiCustomersIdLiaisonsLiaisonIdGet({
+    String? authorization,
+    required int? id,
+    required int? liaisonId,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerLiaison,
+      () => ApiResponseCustomerLiaison.fromJsonFactory,
+    );
+
+    return _apiCustomersIdLiaisonsLiaisonIdGet(
+      authorization: authorization?.toString(),
+      id: id,
+      liaisonId: liaisonId,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param liaisonId
+  @GET(path: '/api/customers/{id}/liaisons/{liaisonId}')
+  Future<chopper.Response<ApiResponseCustomerLiaison>>
+  _apiCustomersIdLiaisonsLiaisonIdGet({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Path('liaisonId') required int? liaisonId,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'getLiaison',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param liaisonId
+  Future<chopper.Response<ApiResponseCustomerLiaison>>
+  apiCustomersIdLiaisonsLiaisonIdReviewPost({
+    String? authorization,
+    required int? id,
+    required int? liaisonId,
+    required CustomerLiaisonReviewRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseCustomerLiaison,
+      () => ApiResponseCustomerLiaison.fromJsonFactory,
+    );
+
+    return _apiCustomersIdLiaisonsLiaisonIdReviewPost(
+      authorization: authorization?.toString(),
+      id: id,
+      liaisonId: liaisonId,
+      body: body,
+    );
+  }
+
+  ///
+  ///@param Authorization
+  ///@param id
+  ///@param liaisonId
+  @POST(
+    path: '/api/customers/{id}/liaisons/{liaisonId}/review',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseCustomerLiaison>>
+  _apiCustomersIdLiaisonsLiaisonIdReviewPost({
+    @Header('Authorization') String? authorization,
+    @Path('id') required int? id,
+    @Path('liaisonId') required int? liaisonId,
+    @Body() required CustomerLiaisonReviewRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'reviewLiaison',
       consumes: [],
       produces: [],
       security: [],
@@ -6827,6 +6973,76 @@ extension $ApiResponseCustomerDetailExtension on ApiResponseCustomerDetail {
     Wrapped<bool?>? success,
   }) {
     return ApiResponseCustomerDetail(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiResponseCustomerDirectoryView {
+  const ApiResponseCustomerDirectoryView({this.data, this.error, this.success});
+
+  factory ApiResponseCustomerDirectoryView.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseCustomerDirectoryViewFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseCustomerDirectoryViewToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseCustomerDirectoryViewToJson(this);
+
+  @JsonKey(name: 'data')
+  final CustomerDirectoryView? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory = _$ApiResponseCustomerDirectoryViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseCustomerDirectoryView &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseCustomerDirectoryViewExtension
+    on ApiResponseCustomerDirectoryView {
+  ApiResponseCustomerDirectoryView copyWith({
+    CustomerDirectoryView? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseCustomerDirectoryView(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseCustomerDirectoryView copyWithWrapped({
+    Wrapped<CustomerDirectoryView?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseCustomerDirectoryView(
       data: (data != null ? data.value : this.data),
       error: (error != null ? error.value : this.error),
       success: (success != null ? success.value : this.success),
@@ -12705,6 +12921,141 @@ extension $CustomerDetailExtension on CustomerDetail {
 }
 
 @JsonSerializable(explicitToJson: true)
+class CustomerDirectorySection {
+  const CustomerDirectorySection({
+    required this.count,
+    required this.firstOffset,
+    required this.key,
+  });
+
+  factory CustomerDirectorySection.fromJson(Map<String, dynamic> json) =>
+      _$CustomerDirectorySectionFromJson(json);
+
+  static const toJsonFactory = _$CustomerDirectorySectionToJson;
+  Map<String, dynamic> toJson() => _$CustomerDirectorySectionToJson(this);
+
+  @JsonKey(name: 'count')
+  final int count;
+  @JsonKey(name: 'firstOffset')
+  final int firstOffset;
+  @JsonKey(name: 'key')
+  final String key;
+  static const fromJsonFactory = _$CustomerDirectorySectionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerDirectorySection &&
+            (identical(other.count, count) ||
+                const DeepCollectionEquality().equals(other.count, count)) &&
+            (identical(other.firstOffset, firstOffset) ||
+                const DeepCollectionEquality().equals(
+                  other.firstOffset,
+                  firstOffset,
+                )) &&
+            (identical(other.key, key) ||
+                const DeepCollectionEquality().equals(other.key, key)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(count) ^
+      const DeepCollectionEquality().hash(firstOffset) ^
+      const DeepCollectionEquality().hash(key) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerDirectorySectionExtension on CustomerDirectorySection {
+  CustomerDirectorySection copyWith({
+    int? count,
+    int? firstOffset,
+    String? key,
+  }) {
+    return CustomerDirectorySection(
+      count: count ?? this.count,
+      firstOffset: firstOffset ?? this.firstOffset,
+      key: key ?? this.key,
+    );
+  }
+
+  CustomerDirectorySection copyWithWrapped({
+    Wrapped<int>? count,
+    Wrapped<int>? firstOffset,
+    Wrapped<String>? key,
+  }) {
+    return CustomerDirectorySection(
+      count: (count != null ? count.value : this.count),
+      firstOffset: (firstOffset != null ? firstOffset.value : this.firstOffset),
+      key: (key != null ? key.value : this.key),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerDirectoryView {
+  const CustomerDirectoryView({required this.result, required this.sections});
+
+  factory CustomerDirectoryView.fromJson(Map<String, dynamic> json) =>
+      _$CustomerDirectoryViewFromJson(json);
+
+  static const toJsonFactory = _$CustomerDirectoryViewToJson;
+  Map<String, dynamic> toJson() => _$CustomerDirectoryViewToJson(this);
+
+  @JsonKey(name: 'result')
+  final PageResultCustomerDetail result;
+  @JsonKey(name: 'sections', defaultValue: <CustomerDirectorySection>[])
+  final List<CustomerDirectorySection> sections;
+  static const fromJsonFactory = _$CustomerDirectoryViewFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerDirectoryView &&
+            (identical(other.result, result) ||
+                const DeepCollectionEquality().equals(other.result, result)) &&
+            (identical(other.sections, sections) ||
+                const DeepCollectionEquality().equals(
+                  other.sections,
+                  sections,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(result) ^
+      const DeepCollectionEquality().hash(sections) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerDirectoryViewExtension on CustomerDirectoryView {
+  CustomerDirectoryView copyWith({
+    PageResultCustomerDetail? result,
+    List<CustomerDirectorySection>? sections,
+  }) {
+    return CustomerDirectoryView(
+      result: result ?? this.result,
+      sections: sections ?? this.sections,
+    );
+  }
+
+  CustomerDirectoryView copyWithWrapped({
+    Wrapped<PageResultCustomerDetail>? result,
+    Wrapped<List<CustomerDirectorySection>>? sections,
+  }) {
+    return CustomerDirectoryView(
+      result: (result != null ? result.value : this.result),
+      sections: (sections != null ? sections.value : this.sections),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class CustomerImportExisting {
   const CustomerImportExisting({
     this.customerType,
@@ -13533,6 +13884,10 @@ class CustomerLiaison {
     required this.customerId,
     required this.id,
     required this.liaisonAt,
+    this.reviewComment,
+    this.reviewedAt,
+    this.reviewerUserId,
+    required this.status,
   });
 
   factory CustomerLiaison.fromJson(Map<String, dynamic> json) =>
@@ -13553,6 +13908,18 @@ class CustomerLiaison {
   final int id;
   @JsonKey(name: 'liaisonAt')
   final DateTime liaisonAt;
+  @JsonKey(name: 'reviewComment')
+  final String? reviewComment;
+  @JsonKey(name: 'reviewedAt')
+  final DateTime? reviewedAt;
+  @JsonKey(name: 'reviewerUserId')
+  final int? reviewerUserId;
+  @JsonKey(
+    name: 'status',
+    toJson: customerLiaisonStatusToJson,
+    fromJson: customerLiaisonStatusFromJson,
+  )
+  final enums.CustomerLiaisonStatus status;
   static const fromJsonFactory = _$CustomerLiaisonFromJson;
 
   @override
@@ -13585,7 +13952,24 @@ class CustomerLiaison {
                 const DeepCollectionEquality().equals(
                   other.liaisonAt,
                   liaisonAt,
-                )));
+                )) &&
+            (identical(other.reviewComment, reviewComment) ||
+                const DeepCollectionEquality().equals(
+                  other.reviewComment,
+                  reviewComment,
+                )) &&
+            (identical(other.reviewedAt, reviewedAt) ||
+                const DeepCollectionEquality().equals(
+                  other.reviewedAt,
+                  reviewedAt,
+                )) &&
+            (identical(other.reviewerUserId, reviewerUserId) ||
+                const DeepCollectionEquality().equals(
+                  other.reviewerUserId,
+                  reviewerUserId,
+                )) &&
+            (identical(other.status, status) ||
+                const DeepCollectionEquality().equals(other.status, status)));
   }
 
   @override
@@ -13599,6 +13983,10 @@ class CustomerLiaison {
       const DeepCollectionEquality().hash(customerId) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(liaisonAt) ^
+      const DeepCollectionEquality().hash(reviewComment) ^
+      const DeepCollectionEquality().hash(reviewedAt) ^
+      const DeepCollectionEquality().hash(reviewerUserId) ^
+      const DeepCollectionEquality().hash(status) ^
       runtimeType.hashCode;
 }
 
@@ -13610,6 +13998,10 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
     int? customerId,
     int? id,
     DateTime? liaisonAt,
+    String? reviewComment,
+    DateTime? reviewedAt,
+    int? reviewerUserId,
+    enums.CustomerLiaisonStatus? status,
   }) {
     return CustomerLiaison(
       authorName: authorName ?? this.authorName,
@@ -13618,6 +14010,10 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
       customerId: customerId ?? this.customerId,
       id: id ?? this.id,
       liaisonAt: liaisonAt ?? this.liaisonAt,
+      reviewComment: reviewComment ?? this.reviewComment,
+      reviewedAt: reviewedAt ?? this.reviewedAt,
+      reviewerUserId: reviewerUserId ?? this.reviewerUserId,
+      status: status ?? this.status,
     );
   }
 
@@ -13628,6 +14024,10 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
     Wrapped<int>? customerId,
     Wrapped<int>? id,
     Wrapped<DateTime>? liaisonAt,
+    Wrapped<String?>? reviewComment,
+    Wrapped<DateTime?>? reviewedAt,
+    Wrapped<int?>? reviewerUserId,
+    Wrapped<enums.CustomerLiaisonStatus>? status,
   }) {
     return CustomerLiaison(
       authorName: (authorName != null ? authorName.value : this.authorName),
@@ -13638,6 +14038,14 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
       customerId: (customerId != null ? customerId.value : this.customerId),
       id: (id != null ? id.value : this.id),
       liaisonAt: (liaisonAt != null ? liaisonAt.value : this.liaisonAt),
+      reviewComment: (reviewComment != null
+          ? reviewComment.value
+          : this.reviewComment),
+      reviewedAt: (reviewedAt != null ? reviewedAt.value : this.reviewedAt),
+      reviewerUserId: (reviewerUserId != null
+          ? reviewerUserId.value
+          : this.reviewerUserId),
+      status: (status != null ? status.value : this.status),
     );
   }
 }
@@ -13706,6 +14114,80 @@ extension $CustomerLiaisonCreateRequestExtension
     return CustomerLiaisonCreateRequest(
       content: (content != null ? content.value : this.content),
       liaisonAt: (liaisonAt != null ? liaisonAt.value : this.liaisonAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class CustomerLiaisonReviewRequest {
+  const CustomerLiaisonReviewRequest({
+    required this.decision,
+    this.reviewComment,
+  });
+
+  factory CustomerLiaisonReviewRequest.fromJson(Map<String, dynamic> json) =>
+      _$CustomerLiaisonReviewRequestFromJson(json);
+
+  static const toJsonFactory = _$CustomerLiaisonReviewRequestToJson;
+  Map<String, dynamic> toJson() => _$CustomerLiaisonReviewRequestToJson(this);
+
+  @JsonKey(
+    name: 'decision',
+    toJson: customerLiaisonReviewRequestDecisionToJson,
+    fromJson: customerLiaisonReviewRequestDecisionFromJson,
+  )
+  final enums.CustomerLiaisonReviewRequestDecision decision;
+  @JsonKey(name: 'reviewComment')
+  final String? reviewComment;
+  static const fromJsonFactory = _$CustomerLiaisonReviewRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is CustomerLiaisonReviewRequest &&
+            (identical(other.decision, decision) ||
+                const DeepCollectionEquality().equals(
+                  other.decision,
+                  decision,
+                )) &&
+            (identical(other.reviewComment, reviewComment) ||
+                const DeepCollectionEquality().equals(
+                  other.reviewComment,
+                  reviewComment,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(decision) ^
+      const DeepCollectionEquality().hash(reviewComment) ^
+      runtimeType.hashCode;
+}
+
+extension $CustomerLiaisonReviewRequestExtension
+    on CustomerLiaisonReviewRequest {
+  CustomerLiaisonReviewRequest copyWith({
+    enums.CustomerLiaisonReviewRequestDecision? decision,
+    String? reviewComment,
+  }) {
+    return CustomerLiaisonReviewRequest(
+      decision: decision ?? this.decision,
+      reviewComment: reviewComment ?? this.reviewComment,
+    );
+  }
+
+  CustomerLiaisonReviewRequest copyWithWrapped({
+    Wrapped<enums.CustomerLiaisonReviewRequestDecision>? decision,
+    Wrapped<String?>? reviewComment,
+  }) {
+    return CustomerLiaisonReviewRequest(
+      decision: (decision != null ? decision.value : this.decision),
+      reviewComment: (reviewComment != null
+          ? reviewComment.value
+          : this.reviewComment),
     );
   }
 }
@@ -17733,6 +18215,7 @@ class NotificationDetail {
     this.canProcess,
     this.canVisitTarget,
     this.commentId,
+    this.customerId,
     this.eventType,
     this.id,
     this.occurredAt,
@@ -17763,6 +18246,8 @@ class NotificationDetail {
   final bool? canVisitTarget;
   @JsonKey(name: 'commentId')
   final int? commentId;
+  @JsonKey(name: 'customerId')
+  final int? customerId;
   @JsonKey(
     name: 'eventType',
     toJson: notificationDetailEventTypeNullableToJson,
@@ -17823,6 +18308,11 @@ class NotificationDetail {
                 const DeepCollectionEquality().equals(
                   other.commentId,
                   commentId,
+                )) &&
+            (identical(other.customerId, customerId) ||
+                const DeepCollectionEquality().equals(
+                  other.customerId,
+                  customerId,
                 )) &&
             (identical(other.eventType, eventType) ||
                 const DeepCollectionEquality().equals(
@@ -17905,6 +18395,7 @@ class NotificationDetail {
       const DeepCollectionEquality().hash(canProcess) ^
       const DeepCollectionEquality().hash(canVisitTarget) ^
       const DeepCollectionEquality().hash(commentId) ^
+      const DeepCollectionEquality().hash(customerId) ^
       const DeepCollectionEquality().hash(eventType) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(occurredAt) ^
@@ -17929,6 +18420,7 @@ extension $NotificationDetailExtension on NotificationDetail {
     bool? canProcess,
     bool? canVisitTarget,
     int? commentId,
+    int? customerId,
     enums.NotificationDetailEventType? eventType,
     int? id,
     DateTime? occurredAt,
@@ -17950,6 +18442,7 @@ extension $NotificationDetailExtension on NotificationDetail {
       canProcess: canProcess ?? this.canProcess,
       canVisitTarget: canVisitTarget ?? this.canVisitTarget,
       commentId: commentId ?? this.commentId,
+      customerId: customerId ?? this.customerId,
       eventType: eventType ?? this.eventType,
       id: id ?? this.id,
       occurredAt: occurredAt ?? this.occurredAt,
@@ -17974,6 +18467,7 @@ extension $NotificationDetailExtension on NotificationDetail {
     Wrapped<bool?>? canProcess,
     Wrapped<bool?>? canVisitTarget,
     Wrapped<int?>? commentId,
+    Wrapped<int?>? customerId,
     Wrapped<enums.NotificationDetailEventType?>? eventType,
     Wrapped<int?>? id,
     Wrapped<DateTime?>? occurredAt,
@@ -17997,6 +18491,7 @@ extension $NotificationDetailExtension on NotificationDetail {
           ? canVisitTarget.value
           : this.canVisitTarget),
       commentId: (commentId != null ? commentId.value : this.commentId),
+      customerId: (customerId != null ? customerId.value : this.customerId),
       eventType: (eventType != null ? eventType.value : this.eventType),
       id: (id != null ? id.value : this.id),
       occurredAt: (occurredAt != null ? occurredAt.value : this.occurredAt),
@@ -24076,6 +24571,171 @@ customerImportPreviewRowStatusNullableListFromJson(
 
   return customerImportPreviewRowStatus
       .map((e) => customerImportPreviewRowStatusFromJson(e.toString()))
+      .toList();
+}
+
+String? customerLiaisonStatusNullableToJson(
+  enums.CustomerLiaisonStatus? customerLiaisonStatus,
+) {
+  return customerLiaisonStatus?.value;
+}
+
+String? customerLiaisonStatusToJson(
+  enums.CustomerLiaisonStatus customerLiaisonStatus,
+) {
+  return customerLiaisonStatus.value;
+}
+
+enums.CustomerLiaisonStatus customerLiaisonStatusFromJson(
+  Object? customerLiaisonStatus, [
+  enums.CustomerLiaisonStatus? defaultValue,
+]) {
+  return enums.CustomerLiaisonStatus.values.firstWhereOrNull(
+        (e) => e.value == customerLiaisonStatus,
+      ) ??
+      defaultValue ??
+      enums.CustomerLiaisonStatus.swaggerGeneratedUnknown;
+}
+
+enums.CustomerLiaisonStatus? customerLiaisonStatusNullableFromJson(
+  Object? customerLiaisonStatus, [
+  enums.CustomerLiaisonStatus? defaultValue,
+]) {
+  if (customerLiaisonStatus == null) {
+    return null;
+  }
+  return enums.CustomerLiaisonStatus.values.firstWhereOrNull(
+        (e) => e.value == customerLiaisonStatus,
+      ) ??
+      defaultValue;
+}
+
+String customerLiaisonStatusExplodedListToJson(
+  List<enums.CustomerLiaisonStatus>? customerLiaisonStatus,
+) {
+  return customerLiaisonStatus?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> customerLiaisonStatusListToJson(
+  List<enums.CustomerLiaisonStatus>? customerLiaisonStatus,
+) {
+  if (customerLiaisonStatus == null) {
+    return [];
+  }
+
+  return customerLiaisonStatus.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerLiaisonStatus> customerLiaisonStatusListFromJson(
+  List? customerLiaisonStatus, [
+  List<enums.CustomerLiaisonStatus>? defaultValue,
+]) {
+  if (customerLiaisonStatus == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerLiaisonStatus
+      .map((e) => customerLiaisonStatusFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerLiaisonStatus>? customerLiaisonStatusNullableListFromJson(
+  List? customerLiaisonStatus, [
+  List<enums.CustomerLiaisonStatus>? defaultValue,
+]) {
+  if (customerLiaisonStatus == null) {
+    return defaultValue;
+  }
+
+  return customerLiaisonStatus
+      .map((e) => customerLiaisonStatusFromJson(e.toString()))
+      .toList();
+}
+
+String? customerLiaisonReviewRequestDecisionNullableToJson(
+  enums.CustomerLiaisonReviewRequestDecision?
+  customerLiaisonReviewRequestDecision,
+) {
+  return customerLiaisonReviewRequestDecision?.value;
+}
+
+String? customerLiaisonReviewRequestDecisionToJson(
+  enums.CustomerLiaisonReviewRequestDecision
+  customerLiaisonReviewRequestDecision,
+) {
+  return customerLiaisonReviewRequestDecision.value;
+}
+
+enums.CustomerLiaisonReviewRequestDecision
+customerLiaisonReviewRequestDecisionFromJson(
+  Object? customerLiaisonReviewRequestDecision, [
+  enums.CustomerLiaisonReviewRequestDecision? defaultValue,
+]) {
+  return enums.CustomerLiaisonReviewRequestDecision.values.firstWhereOrNull(
+        (e) => e.value == customerLiaisonReviewRequestDecision,
+      ) ??
+      defaultValue ??
+      enums.CustomerLiaisonReviewRequestDecision.swaggerGeneratedUnknown;
+}
+
+enums.CustomerLiaisonReviewRequestDecision?
+customerLiaisonReviewRequestDecisionNullableFromJson(
+  Object? customerLiaisonReviewRequestDecision, [
+  enums.CustomerLiaisonReviewRequestDecision? defaultValue,
+]) {
+  if (customerLiaisonReviewRequestDecision == null) {
+    return null;
+  }
+  return enums.CustomerLiaisonReviewRequestDecision.values.firstWhereOrNull(
+        (e) => e.value == customerLiaisonReviewRequestDecision,
+      ) ??
+      defaultValue;
+}
+
+String customerLiaisonReviewRequestDecisionExplodedListToJson(
+  List<enums.CustomerLiaisonReviewRequestDecision>?
+  customerLiaisonReviewRequestDecision,
+) {
+  return customerLiaisonReviewRequestDecision?.map((e) => e.value!).join(',') ??
+      '';
+}
+
+List<String> customerLiaisonReviewRequestDecisionListToJson(
+  List<enums.CustomerLiaisonReviewRequestDecision>?
+  customerLiaisonReviewRequestDecision,
+) {
+  if (customerLiaisonReviewRequestDecision == null) {
+    return [];
+  }
+
+  return customerLiaisonReviewRequestDecision.map((e) => e.value!).toList();
+}
+
+List<enums.CustomerLiaisonReviewRequestDecision>
+customerLiaisonReviewRequestDecisionListFromJson(
+  List? customerLiaisonReviewRequestDecision, [
+  List<enums.CustomerLiaisonReviewRequestDecision>? defaultValue,
+]) {
+  if (customerLiaisonReviewRequestDecision == null) {
+    return defaultValue ?? [];
+  }
+
+  return customerLiaisonReviewRequestDecision
+      .map((e) => customerLiaisonReviewRequestDecisionFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.CustomerLiaisonReviewRequestDecision>?
+customerLiaisonReviewRequestDecisionNullableListFromJson(
+  List? customerLiaisonReviewRequestDecision, [
+  List<enums.CustomerLiaisonReviewRequestDecision>? defaultValue,
+]) {
+  if (customerLiaisonReviewRequestDecision == null) {
+    return defaultValue;
+  }
+
+  return customerLiaisonReviewRequestDecision
+      .map((e) => customerLiaisonReviewRequestDecisionFromJson(e.toString()))
       .toList();
 }
 

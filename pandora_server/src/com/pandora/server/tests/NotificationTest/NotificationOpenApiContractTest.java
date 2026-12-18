@@ -54,6 +54,63 @@ public class NotificationOpenApiContractTest {
         }
     }
 
+    /**
+     * 本变更不新增任何推送字段：通知读写契约保持原样。
+     *
+     * <p>系统推送只由服务端在事务提交后发出，客户端用一次性 payload 进入既有详情；
+     * 因此 OpenAPI 里不得出现设备/令牌/推送开关一类的声明。
+     */
+    @Test
+    @DisplayName("通知契约不声明推送设备或推送字段")
+    void notificationPageDeclaresNoPushFields() throws Exception {
+        List<String> banned = List.of("push", "device", "token", "channelid", "notificationsetting");
+        for (Path path : List.of(serverContract(), clientContract())) {
+            assertTrue(Files.isRegularFile(path), "缺少契约快照：" + path);
+            JsonNode operation = JSON.readTree(Files.readString(path))
+                    .path("paths").path("/api/notifications").path("get");
+            assertFalse(operation.isMissingNode(), path + " 缺少通知分页 operation");
+
+            List<String> names = new ArrayList<>();
+            operation.path("parameters").forEach(parameter -> names.add(parameter.path("name").asString()));
+            JsonNode schemas = JSON.readTree(Files.readString(path)).path("components").path("schemas");
+            if (!schemas.isMissingNode()) {
+                // 只审通知 DTO；认证/分页等共享 schema 的既有字段不属于本变更。
+                schemas.properties().stream()
+                        .filter(schema -> schema.getKey().toLowerCase().contains("notification"))
+                        .forEach(schema -> {
+                            names.add(schema.getKey());
+                            schema.getValue().path("properties").properties()
+                                    .forEach(property -> names.add(property.getKey()));
+                        });
+            }
+            for (String name : names) {
+                String lower = name.toLowerCase();
+                for (String word : banned) {
+                    assertFalse(lower.contains(word),
+                            path + " 不得声明推送相关字段: " + name);
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("notificationDetailSnapshotDeclaresCustomerId")
+    void notificationDetailSnapshotDeclaresCustomerId() throws Exception {
+        for (Path path : List.of(serverContract(), clientContract())) {
+            JsonNode root = JSON.readTree(Files.readString(path));
+            JsonNode detail = root.path("components").path("schemas").path("NotificationDetail");
+            assertFalse(detail.isMissingNode(), path + " 缺少 NotificationDetail");
+            assertFalse(detail.path("properties").path("customerId").isMissingNode(),
+                    path + " 的 NotificationDetail 必须声明 customerId");
+            assertFalse(root.path("paths")
+                    .path("/api/customers/{id}/liaisons/{liaisonId}/review").isMissingNode(),
+                    path + " 缺少客户对接审核 operation");
+            assertFalse(root.path("components").path("schemas")
+                    .path("CustomerLiaisonReviewRequest").isMissingNode(),
+                    path + " 缺少审核请求 schema");
+        }
+    }
+
     private static Path serverContract() {
         Path direct = Path.of("pandora_server", "openapi.json");
         return Files.isRegularFile(direct) ? direct : Path.of("openapi.json");

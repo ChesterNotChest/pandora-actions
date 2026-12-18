@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:file_selector/file_selector.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_failure.dart';
@@ -11,13 +9,12 @@ import '../../../core/ui/field_page_frame.dart';
 import '../../../core/ui/page_header.dart';
 import '../../../core/ui/paper_card.dart';
 import '../../navigation/field_page_dependencies.dart';
+import '../../navigation/field_root_back.dart';
 import '../../navigation/field_routes.dart';
+import '../../pages/field_customer_directory_page.dart';
 import '../../pages/field_customer_detail_page.dart';
-import '../../pages/field_customer_list_page.dart';
 import 'customer_detail_controller.dart';
-import 'customer_import.dart';
-import 'customer_import_page.dart';
-import 'customer_list_controller.dart';
+import 'customer_directory_controller.dart';
 import 'customer_models.dart';
 import 'customer_repository.dart';
 import 'widgets/customer_form_fields.dart';
@@ -53,13 +50,7 @@ class CustomerUnavailablePage extends StatelessWidget {
     header: PageHeader(
       contextLabel: '客户',
       showBack: true,
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go(FieldRoutes.profile);
-        }
-      },
+      onBack: () => FieldRootBack.goBack(context),
     ),
     child: const Center(child: Text('暂时无法读取客户资料')),
   );
@@ -70,40 +61,46 @@ class CustomerDirectoryRoute extends StatefulWidget {
     super.key,
     required this.repository,
     required this.isFounder,
-    this.pickImportFile = openCustomerImportFile,
-    this.parseImportFile = parseCustomerImportInBackground,
-    this.sessionUserId,
   });
 
   final CustomerRepository repository;
   final bool isFounder;
-  final Future<XFile?> Function() pickImportFile;
-  final Future<List<CustomerImportRow>> Function(Uint8List) parseImportFile;
-  final String? sessionUserId;
 
   @override
   State<CustomerDirectoryRoute> createState() => _CustomerDirectoryRouteState();
 }
 
 class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
-  DialogRoute<void>? _importRoute;
   late final _founder = ValueNotifier(widget.isFounder);
-  late final _controller = customerListController(
-    widget.repository,
-    isAccessDenied: isCustomerAccessDenied,
-  );
+  late CustomerDirectoryController _controller;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_controller.loadNext());
+    _controller = _newController();
+    unawaited(_controller.loadInitial());
+  }
+
+  CustomerDirectoryController _newController() => CustomerDirectoryController(
+    widget.repository,
+    isAccessDenied: isCustomerAccessDenied,
+  );
+
+  int _directoryRevision() {
+    try {
+      return widget.repository.directoryRevision;
+    } on NoSuchMethodError {
+      return 0;
+    }
   }
 
   @override
   void didUpdateWidget(CustomerDirectoryRoute oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.sessionUserId != widget.sessionUserId) {
-      _scheduleImportRouteRemoval();
+    if (!identical(oldWidget.repository, widget.repository)) {
+      _controller.dispose();
+      _controller = _newController();
+      unawaited(_controller.loadInitial());
     }
     if (oldWidget.isFounder == widget.isFounder) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -128,62 +125,54 @@ class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
   );
 
   @override
-  Widget build(BuildContext context) => FieldCustomerListPage(
+  Widget build(BuildContext context) => FieldCustomerDirectoryPage(
     controller: _controller,
-    onOpenCustomer: (id) => context.push(FieldRoutes.customerDetailPath(id)),
+    onOpenCustomer: (id) => unawaited(_openCustomer(id)),
     onCreateCustomer: widget.isFounder ? _createCustomer : null,
-    onImportCustomers: widget.isFounder ? _openImport : null,
   );
 
+  Future<void> _openCustomer(int id) async {
+    final repository = widget.repository;
+    final before = _directoryRevision();
+    Object? navigationFailure;
+    StackTrace? navigationStack;
+    try {
+      await context.push(FieldRoutes.customerDetailPath(id));
+    } catch (error, stack) {
+      navigationFailure = error;
+      navigationStack = stack;
+    }
+    if (!mounted || !identical(repository, widget.repository)) {
+      if (navigationFailure != null) {
+        Error.throwWithStackTrace(navigationFailure, navigationStack!);
+      }
+      return;
+    }
+    if (_directoryRevision() != before) {
+      await _controller.refreshAfterChange();
+    }
+    if (navigationFailure != null) {
+      Error.throwWithStackTrace(navigationFailure, navigationStack!);
+    }
+  }
+
   Future<void> _createCustomer() async {
+    final repository = widget.repository;
     final created = await showDialog<CustomerView>(
       context: context,
       builder: (_) =>
           _founderOnly(_CreateCustomerDialog(repository: widget.repository)),
     );
-    if (!mounted || created == null) return;
-    _controller.reset();
-    await _controller.loadNext();
-  }
-
-  Future<void> _openImport() async {
-    if (_importRoute != null) return;
-    final route = DialogRoute<void>(
-      context: context,
-      builder: (_) => _founderOnly(
-        CustomerImportPage(
-          pickFile: widget.pickImportFile,
-          parseFile: widget.parseImportFile,
-          gateway: widget.repository is CustomerImportGateway
-              ? widget.repository as CustomerImportGateway
-              : null,
-          onImported: () {
-            if (!mounted) return;
-            _controller.reset();
-            unawaited(_controller.loadNext());
-          },
-        ),
-      ),
-    );
-    _importRoute = route;
-    try {
-      await Navigator.of(context).push(route);
-    } finally {
-      if (identical(_importRoute, route)) _importRoute = null;
+    if (!mounted ||
+        created == null ||
+        !identical(repository, widget.repository)) {
+      return;
     }
-  }
-
-  void _scheduleImportRouteRemoval() {
-    final route = _importRoute;
-    if (route == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (route.isActive) route.navigator?.removeRoute(route);
-    });
+    await _controller.refreshAfterChange();
   }
 
   @override
   void dispose() {
-    _scheduleImportRouteRemoval();
     _controller.dispose();
     _founder.dispose();
     super.dispose();
@@ -271,11 +260,13 @@ class CustomerDetailRoute extends StatefulWidget {
     required this.repository,
     required this.customerId,
     required this.isFounder,
+    this.liaisonId,
   });
 
   final CustomerRepository repository;
   final int customerId;
   final bool isFounder;
+  final int? liaisonId;
 
   @override
   State<CustomerDetailRoute> createState() => _CustomerDetailRouteState();
@@ -297,7 +288,8 @@ class _CustomerDetailRouteState extends State<CustomerDetailRoute> {
   void didUpdateWidget(CustomerDetailRoute oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.customerId != widget.customerId ||
-        oldWidget.isFounder != widget.isFounder) {
+        oldWidget.isFounder != widget.isFounder ||
+        oldWidget.liaisonId != widget.liaisonId) {
       _load();
     }
   }
@@ -309,6 +301,7 @@ class _CustomerDetailRouteState extends State<CustomerDetailRoute> {
   @override
   Widget build(BuildContext context) => FieldCustomerDetailPage(
     controller: _controller,
+    liaisonId: widget.liaisonId,
     buildManagement: (controller) => Column(
       key: ValueKey(controller.customerId),
       children: [
@@ -327,13 +320,7 @@ class _CustomerDetailRouteState extends State<CustomerDetailRoute> {
         ),
       ],
     ),
-    onBack: () {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(FieldRoutes.profile);
-      }
-    },
+    onBack: () => FieldRootBack.goBack(context),
   );
 
   @override

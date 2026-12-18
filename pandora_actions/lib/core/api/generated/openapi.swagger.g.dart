@@ -249,6 +249,26 @@ Map<String, dynamic> _$ApiResponseCustomerDetailToJson(
   'success': instance.success,
 };
 
+ApiResponseCustomerDirectoryView _$ApiResponseCustomerDirectoryViewFromJson(
+  Map<String, dynamic> json,
+) => ApiResponseCustomerDirectoryView(
+  data: json['data'] == null
+      ? null
+      : CustomerDirectoryView.fromJson(json['data'] as Map<String, dynamic>),
+  error: json['error'] == null
+      ? null
+      : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+  success: json['success'] as bool?,
+);
+
+Map<String, dynamic> _$ApiResponseCustomerDirectoryViewToJson(
+  ApiResponseCustomerDirectoryView instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseCustomerImportPreview _$ApiResponseCustomerImportPreviewFromJson(
   Map<String, dynamic> json,
 ) => ApiResponseCustomerImportPreview(
@@ -1773,6 +1793,44 @@ Map<String, dynamic> _$CustomerDetailToJson(CustomerDetail instance) =>
       'sourceOrderAt': instance.sourceOrderAt,
     };
 
+CustomerDirectorySection _$CustomerDirectorySectionFromJson(
+  Map<String, dynamic> json,
+) => CustomerDirectorySection(
+  count: (json['count'] as num).toInt(),
+  firstOffset: (json['firstOffset'] as num).toInt(),
+  key: json['key'] as String,
+);
+
+Map<String, dynamic> _$CustomerDirectorySectionToJson(
+  CustomerDirectorySection instance,
+) => <String, dynamic>{
+  'count': instance.count,
+  'firstOffset': instance.firstOffset,
+  'key': instance.key,
+};
+
+CustomerDirectoryView _$CustomerDirectoryViewFromJson(
+  Map<String, dynamic> json,
+) => CustomerDirectoryView(
+  result: PageResultCustomerDetail.fromJson(
+    json['result'] as Map<String, dynamic>,
+  ),
+  sections:
+      (json['sections'] as List<dynamic>?)
+          ?.map(
+            (e) => CustomerDirectorySection.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+);
+
+Map<String, dynamic> _$CustomerDirectoryViewToJson(
+  CustomerDirectoryView instance,
+) => <String, dynamic>{
+  'result': instance.result.toJson(),
+  'sections': instance.sections.map((e) => e.toJson()).toList(),
+};
+
 CustomerImportExisting _$CustomerImportExistingFromJson(
   Map<String, dynamic> json,
 ) => CustomerImportExisting(
@@ -1989,6 +2047,12 @@ CustomerLiaison _$CustomerLiaisonFromJson(Map<String, dynamic> json) =>
       customerId: (json['customerId'] as num).toInt(),
       id: (json['id'] as num).toInt(),
       liaisonAt: DateTime.parse(json['liaisonAt'] as String),
+      reviewComment: json['reviewComment'] as String?,
+      reviewedAt: json['reviewedAt'] == null
+          ? null
+          : DateTime.parse(json['reviewedAt'] as String),
+      reviewerUserId: (json['reviewerUserId'] as num?)?.toInt(),
+      status: customerLiaisonStatusFromJson(json['status']),
     );
 
 Map<String, dynamic> _$CustomerLiaisonToJson(CustomerLiaison instance) =>
@@ -1999,6 +2063,10 @@ Map<String, dynamic> _$CustomerLiaisonToJson(CustomerLiaison instance) =>
       'customerId': instance.customerId,
       'id': instance.id,
       'liaisonAt': instance.liaisonAt.toIso8601String(),
+      'reviewComment': instance.reviewComment,
+      'reviewedAt': instance.reviewedAt?.toIso8601String(),
+      'reviewerUserId': instance.reviewerUserId,
+      'status': customerLiaisonStatusToJson(instance.status),
     };
 
 CustomerLiaisonCreateRequest _$CustomerLiaisonCreateRequestFromJson(
@@ -2013,6 +2081,20 @@ Map<String, dynamic> _$CustomerLiaisonCreateRequestToJson(
 ) => <String, dynamic>{
   'content': instance.content,
   'liaisonAt': instance.liaisonAt.toIso8601String(),
+};
+
+CustomerLiaisonReviewRequest _$CustomerLiaisonReviewRequestFromJson(
+  Map<String, dynamic> json,
+) => CustomerLiaisonReviewRequest(
+  decision: customerLiaisonReviewRequestDecisionFromJson(json['decision']),
+  reviewComment: json['reviewComment'] as String?,
+);
+
+Map<String, dynamic> _$CustomerLiaisonReviewRequestToJson(
+  CustomerLiaisonReviewRequest instance,
+) => <String, dynamic>{
+  'decision': customerLiaisonReviewRequestDecisionToJson(instance.decision),
+  'reviewComment': instance.reviewComment,
 };
 
 CustomerSummary _$CustomerSummaryFromJson(Map<String, dynamic> json) =>
@@ -2873,6 +2955,7 @@ NotificationDetail _$NotificationDetailFromJson(Map<String, dynamic> json) =>
       canProcess: json['canProcess'] as bool?,
       canVisitTarget: json['canVisitTarget'] as bool?,
       commentId: (json['commentId'] as num?)?.toInt(),
+      customerId: (json['customerId'] as num?)?.toInt(),
       eventType: notificationDetailEventTypeNullableFromJson(json['eventType']),
       id: (json['id'] as num?)?.toInt(),
       occurredAt: json['occurredAt'] == null
@@ -2905,6 +2988,7 @@ Map<String, dynamic> _$NotificationDetailToJson(
   'canProcess': instance.canProcess,
   'canVisitTarget': instance.canVisitTarget,
   'commentId': instance.commentId,
+  'customerId': instance.customerId,
   'eventType': notificationDetailEventTypeNullableToJson(instance.eventType),
   'id': instance.id,
   'occurredAt': instance.occurredAt?.toIso8601String(),

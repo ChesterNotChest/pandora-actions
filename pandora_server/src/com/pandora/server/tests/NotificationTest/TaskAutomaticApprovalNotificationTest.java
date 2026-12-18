@@ -8,6 +8,7 @@ import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.JournalModule.JournalAccess;
 import com.pandora.server.services.NotificationModule.NotificationDeliveryRules;
+import com.pandora.server.services.NotificationModule.NotificationPushScheduler;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.TagTargetModule.TargetAccess;
 import com.pandora.server.services.TaskModule.TaskPermission;
@@ -62,7 +63,8 @@ public class TaskAutomaticApprovalNotificationTest {
     final TaskNotificationService service = new TaskNotificationService(new NotificationOperations(events, inbox, tasks,
             associations, users, facts, permission,
             new BusinessTime(Clock.fixed(now, ZoneOffset.UTC), ZoneId.of("+08:00")),
-            journals, targetAccess, comments, rules, journalAccess));
+            journals, targetAccess, comments, rules, journalAccess,
+            new NotificationPushScheduler(message -> {})));
 
     Task task(long id, String name, long creator) {
         Task task = Task.create(name, "body", creator, 100, creator, now, now.plusSeconds(3600),

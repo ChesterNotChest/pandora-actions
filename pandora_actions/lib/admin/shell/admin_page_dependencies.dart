@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../features/customer_import/customer_import.dart';
 import '../features/goal/goal_repository.dart';
 import '../features/goal_archive/goal_archive_repository.dart';
 import '../features/home/admin_home_repository.dart';
@@ -23,6 +24,7 @@ class AdminPageDependencies {
     required this.goals,
     required this.goalArchive,
     required this.audit,
+    this.customerImport = const UnavailableCustomerImportGateway(),
     this.taskHistory = const UnavailableTaskHistoryRepository(),
     this.contracts = const UnavailableEmployeeContractRepository(),
     this.changeOwnPassword,
@@ -35,6 +37,7 @@ class AdminPageDependencies {
   final AdminGoalRepository goals;
   final GoalArchiveRepository goalArchive;
   final AdminAuditRepository audit;
+  final CustomerImportGateway customerImport;
   final TaskHistoryRepository taskHistory;
 
   /// 员工劳动合同端口；未注入时页面保留显式失败默认实现。

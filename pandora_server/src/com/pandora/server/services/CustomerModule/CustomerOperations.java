@@ -83,8 +83,30 @@ public class CustomerOperations {
         return criterion(actor, PermissionOperation.view) == PermissionCriterion.mng;
     }
 
+    /** 客户编辑管理资格：与 {@link #requireManagement} 使用同一 mng 判定。 */
+    public boolean canManage(PermissionEvaluator.UserFact actor) {
+        return actor != null
+                && permissions.can(actor, PermissionOperation.edit, PermissionResource.cust,
+                        self(actor))
+                && criterion(actor, PermissionOperation.edit) == PermissionCriterion.mng;
+    }
+
     public boolean canEdit(PermissionEvaluator.UserFact actor) {
         return permissions.can(actor, PermissionOperation.edit, PermissionResource.cust, self(actor));
+    }
+
+    /**
+     * 纯客户查看权（boolean）：创始人 view=mng 只需客户存在；其他在职人员必须有
+     * 当前有效 customer_user。供通知投递/详情使用，不写库、不抛业务异常。
+     */
+    public boolean canView(PermissionEvaluator.UserFact actor, long customerId) {
+        if (actor == null || customerId <= 0) return false;
+        if (customers.findById(customerId).isEmpty()) return false;
+        if (viewAll(actor)) return true;
+        java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        return customerUsers.findByCustomerIdAndUserId(customerId, actor.id())
+                .filter(relation -> relation.isActiveAt(now))
+                .isPresent();
     }
 
     public PageResult<Map<String, Object>> page(PermissionEvaluator.UserFact actor,
@@ -102,24 +124,77 @@ public class CustomerOperations {
         if (rows.isEmpty()) {
             return PageResult.of(List.of(), page, size, total);
         }
-        List<Map<String, Object>> items;
-        if (full) {
-            items = rows.stream().map(customer -> detail(customer, null, true)).toList();
-        } else {
-            List<Long> ids = rows.stream().map(Customer::getId).toList();
-            Map<Long, CustomerUserGrantSnapshot> grants = customerUsers
-                    .findActiveGrantSnapshots(actor.id(), ids, now).stream()
-                    .collect(java.util.stream.Collectors.toMap(
-                            CustomerUserGrantSnapshot::customerId, grant -> grant));
-            items = rows.stream().map(customer -> {
-                CustomerUserGrantSnapshot grant = grants.get(customer.getId());
-                if (grant == null) {
-                    throw new IllegalStateException("客户列表与本人授权集合不一致");
-                }
-                return project(customer, grant);
-            }).toList();
+        return PageResult.of(projectRows(rows, actor, full, now), page, size, total);
+    }
+
+    /**
+     * APP 客户目录：分组位置与分页明细取自同一可见/关键词快照与同一排序，
+     * 字段投影复用 {@link #page} 的授权裁剪。分组位置是过滤集合内的全局下标，
+     * 客户端据此直接跳到尚未加载的组。
+     */
+    public CustomerDtos.DirectoryView directory(PermissionEvaluator.UserFact actor,
+                                                 String keyword, int page, int size) {
+        requireView(actor);
+        Paging.requireValid(page, size);
+        String pattern = likePattern(keyword);
+        boolean full = viewAll(actor);
+        Long visibleUser = full ? null : actor.id();
+        java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+
+        long total = customers.countSearch(pattern, visibleUser, now);
+        List<CustomerDtos.DirectorySection> sections = sections(pattern, visibleUser, now);
+        List<Customer> rows = (long) page * size >= total
+                ? List.of()
+                : customers.searchDirectoryPage(pattern, visibleUser, now, PageRequest.of(page, size));
+        List<Map<String, Object>> items = projectRows(rows, actor, full, now);
+        PageResult<Map<String, Object>> result = PageResult.of(items, page, size, total);
+
+        List<CustomerDtos.Detail> details = result.items().stream()
+                .map(CustomerDtos.Detail::of).toList();
+        return new CustomerDtos.DirectoryView(
+                sections, PageResult.of(details, result.page(), result.size(), result.total()));
+    }
+
+    /** 计算非空分组：key 为 A–Z 或 #，count 与 firstOffset 来自同一快照的计数前缀和。 */
+    private List<CustomerDtos.DirectorySection> sections(String pattern, Long visibleUser,
+                                                          java.time.Instant now) {
+        List<CustomerDtos.DirectorySection> result = new java.util.ArrayList<>();
+        for (Object[] row : customers.aggregateDirectorySections(pattern, visibleUser, now)) {
+            int group = ((Number) row[0]).intValue();
+            long count = ((Number) row[1]).longValue();
+            long offset = ((Number) row[2]).longValue();
+            if (count <= 0 || group < 0 || group > CustomerDirectoryKeys.HASH_GROUP) {
+                throw new IllegalStateException("目录分组聚合结果非法");
+            }
+            String key = group == CustomerDirectoryKeys.HASH_GROUP
+                    ? "#" : String.valueOf((char) ('A' + group));
+            result.add(new CustomerDtos.DirectorySection(key, count, offset));
         }
-        return PageResult.of(items, page, size, total);
+        return result;
+    }
+
+    /** 与列表页共用的行投影：创始人全量，其余按当前有效授权逐行裁剪字段。 */
+    private List<Map<String, Object>> projectRows(List<Customer> rows,
+                                                   PermissionEvaluator.UserFact actor,
+                                                   boolean full, java.time.Instant now) {
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        if (full) {
+            return rows.stream().map(customer -> detail(customer, null, true)).toList();
+        }
+        List<Long> ids = rows.stream().map(Customer::getId).toList();
+        Map<Long, CustomerUserGrantSnapshot> grants = customerUsers
+                .findActiveGrantSnapshots(actor.id(), ids, now).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        CustomerUserGrantSnapshot::customerId, grant -> grant));
+        return rows.stream().map(customer -> {
+            CustomerUserGrantSnapshot grant = grants.get(customer.getId());
+            if (grant == null) {
+                throw new IllegalStateException("客户目录与本人授权集合不一致");
+            }
+            return project(customer, grant);
+        }).toList();
     }
 
     public Map<String, Object> get(PermissionEvaluator.UserFact actor, long id) {

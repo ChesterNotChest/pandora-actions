@@ -45,8 +45,8 @@ dart run tool/check_entrypoint_isolation.dart
 ### 构建命令
 
 ```bash
-# 员工端 → Android APK（release 为默认）
-flutter build apk -t lib/main_field.dart
+# 员工端 → Android APK（生成物保存在仓库根目录 outputs/）
+python scripts/build-field-apk.py
 
 # 管理端 → Web 静态产物（由 pandora_server 托管于 /admins）
 flutter build web -t lib/main_admin.dart \
@@ -60,27 +60,16 @@ flutter build web -t lib/main_admin.dart \
 受支持的顺序是先用 Flutter 官方 `pub get` 生成注册表，再用 `--no-pub` 构建：
 
 ```bash
-cd pandora_actions
-flutter pub get                                  # 官方生成 GeneratedPluginRegistrant.java
-
-cd ..
-python scripts/ci/check_android_plugin_registrant.py --project pandora_actions
-
-cd pandora_actions
-flutter build apk --release --no-pub -t lib/main_field.dart \
-  --android-project-arg=kotlin.incremental=false
-
-cd ..
-python scripts/ci/check_android_plugin_registrant.py --project pandora_actions \
-  --apk pandora_actions/build/app/outputs/flutter-apk/app-release.apk
+python scripts/build-field-apk.py
 ```
 
 Windows 若 `flutter pub get` 报 `Building with plugins requires symlink support`：
 开启系统开发者模式；或临时执行 `flutter config --no-enable-windows-desktop` 后重跑
 `flutter pub get`，构建完成再恢复设置。不要把 `--no-pub` 作为全新工作区的第一条构建命令。
 CI 的 `frontend` job 会执行前两步；APK 发布前必须执行最后一步的 `--apk` 校验。
-也可以直接使用 `python scripts/build-field-apk.py --build-name=... --build-number=...`，
-它按上述顺序执行并在注册表或 APK 不合格时失败。
+`scripts/build-field-apk.py` 按上述顺序执行，使用 Flutter 默认构建目录生成并校验 APK，
+随后将带时间戳的 `pandora-dev-*.apk` 移到仓库根目录 `outputs/`。
+可用 `--build-name=... --build-number=...` 指定应用版本。
 
 ### 业务时区与 API 时刻
 
@@ -93,9 +82,8 @@ API 绝对时刻统一使用 UTC ISO 8601 `Z`、固定 3 位毫秒；日期字�
 （如日志/报告日期）保持 `YYYY-MM-DD`，不做时区偏移。构建示例：
 
 ```bash
-flutter build apk -t lib/main_field.dart \
-  --dart-define=PANDORA_API_BASE_URL=https://<host>:<port> \
-  --dart-define=PANDORA_TIME_ZONE=+08:00
+python scripts/build-field-apk.py \
+  --dart-define-from-file=path/to/local-defines.json
 ```
 
 ### 本地开发

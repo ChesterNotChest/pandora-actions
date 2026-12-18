@@ -17,8 +17,8 @@ public final class ConditionalReadSecondProcessWriter {
     public static void main(String[] args) {
         try (var context = new SpringApplicationBuilder(PandoraServerApplication.class, ModuleTestConfiguration.class)
                 .web(WebApplicationType.SERVLET).profiles("test")
-                .properties("spring.config.import=", "spring.main.banner-mode=off",
-                        "server.port=0", "server.address=127.0.0.1", "server.ssl.enabled=false").run()) {
+                .run("--spring.config.import=", "--spring.main.banner-mode=off",
+                        "--server.port=0", "--server.address=127.0.0.1", "--server.ssl.enabled=false")) {
             var users = context.getBean(ModuleTestConfiguration.TestUsers.class);
             users.enableDatabaseIdentities(context.getBean(JdbcTemplate.class));
             var owner = users.create(Role.EMPLOYEE);

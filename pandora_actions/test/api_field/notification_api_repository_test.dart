@@ -1,10 +1,8 @@
 import 'package:pandora_actions/field/features/notifications/api/notification_api_repository.dart';
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/field/api/field_api.dart';
 import 'package:pandora_actions/field/features/notifications/notification_repository.dart';
@@ -45,6 +43,28 @@ void main() {
     expect(notifications, 2);
   });
 
+  test('通知详情解析customerId与targetId', () async {
+    final h = FieldApiTestHarness(
+      (_) async => jsonResponse({
+        ...notice(),
+        'eventType': 'CUSTOMER_LIAISON_REQUESTED',
+        'resolutionState': 'OPEN',
+        'targetType': 'CUSTOMER_LIAISON',
+        'targetId': 66,
+        'customerId': 44,
+      }),
+    );
+    addTearDown(h.dispose);
+    final repository = NotificationApiRepository(await h.build());
+    addTearDown(repository.dispose);
+
+    final item = await repository.detail(101);
+    expect(item.customerId, 44);
+    expect(item.targetId, 66);
+    expect(item.targetType, 'CUSTOMER_LIAISON');
+    expect(item.request, isTrue);
+  });
+
   test('combined filters are sent to server before pagination', () async {
     final h = FieldApiTestHarness((r) async {
       expect(r.url.queryParameters['page'], '2');
@@ -64,7 +84,6 @@ void main() {
     expect(result.items, isEmpty);
     expect(result.last, isTrue);
     expect(result.total, 0);
-    expect(result.notModified, isFalse);
   });
 
   for (final event in [
@@ -171,44 +190,6 @@ void main() {
     repository.addListener(() => updates++);
     await expectLater(repository.markRead(101), throwsA(isA<AppFailure>()));
     expect(updates, 0);
-  });
-  test('条件分页保留total与notModified', () async {
-    final seenHeaders = <String?>[];
-    final h = FieldApiTestHarness((request) async {
-      seenHeaders.add(request.headers['If-None-Match']);
-      if (request.headers.containsKey('If-None-Match')) {
-        return http.Response('', 304, headers: const {'etag': '"notice-v1"'});
-      }
-      return http.Response(
-        jsonEncode({
-          'success': true,
-          'data': {
-            'items': [notice()],
-            'last': true,
-            'total': 1,
-          },
-        }),
-        200,
-        headers: const {
-          'content-type': 'application/json',
-          'etag': '"notice-v1"',
-        },
-      );
-    });
-    addTearDown(h.dispose);
-    final repository = NotificationApiRepository(await h.build());
-    addTearDown(repository.dispose);
-
-    final full = await repository.page(0);
-    expect(full.total, 1);
-    expect(full.notModified, isFalse);
-    expect(seenHeaders.single, isNull);
-
-    final cached = await repository.page(0, conditional: true);
-    expect(cached.total, 1);
-    expect(cached.items.single.id, 101);
-    expect(cached.notModified, isTrue);
-    expect(seenHeaders.last, '"notice-v1"');
   });
 
   test('total缺失或非法抛malformedResponse', () async {

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:pandora_actions/field/navigation/field_page_actions.dart';
+import 'package:pandora_actions/field/navigation/field_root_back.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 
 /// 日志面的导航出口。
@@ -40,9 +41,8 @@ abstract interface class JournalNavigator {
 
   /// 返回进入前的来源页面。
   ///
-  /// 顺序：可弹出时 `pop` 回到来源路由；否则按外壳公开状态推断来源**栏**
-  /// （首页进全文就回首页、历史列表进全文就回日志栏），只有推断不出来时才回日志主页面。
-  /// 不一律回日志页：`frontend--field-journal` 要求「返回进入前的首页与原列表位置」。
+  /// 当前路由栈有可弹页面时正常弹出来源页；深链直达等无栈场景由公共导航层
+  /// 统一回 APP 首页。
   void back(BuildContext context);
 }
 
@@ -99,21 +99,8 @@ class RouteJournalNavigator implements JournalNavigator {
 
   @override
   void back(BuildContext context) {
-    // 首页展开全文、人员详情中的日志使用原生覆盖层；先弹出承载阅读页
-    // 的 Navigator，避免依赖该覆盖层并不继承的 GoRouter 上下文。
-    final NavigatorState? navigator = Navigator.maybeOf(context);
-    if (navigator != null && navigator.canPop()) {
-      navigator.pop();
-      return;
-    }
-    // 详情/只读全文是 push 上来的：pop 精确回到来源页（来源页的草稿、分页与
-    // 滚动位置都还在）。
-    if (context.canPop()) {
-      context.pop();
-      return;
-    }
-    // 没有可弹出的栈（深链直接落在只读全文/详情）：回到日志面根。
-    // 这里不读外壳内部状态：返回语义由路由是否保留了栈决定，不猜页面。
-    context.go(FieldRoutes.journal);
+    // 原生覆盖层（首页展开全文、人员详情中的日志）由最近一层 Navigator
+    // 弹出；go_router overlay 同样优先正常弹栈，空栈时由公共导航层统一回首页。
+    FieldRootBack.goBack(context);
   }
 }

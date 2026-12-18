@@ -530,7 +530,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_create_page_test.dart::新建任务页提交生成真实领域草稿并回到详情回调
 - Assertion scope: 只读关联人展示与编辑浮层选择，移除仅改草稿。
 
-### Requirement: 详情返回保留来源栈与登记来源
+### Requirement: 详情返回保留来源栈与空栈兜底
 
 #### Scenario: 状态变更后返回仍在原来源
 
@@ -545,12 +545,15 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 从日历（日期保留）、个人十大任务面与 push 进入后经页眉返回回到来源页且未保存输入仍在。状态变更用例从日历来源进入详情，分别执行审核接受、审核驳回、申请验收和编辑保存；每次先断言服务端调用与页面新状态，再返回并断言仍落在 `/calendar`、底部仍选视图、来源页所选日期文本未被重置。
 - Coverage note: 状态变更路径只在日历来源上验证；个人十大任务面来源的无状态变更返回由既有用例覆盖，未在状态变更后重复四种动作。
 
-#### Scenario: 栈丢失时回到进入前登记的来源
+#### Scenario: 栈丢失时统一回 APP 首页
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::显式来源优先于推断：未在外壳内也能回到日历
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::深链直达无返回栈时统一回首页，不以显式来源改落点
   - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::深链直达且无来源信息：才退回首页（唯一兜底分支）
-- Assertion scope: 无可弹页面时返回回到进入前登记的来源（显式来源优先于推断）；只有从未登记来源时才回首页，不关闭应用。
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::带通知来源的任务详情刷新深链无来源时统一回首页
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::任务详情深链有未保存草稿时页眉返回先确认，放弃后回首页
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::任务详情深链有未保存草稿时系统返回先确认，放弃后回首页
+- Assertion scope: 无可弹页面时统一先回 APP 首页，即使存在显式来源或通知来源也不改落点；有未保存草稿时先确认，取消留在详情、放弃后回首页，不关闭应用。
 
 ### Requirement: 详情的最后一份页面不得被返回成退出应用
 
@@ -563,7 +566,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::任务详情系统返回保留进入前的页面
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::有未保存修改时返回需要确认；取消则留在编辑态
   - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::系统返回有未保存修改时同样需要确认，不能直接丢草稿
-- Assertion scope: 有可弹页面时返回弹出详情回到来源页、无可弹页面时兜底回首页且不退出应用。`field_return_to_source_test` 对同一任务详情分别生成页眉返回与系统返回（`handlePopRoute`）两条用例，都断言回到进入前页面且外壳 State 不变；有未保存草稿时，页面用例分别覆盖页眉返回与系统返回弹出确认、取消后仍留在编辑态。
+- Assertion scope: 有可弹页面时返回弹出详情回到来源页、无可弹页面时统一兜底回 APP 首页且不退出应用。`field_return_to_source_test` 对同一任务详情分别生成页眉返回与系统返回（`handlePopRoute`）两条用例，都断言回到进入前页面且外壳 State 不变；有未保存草稿时，页面用例分别覆盖页眉返回与系统返回弹出确认、取消后仍留在编辑态。
 - Coverage note: 两条路径各自有独立用例，但由同一测试模板生成，未在真机分别触发物理返回键与页眉按钮。
 
 ### Requirement: 创建任务必须至少一个关联人

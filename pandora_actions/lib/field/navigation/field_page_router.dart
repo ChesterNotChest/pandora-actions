@@ -19,16 +19,15 @@ class FieldPageRouter {
     required String location,
     required CustomerRepository? repository,
     required bool isFounder,
-    String? sessionUserId,
   }) {
-    final path = Uri.tryParse(location)?.path;
+    final uri = Uri.tryParse(location);
+    final path = uri?.path;
     if (path == FieldRoutes.customers) {
       return repository == null
           ? const CustomerUnavailablePage()
           : CustomerDirectoryRoute(
               repository: repository,
               isFounder: isFounder,
-              sessionUserId: sessionUserId,
             );
     }
     if (path == null || !path.startsWith('${FieldRoutes.customers}/')) {
@@ -38,10 +37,12 @@ class FieldPageRouter {
     if (repository == null || id == null || id <= 0) {
       return const CustomerUnavailablePage();
     }
+    final liaisonId = int.tryParse(uri?.queryParameters['liaisonId'] ?? '');
     return CustomerDetailRoute(
       repository: repository,
       customerId: id,
       isFounder: isFounder,
+      liaisonId: liaisonId != null && liaisonId > 0 ? liaisonId : null,
     );
   }
 

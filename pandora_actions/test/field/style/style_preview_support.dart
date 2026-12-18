@@ -89,7 +89,6 @@ class PreviewNotifications extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   }) async {
     loads++;
     this.filter = filter;
@@ -140,6 +139,9 @@ class PreviewCustomers implements CustomerRepository {
       CustomerPage<T>(items: <T>[], page: page, size: size, total: 0);
 
   @override
+  int get directoryRevision => 0;
+
+  @override
   Future<CustomerPage<CustomerView>> listCustomers({
     required String keyword,
     required int page,
@@ -152,6 +154,28 @@ class PreviewCustomers implements CustomerRepository {
     size: size,
     total: view.name.contains(keyword) ? 1 : 0,
   );
+
+  @override
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async {
+    final matches = view.name.contains(keyword) ? <CustomerView>[view] : <CustomerView>[];
+    return CustomerDirectoryPage(
+      sections: matches.isEmpty
+          ? const []
+          : const [
+              CustomerDirectorySection(key: 'X', count: 1, firstOffset: 0),
+            ],
+      result: CustomerPage(
+        items: matches.skip(page * size).take(size).toList(),
+        page: page,
+        size: size,
+        total: matches.length,
+      ),
+    );
+  }
 
   @override
   Future<CustomerView> loadCustomer(int id) async => view;
@@ -176,6 +200,20 @@ class PreviewCustomers implements CustomerRepository {
     required DateTime liaisonAt,
     required String content,
   }) async {}
+
+  @override
+  Future<CustomerLiaison> loadCustomerLiaison(
+    int customerId,
+    int liaisonId,
+  ) async => throw UnimplementedError();
+
+  @override
+  Future<CustomerLiaison> reviewCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
+  }) async => throw UnimplementedError();
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(

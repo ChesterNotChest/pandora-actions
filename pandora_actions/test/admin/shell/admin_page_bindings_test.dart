@@ -22,6 +22,10 @@ void main() {
 
     test('capability 与路径一一对应', () {
       expect(
+        AdminRoutes.capabilities[AdminRoutes.customerImport],
+        'frontend--admin-customer-import',
+      );
+      expect(
         AdminRoutes.capabilities[AdminRoutes.goals],
         'frontend--admin-goal',
       );

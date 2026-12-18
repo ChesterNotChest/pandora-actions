@@ -15,7 +15,10 @@ import com.pandora.server.services.*;
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.repositories.CustomerLiaisonRepository.CustomerLiaisonRepository;
+import com.pandora.server.services.CustomerModule.CustomerOperations;
 import com.pandora.server.schema.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import com.pandora.server.requests.TaskAccessSnapshot;
 
@@ -29,9 +32,22 @@ public class TargetAccess {
     private final UserFactsPort users;
     private final BusinessDate dates;
     private final TaskWriteDepartmentLock writeLock;
-    public TargetAccess(JournalRepository journalRepository, TaskRepository taskRepository, TaskPermission tasks,
-                        JournalAccess journals, UserFactsPort users, BusinessDate dates,
-                        TaskWriteDepartmentLock writeLock) {
+    private final CustomerLiaisonRepository liaisons;
+    private final CustomerOperations customers;
+
+    /** 兼容仅使用 TASK/JOURNAL 的既有测试夹具；生产装配使用下方完整构造器。 */
+    public TargetAccess(JournalRepository journalRepository, TaskRepository taskRepository,
+                        TaskPermission tasks, JournalAccess journals, UserFactsPort users,
+                        BusinessDate dates, TaskWriteDepartmentLock writeLock) {
+        this(journalRepository, taskRepository, tasks, journals, users, dates, writeLock,
+                null, null);
+    }
+
+    @Autowired
+    public TargetAccess(JournalRepository journalRepository, TaskRepository taskRepository,
+                        TaskPermission tasks, JournalAccess journals, UserFactsPort users,
+                        BusinessDate dates, TaskWriteDepartmentLock writeLock,
+                        CustomerLiaisonRepository liaisons, CustomerOperations customers) {
         this.journalRepository = journalRepository;
         this.taskRepository = taskRepository;
         this.tasks = tasks;
@@ -39,9 +55,15 @@ public class TargetAccess {
         this.users = users;
         this.dates = dates;
         this.writeLock = writeLock;
+        this.liaisons = liaisons;
+        this.customers = customers;
     }
+
     public void require(PermissionEvaluator.UserFact actor, TargetType type, long id, boolean edit, boolean lock) {
         if (type == null || id <= 0) throw BusinessException.invalid("targetId", "请选择有效的任务或日志");
+        if (type == TargetType.CUSTOMER_LIAISON) {
+            throw BusinessException.invalid("targetType", "目标类型不支持");
+        }
         if (type == TargetType.TASK) {
             com.pandora.server.requests.TaskAccessSnapshot task = taskSnapshot(id, lock);
             if (task == null) throw BusinessException.notFound();
@@ -75,6 +97,12 @@ public class TargetAccess {
             return task != null && tasks.canView(actor.id(), task.id(),
                     task.departmentId(), task.responsibleUserId());
         }
+        if (type == TargetType.CUSTOMER_LIAISON) {
+            if (liaisons == null || customers == null) return false;
+            return liaisons.findById(id)
+                    .map(liaison -> customers.canView(actor, liaison.getCustomerId()))
+                    .orElse(false);
+        }
         Journal journal = journalRepository.findForTargetAccess(id, false);
         return journal != null && !journal.isDisabled() && users.findFresh(journal.getCreatorId())
                 .map(owner -> journals.can(actor, owner, PermissionOperation.view)).orElse(false);
@@ -82,6 +110,9 @@ public class TargetAccess {
     public boolean canEdit(PermissionEvaluator.UserFact actor, TargetType type, long id) {
         // View access is checked by the caller. Denial here is data, not an exception
         // escaping a transactional permission service and marking the read rollback-only.
+        if (type == TargetType.CUSTOMER_LIAISON) {
+            throw BusinessException.invalid("targetType", "目标类型不支持");
+        }
         if (type == TargetType.TASK) {
             com.pandora.server.requests.TaskAccessSnapshot task = taskSnapshot(id, false);
             if (task == null) throw BusinessException.notFound();

@@ -460,6 +460,10 @@ public class OssStorageConfigurationTest {
     void stsModeUsesTemporaryToken() throws Exception {
         try (LocalOssServer server = new LocalOssServer("test-bucket")) {
             OssStorageProperties properties = properties();
+            // 本用例校验临时凭证与签名，首次 SDK 初始化沿用正常请求预算。
+            properties.setConnectTimeoutMs(1000);
+            properties.setRequestTimeoutMs(5000);
+            properties.setTotalTimeoutMs(10000);
             properties.setCredentialsMode("sts");
             properties.setAccessKeyId("sts-ak");
             properties.setAccessKeySecret("sts-secret");
@@ -473,7 +477,6 @@ public class OssStorageConfigurationTest {
         }
     }
 
-    @Test
     private void assertInvalid(String... overrides) {
         contextRunner.withPropertyValues(merge(valid("alpha", "dev", "cn-hangzhou",
                 "https://oss-cn-hangzhou.aliyuncs.com", true), overrides))

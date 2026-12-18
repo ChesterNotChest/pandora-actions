@@ -62,6 +62,8 @@ enum AuditLogItemAction {
   customerUpdate('CUSTOMER_UPDATE'),
   @JsonValue('CUSTOMER_LIAISON_CREATE')
   customerLiaisonCreate('CUSTOMER_LIAISON_CREATE'),
+  @JsonValue('CUSTOMER_LIAISON_REVIEW')
+  customerLiaisonReview('CUSTOMER_LIAISON_REVIEW'),
   @JsonValue('MEMBERSHIP_CREATE')
   membershipCreate('MEMBERSHIP_CREATE'),
   @JsonValue('MEMBERSHIP_UPDATE')
@@ -193,7 +195,9 @@ enum CommentWriteTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -272,6 +276,36 @@ enum CustomerImportPreviewRowStatus {
   final String? value;
 
   const CustomerImportPreviewRowStatus(this.value);
+}
+
+enum CustomerLiaisonStatus {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('PENDING')
+  pending('PENDING'),
+  @JsonValue('APPROVED')
+  approved('APPROVED'),
+  @JsonValue('REJECTED')
+  rejected('REJECTED');
+
+  final String? value;
+
+  const CustomerLiaisonStatus(this.value);
+}
+
+enum CustomerLiaisonReviewRequestDecision {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ACCEPT')
+  accept('ACCEPT'),
+  @JsonValue('REJECT')
+  reject('REJECT');
+
+  final String? value;
+
+  const CustomerLiaisonReviewRequestDecision(this.value);
 }
 
 enum CustomerSummaryCustomerType {
@@ -393,7 +427,13 @@ enum NotificationDetailEventType {
   @JsonValue('TASK_ASSIGNED')
   taskAssigned('TASK_ASSIGNED'),
   @JsonValue('TASK_CONTENT_UPDATED')
-  taskContentUpdated('TASK_CONTENT_UPDATED');
+  taskContentUpdated('TASK_CONTENT_UPDATED'),
+  @JsonValue('CUSTOMER_LIAISON_REQUESTED')
+  customerLiaisonRequested('CUSTOMER_LIAISON_REQUESTED'),
+  @JsonValue('CUSTOMER_LIAISON_APPROVED')
+  customerLiaisonApproved('CUSTOMER_LIAISON_APPROVED'),
+  @JsonValue('CUSTOMER_LIAISON_REJECTED')
+  customerLiaisonRejected('CUSTOMER_LIAISON_REJECTED');
 
   final String? value;
 
@@ -445,7 +485,13 @@ enum NotificationSummaryEventType {
   @JsonValue('TASK_ASSIGNED')
   taskAssigned('TASK_ASSIGNED'),
   @JsonValue('TASK_CONTENT_UPDATED')
-  taskContentUpdated('TASK_CONTENT_UPDATED');
+  taskContentUpdated('TASK_CONTENT_UPDATED'),
+  @JsonValue('CUSTOMER_LIAISON_REQUESTED')
+  customerLiaisonRequested('CUSTOMER_LIAISON_REQUESTED'),
+  @JsonValue('CUSTOMER_LIAISON_APPROVED')
+  customerLiaisonApproved('CUSTOMER_LIAISON_APPROVED'),
+  @JsonValue('CUSTOMER_LIAISON_REJECTED')
+  customerLiaisonRejected('CUSTOMER_LIAISON_REJECTED');
 
   final String? value;
 
@@ -533,7 +579,9 @@ enum ApiCommentsGetTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -595,7 +643,9 @@ enum ApiTargetsTargetTypeTargetIdTagEditableGetTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -609,7 +659,9 @@ enum ApiTargetsTargetTypeTargetIdTagsGetTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -623,7 +675,9 @@ enum ApiTargetsTargetTypeTargetIdTagsOrderPutTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -637,7 +691,9 @@ enum ApiTargetsTargetTypeTargetIdTagsTagIdDeleteTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 
@@ -651,7 +707,9 @@ enum ApiTargetsTargetTypeTargetIdTagsTagIdPutTargetType {
   @JsonValue('TASK')
   task('TASK'),
   @JsonValue('JOURNAL')
-  journal('JOURNAL');
+  journal('JOURNAL'),
+  @JsonValue('CUSTOMER_LIAISON')
+  customerLiaison('CUSTOMER_LIAISON');
 
   final String? value;
 

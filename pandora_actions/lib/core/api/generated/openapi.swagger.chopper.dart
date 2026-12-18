@@ -1019,6 +1019,46 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseCustomerDirectoryView>> _apiCustomersDirectoryGet({
+    String? authorization,
+    String? keyword,
+    int? page,
+    int? size,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'directory',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/directory');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'keyword': keyword,
+      'page': page,
+      'size': size,
+    };
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseCustomerDirectoryView,
+      ApiResponseCustomerDirectoryView
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseCustomerImportResult>> _apiCustomersImportPost({
     String? authorization,
     required CustomerImportRequest? body,
@@ -1293,6 +1333,77 @@ final class _$Openapi extends Openapi {
     ),
   }) {
     final Uri $url = Uri.parse('/api/customers/${id}/liaisons');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseCustomerLiaison, ApiResponseCustomerLiaison>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseCustomerLiaison>>
+  _apiCustomersIdLiaisonsLiaisonIdGet({
+    String? authorization,
+    required int? id,
+    required int? liaisonId,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'getLiaison',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/customers/${id}/liaisons/${liaisonId}');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<ApiResponseCustomerLiaison, ApiResponseCustomerLiaison>(
+      $request,
+    );
+  }
+
+  @override
+  Future<Response<ApiResponseCustomerLiaison>>
+  _apiCustomersIdLiaisonsLiaisonIdReviewPost({
+    String? authorization,
+    required int? id,
+    required int? liaisonId,
+    required CustomerLiaisonReviewRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'reviewLiaison',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["customer-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/customers/${id}/liaisons/${liaisonId}/review',
+    );
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
     };

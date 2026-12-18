@@ -142,8 +142,7 @@ class _NotificationJournalPageState extends State<NotificationJournalPage> {
       repository: _repo,
       forceReadOnly: true,
       focusCommentId: _repo.notice?.commentId,
-      onBack: () =>
-          notificationBack(context, '/notifications/${widget.notificationId}'),
+      onBack: () => notificationBack(context),
       notificationNotice: _repo.notice == null
           ? null
           : Card(

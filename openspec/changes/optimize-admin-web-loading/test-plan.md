@@ -232,7 +232,7 @@
   - [ ] scripts/ci/tests/test_admin_web_versioned_assets.py::unchanged_engine_reuses_hash
   - [ ] scripts/ci/tests/test_web_fonts.py::full_source_coverage_and_native_unchanged
   - [ ] scripts/ci/tests/test_check_android_plugin_registrant.py::RegistrantChecks::test_complete_registrant_passes
-  - [ ] python scripts/ci/check_android_plugin_registrant.py --project pandora_actions --apk pandora_actions/build/app/outputs/flutter-apk/app-release.apk
+  - [ ] python scripts/ci/check_android_plugin_registrant.py --project pandora_actions --apk outputs/pandora-dev-<timestamp>.apk
 - Assertion scope: 仅业务变更不改引擎URL，主程序及每个part按各自内容变更；只改一个part时其它字节未变的part URL必须保持；字体和图片URL互不联动，最终引用闭合、APK字体及插件保持。
 - Coverage note: 具名测试与工具扩展均待实施；当前不声明已执行或覆盖完成，实施后按实际断言确认映射。
 

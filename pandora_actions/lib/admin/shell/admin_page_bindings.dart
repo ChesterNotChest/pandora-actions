@@ -14,6 +14,10 @@ import '../pages/admin_audit_page.dart' deferred as audit_page;
 import '../pages/admin_task_history_page.dart' deferred as task_history_page;
 import '../pages/admin_goal_archive_page.dart' deferred as goal_archive_page;
 import '../pages/admin_goal_page.dart' deferred as goal_page;
+import '../features/customer_import/customer_import.dart'
+    show UnavailableCustomerImportGateway;
+import '../features/customer_import/customer_import_page.dart'
+    deferred as customer_import_page;
 import '../pages/admin_home_page.dart' deferred as home_page;
 import '../pages/admin_organization_page.dart' deferred as organization_page;
 import '../pages/admin_personnel_page.dart' deferred as personnel_page;
@@ -41,6 +45,7 @@ typedef AdminLoginPageBuilder = Widget Function(BuildContext context);
 class AdminPageBindings {
   const AdminPageBindings({
     this.home,
+    this.customerImport,
     this.personnel,
     this.organization,
     this.goals,
@@ -51,6 +56,7 @@ class AdminPageBindings {
   });
 
   final AdminPageBuilder? home;
+  final AdminPageBuilder? customerImport;
   final AdminPageBuilder? personnel;
   final AdminPageBuilder? organization;
   final AdminPageBuilder? goals;
@@ -73,6 +79,7 @@ class AdminPageBindings {
   /// `backend--role-permission` 判定，页面自身的策略实现也不以本注入为准。
   static const AdminPageBindings production = AdminPageBindings(
     home: _homePage,
+    customerImport: _customerImportPage,
     personnel: _personnelPage,
     organization: _organizationPage,
     goals: _goalsPage,
@@ -82,7 +89,7 @@ class AdminPageBindings {
     codePreparation: loadAllBusinessCode,
   );
 
-  /// Loads all seven page libraries in batches of at most two. The Web
+  /// Loads all eight page libraries in batches of at most two. The Web
   /// bootstrap loader also enforces the same in-flight cap for dependency
   /// parts, so call count is never used as a concurrency claim.
   static Future<void> loadAllBusinessCode({
@@ -90,6 +97,7 @@ class AdminPageBindings {
   }) async {
     final loaders = <Future<void> Function()>[
       home_page.loadLibrary,
+      customer_import_page.loadLibrary,
       personnel_page.loadLibrary,
       organization_page.loadLibrary,
       goal_page.loadLibrary,
@@ -111,6 +119,7 @@ class AdminPageBindings {
   /// 该路径的页面构建器；未绑定时为 null。
   AdminPageBuilder? forPath(String path) {
     if (path == AdminRoutes.home) return home;
+    if (path == AdminRoutes.customerImport) return customerImport;
     if (path == AdminRoutes.personnel) return personnel;
     if (path == AdminRoutes.organization) return organization;
     if (path == AdminRoutes.goals) return goals;
@@ -217,6 +226,13 @@ Widget _homePage(BuildContext context, GoRouterState state) =>
     home_page.AdminHomePage(
       repository: AdminPageDependenciesScope.maybeOf(context)?.home,
       businessTime: RuntimeScope.maybeOf(context)?.businessTime,
+    );
+
+Widget _customerImportPage(BuildContext context, GoRouterState state) =>
+    customer_import_page.CustomerImportPage(
+      gateway:
+          AdminPageDependenciesScope.maybeOf(context)?.customerImport ??
+          const UnavailableCustomerImportGateway(),
     );
 
 Widget _personnelPage(BuildContext context, GoRouterState state) {

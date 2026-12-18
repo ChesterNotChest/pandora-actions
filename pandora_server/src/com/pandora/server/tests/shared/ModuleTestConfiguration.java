@@ -116,6 +116,13 @@ public class ModuleTestConfiguration {
                     + "(select id from notification where target_id in (" + testTasks + "))", LEGACY_ID_LIMIT);
             jdbc.update("delete from notification where target_id in (" + testTasks + ") or actor_id>=?",
                     LEGACY_ID_LIMIT);
+            String testLiaisons = "select id from liaison where author_user_id>=" + LEGACY_ID_LIMIT
+                    + " or reviewer_user_id>=" + LEGACY_ID_LIMIT;
+            jdbc.update("delete from notification_user where notification_id in "
+                    + "(select id from notification where target_type='CUSTOMER_LIAISON' "
+                    + "and target_id in (" + testLiaisons + "))");
+            jdbc.update("delete from notification where target_type='CUSTOMER_LIAISON' "
+                    + "and target_id in (" + testLiaisons + ")");
             jdbc.update("delete from task_handover_request where task_id in (" + testTasks + ")");
             jdbc.update("delete from customer_task where task_id in (" + testTasks + ") or bound_by>=?",
                     LEGACY_ID_LIMIT);
@@ -130,8 +137,10 @@ public class ModuleTestConfiguration {
             jdbc.update("delete from journal where creator_id>=?", LEGACY_ID_LIMIT);
             jdbc.update("delete from team where team_name like 'test-team-%'");
             jdbc.update("delete from department where dept_name like 'test-dept-%'");
-            // employee_contract 对 app_user 是 RESTRICT 外键；测试身份释放必须先删合同，
-            // 不能为了清理放宽生产外键或级联删除。
+            // employee_contract / liaison 对 app_user 是 RESTRICT 外键；测试身份释放前
+            // 必须按依赖顺序清理对接记录与合同，不能放宽生产外键。
+            jdbc.update("delete from liaison where author_user_id>=? or reviewer_user_id>=?",
+                    LEGACY_ID_LIMIT, LEGACY_ID_LIMIT);
             jdbc.update("delete from employee_contract where user_id>=?", LEGACY_ID_LIMIT);
             jdbc.update("delete from app_user where user_id>=?", LEGACY_ID_LIMIT);
             facts.clear();

@@ -211,6 +211,20 @@
         },
         "type": "object"
       },
+      "ApiResponseCustomerDirectoryView": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CustomerDirectoryView"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseCustomerImportPreview": {
         "properties": {
           "data": {
@@ -1095,6 +1109,7 @@
               "CUSTOMER_IMPORT",
               "CUSTOMER_UPDATE",
               "CUSTOMER_LIAISON_CREATE",
+              "CUSTOMER_LIAISON_REVIEW",
               "MEMBERSHIP_CREATE",
               "MEMBERSHIP_UPDATE",
               "CUSTOMER_MEMBERSHIP_ADD",
@@ -1356,7 +1371,8 @@
           "targetType": {
             "enum": [
               "TASK",
-              "JOURNAL"
+              "JOURNAL",
+              "CUSTOMER_LIAISON"
             ],
             "type": "string"
           }
@@ -1658,6 +1674,49 @@
         ],
         "type": "object"
       },
+      "CustomerDirectorySection": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "firstOffset": {
+            "description": "组内首条的全局从 0 起下标",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "description": "A–Z 或 #",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "firstOffset",
+          "key"
+        ],
+        "type": "object"
+      },
+      "CustomerDirectoryView": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/PageResultCustomerDetail"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerDirectorySection"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "result",
+          "sections"
+        ],
+        "type": "object"
+      },
       "CustomerImportExisting": {
         "properties": {
           "customerType": {
@@ -1893,6 +1952,30 @@
             "description": "UTC 毫秒，响应固定带 Z 和 3 位小数",
             "format": "date-time",
             "type": "string"
+          },
+          "reviewComment": {
+            "description": "可选审核理由；空值省略键",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "reviewedAt": {
+            "description": "审核完成时刻；不是 liaisonAt",
+            "format": "date-time",
+            "type": "string"
+          },
+          "reviewerUserId": {
+            "description": "审核人；PENDING 与历史行可为空",
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "PENDING/APPROVED/REJECTED",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -1901,7 +1984,8 @@
           "content",
           "customerId",
           "id",
-          "liaisonAt"
+          "liaisonAt",
+          "status"
         ],
         "type": "object"
       },
@@ -1921,6 +2005,27 @@
         "required": [
           "content",
           "liaisonAt"
+        ],
+        "type": "object"
+      },
+      "CustomerLiaisonReviewRequest": {
+        "properties": {
+          "decision": {
+            "description": "ACCEPT 或 REJECT",
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ],
+            "type": "string"
+          },
+          "reviewComment": {
+            "description": "trim 后空存 NULL，最多 2000 码点",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
         ],
         "type": "object"
       },
@@ -2987,6 +3092,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "customerId": {
+            "format": "int64",
+            "type": "integer"
+          },
           "eventType": {
             "enum": [
               "TASK_REVIEW_REQUESTED",
@@ -2999,7 +3108,10 @@
               "TASK_COMMENT_CREATED",
               "JOURNAL_COMMENT_CREATED",
               "TASK_ASSIGNED",
-              "TASK_CONTENT_UPDATED"
+              "TASK_CONTENT_UPDATED",
+              "CUSTOMER_LIAISON_REQUESTED",
+              "CUSTOMER_LIAISON_APPROVED",
+              "CUSTOMER_LIAISON_REJECTED"
             ],
             "type": "string"
           },
@@ -3092,7 +3204,10 @@
               "TASK_COMMENT_CREATED",
               "JOURNAL_COMMENT_CREATED",
               "TASK_ASSIGNED",
-              "TASK_CONTENT_UPDATED"
+              "TASK_CONTENT_UPDATED",
+              "CUSTOMER_LIAISON_REQUESTED",
+              "CUSTOMER_LIAISON_APPROVED",
+              "CUSTOMER_LIAISON_REJECTED"
             ],
             "type": "string"
           },
@@ -5680,7 +5795,8 @@
             "schema": {
               "enum": [
                 "TASK",
-                "JOURNAL"
+                "JOURNAL",
+                "CUSTOMER_LIAISON"
               ],
               "type": "string"
             }
@@ -5855,6 +5971,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponseCustomerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/directory": {
+      "get": {
+        "operationId": "directory",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerDirectoryView"
                 }
               }
             },
@@ -6241,6 +6415,112 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CustomerLiaisonCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerLiaison"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/liaisons/{liaisonId}": {
+      "get": {
+        "operationId": "getLiaison",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "liaisonId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseCustomerLiaison"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "customer-controller"
+        ]
+      }
+    },
+    "/api/customers/{id}/liaisons/{liaisonId}/review": {
+      "post": {
+        "operationId": "reviewLiaison",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "liaisonId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerLiaisonReviewRequest"
               }
             }
           },
@@ -8553,7 +8833,8 @@
             "schema": {
               "enum": [
                 "TASK",
-                "JOURNAL"
+                "JOURNAL",
+                "CUSTOMER_LIAISON"
               ],
               "type": "string"
             }
@@ -8604,7 +8885,8 @@
             "schema": {
               "enum": [
                 "TASK",
-                "JOURNAL"
+                "JOURNAL",
+                "CUSTOMER_LIAISON"
               ],
               "type": "string"
             }
@@ -8655,7 +8937,8 @@
             "schema": {
               "enum": [
                 "TASK",
-                "JOURNAL"
+                "JOURNAL",
+                "CUSTOMER_LIAISON"
               ],
               "type": "string"
             }
@@ -8716,7 +8999,8 @@
             "schema": {
               "enum": [
                 "TASK",
-                "JOURNAL"
+                "JOURNAL",
+                "CUSTOMER_LIAISON"
               ],
               "type": "string"
             }
@@ -8774,7 +9058,8 @@
             "schema": {
               "enum": [
                 "TASK",
-                "JOURNAL"
+                "JOURNAL",
+                "CUSTOMER_LIAISON"
               ],
               "type": "string"
             }

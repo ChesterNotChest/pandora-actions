@@ -9,53 +9,18 @@ import 'package:pandora_actions/core/api/generated/openapi.swagger.dart' as api;
 import 'package:pandora_actions/core/errors/app_failure.dart';
 
 import '../../../api/field_api.dart';
-import '../customer_import.dart';
 import '../customer_models.dart';
 import '../customer_repository.dart';
 import 'customer_projection_codec.dart';
 
-/// Preserve an omitted notes field separately from an explicit null.
-class _CustomerImportWireRequest extends api.CustomerImportRequest {
-  const _CustomerImportWireRequest(this.importRows);
-
-  final List<Map<String, Object?>> importRows;
-
-  @override
-  Map<String, dynamic> toJson() => {'rows': importRows};
-}
-
-final class CustomerApiRepository
-    implements CustomerRepository, CustomerImportGateway {
+final class CustomerApiRepository implements CustomerRepository {
   CustomerApiRepository(this._api);
 
   final FieldApi _api;
+  int _directoryRevision = 0;
 
   @override
-  Future<Map<String, dynamic>> previewCustomerImport(
-    List<Map<String, Object?>> rows,
-  ) => _decode(
-    (client, auth) => client.apiCustomersImportPreviewPost(
-      authorization: auth,
-      body: _CustomerImportWireRequest(rows),
-    ),
-    _importResponse,
-  );
-
-  @override
-  Future<Map<String, dynamic>> commitCustomerImport(
-    List<Map<String, Object?>> rows,
-  ) => _decode(
-    (client, auth) => client.apiCustomersImportPost(
-      authorization: auth,
-      body: _CustomerImportWireRequest(rows),
-    ),
-    _importResponse,
-  );
-
-  static Map<String, dynamic> _importResponse(Object? value) {
-    if (value is Map<String, dynamic>) return value;
-    throw const FormatException('导入响应格式无效');
-  }
+  int get directoryRevision => _directoryRevision;
 
   Future<T> _decode<T>(
     Future<Response<dynamic>> Function(api.Openapi, String?) request,
@@ -98,6 +63,21 @@ final class CustomerApiRepository
   );
 
   @override
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  }) => _decode(
+    (client, auth) => client.apiCustomersDirectoryGet(
+      authorization: auth,
+      keyword: keyword,
+      page: page,
+      size: size,
+    ),
+    CustomerProjectionCodec.directory,
+  );
+
+  @override
   Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
     int id, {
     required int page,
@@ -130,6 +110,38 @@ final class CustomerApiRepository
       ),
     );
   }
+
+  @override
+  Future<CustomerLiaison> loadCustomerLiaison(int customerId, int liaisonId) =>
+      _decode(
+        (client, auth) => client.apiCustomersIdLiaisonsLiaisonIdGet(
+          authorization: auth,
+          id: customerId,
+          liaisonId: liaisonId,
+        ),
+        CustomerProjectionCodec.liaison,
+      );
+
+  @override
+  Future<CustomerLiaison> reviewCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
+  }) => _decode(
+    (client, auth) => client.apiCustomersIdLiaisonsLiaisonIdReviewPost(
+      authorization: auth,
+      id: customerId,
+      liaisonId: liaisonId,
+      body: api.CustomerLiaisonReviewRequest(
+        decision: decision == 'ACCEPT'
+            ? enums.CustomerLiaisonReviewRequestDecision.accept
+            : enums.CustomerLiaisonReviewRequestDecision.reject,
+        reviewComment: reviewComment,
+      ),
+    ),
+    CustomerProjectionCodec.liaison,
+  );
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(
@@ -231,40 +243,45 @@ final class CustomerApiRepository
   );
 
   @override
-  Future<CustomerView> updateCustomer(int id, CustomerInput input) => _decode(
-    (client, auth) => client.apiCustomersIdPatch(
-      authorization: auth,
-      id: id,
-      body: CustomerUpdatePatch(
-        name: input.name,
-        customerType: switch (input.customerType) {
-          CustomerType.enterprise =>
-            enums.CustomerUpdateRequestCustomerType.enterprise,
-          CustomerType.ordinary =>
-            enums.CustomerUpdateRequestCustomerType.ordinary,
-        },
-        contactName: _optional(input.contactName),
-        contactPhone: _optional(input.contactPhone),
-        address: _optional(input.address),
-        notes: _optional(input.notes),
-        membershipExpiresOn: input.membershipExpiresOn,
-        benefitsReturnedAmount: _optional(input.benefitsReturnedAmount),
-        activityParticipationCount: input.activityParticipationCount,
-        noWinCount: input.noWinCount,
-        clearContactName:
-            input.contactName != null && _optional(input.contactName) == null,
-        clearContactPhone:
-            input.contactPhone != null && _optional(input.contactPhone) == null,
-        clearAddress: input.address != null && _optional(input.address) == null,
-        clearNotes: input.notes != null && _optional(input.notes) == null,
-        clearMembershipExpiresOn: input.membershipExpiresOn == null,
-        clearBenefitsReturnedAmount:
-            input.benefitsReturnedAmount == null ||
-            _optional(input.benefitsReturnedAmount) == null,
+  Future<CustomerView> updateCustomer(int id, CustomerInput input) async {
+    final customer = await _decode(
+      (client, auth) => client.apiCustomersIdPatch(
+        authorization: auth,
+        id: id,
+        body: CustomerUpdatePatch(
+          name: input.name,
+          customerType: switch (input.customerType) {
+            CustomerType.enterprise =>
+              enums.CustomerUpdateRequestCustomerType.enterprise,
+            CustomerType.ordinary =>
+              enums.CustomerUpdateRequestCustomerType.ordinary,
+          },
+          contactName: _optional(input.contactName),
+          contactPhone: _optional(input.contactPhone),
+          address: _optional(input.address),
+          notes: _optional(input.notes),
+          membershipExpiresOn: input.membershipExpiresOn,
+          benefitsReturnedAmount: _optional(input.benefitsReturnedAmount),
+          activityParticipationCount: input.activityParticipationCount,
+          noWinCount: input.noWinCount,
+          clearContactName:
+              input.contactName != null && _optional(input.contactName) == null,
+          clearContactPhone:
+              input.contactPhone != null &&
+              _optional(input.contactPhone) == null,
+          clearAddress: input.address != null && _optional(input.address) == null,
+          clearNotes: input.notes != null && _optional(input.notes) == null,
+          clearMembershipExpiresOn: input.membershipExpiresOn == null,
+          clearBenefitsReturnedAmount:
+              input.benefitsReturnedAmount == null ||
+              _optional(input.benefitsReturnedAmount) == null,
+        ),
       ),
-    ),
-    CustomerProjectionCodec.customer,
-  );
+      CustomerProjectionCodec.customer,
+    );
+    _directoryRevision++;
+    return customer;
+  }
 
   @override
   Future<void> createCustomerUser(

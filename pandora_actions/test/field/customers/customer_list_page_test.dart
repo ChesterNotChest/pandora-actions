@@ -14,6 +14,9 @@ class _Directory implements CustomerRepository {
   bool failNextPage = false;
 
   @override
+  int get directoryRevision => 0;
+
+  @override
   Future<CustomerPage<CustomerView>> listCustomers({
     required String keyword,
     required int page,
@@ -33,6 +36,36 @@ class _Directory implements CustomerRepository {
       size: size,
       total: matches.length,
     );
+  }
+
+  @override
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  }) async {
+    final result = await listCustomers(
+      keyword: keyword,
+      page: page,
+      size: size,
+    );
+    final all = visible.where((customer) => customer.name.contains(keyword)).toList();
+    final byKey = <String, List<CustomerView>>{};
+    for (final customer in all) {
+      final key = customer.name.isEmpty ? '#' : customer.name[0].toUpperCase();
+      final normalized = RegExp(r'^[A-Z]$').hasMatch(key) ? key : '#';
+      byKey.putIfAbsent(normalized, () => []).add(customer);
+    }
+    var offset = 0;
+    final sections = <CustomerDirectorySection>[];
+    final orderedKeys = [...byKey.keys.where((k) => k != '#'), if (byKey.containsKey('#')) '#'];
+    orderedKeys.sort((a, b) => a == '#' ? 1 : (b == '#' ? -1 : a.compareTo(b)));
+    for (final key in orderedKeys) {
+      final list = byKey[key]!;
+      sections.add(CustomerDirectorySection(key: key, count: list.length, firstOffset: offset));
+      offset += list.length;
+    }
+    return CustomerDirectoryPage(sections: sections, result: result);
   }
 
   @override
@@ -73,7 +106,8 @@ void main() {
     expect(find.text('普通'), findsOneWidget);
     expect(find.byTooltip('新建客户'), findsOneWidget);
     expect(find.text('会员'), findsNothing);
-    expect(find.byTooltip('导入客户 Excel'), findsOneWidget);
+    expect(find.byTooltip('导入客户 Excel'), findsNothing);
+    expect(find.text('导入'), findsNothing);
     expect(find.byTooltip('会员目录'), findsNothing);
 
     final admin = _Directory([_enterprise, _ordinary]);
@@ -122,7 +156,18 @@ void main() {
       for (var id = 1; id <= 21; id++)
         CustomerView(id: id, name: '客户 $id', type: CustomerType.ordinary),
     ])..failNextPage = true;
-    await tester.pumpWidget(_directory(repository, founder: true));
+    final controller = customerListController(repository);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FieldCustomerListPage(
+          controller: controller,
+          onOpenCustomer: (_) {},
+          onCreateCustomer: () {},
+        ),
+      ),
+    );
+    await controller.loadNext();
     await tester.pumpAndSettle();
     final more = find.text('加载更多（共 21 位客户）');
     final search = find.byType(TextField);

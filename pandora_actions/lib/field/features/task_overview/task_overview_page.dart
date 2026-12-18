@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../../navigation/field_root_back.dart';
 import '../../navigation/field_routes.dart';
 import 'task_overview_repository.dart';
 import 'task_table/task_table.dart';
@@ -326,8 +327,7 @@ class _TaskOverviewPageState extends State<TaskOverviewPage> {
     header: PageHeader(
       contextLabel: '任务列表',
       showBack: true,
-      onBack: () =>
-          context.canPop() ? context.pop() : context.go(FieldRoutes.calendar),
+      onBack: () => FieldRootBack.goBack(context),
       showActionLabels: true,
     ),
     onRefresh: _refresh,

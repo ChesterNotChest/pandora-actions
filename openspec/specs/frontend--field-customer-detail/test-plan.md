@@ -10,21 +10,37 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接：能查看客户者均可见入口、静态校验并成功刷新
-- Assertion scope: 非创始人的有效关联员工也有新增入口；时间和正文提交，成功后关闭弹窗并刷新首页时间轴。
+  - [ ] `pandora_actions/test/field/customers/customer_liaison_status_test.dart::非创始人新增进入待审仅作者与创始人可见`
+  - [ ] `pandora_actions/test/api_field/customer_api_repository_test.dart::客户对接响应解析状态与审核字段`
+- Assertion scope: 员工提交合法正文不发送作者字段，成功后关表单读第一页，新记录以 PENDING 状态与真实作者展示在作者与创始人视图，另一关联人员视图不出现；投影解析 status/reviewerUserId/reviewedAt/reviewComment。
+- Coverage note: 两测试均未创建；Dart `CustomerLiaison` record 扩展后，`customer_liaison_test.dart::_liaison`、`customer_api_repository_test.dart` JSON fixture、`customer_detail_page_test.dart`/`customer_navigation_test.dart`/`customer_visual_preview_test.dart`/`style_preview_support.dart` 的 fake 返回必须补四字段；`CustomerRepository` 新增单条读取/审核方法后，上述 fake 均需实现新方法，未迁移前旧测试不可编译。
 
 #### Scenario: 校验与失败保留
 
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接：能查看客户者均可见入口、静态校验并成功刷新
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接失败保留草稿并提示
-- Assertion scope: 空白、超长正文在前端拒绝；合法正文 trim 后提交；失败保留正文供重试。
+  - [X] `pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接：能查看客户者均可见入口、静态校验并成功刷新`
+  - [X] `pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接失败保留草稿并提示`
+- Assertion scope: 行为未变（空白/超长正文前端拒绝、失败保留草稿），沿用既有断言。
+- Coverage note: 断言不变，但 `CustomerLiaison` record 扩展后 `_liaison` fixture 必须补 status/reviewerUserId/reviewedAt/reviewComment，否则测试不能编译；fixture 迁移不算行为变化。
 
 #### Scenario: 失权或切换隔离
 
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接失权后关闭弹窗并标记权限失效
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接同客户换账号后弹窗失效且迟到结果不污染
-- Assertion scope: 服务端拒绝后关闭操作并清退客户内容；同一客户切换账号后，旧请求结果不刷新新会话的时间轴。
+  - [X] `pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接失权后关闭弹窗并标记权限失效`
+  - [X] `pandora_actions/test/field/customers/customer_liaison_test.dart::新增对接同客户换账号后弹窗失效且迟到结果不污染`
+- Assertion scope: 行为未变（失权关闭弹窗、切换账号隔离迟到结果），沿用既有断言。
+- Coverage note: 断言不变，但引用同一 `_liaison` fixture，需同步补新字段；不新增第二套权限机制。
+
+#### Scenario: 创始人新增按免审查通过
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/customers/customer_liaison_status_test.dart::创始人新增按免审查通过`
+- Assertion scope: 创始人提交合法正文不发送作者字段，成功后关表单读第一页，新记录以 APPROVED 状态、reviewerUserId=作者、reviewedAt 非空与真实作者展示在全部有客户查看权者视图，不出现待审操作。
+- Coverage note: 测试未创建；fixture 迁移同上，免审查记录不能复用 reviewer 为空的旧 APPROVED fixture。
 
 ### Requirement: 客户详情原位编辑且非创始人只读
 
@@ -163,3 +179,36 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [x] `pandora_actions/test/field/customers/customer_detail_page_test.dart::无会员bool不构建会员字段`
 - Assertion scope: 两个会员字段键完全不存在，无维护控件或隐藏数量；无客户关系时详情拒绝。
+
+### Requirement: 对接记录状态展示与待审可见
+
+#### Scenario: 状态与可见集合
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/customers/customer_liaison_status_test.dart::状态与可见集合`
+- Assertion scope: 创始人见全部记录及状态，普通关联人员只看到 APPROVED 与本人 PENDING/REJECTED，不出现他人待审/驳回或隐藏数量。
+- Coverage note: 测试未创建；空状态/未知状态不能静默当 APPROVED。
+
+#### Scenario: 新增进入待审后仅作者可见
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/customers/customer_liaison_status_test.dart::新增进入待审后仅作者可见`
+- Assertion scope: 员工提交后记录以 PENDING 出现在作者与创始人列表，另一关联人员列表不出现该记录。
+- Coverage note: 测试未创建；需使用带状态字段的真实投影 fixture。
+
+### Requirement: 创始人审核入口
+
+#### Scenario: 创始人接受与驳回
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/customers/customer_liaison_review_test.dart::创始人接受与驳回`
+  - [ ] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
+- Assertion scope: 创始人对待审记录接受/驳回（可带可选理由），不发送作者/状态/reviewer 字段，成功后刷新列表；非创始人不见审核操作；契约测试走真实 Chopper/HTTP 传输边界，断言 `POST /api/customers/{customerId}/liaisons/{liaisonId}/review` 路径、`decision`/可选 `reviewComment` 请求体与生成模型响应解析。
+- Coverage note: 两测试均未创建；理由为空时不发送键或发送 null 需与服务端 `reviewComment` 可选语义一致；契约测试同时覆盖生成客户端方法，不手写 URL 绕过 `CustomerRepository`。
+
+#### Scenario: 失败保留与重复提交隔离
+
+- Test/check:
+  - [ ] `pandora_actions/test/field/customers/customer_liaison_review_test.dart::失败保留与重复提交隔离`
+- Assertion scope: 失败/已处理/切客户时显示可重试或冲突提示并保留输入，忙时不重复提交，迟到结果不刷新到另一客户或新会话。
+- Coverage note: 测试未创建。

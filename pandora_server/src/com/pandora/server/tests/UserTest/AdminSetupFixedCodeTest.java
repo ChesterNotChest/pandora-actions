@@ -4,6 +4,7 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.UserModule.AdminSetupService;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
 import com.pandora.server.services.shared.BusinessException;
+import com.pandora.server.services.shared.ConditionalReadRevisions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -32,6 +33,7 @@ class AdminSetupFixedCodeTest {
                 .withBean(JdbcTemplate.class, () -> jdbc)
                 .withBean(UserRepository.class, () -> mock(UserRepository.class))
                 .withBean(LoginAttemptGuard.class, () -> mock(LoginAttemptGuard.class))
+                .withBean(ConditionalReadRevisions.class, () -> mock(ConditionalReadRevisions.class))
                 .withUserConfiguration(AdminSetupService.class)
                 .run(context -> {
                     AdminSetupService setup = context.getBean(AdminSetupService.class);

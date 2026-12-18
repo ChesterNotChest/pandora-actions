@@ -70,6 +70,13 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/splash/field_splash_screen_test.dart::小屏大字号保留品牌与准备提示且无布局溢出
 - Assertion scope: 品牌、准备提示及说明文案可见；正常动画启动并有限收敛，减少动态效果时无运行中动画；320×568、1.6倍文字无布局异常。
 
+#### Scenario: 开屏不进入业务返回历史
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::冷启动通知经开屏进入目标，返回首页不回到开屏，热恢复不重复开屏
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::首次在首页返回只显示底部轻提示，2秒内再次返回退出 Android APP
+- Assertion scope: 冷启动通知在开屏结束后进入目标详情，返回先回 APP 首页且不重新进入开屏；前台热恢复不重复挂载开屏或重做预加载；未登录仍停在登录页，不绕过认证。
+
 ### Requirement: 两套产物独立构建
 
 #### Scenario: 员工端构建

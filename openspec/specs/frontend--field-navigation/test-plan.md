@@ -137,9 +137,9 @@ Spec: [spec.md](spec.md)
 #### Scenario: 刷新深链后没有原返回栈
 
 - Test/check:
-  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时安全回通知列表
-  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::带通知来源的任务详情刷新深链返回通知详情而非伪造任务栈
-- Assertion scope: 生产 FieldApp 路由下直接打开通知详情时使用服务端 readAt、不重复标读、不预读目标任务，无上层历史时返回落到 `/notifications`；直接打开带 notificationId 的任务详情时只读取服务端当前任务一次，返回落到原通知详情而非首页或旧任务栈，再返回到通知列表。
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时统一回首页
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::带通知来源的任务详情刷新深链无来源时统一回首页
+- Assertion scope: 生产 FieldApp 路由下直接打开通知详情时使用服务端 readAt、不重复标读、不预读目标任务，无上层历史时返回统一落到 APP 首页而非通知列表；直接打开带 notificationId 的任务详情时只读取服务端当前任务一次，返回统一落到 APP 首页而非通知详情或旧任务栈，不伪造通知或任务栈。
 
 ### Requirement: 评论通知保留评论目标与只读来源
 
@@ -150,10 +150,53 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 通知来源目标不匹配时不读目标详情，不回退普通入口。
 - Coverage note: 通知来源目标不匹配只覆盖任务 id；commentId 不匹配及日志来源目标不匹配仍未覆盖，有效日志来源定位由 `frontend--field-notification` 的评论定位用例覆盖。
 
+### Requirement: 员工端统一返回栈兜底与首页返回退出
+
+#### Scenario: 有可返回页面时逐层返回
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::正常多层返回逐级弹栈：任务→通知详情→通知列表→首页
+  - [X] pandora_actions/test/field/home/home_review_entry_test.dart::通知实际返回链：列表、详情、任务、详情、列表、首页并更新已读
+  - [X] pandora_actions/test/field/navigation/field_shell_integration_test.dart::任务详情从十大任务 push 后返回，仍在十大任务且草稿不丢
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::push 进入详情：返回弹出到来源页并保留其未保存输入
+  - [X] pandora_actions/test/field/task_detail/task_detail_page_test.dart::系统返回有未保存修改时同样需要确认，不能直接丢草稿
+- Assertion scope: 从既有页面进入的通知/任务/客户等多层链路按实际路由栈逐层弹回并保留来源页、滚动、草稿与未保存确认；弹窗/选择器先按正常层级关闭，回到首页后不自动触发退出提示。
+
+#### Scenario: 空栈非首页统一回首页
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::非首页底部栏根页面系统返回先统一回首页
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::客户等根覆盖层深链无返回栈时统一回首页
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::任务详情深链有未保存草稿时页眉返回先确认，放弃后回首页
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::任务详情深链有未保存草稿时系统返回先确认，放弃后回首页
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时统一回首页
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::带通知来源的任务详情刷新深链无来源时统一回首页
+  - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::直接打开新建任务后系统返回统一回首页
+  - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::直接打开任务总表后页眉返回统一回首页
+  - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::直接打开日志全文后系统返回统一回首页
+  - [X] pandora_actions/test/field/navigation/field_return_to_source_test.dart::直接打开人员详情后页眉返回统一回首页
+  - [X] pandora_actions/test/field/task_detail/task_detail_return_test.dart::深链直达无返回栈时统一回首页，不以显式来源改落点
+- Assertion scope: 已登录用户处于空栈非首页（通知深链、任务/日志/客户/人员等直接深链与四个非首页底部栏根）时，系统返回与页眉返回统一先回 APP 首页，不从旧来源/通知列表猜测落点；已有草稿先保留确认，取消留在当前页，放弃后回首页，不退出应用且不额外显示退出轻提示。
+
+#### Scenario: 首页首次返回轻提示与双击退出
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::首次在首页返回只显示底部轻提示，2秒内再次返回退出 Android APP
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::首页返回提示超过2秒后再返回重新提示而不退出
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::非首页空栈回首页不提示也不退出，首页再返回才提示
+- Assertion scope: 首页首次系统返回只显示底部 SnackBar/Toast 轻提示，文案精确为“再次使用返回键将退回桌面”，不显示模态遮罩或对话框；2 秒内再次返回调用 Android 退出，超过 2 秒再次返回重新显示提示而不退出；从非首页空栈回首页的首次返回不额外提示、不触发退出。
+
+#### Scenario: 开屏不进入返回历史
+
+- Test/check:
+  - [X] pandora_actions/test/field/navigation/field_root_back_test.dart::冷启动通知经开屏进入目标，返回首页不回到开屏，热恢复不重复开屏
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::服务端确认之前不读业务，确认后开屏内预加载，进入首页不重复请求
+- Assertion scope: 冷启动通知按会话恢复与必要开屏顺序进入详情，返回先回 APP 首页且不回到开屏；应用已在前台热恢复不重复挂载开屏或重做首页预加载；未登录继续按现有认证合同停在登录页。
+
 ### Requirement: 客户路由保留来源上下文
 
 #### Scenario: 任务来源返回原位
 
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_navigation_test.dart::customer detail returns to the same directory search or task
-- Assertion scope: 从任务详情进入客户并返回同一任务原位置；无来源深链被安全拒绝，不能借来源参数取得全量客户列表资格。
+- Assertion scope: 从任务详情进入客户并返回同一任务原位置；无来源深链被安全拒绝且无返回栈时按统一规则回首页，不能借来源参数取得全量客户列表资格。

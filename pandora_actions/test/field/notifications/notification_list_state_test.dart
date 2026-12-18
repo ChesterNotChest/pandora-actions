@@ -369,7 +369,6 @@ class _ListRepository extends NotificationRepository {
     int page, {
     NotificationInboxFilter filter = NotificationInboxFilter.all,
     NotificationCategory category = NotificationCategory.all,
-    bool conditional = false,
   }) async {
     pageCalls++;
     if (pendingPage != null) return pendingPage!;

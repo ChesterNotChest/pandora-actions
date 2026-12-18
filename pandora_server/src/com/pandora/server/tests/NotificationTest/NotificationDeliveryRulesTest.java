@@ -2,7 +2,10 @@ package com.pandora.server.tests.NotificationTest;
 
 import com.pandora.server.services.UserModule.UserFactsPort;
 import com.pandora.server.repositories.CommentRepository.CommentRepository;
+import com.pandora.server.repositories.CustomerLiaisonRepository.CustomerLiaisonRepository;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
+import com.pandora.server.services.CustomerModule.CustomerOperations;
+import com.pandora.server.schema.Liaison;
 import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.schema.Notification;
@@ -26,6 +29,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
@@ -44,8 +49,13 @@ public class NotificationDeliveryRulesTest {
     private final TaskUserRepository associations = mock(TaskUserRepository.class);
     private final JournalRepository journals = mock(JournalRepository.class);
     private final CommentRepository comments = mock(CommentRepository.class);
+    private final CustomerLiaisonRepository liaisons = mock(CustomerLiaisonRepository.class);
+    private final CustomerOperations customers = mock(CustomerOperations.class);
     private final NotificationDeliveryRules rules =
             new NotificationDeliveryRules(facts, permissions, targetAccess, tasks, associations, journals, comments);
+    private final NotificationDeliveryRules customerRules =
+            new NotificationDeliveryRules(facts, permissions, targetAccess, tasks, associations,
+                    journals, comments, liaisons, customers);
 
     private static final Instant NOW = Instant.parse("2026-11-22T01:00:00Z");
 
@@ -145,6 +155,118 @@ public class NotificationDeliveryRulesTest {
 
         // 时点候选不可重算：派生不做候选判定，既有未删除关系（调用方核验）即历史凭据。
         assertTrue(rules.deliverable(6L, assigned));
+    }
+
+    @Test void customerLiaisonRequestOnlyCurrentFounderAndResultOnlyAuthor() {
+        Liaison pending = Liaison.pending(71L, 7L, NOW.minusSeconds(60), "待审");
+        ReflectionTestUtils.setField(pending, "id", 301L);
+        Notification request = Notification.customerLiaisonRequest(301L, "客户对接记录",
+                7L, "作者", NOW.minusSeconds(60), "请求");
+        Notification result = Notification.customerLiaisonResult(
+                NotificationEventType.CUSTOMER_LIAISON_APPROVED, 301L, "客户对接记录",
+                13L, "创始人", NOW, 401L, "通过");
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        UserFact author = new UserFact(7L, Role.EMPLOYEE);
+        active(13L);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        active(7L);
+        when(targetAccess.canView(any(UserFact.class), any(TargetType.class), anyLong()))
+                .thenReturn(true);
+        when(liaisons.findById(301L)).thenReturn(Optional.of(pending));
+        when(customers.canManage(founder)).thenReturn(true);
+
+        assertTrue(customerRules.deliverable(13L, request));
+        assertFalse(customerRules.deliverable(7L, request));
+        assertTrue(customerRules.deliverable(7L, result));
+        assertFalse(customerRules.deliverable(13L, result));
+
+        // 处理后请求对当前创始人仍可见，只是 canProcess 由 render 判定。
+        pending.review(13L, NOW, true, null);
+        assertTrue(customerRules.deliverable(13L, request));
+    }
+
+    @Test void customerEditEligibilityChangeAndCandidateIntegrity() {
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        Liaison pending = Liaison.pending(71L, 7L, NOW.minusSeconds(60), "待审");
+        ReflectionTestUtils.setField(pending, "id", 302L);
+        Notification request = Notification.customerLiaisonRequest(302L, "客户对接记录",
+                7L, "作者", NOW, "请求");
+        active(13L);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        when(targetAccess.canView(any(UserFact.class), eq(TargetType.CUSTOMER_LIAISON), eq(302L)))
+                .thenReturn(true);
+        when(liaisons.findById(302L)).thenReturn(Optional.of(pending));
+        when(customers.canManage(founder)).thenReturn(true);
+        assertTrue(customerRules.deliverable(13L, request));
+
+        when(customers.canManage(founder)).thenReturn(false);
+        assertFalse(customerRules.deliverable(13L, request));
+    }
+
+    @Test void liaisonFineFilterWithoutViewExpansion() {
+        UserFact employee = new UserFact(7L, Role.EMPLOYEE);
+        Liaison pending = Liaison.pending(71L, 6L, NOW.minusSeconds(60), "待审");
+        ReflectionTestUtils.setField(pending, "id", 303L);
+        Notification request = Notification.customerLiaisonRequest(303L, "客户对接记录",
+                6L, "作者", NOW, "请求");
+        active(7L);
+        when(liaisons.findById(303L)).thenReturn(Optional.of(pending));
+        when(customers.canManage(employee)).thenReturn(false);
+        when(targetAccess.canView(employee, TargetType.CUSTOMER_LIAISON, 303L)).thenReturn(true);
+        assertFalse(customerRules.deliverable(7L, request),
+                "仅有客户查看权不扩大为对接审核请求收件人");
+        UserFact founder = new UserFact(13L, Role.FOUNDER);
+        active(13L);
+        when(facts.findFresh(13L)).thenReturn(Optional.of(founder));
+        when(customers.canManage(founder)).thenReturn(true);
+        when(targetAccess.canView(founder, TargetType.CUSTOMER_LIAISON, 303L)).thenReturn(false);
+        assertFalse(customerRules.deliverable(13L, request),
+                "审核资格不能跳过目标查看权");
+        when(targetAccess.canView(founder, TargetType.CUSTOMER_LIAISON, 303L)).thenReturn(true);
+        assertTrue(customerRules.deliverable(13L, request));
+        when(facts.findFresh(13L)).thenReturn(Optional.empty());
+        assertFalse(customerRules.deliverable(13L, request));
+    }
+
+    @Test void liaisonRequestOnlyAllEligibleFounders() {
+        Liaison pending = Liaison.pending(71L, 7L, NOW.minusSeconds(60), "待审");
+        ReflectionTestUtils.setField(pending, "id", 304L);
+        Notification request = Notification.customerLiaisonRequest(304L, "客户对接记录",
+                7L, "作者", NOW, "请求");
+        for (long id : List.of(13L, 14L)) {
+            UserFact founder = new UserFact(id, Role.FOUNDER);
+            active(id);
+            when(facts.findFresh(id)).thenReturn(Optional.of(founder));
+            when(customers.canManage(founder)).thenReturn(true);
+            when(targetAccess.canView(founder, TargetType.CUSTOMER_LIAISON, 304L)).thenReturn(true);
+        }
+        when(liaisons.findById(304L)).thenReturn(Optional.of(pending));
+        assertTrue(customerRules.deliverable(13L, request));
+        assertTrue(customerRules.deliverable(14L, request));
+        assertFalse(customerRules.deliverable(7L, request));
+    }
+
+    @Test void liaisonResultOnlyAuthor() {
+        UserFact author = new UserFact(7L, Role.EMPLOYEE);
+        Liaison approved = Liaison.approvedByFounder(71L, 7L, NOW.minusSeconds(60), "正文", NOW);
+        ReflectionTestUtils.setField(approved, "id", 305L);
+        Notification result = Notification.customerLiaisonResult(
+                NotificationEventType.CUSTOMER_LIAISON_APPROVED, 305L, "客户对接记录",
+                13L, "创始人", NOW, 901L, "通过");
+        active(7L);
+        when(facts.findFresh(7L)).thenReturn(Optional.of(author));
+        when(liaisons.findById(305L)).thenReturn(Optional.of(approved));
+        when(targetAccess.canView(author, TargetType.CUSTOMER_LIAISON, 305L)).thenReturn(true);
+        assertTrue(customerRules.deliverable(7L, result));
+        assertFalse(customerRules.deliverable(13L, result));
+    }
+
+    @Test void customerLiaisonTargetUnavailableIsDenied() {
+        when(targetAccess.canView(any(UserFact.class), any(TargetType.class), anyLong()))
+                .thenReturn(false);
+        Notification request = Notification.customerLiaisonRequest(301L, "客户对接记录",
+                7L, "作者", NOW, "请求");
+        assertFalse(customerRules.deliverable(13L, request));
     }
 
     @Test void departedOrBlindRecipientsAreDenied() {

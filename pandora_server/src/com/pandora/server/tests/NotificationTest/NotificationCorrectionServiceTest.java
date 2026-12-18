@@ -23,8 +23,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -275,6 +277,21 @@ public class NotificationCorrectionServiceTest {
         when(rules.deliverable(9L, request)).thenThrow(new IllegalStateException("eligibility failed"));
         assertThrows(IllegalStateException.class, service::refreshOpenRequestsForCurrentEligible);
         verify(inbox, never()).saveAll(any());
+    }
+
+    @Test void customerLiaisonNotInTaskRequestRefreshScope() throws Exception {
+        java.lang.reflect.Field field = NotificationDeliveryCorrectionService.class
+                .getDeclaredField("REQUEST_TYPES");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.Set<NotificationEventType> types =
+                (java.util.Set<NotificationEventType>) field.get(null);
+        assertTrue(types.contains(NotificationEventType.TASK_REVIEW_REQUESTED));
+        assertTrue(types.contains(NotificationEventType.TASK_CLOSE_REQUESTED));
+        assertTrue(types.contains(NotificationEventType.TASK_HANDOVER_REQUESTED));
+        assertFalse(types.contains(NotificationEventType.CUSTOMER_LIAISON_REQUESTED));
+        assertFalse(types.contains(NotificationEventType.CUSTOMER_LIAISON_APPROVED));
+        assertFalse(types.contains(NotificationEventType.CUSTOMER_LIAISON_REJECTED));
     }
 
     @Test void invalidUserIdentifierIsRejected() {

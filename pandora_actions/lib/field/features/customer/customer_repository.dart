@@ -8,6 +8,15 @@ abstract interface class CustomerRepository {
     required int size,
   });
 
+  Future<CustomerDirectoryPage> listCustomerDirectory({
+    required String keyword,
+    required int page,
+    required int size,
+  });
+
+  /// 同一登录会话内客户资料被成功修改的次数；详情返回据此判断是否刷新目录。
+  int get directoryRevision;
+
   Future<CustomerView> loadCustomer(int id);
   Future<CustomerView> createCustomer(CustomerInput input);
   Future<CustomerView> updateCustomer(int id, CustomerInput input);
@@ -24,6 +33,17 @@ abstract interface class CustomerRepository {
     int customerId, {
     required DateTime liaisonAt,
     required String content,
+  });
+
+  /// 通知/深链定位单条对接记录；不逐页扫描。
+  Future<CustomerLiaison> loadCustomerLiaison(int customerId, int liaisonId);
+
+  /// 创始人显式审核；[decision] 为 ACCEPT 或 REJECT。
+  Future<CustomerLiaison> reviewCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
   });
 
   /// 授权名单：只返回当前有效关系。

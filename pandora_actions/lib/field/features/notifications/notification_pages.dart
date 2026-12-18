@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../../navigation/field_root_back.dart';
 import '../../navigation/field_routes.dart';
 import '../../navigation/field_page_dependencies.dart';
 import 'notification_repository.dart';
@@ -28,13 +29,7 @@ String notificationRelativeTime(DateTime value, {DateTime? now}) {
 
 String notificationError(Object e) =>
     e is AppFailure ? e.userMessage : '读取失败，请重试。';
-void notificationBack(BuildContext context, String fallback) {
-  if (context.canPop()) {
-    context.pop();
-  } else {
-    context.go(fallback);
-  }
-}
+void notificationBack(BuildContext context) => FieldRootBack.goBack(context);
 
 /// Hides all private notification descendants immediately when the session changes.
 class NotificationSessionBoundary extends StatefulWidget {
@@ -205,7 +200,7 @@ class _ListState extends State<NotificationListPage> {
     header: PageHeader(
       showCheerfulArt: false,
       showBack: true,
-      onBack: () => notificationBack(context, FieldRoutes.home),
+      onBack: () => notificationBack(context),
       showActionLabels: true,
     ),
     onRefresh: () => _load(reset: true),
@@ -667,7 +662,7 @@ class _DetailState extends State<NotificationDetailPage> {
       header: PageHeader(
         showCheerfulArt: false,
         showBack: true,
-        onBack: () => notificationBack(context, FieldRoutes.notifications),
+        onBack: () => notificationBack(context),
         showActionLabels: true,
       ),
       onRefresh: _load,
@@ -699,7 +694,9 @@ class _DetailState extends State<NotificationDetailPage> {
             if (item.targetName != null) ...[
               const SizedBox(height: 24),
               Text(
-                '${item.targetType == 'JOURNAL' ? '相关日志' : '相关任务'}：${item.targetName}',
+                item.targetType == 'CUSTOMER_LIAISON'
+                    ? '相关客户对接：${item.targetName}'
+                    : '${item.targetType == 'JOURNAL' ? '相关日志' : '相关任务'}：${item.targetName}',
               ),
             ],
             if (item.processorName != null) ...[
@@ -723,17 +720,22 @@ class _DetailState extends State<NotificationDetailPage> {
               onPressed:
                   item.canVisit &&
                       item.targetId != null &&
-                      const {'TASK', 'JOURNAL'}.contains(item.targetType)
+                      (const {'TASK', 'JOURNAL'}.contains(item.targetType) ||
+                          (item.targetType == 'CUSTOMER_LIAISON' &&
+                              item.customerId != null))
                   ? () async {
-                      await context.push(
-                        '${item.targetType == 'JOURNAL' ? FieldRoutes.journalDetailPath('${item.targetId}') : FieldRoutes.taskDetailPath('${item.targetId}')}?notificationId=${item.id}',
-                      );
+                      final destination = item.targetType == 'CUSTOMER_LIAISON'
+                          ? '${FieldRoutes.customerDetailPath(item.customerId!)}?liaisonId=${item.targetId}'
+                          : '${item.targetType == 'JOURNAL' ? FieldRoutes.journalDetailPath('${item.targetId}') : FieldRoutes.taskDetailPath('${item.targetId}')}?notificationId=${item.id}';
+                      await context.push(destination);
                       if (mounted) await _load();
                     }
                   : null,
               child: Text(
                 item.comment
                     ? '查看评论'
+                    : item.targetType == 'CUSTOMER_LIAISON'
+                    ? (item.canProcess && item.request ? '前往处理' : '查看客户')
                     : item.canProcess && item.request
                     ? '前往处理'
                     : '查看任务',
