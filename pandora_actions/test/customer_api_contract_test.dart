@@ -245,6 +245,72 @@ void main() {
     expect(forbidden.statusCode, 403);
     expect(_errorText(forbidden), contains('FORBIDDEN'));
   });
+
+  test('客户对接单条读取与审核使用生成模型和路径', () async {
+    final client = _client((request) async {
+      if (request.method == 'GET' &&
+          request.url.path == '/api/customers/9/liaisons/11') {
+        expect(request.url.queryParameters['positionSize'], '20');
+        return _ok(<String, dynamic>{
+          'id': 11,
+          'customerId': 9,
+          'authorUserId': 7,
+          'authorName': '王敏',
+          'liaisonAt': '2026-01-02T03:04:05.678Z',
+          'content': '待审正文',
+          'status': 'PENDING',
+          'reviewerUserId': null,
+          'reviewedAt': null,
+          'positionPage': 2,
+          'positionIndex': 1,
+        });
+      }
+      if (request.method == 'POST' &&
+          request.url.path == '/api/customers/9/liaisons/11/review') {
+        final body = _json(request);
+        expect(body['decision'], 'ACCEPT');
+        expect(body['reviewComment'], '合规');
+        return _ok(<String, dynamic>{
+          'id': 11,
+          'customerId': 9,
+          'authorUserId': 7,
+          'authorName': '王敏',
+          'liaisonAt': '2026-01-02T03:04:05.678Z',
+          'content': '待审正文',
+          'status': 'APPROVED',
+          'reviewerUserId': 1,
+          'reviewedAt': '2026-01-03T00:00:00Z',
+          'reviewComment': '合规',
+        });
+      }
+      return _notFound('${request.method} ${request.url.path}');
+    });
+
+    final located = await client.apiCustomersIdLiaisonsLiaisonIdGet(
+      authorization: 'Bearer test-token',
+      id: 9,
+      liaisonId: 11,
+      positionSize: '20',
+    );
+    final item = located.body!.data!;
+    expect(item.id, 11);
+    expect(item.customerId, 9);
+    expect(item.positionPage, 2);
+    expect(item.positionIndex, 1);
+    expect(item.status, enums.CustomerLiaisonStatus.pending);
+
+    final reviewed = await client.apiCustomersIdLiaisonsLiaisonIdReviewPost(
+      authorization: 'Bearer test-token',
+      id: 9,
+      liaisonId: 11,
+      body: api.CustomerLiaisonReviewRequest(
+        decision: enums.CustomerLiaisonReviewRequestDecision.accept,
+        reviewComment: '合规',
+      ),
+    );
+    expect(reviewed.body!.data!.status, enums.CustomerLiaisonStatus.approved);
+    expect(reviewed.body!.data!.reviewerUserId, 1);
+  });
 }
 
 api.Openapi _client(Future<http.Response> Function(http.Request) handler) =>

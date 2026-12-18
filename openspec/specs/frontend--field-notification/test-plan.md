@@ -297,14 +297,18 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::跳入不在第一页的旧记录`
   - [X] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::客户对接通知owner不符丢弃不导航`
-  - [ ] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
+  - [X] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
   - [X] `pandora_actions/test/api_field/notification_api_repository_test.dart::通知详情解析customerId与targetId`
-- Assertion scope: 通知对应记录不在第一页时，用 customerId+targetId(liaisonId) 请求 `GET /api/customers/{customerId}/liaisons/{liaisonId}` 定位展示，不依赖逐页扫描，也不只打开客户而漏掉目标；冷/热点击先校验 `ownerUserId` 与当前账号，不一致丢弃且不导航；契约测试断言生成方法路径、响应 CustomerLiaison 解析与 `customerId/targetId` 来源；解析测试断言 `NotificationItem.customerId` 来自 Detail，`targetId` 仍为 liaisonId。
-- Coverage note: 三测试均未创建；`notificationItemFromJson` 必须解析 `customerId`，Detail 的 `targetId` 仍为 liaisonId；`CustomerRepository.loadCustomerLiaison` 及其 fake 需同步新增；EMAS payload 固定 `ownerUserId:notificationId`，冷/热启动先校验账号一致，Detail 重新拉取 customerId+targetId；账号不符丢弃不导航；不要求 snapshot 增加 customerId。
+  - [X] pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::时间轴定位 跳入不在第一页的旧记录
+- Assertion scope: 通知对应记录不在客户详情列表第一页，作者或创始人从通知进入；用 customerId+liaisonId 请求带位置的单条接口，随后只加载目标页（size=20），在时间轴原位展示目标一次，不另行置顶或预取第一页，不依赖逐页扫描，也不只打开客户而漏掉目标；分别覆盖请求、通过、驳回，核对请求顺序及 positionSize=20，模拟第 2 页下标 1；保持原有推送 owner 不符丢弃及通知 customerId、targetId 来源断言
+- Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。
 
 #### Scenario: 目标客户无权时收束
 
 - Test/check:
   - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::目标客户无权时收束`
+  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::时间轴定位 目标客户无权时收束`
+  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::时间轴定位 目标客户无权时收束定位结果`
+  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::对接通知刷新失权后清除旧内容且不标读`
 - Assertion scope: 失权后打开/刷新或定位接口返回不可见，按服务端权限移除或拒绝，不展示目标内容/处理详情/本人读态，不恢复旧缓存。
 - Coverage note: 测试未创建；不得用本地缓存或旧通知关系回退。

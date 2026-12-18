@@ -68,6 +68,17 @@ class _ReviewRepository implements CustomerRepository {
   ) async => item;
 
   @override
+  Future<CustomerLiaisonLocation> locateCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    int positionSize = 20,
+  }) async => CustomerLiaisonLocation(
+    liaison: item,
+    positionPage: 0,
+    positionIndex: 0,
+  );
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -151,8 +162,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('通知定位不在第一页的记录仍展示并保留审核入口', (tester) async {
-    final repository = _ReviewRepository(_pending())..hideFromPage = true;
+  testWidgets('通知定位记录在时间轴原位展示并保留审核入口', (tester) async {
+    final repository = _ReviewRepository(_pending());
     final controller = CustomerDetailController(
       repository,
       isAccessDenied: (failure) =>
@@ -172,10 +183,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('liaison-focused-41')), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-timeline-41')), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-focused-41')), findsNothing);
     expect(find.text('待审正文'), findsOneWidget);
     expect(find.byKey(const ValueKey('liaison-accept-41')), findsOneWidget);
     expect(find.text('暂无对接记录'), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('审核冲突保留待审状态并提示重试', (tester) async {

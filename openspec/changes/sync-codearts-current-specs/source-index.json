@@ -1,7 +1,7 @@
 {
   "purpose": "清单来源与规格的机械索引；不代表语义复核、远端当前状态或历史写前证据。in_prior_baseline 只表示 ID 是否在更新前清单，不单独证明后续创建过程。问题编号仅提取 Requirement 正文和场景内的 Q-数字。",
   "hash_convention": "UTF-8 文本按 LF 换行计算 SHA256；与本地原始缓存的字节哈希不同。",
-  "manifest_sha256": "d5bf40d3ca8d653b04baf40444b11fe1e010fc67b74089c9bb992760b66be49e",
+  "manifest_sha256": "03e8248c96d0d0cfc6214e38800e8c3640e6287987eebabca5f4fcdca22c3d0e",
   "baseline_index_sha256": "caefad24ad7f86ea359ac0fb374975462cad7a4baf00e8531fd7f609c38c8c0f",
   "spec_sha256": {
     "backend--admin-audit-log": "9c4db8a7b8c88d4abc301043631093499ebf3a7d6579a9060597885ff640686a",
@@ -9,7 +9,7 @@
     "backend--comment": "6417299f488c3e595626b5e1add4c8fe17606101daf5349387849809199aa3f4",
     "backend--customer": "a01ccf2c7a9128efab94555bda2472cee2d0c5e4e89928d7669756acc6ea3920",
     "backend--customer-import": "950a96e2e63316440d8226798d7c70c30f82cd198b686df73c1023060527fd72",
-    "backend--customer-liaison": "349bf5d827bba41c6e68b094190bd9c1c67e69a77eb80bddce7c0f5201994842",
+    "backend--customer-liaison": "730a7edee7bd8924bdfeaafd0aa5592f498e891aa63716c190829828a1aea171",
     "backend--customer-task": "4ead35911e574499536c3f0c0803ac7dd5260e9d7e6e5071f108e598f2bb189f",
     "backend--customer-user": "21d1d40454a5ba40879b986c10e85c1e9d56c00336b09f426b02fac022130f95",
     "backend--daily-item": "aad2bcca693626d25dba38221b298cc8a8649ef88efd443848e5cccc2b8df0f7",
@@ -44,7 +44,7 @@
     "frontend--field-ai": "80cda418410c7e4540b43490139cfb3280d54018fe5c2f73813295c019977f0e",
     "frontend--field-background-notifications": "2e0568e10f11f04bbabadf9e1e4493e3f93d14a964099f47bd11f38be29b0dd9",
     "frontend--field-calendar": "738f982afd006a0187763bad8fbcd14494ecae5911dc860745ce6cfad293313d",
-    "frontend--field-customer-detail": "97e61e5ab31ba0f5569306db355a70f66f6a77afe302d938662ab0066e05ba7d",
+    "frontend--field-customer-detail": "6ed3717a8745dc02c545797ad44f781f84239635e6790e3642a50466b2860d33",
     "frontend--field-customer-list": "de04f9150e3cde4caa52ec20b5a9fa118c3becf91e132a204cf05ae19e538e23",
     "frontend--field-daily-plans": "4ab8a2fc733deea998361ffa5623616869ef6b9a325fae7f5a35e7fdf2d61566",
     "frontend--field-holiday-calendar": "8b11bdddf06f491d0dda9a24a6427371efa28df8296ecda93de1da27f5d303c2",
@@ -52,7 +52,7 @@
     "frontend--field-home-expanded": "802fd78acd44c9a776db550f7bfdec557b236012c98d41cfba4ae374aaea034b",
     "frontend--field-journal": "cf703132c0c322867bc10aa5aa2619a8e4139c96c7043511331524030926a98d",
     "frontend--field-navigation": "deb4360bd724adc1b9e616205848d63ae963e363b58beeeee8cd0d1da99de01a",
-    "frontend--field-notification": "aa89130b9923b3d56c9bb78cc0d21ee4a9364b919c6a2347b5f8ad58ab554fd1",
+    "frontend--field-notification": "21f44bb4485d43e18491b2e5c9348e0c8820efc5e32930a37fcde9e97e8956e5",
     "frontend--field-person-calendar": "63b091bdb612ee962fe8689bf7ff430c851f932496c5f57868a3f22d4e185b59",
     "frontend--field-personal-top-tasks": "67064ab2181106cdca3500a7c42ad5f74f531110b0488e2a9c904053c5d4c78c",
     "frontend--field-profile": "ba1324a09a3ed88dc3a38e38b377efacd581f8410a90c29f481161a978474e47",
@@ -9155,7 +9155,18 @@
           "tracker_id": 5,
           "parent_id": null,
           "in_prior_baseline": false,
-          "sources": []
+          "sources": [
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "通知目标在时间轴原位显示",
+              "scenarios": [
+                "定位只执行一次",
+                "双向浏览相邻页",
+                "定位漂移与失效"
+              ],
+              "questions": []
+            }
+          ]
         },
         {
           "id": 71310016,
@@ -9163,7 +9174,18 @@
           "tracker_id": 6,
           "parent_id": 71310015,
           "in_prior_baseline": false,
-          "sources": []
+          "sources": [
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "通知目标在时间轴原位显示",
+              "scenarios": [
+                "定位只执行一次",
+                "双向浏览相邻页",
+                "定位漂移与失效"
+              ],
+              "questions": []
+            }
+          ]
         },
         {
           "id": 71310017,
@@ -9472,6 +9494,16 @@
               "questions": []
             },
             {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "通知目标在时间轴原位显示",
+              "scenarios": [
+                "定位只执行一次",
+                "双向浏览相邻页",
+                "定位漂移与失效"
+              ],
+              "questions": []
+            },
+            {
               "spec": "backend--customer-liaison",
               "requirement": "创始人审核对接记录",
               "scenarios": [
@@ -9512,7 +9544,9 @@
               "scenarios": [
                 "单条定位与状态可见",
                 "越权或不存在不泄露",
-                "跨客户记录标识按不存在处理"
+                "跨客户记录标识按不存在处理",
+                "可见位置与分页一致",
+                "定位参数与旧客户端"
               ],
               "questions": []
             },

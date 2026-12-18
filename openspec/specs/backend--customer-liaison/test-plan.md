@@ -209,3 +209,17 @@ Spec: [spec.md](spec.md)
   - [ ] `pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonHttpTest.java::singleReadCrossCustomerLiaisonIdIsNotFound`
 - Assertion scope: 有权读取客户 A 的人员请求 `GET /api/customers/A/liaisons/{B记录id}` 返回不存在错误；响应不含 B 记录 id/customerId/authorUserId/authorName/liaisonAt/content/status/reviewer 字段，也不泄露 B 客户存在性；请求不写 liaison/customer_user/customer。
 - Coverage note: 测试未创建；必须断言 `liaison.customer_id` 与路径 A 的等值绑定，而非仅校验客户 A 的查看权。
+
+#### Scenario: 可见位置与分页一致
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonPositionHttpTest.java::visibleRankMatchesPage
+- Assertion scope: 按 liaisonAt DESC、id DESC 排序后，目标前有 41 条可见记录，另有当前用户不可见的他人待审记录，positionSize=20；返回 positionPage=2、positionIndex=1，同时间按较大 id 在前；隐藏项不计入，目标不可见或客户不匹配时沿用单条错误且不返回位置；用真实隔离 MySQL 比较同一数据集下创始人、作者及其他被授权人员的位置和分页结果，检查只读及首尾边界
+- Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。
+
+#### Scenario: 定位参数与旧客户端
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerLiaisonTest/CustomerLiaisonPositionHttpTest.java::sizeContract
+- Assertion scope: 省略 positionSize，或传 1、100、0、101、非整数；省略时保持原响应且无位置字段，1 和 100 分别按该大小定位，其余返回 VALIDATION_FAILED 指向 positionSize
+- Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。

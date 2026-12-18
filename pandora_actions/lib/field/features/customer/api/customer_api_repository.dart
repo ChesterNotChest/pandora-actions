@@ -123,6 +123,21 @@ final class CustomerApiRepository implements CustomerRepository {
       );
 
   @override
+  Future<CustomerLiaisonLocation> locateCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    int positionSize = 20,
+  }) => _decode(
+    (client, auth) => client.apiCustomersIdLiaisonsLiaisonIdGet(
+      authorization: auth,
+      id: customerId,
+      liaisonId: liaisonId,
+      positionSize: '$positionSize',
+    ),
+    CustomerProjectionCodec.locatedLiaison,
+  );
+
+  @override
   Future<CustomerLiaison> reviewCustomerLiaison(
     int customerId,
     int liaisonId, {

@@ -1638,11 +1638,13 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param id
   ///@param liaisonId
+  ///@param positionSize
   Future<chopper.Response<ApiResponseCustomerLiaison>>
   apiCustomersIdLiaisonsLiaisonIdGet({
     String? authorization,
     required int? id,
     required int? liaisonId,
+    String? positionSize,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponseCustomerLiaison,
@@ -1653,6 +1655,7 @@ abstract class Openapi extends ChopperService {
       authorization: authorization?.toString(),
       id: id,
       liaisonId: liaisonId,
+      positionSize: positionSize,
     );
   }
 
@@ -1660,12 +1663,14 @@ abstract class Openapi extends ChopperService {
   ///@param Authorization
   ///@param id
   ///@param liaisonId
+  ///@param positionSize
   @GET(path: '/api/customers/{id}/liaisons/{liaisonId}')
   Future<chopper.Response<ApiResponseCustomerLiaison>>
   _apiCustomersIdLiaisonsLiaisonIdGet({
     @Header('Authorization') String? authorization,
     @Path('id') required int? id,
     @Path('liaisonId') required int? liaisonId,
+    @Query('positionSize') String? positionSize,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -13884,6 +13889,8 @@ class CustomerLiaison {
     required this.customerId,
     required this.id,
     required this.liaisonAt,
+    this.positionIndex,
+    this.positionPage,
     this.reviewComment,
     this.reviewedAt,
     this.reviewerUserId,
@@ -13908,6 +13915,10 @@ class CustomerLiaison {
   final int id;
   @JsonKey(name: 'liaisonAt')
   final DateTime liaisonAt;
+  @JsonKey(name: 'positionIndex')
+  final int? positionIndex;
+  @JsonKey(name: 'positionPage')
+  final int? positionPage;
   @JsonKey(name: 'reviewComment')
   final String? reviewComment;
   @JsonKey(name: 'reviewedAt')
@@ -13953,6 +13964,16 @@ class CustomerLiaison {
                   other.liaisonAt,
                   liaisonAt,
                 )) &&
+            (identical(other.positionIndex, positionIndex) ||
+                const DeepCollectionEquality().equals(
+                  other.positionIndex,
+                  positionIndex,
+                )) &&
+            (identical(other.positionPage, positionPage) ||
+                const DeepCollectionEquality().equals(
+                  other.positionPage,
+                  positionPage,
+                )) &&
             (identical(other.reviewComment, reviewComment) ||
                 const DeepCollectionEquality().equals(
                   other.reviewComment,
@@ -13983,6 +14004,8 @@ class CustomerLiaison {
       const DeepCollectionEquality().hash(customerId) ^
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(liaisonAt) ^
+      const DeepCollectionEquality().hash(positionIndex) ^
+      const DeepCollectionEquality().hash(positionPage) ^
       const DeepCollectionEquality().hash(reviewComment) ^
       const DeepCollectionEquality().hash(reviewedAt) ^
       const DeepCollectionEquality().hash(reviewerUserId) ^
@@ -13998,6 +14021,8 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
     int? customerId,
     int? id,
     DateTime? liaisonAt,
+    int? positionIndex,
+    int? positionPage,
     String? reviewComment,
     DateTime? reviewedAt,
     int? reviewerUserId,
@@ -14010,6 +14035,8 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
       customerId: customerId ?? this.customerId,
       id: id ?? this.id,
       liaisonAt: liaisonAt ?? this.liaisonAt,
+      positionIndex: positionIndex ?? this.positionIndex,
+      positionPage: positionPage ?? this.positionPage,
       reviewComment: reviewComment ?? this.reviewComment,
       reviewedAt: reviewedAt ?? this.reviewedAt,
       reviewerUserId: reviewerUserId ?? this.reviewerUserId,
@@ -14024,6 +14051,8 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
     Wrapped<int>? customerId,
     Wrapped<int>? id,
     Wrapped<DateTime>? liaisonAt,
+    Wrapped<int?>? positionIndex,
+    Wrapped<int?>? positionPage,
     Wrapped<String?>? reviewComment,
     Wrapped<DateTime?>? reviewedAt,
     Wrapped<int?>? reviewerUserId,
@@ -14038,6 +14067,12 @@ extension $CustomerLiaisonExtension on CustomerLiaison {
       customerId: (customerId != null ? customerId.value : this.customerId),
       id: (id != null ? id.value : this.id),
       liaisonAt: (liaisonAt != null ? liaisonAt.value : this.liaisonAt),
+      positionIndex: (positionIndex != null
+          ? positionIndex.value
+          : this.positionIndex),
+      positionPage: (positionPage != null
+          ? positionPage.value
+          : this.positionPage),
       reviewComment: (reviewComment != null
           ? reviewComment.value
           : this.reviewComment),

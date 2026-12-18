@@ -68,6 +68,20 @@ public class CustomerLiaisonService {
     /** 单条读取：先客户授权，再 (liaisonId, customerId) 等值绑定与状态可见性。 */
     public CustomerDtos.LiaisonItem get(PermissionEvaluator.UserFact actor, long customerId,
                                         long liaisonId) {
+        return get(actor, customerId, liaisonId, null);
+    }
+
+    /**
+     * 单条读取并按需附带当前用户可见顺序中的位置。
+     *
+     * <p>目标可见性判断与可见分页使用同一谓词；位置统计与目标读取处于同一只读事务，
+     * 隐藏记录不参与排名。positionSize 为空时保持旧响应形状。
+     */
+    public CustomerDtos.LiaisonItem get(PermissionEvaluator.UserFact actor, long customerId,
+                                        long liaisonId, Integer positionSize) {
+        if (positionSize != null && (positionSize < 1 || positionSize > 100)) {
+            throw BusinessException.invalid("positionSize", "positionSize 必须为 1 到 100 的整数");
+        }
         access.requireVisibleCustomer(actor, customerId);
         Liaison liaison = liaisons.findByIdAndCustomerId(liaisonId, customerId)
                 .orElseThrow(BusinessException::notFound);
@@ -76,7 +90,14 @@ public class CustomerLiaisonService {
                 && liaison.getAuthorUserId() != actor.id()) {
             throw BusinessException.notFound();
         }
-        return item(liaison);
+        if (positionSize == null) {
+            return item(liaison);
+        }
+        long ahead = liaisons.countVisibleAhead(customerId, actor.id(), access.viewAll(actor),
+                liaison.getLiaisonAt(), liaison.getId());
+        int page = (int) (ahead / positionSize);
+        int index = (int) (ahead % positionSize);
+        return withPosition(item(liaison), page, index);
     }
 
     /**
@@ -179,5 +200,12 @@ public class CustomerLiaisonService {
                 liaison.getAuthorUserId(), authorName, liaison.getLiaisonAt(),
                 liaison.getContent(), liaison.getStatus(), liaison.getReviewerUserId(),
                 liaison.getReviewedAt(), liaison.getReviewComment());
+    }
+
+    private static CustomerDtos.LiaisonItem withPosition(CustomerDtos.LiaisonItem item,
+                                                          int page, int index) {
+        return new CustomerDtos.LiaisonItem(item.id(), item.customerId(), item.authorUserId(),
+                item.authorName(), item.liaisonAt(), item.content(), item.status(),
+                item.reviewerUserId(), item.reviewedAt(), item.reviewComment(), page, index);
     }
 }
