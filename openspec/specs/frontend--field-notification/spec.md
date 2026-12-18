@@ -198,12 +198,12 @@
 
 ### Requirement: 客户对接通知定位历史记录
 
-客户对接审核通知 SHALL 携带客户 id 与对接记录 id；从通知进入客户详情时 APP SHALL 用 `customerId + liaisonId` 请求单条读取 `GET /api/customers/{id}/liaisons/{liaisonId}` 定位并展示该记录，不依赖无限扫描分页，也不可只打开客户而漏掉目标记录。定位接口沿用与列表同源的状态可见性与客户查看权校验，不可见或不存在时按服务端结果收束；迟到响应不得写入另一客户或新会话。
+客户对接审核通知 SHALL 携带客户 id 与对接记录 id；从通知进入客户详情时 APP SHALL 用 `customerId + liaisonId` 请求单条读取 `GET /api/customers/{id}/liaisons/{liaisonId}` 携带 positionSize=20 获取位置，再直接读取对应页并原位展示该记录，不依赖无限扫描分页，也不可只打开客户而漏掉目标记录。定位接口沿用与列表同源的状态可见性与客户查看权校验，不可见或不存在时按服务端结果收束；迟到响应不得写入另一客户或新会话。
 
 #### Scenario: 跳入不在第一页的旧记录
 
 - **WHEN** 通知对应记录不在客户详情列表第一页，作者或创始人从通知进入
-- **THEN** 用 customerId+liaisonId 请求单条接口并定位展示该记录，不依赖逐页扫描，也不只打开客户而漏掉目标
+- **THEN** 用 customerId+liaisonId 请求带位置的单条接口，随后只加载目标页（size=20），在时间轴原位展示目标一次，不另行置顶或预取第一页，不依赖逐页扫描，也不只打开客户而漏掉目标
 
 #### Scenario: 目标客户无权时收束
 
