@@ -456,7 +456,7 @@ void main() {
       expect(find.text('首页'), findsOneWidget);
     });
 
-    testWidgets('显式来源优先于推断：未在外壳内也能回到日历', (WidgetTester tester) async {
+    testWidgets('深链直达无返回栈时统一回首页，不以显式来源改落点', (WidgetTester tester) async {
       final FakeTaskDetailRepository repository = FakeTaskDetailRepository(
         view: buildView(),
       );
@@ -494,8 +494,8 @@ void main() {
 
       await goBack(tester);
 
-      expect(find.text('日历栏'), findsOneWidget);
-      expect(find.text('首页'), findsNothing);
+      expect(find.text('首页'), findsOneWidget);
+      expect(find.text('日历栏'), findsNothing);
     });
   });
 }

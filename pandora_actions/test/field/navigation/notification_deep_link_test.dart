@@ -15,6 +15,7 @@ import 'package:pandora_actions/field/features/task_detail/task_detail_models.da
 import 'package:pandora_actions/field/field_app.dart';
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
+import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 
 import '../navigation/support/field_auth_harness.dart';
@@ -57,7 +58,7 @@ void main() {
     expect(find.byType(FieldShell), findsOneWidget);
   }
 
-  testWidgets('通知详情刷新深链无来源时安全回通知列表', (tester) async {
+  testWidgets('通知详情刷新深链无来源时统一回首页', (tester) async {
     final notifications = _NotificationRepository(
       NotificationItem(
         id: 101,
@@ -99,13 +100,14 @@ void main() {
     await tester.tap(find.byTooltip('返回上一页'));
     await pumpFrames(tester, frames: 10);
 
-    expect(find.byType(NotificationListPage), findsOneWidget);
-    expect(router.state.uri.path, '/notifications');
-    expect(find.text('深链通知'), findsOneWidget);
+    expect(find.byType(NotificationListPage), findsNothing);
+    expect(router.state.uri.path, FieldRoutes.home);
+    expect(find.text('首页占位'), findsOneWidget);
+    expect(find.text('深链通知'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('带通知来源的任务详情刷新深链返回通知详情而非伪造任务栈', (tester) async {
+  testWidgets('带通知来源的任务详情刷新深链无来源时统一回首页', (tester) async {
     final notifications = _NotificationRepository(
       NotificationItem(
         id: 101,
@@ -145,15 +147,11 @@ void main() {
     await tester.tap(find.byTooltip('返回上一页'));
     await pumpFrames(tester, frames: 12);
 
-    expect(find.byType(NotificationDetailPage), findsOneWidget);
-    expect(router.state.uri.path, '/notifications/101');
-    expect(find.text('审核请求'), findsOneWidget);
+    expect(find.byType(NotificationDetailPage), findsNothing);
+    expect(find.byType(NotificationListPage), findsNothing);
+    expect(router.state.uri.path, FieldRoutes.home);
+    expect(find.text('首页占位'), findsOneWidget);
     expect(tasks.loadCount, 1, reason: '返回不得重新读取或伪造任务');
-
-    await tester.tap(find.byTooltip('返回上一页'));
-    await pumpFrames(tester, frames: 10);
-    expect(find.byType(NotificationListPage), findsOneWidget);
-    expect(router.state.uri.path, '/notifications');
     expect(tester.takeException(), isNull);
   });
 }

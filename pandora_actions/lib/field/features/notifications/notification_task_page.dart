@@ -224,10 +224,7 @@ class _TaskPageState extends State<NotificationTaskPage> {
         focusCommentId: n?.commentId,
         repository: _repo,
         assigneeDirectory: widget.directory,
-        onBack: () => notificationBack(
-          context,
-          '/notifications/${widget.notificationId}',
-        ),
+        onBack: () => notificationBack(context),
         notificationNotice: n == null
             ? null
             : Card(

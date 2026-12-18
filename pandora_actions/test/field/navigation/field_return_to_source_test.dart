@@ -121,11 +121,11 @@ void main() {
   }
 
   for (final (page, path, destination) in [
-    ('新建任务', FieldRoutes.taskCreate, FieldRoutes.calendar),
-    ('任务总表', FieldRoutes.taskOverview, FieldRoutes.calendar),
+    ('新建任务', FieldRoutes.taskCreate, FieldRoutes.home),
+    ('任务总表', FieldRoutes.taskOverview, FieldRoutes.home),
     ('任务详情', FieldRoutes.taskDetailPath('t1'), FieldRoutes.home),
-    ('日志全文', FieldRoutes.journalDetailPath('j1'), FieldRoutes.journal),
-    ('人员详情', FieldRoutes.personCalendarPath('p1'), FieldRoutes.calendar),
+    ('日志全文', FieldRoutes.journalDetailPath('j1'), FieldRoutes.home),
+    ('人员详情', FieldRoutes.personCalendarPath('p1'), FieldRoutes.home),
   ]) {
     for (final system in [false, true]) {
       testWidgets('$page${system ? "系统" : "页眉"}返回保留进入前的页面', (tester) async {
@@ -151,7 +151,7 @@ void main() {
       });
     }
 
-    testWidgets('直接打开$page后系统返回到所属页面', (tester) async {
+    testWidgets('直接打开$page后系统返回统一回首页', (tester) async {
       final runtime = await FieldAuthHarness.signedInRuntime();
       addTearDown(runtime.dispose);
       await tester.pumpWidget(FieldAuthHarness.app(runtime));
@@ -166,7 +166,7 @@ void main() {
       expect(router.state.uri.path, destination);
     });
 
-    testWidgets('直接打开$page后页眉返回到所属页面', (tester) async {
+    testWidgets('直接打开$page后页眉返回统一回首页', (tester) async {
       final runtime = await FieldAuthHarness.signedInRuntime();
       addTearDown(runtime.dispose);
       await tester.pumpWidget(FieldAuthHarness.app(runtime));

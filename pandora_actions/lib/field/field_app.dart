@@ -39,7 +39,7 @@ import 'package:pandora_actions/field/navigation/field_calendar_branch_host.dart
 import 'package:pandora_actions/field/navigation/field_page_dependencies.dart';
 import 'package:pandora_actions/field/navigation/field_page_router.dart';
 import 'package:pandora_actions/field/navigation/field_page_slots.dart';
-import 'package:pandora_actions/field/navigation/field_route_origin.dart';
+import 'package:pandora_actions/field/navigation/field_root_back.dart';
 import 'package:pandora_actions/field/navigation/field_routes.dart';
 import 'package:pandora_actions/field/navigation/field_shell.dart';
 import 'package:pandora_actions/field/pages/field_task_create_page.dart';
@@ -238,12 +238,6 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     });
   }
 
-  /// 最近一次「属于底部某栏」的真实路由位置。
-  ///
-  /// 任务详情等覆盖层是根 Navigator 上的兄弟路由，页面里读不到外壳栏；
-  /// 由导航 owner 在 Router 之上监听路由并登记，供详情进入时记下原入口。
-  final FieldRouteOriginBook _routeOrigin = FieldRouteOriginBook();
-
   FieldPageDependencies _dependencies = FieldPageDependencies.none;
   FieldBackendDependencies? _backendDependencies;
   FieldDataSources? _dataSources;
@@ -281,7 +275,6 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     }
     _session?.removeListener(_onSessionChanged);
     _disposeRouter();
-    _routeOrigin.reset();
     _backendDependencies?.dispose();
     _backendDependencies = null;
     _dataSources = null;
@@ -331,7 +324,6 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     _pushOwnerUserId = nextOwner;
     _sessionScopeKey = nextKey;
     _disposeRouter();
-    _routeOrigin.reset();
     _backendDependencies?.dispose();
     _backendDependencies = null;
     _dataSources = null;
@@ -375,23 +367,11 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     _attachRouter(_router!);
   }
 
-  /// 记录当前路由位置：能归属到底部某栏的位置才登记；无栏归属的覆盖层不覆盖。
-  void _onRouteChanged() {
-    final GoRouter? router = _router;
-    if (router == null) return;
-    _routeOrigin.record(
-      router.routerDelegate.currentConfiguration.uri.toString(),
-    );
-  }
-
   void _attachRouter(GoRouter router) {
-    router.routerDelegate.addListener(_onRouteChanged);
-    _onRouteChanged();
     _consumeNotificationTap();
   }
 
   void _disposeRouter() {
-    _router?.routerDelegate.removeListener(_onRouteChanged);
     _router?.dispose();
     _router = null;
   }
@@ -410,7 +390,6 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
     _ownedVisualBrightness?.dispose();
     _session?.removeListener(_onSessionChanged);
     _disposeRouter();
-    _routeOrigin.dispose();
     _backendDependencies?.dispose();
     super.dispose();
   }
@@ -451,27 +430,24 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
       );
     }
 
-    return FieldRouteOriginScope(
-      origin: _routeOrigin,
-      child: VisualBrightnessScope(
-        controller: _brightness,
-        child: FieldVisualStyleScope(
-          controller: _style,
-          child: ListenableBuilder(
-            listenable: Listenable.merge(<Listenable>[_style, _brightness]),
-            child: content,
-            builder: (context, child) {
-              final style = _style.value;
-              return MaterialApp(
-                title: 'Pandora Actions',
-                debugShowCheckedModeBanner: false,
-                theme: style.theme(Brightness.light),
-                darkTheme: style.theme(Brightness.dark),
-                themeMode: _brightness.value.themeMode,
-                home: child,
-              );
-            },
-          ),
+    return VisualBrightnessScope(
+      controller: _brightness,
+      child: FieldVisualStyleScope(
+        controller: _style,
+        child: ListenableBuilder(
+          listenable: Listenable.merge(<Listenable>[_style, _brightness]),
+          child: content,
+          builder: (context, child) {
+            final style = _style.value;
+            return MaterialApp(
+              title: 'Pandora Actions',
+              debugShowCheckedModeBanner: false,
+              theme: style.theme(Brightness.light),
+              darkTheme: style.theme(Brightness.dark),
+              themeMode: _brightness.value.themeMode,
+              home: child,
+            );
+          },
         ),
       ),
     );
@@ -509,31 +485,39 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
         for (final path in [FieldRoutes.customers, FieldRoutes.customerDetail])
           GoRoute(
             path: path,
-            builder: (context, state) => ListenableBuilder(
-              listenable: session,
-              builder: (context, _) =>
-                  FieldPageRouter.resolveCustomer(
-                    location: state.uri.toString(),
-                    repository: _customerRepository,
-                    isFounder: session.state.user?.positionName == '创始人',
-                  ) ??
-                  const CustomerUnavailablePage(),
+            builder: (context, state) => FieldRootBackGuard(
+              child: ListenableBuilder(
+                listenable: session,
+                builder: (context, _) =>
+                    FieldPageRouter.resolveCustomer(
+                      location: state.uri.toString(),
+                      repository: _customerRepository,
+                      isFounder: session.state.user?.positionName == '创始人',
+                    ) ??
+                    const CustomerUnavailablePage(),
+              ),
             ),
           ),
         GoRoute(
           path: FieldRoutes.notifications,
-          builder: (context, state) => NotificationSessionBoundary(
-            child: NotificationListPage(repository: _notifications),
+          builder: (context, state) => FieldRootBackGuard(
+            child: NotificationSessionBoundary(
+              child: NotificationListPage(repository: _notifications),
+            ),
           ),
         ),
         GoRoute(
           path: FieldRoutes.notificationDetail,
-          builder: (context, state) => NotificationSessionBoundary(
-            child: NotificationDetailPage(
-              repository: _notifications,
-              id:
-                  int.tryParse(state.pathParameters['notificationId'] ?? '') ??
-                  0,
+          builder: (context, state) => FieldRootBackGuard(
+            child: NotificationSessionBoundary(
+              child: NotificationDetailPage(
+                repository: _notifications,
+                id:
+                    int.tryParse(
+                      state.pathParameters['notificationId'] ?? '',
+                    ) ??
+                    0,
+              ),
             ),
           ),
         ),
@@ -541,10 +525,8 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
           path: FieldRoutes.taskOverview,
           builder: (context, state) {
             final OverviewScope initialScope = _initialTaskScope(state.uri);
-            return _withRootBackDestination(
-              context,
-              FieldRoutes.calendar,
-              TaskOverviewPage(
+            return FieldRootBackGuard(
+              child: TaskOverviewPage(
                 repository:
                     _dataSources?.taskOverviewRepository ??
                     const UnavailableTaskOverviewRepository(),
@@ -561,10 +543,8 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
           path: FieldRoutes.taskCreate,
           builder: (BuildContext context, GoRouterState state) {
             final Object? extra = state.extra;
-            return _withRootBackDestination(
-              context,
-              FieldRoutes.calendar,
-              _TaskCreateRouteGate(
+            return FieldRootBackGuard(
+              child: _TaskCreateRouteGate(
                 repository:
                     _dependencies.taskDetailRepository ??
                     const UnavailableTaskDetailRepository(),
@@ -580,9 +560,7 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
                               const UnavailablePeopleLookupRepository(),
                           businessTime: _runtime?.businessTime,
                           initialCreationContext: creation,
-                          onBack: () => pageContext.canPop()
-                              ? pageContext.pop()
-                              : pageContext.go(FieldRoutes.calendar),
+                          onBack: () => FieldRootBack.goBack(pageContext),
                           onCreated: (view) => pageContext.pushReplacement(
                             FieldRoutes.taskDetailPath(view.id),
                           ),
@@ -629,22 +607,22 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
                     state.uri.queryParameters['notificationId'] ?? '',
                   ) ??
                   0;
-              return NotificationSessionBoundary(
-                child: NotificationJournalPage(
-                  key: ValueKey('journal/$id/$notificationId'),
-                  id: id,
-                  notificationId: notificationId,
-                  notifications: _notifications,
-                  journals:
-                      _dataSources?.journalRepository ??
-                      const UnavailableJournalRepository(),
+              return FieldRootBackGuard(
+                child: NotificationSessionBoundary(
+                  child: NotificationJournalPage(
+                    key: ValueKey('journal/$id/$notificationId'),
+                    id: id,
+                    notificationId: notificationId,
+                    notifications: _notifications,
+                    journals:
+                        _dataSources?.journalRepository ??
+                        const UnavailableJournalRepository(),
+                  ),
                 ),
               );
             }
-            return _withRootBackDestination(
-              context,
-              FieldRoutes.journal,
-              _page(FieldRoutes.journalDetailPath(id)),
+            return FieldRootBackGuard(
+              child: _page(FieldRoutes.journalDetailPath(id)),
             );
           },
         ),
@@ -653,18 +631,10 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
         GoRoute(
           path: FieldRoutes.personCalendar,
           builder: (BuildContext context, GoRouterState state) =>
-              _withRootBackDestination(
-                context,
-                FieldRoutes.calendar,
-                FieldPersonCalendarPage(
+              FieldRootBackGuard(
+                child: FieldPersonCalendarPage(
                   personId: state.pathParameters['personId'] ?? '',
-                  onBack: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go(FieldRoutes.calendar);
-                    }
-                  },
+                  onBack: () => FieldRootBack.goBack(context),
                 ),
               ),
         ),
@@ -685,10 +655,12 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
                 BuildContext context,
                 GoRouterState state,
                 StatefulNavigationShell navigationShell,
-              ) => FieldShell(
-                navigationShell: navigationShell,
-                location: state.uri.toString(),
-                openTaskCreate: () => _openTaskCreate(context),
+              ) => FieldRootBackGuard(
+                child: FieldShell(
+                  navigationShell: navigationShell,
+                  location: state.uri.toString(),
+                  openTaskCreate: () => _openTaskCreate(context),
+                ),
               ),
           branches: <StatefulShellBranch>[
             // branch 0：主页
@@ -837,20 +809,6 @@ class _FieldAppState extends State<FieldApp> with WidgetsBindingObserver {
       OverviewScope.tryParse(uri.queryParameters['scope']) ??
       OverviewScope.mine;
 
-  /// 深链没有来源栈时，系统返回与页眉返回落到同一个业务页面；
-  /// 从已有页面进入时仍交给 Navigator 弹回原位。
-  Widget _withRootBackDestination(
-    BuildContext context,
-    String destination,
-    Widget child,
-  ) => PopScope<Object?>(
-    canPop: !(ModalRoute.of(context)?.isFirst ?? true),
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) context.go(destination);
-    },
-    child: child,
-  );
-
   /// 把一个栏的页面包进该栏的可见性作用域。
   Widget _branchPage(FieldBranch branch, Widget page) =>
       FieldBranchPageScope(branch: branch, child: page);
@@ -977,13 +935,7 @@ class _TaskCreateRouteGateState extends State<_TaskCreateRouteGate> {
     }
   }
 
-  void _back() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(FieldRoutes.calendar);
-    }
-  }
+  void _back() => FieldRootBack.goBack(context);
 
   Widget _message({
     required String message,

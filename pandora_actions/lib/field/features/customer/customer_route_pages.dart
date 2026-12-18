@@ -9,6 +9,7 @@ import '../../../core/ui/field_page_frame.dart';
 import '../../../core/ui/page_header.dart';
 import '../../../core/ui/paper_card.dart';
 import '../../navigation/field_page_dependencies.dart';
+import '../../navigation/field_root_back.dart';
 import '../../navigation/field_routes.dart';
 import '../../pages/field_customer_directory_page.dart';
 import '../../pages/field_customer_detail_page.dart';
@@ -49,13 +50,7 @@ class CustomerUnavailablePage extends StatelessWidget {
     header: PageHeader(
       contextLabel: '客户',
       showBack: true,
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go(FieldRoutes.profile);
-        }
-      },
+      onBack: () => FieldRootBack.goBack(context),
     ),
     child: const Center(child: Text('暂时无法读取客户资料')),
   );
@@ -112,7 +107,6 @@ class _CustomerDirectoryRouteState extends State<CustomerDirectoryRoute> {
       if (mounted) _founder.value = widget.isFounder;
     });
   }
-
 
   Widget _founderOnly(Widget child) => ValueListenableBuilder<bool>(
     valueListenable: _founder,
@@ -326,13 +320,7 @@ class _CustomerDetailRouteState extends State<CustomerDetailRoute> {
         ),
       ],
     ),
-    onBack: () {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(FieldRoutes.profile);
-      }
-    },
+    onBack: () => FieldRootBack.goBack(context),
   );
 
   @override

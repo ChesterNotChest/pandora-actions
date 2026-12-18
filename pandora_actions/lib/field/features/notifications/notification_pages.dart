@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../../navigation/field_root_back.dart';
 import '../../navigation/field_routes.dart';
 import '../../navigation/field_page_dependencies.dart';
 import 'notification_repository.dart';
@@ -28,13 +29,7 @@ String notificationRelativeTime(DateTime value, {DateTime? now}) {
 
 String notificationError(Object e) =>
     e is AppFailure ? e.userMessage : '读取失败，请重试。';
-void notificationBack(BuildContext context, String fallback) {
-  if (context.canPop()) {
-    context.pop();
-  } else {
-    context.go(fallback);
-  }
-}
+void notificationBack(BuildContext context) => FieldRootBack.goBack(context);
 
 /// Hides all private notification descendants immediately when the session changes.
 class NotificationSessionBoundary extends StatefulWidget {
@@ -205,7 +200,7 @@ class _ListState extends State<NotificationListPage> {
     header: PageHeader(
       showCheerfulArt: false,
       showBack: true,
-      onBack: () => notificationBack(context, FieldRoutes.home),
+      onBack: () => notificationBack(context),
       showActionLabels: true,
     ),
     onRefresh: () => _load(reset: true),
@@ -667,7 +662,7 @@ class _DetailState extends State<NotificationDetailPage> {
       header: PageHeader(
         showCheerfulArt: false,
         showBack: true,
-        onBack: () => notificationBack(context, FieldRoutes.notifications),
+        onBack: () => notificationBack(context),
         showActionLabels: true,
       ),
       onRefresh: _load,
