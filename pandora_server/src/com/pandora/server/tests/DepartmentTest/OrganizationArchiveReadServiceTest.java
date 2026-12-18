@@ -20,4 +20,17 @@ public class OrganizationArchiveReadServiceTest {
         assertThrows(RuntimeException.class, () -> service.teams(actor, 0, 20));
         verifyNoInteractions(departments, teams);
     }
+
+    @Test void oversizedPageRejected() {
+        var departments = mock(DepartmentRepository.class);
+        var teams = mock(TeamRepository.class);
+        var service = new OrganizationArchiveReadService(departments, teams);
+        var actor = new UserFact(1, Role.ADMIN);
+        assertThrows(com.pandora.server.services.shared.ApiException.class,
+                () -> service.departments(actor, Integer.MAX_VALUE, 100));
+        assertThrows(com.pandora.server.services.shared.ApiException.class,
+                () -> service.teams(actor, Integer.MAX_VALUE, 100));
+        verifyNoInteractions(departments, teams);
+    }
+
 }

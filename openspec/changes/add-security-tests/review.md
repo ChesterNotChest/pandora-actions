@@ -226,3 +226,7 @@ VERDICT: REVISE
 - 结论：AUTH-10、ACL-14 的测试预期与权威规格一致，不再构成阻塞。
 
 VERDICT: APPROVE
+
+## 关闭说明（基于 64fe6bbc 及后续修复分支）
+
+前文 Implementation Review 的 REVISE 阻塞项已在 `64fe6bbc` 修复并随 PR #146 合入 dev：SQL-09 wrapper 对非零退出/连接阻断按 blocked 记录、AUTH-10/ACL-14 预期已对齐主规格、ACL-16 跨部门关联按 `backend--task-user` 保留关系、弱断言/遗漏断言已补齐、报告与脱敏证据引用已更新。本节之后的 AUTH-10/ACL-14 复审（VERDICT: APPROVE）只覆盖该项对齐，不改变上述关闭结论；最终状态以本节为准。
