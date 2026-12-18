@@ -169,8 +169,9 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 契约导出、两端由契约生成 API 客户端、契约链路纳入持续集成 |
-| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 契约导出、两端由契约生成 API 客户端、契约链路纳入持续集成 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 两端由契约生成 API 客户端、分页读取使用统一参数与结果、契约导出、契约链路纳入持续集成、对外集合资源路径使用英文复数、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致、分页偏移溢出不得导致服务端错误 |
+| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 两端由契约生成 API 客户端、分页读取使用统一参数与结果、契约导出、契约链路纳入持续集成、对外集合资源路径使用英文复数、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致、分页偏移溢出不得导致服务端错误 |
 | 公共能力 | Story | [71163411 服务端派生并提交契约](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163411) | 契约导出 |
 | 公共能力 | Story | [71163412 两端共用一份契约生成客户端](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163412) | 两端由契约生成 API 客户端 |
 | 公共能力 | Story | [71163413 契约链路纳入持续集成](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163413) | 契约链路纳入持续集成 |
+| 公共能力 | Story | [71305943 接口契约路径分页与时刻](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305943) | 对外集合资源路径使用英文复数、分页读取使用统一参数与结果、时刻使用显式偏移输入与 UTC Z 毫秒输出、生成工具链保持 SDK 一致、分页偏移溢出不得导致服务端错误 |

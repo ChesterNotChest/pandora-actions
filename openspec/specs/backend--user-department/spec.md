@@ -175,12 +175,9 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户-部门关系 | Epic | [71163556 部门成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163556) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系按部门增改权限与本人负责部门范围维护（用户-部门关系 段） |
-| 用户-部门关系 | Feature | [71163559 多对多归属关系的建立与约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163559) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系按部门增改权限与本人负责部门范围维护 |
-| 用户-部门关系 | Story | [71163560 按部门权限维护用户部门关系](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163560) | 用户部门关系独立持久化、用户与部门的归属为多对多、用户部门关系键与查询、用户部门关系按部门增改权限与本人负责部门范围维护 |
-| 用户-部门关系 | Story | [71163562 归属写入的两端存在性校验](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163562) | 用户部门关系键与查询 |
-| 用户-部门关系 | Feature | [71163564 部门成员查询与组织架构展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163564) | 用户部门关系键与查询 |
-| 用户-部门关系 | Story | [71163567 查询部门成员关系并展示组织架构](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163567) | 用户部门关系键与查询 |
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 用户部门关系业务异常按统一错误族映射（公共能力 段） |
-| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 用户部门关系业务异常按统一错误族映射 |
-| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 用户部门关系业务异常按统一错误族映射 |
+| 用户-部门关系 | Epic | [71163556 部门成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163556) | 单值部门归属为唯一权威、旧部门关系模型退役与审计迁移、部门归属命令、部门归属命令授权与错误、部门成员当前事实查询 |
+| 用户-部门关系 | Feature | [71163559 部门单值归属与组织维护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163559) | 单值部门归属为唯一权威、旧部门关系模型退役与审计迁移、部门归属命令、部门归属命令授权与错误 |
+| 用户-部门关系 | Story | [71163560 单值部门归属与分配命令](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163560) | 单值部门归属为唯一权威、部门归属命令 |
+| 用户-部门关系 | Story | [71163562 部门归属授权及旧模型退役](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163562) | 部门归属命令授权与错误、旧部门关系模型退役与审计迁移 |
+| 用户-部门关系 | Feature | [71163564 部门成员查询与组织架构展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163564) | 部门成员当前事实查询 |
+| 用户-部门关系 | Story | [71163567 查询当前部门成员与组织树](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163567) | 部门成员当前事实查询 |

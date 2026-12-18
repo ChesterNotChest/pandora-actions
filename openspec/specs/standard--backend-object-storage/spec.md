@@ -77,3 +77,12 @@ Bucket、Region、环境 Key 前缀 SHALL 为必填配置；Endpoint 可显式�
 #### Scenario: 枚举失败不执行猜测删除
 - **WHEN** 枚举中途网络失败或分页预算耗尽
 - **THEN** 本轮停止或保存继续位置，后续可重新枚举，不以缺失页推导对象或业务引用不存在
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Story | [71310005 对象存储访问、配置与隔离](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310005) | 对象存取与业务文件准入分责、存储位置和凭证由环境提供、对象命名空间按环境隔离、存储错误保留可判别语义 |
+| 公共能力 | Story | [71310006 对象存储资源生命周期与清理枚举](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310006) | 客户端与请求资源有明确生命周期、清理枚举仅返回受限对象元信息 |

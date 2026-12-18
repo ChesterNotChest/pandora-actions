@@ -220,8 +220,9 @@ SHALL NOT 为了调用而先穿过对方的门面再转一手：那会让门面�
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置、业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成 |
-| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、统一响应体、全局异常处理、健康检查端点、分环境配置、业务失败按统一错误族映射、身份校验、权限判定与事务在服务层完成 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 业务失败按统一错误族映射、健康检查端点、全局异常处理、分层目录结构、分环境配置、服务层分为门面与模块、目标依赖授权只窄读且不借不存在放行、统一响应体、请求判定按字段格式、基准资格、引用存在性排序、跨领域调用走实现层、身份校验、权限判定与事务在服务层完成、不支持的请求媒体类型返回统一失败 |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 业务失败按统一错误族映射、健康检查端点、全局异常处理、分层目录结构、分环境配置、服务层分为门面与模块、目标依赖授权只窄读且不借不存在放行、统一响应体、请求判定按字段格式、基准资格、引用存在性排序、跨领域调用走实现层、身份校验、权限判定与事务在服务层完成、不支持的请求媒体类型返回统一失败 |
 | 公共能力 | Story | [71163323 服务端分层与门面模块](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163323) | 分层目录结构、服务层分为门面与模块、跨领域调用走实现层、身份校验、权限判定与事务在服务层完成 |
-| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 统一响应体、全局异常处理、业务失败按统一错误族映射 |
+| 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 业务失败按统一错误族映射、全局异常处理、统一响应体、不支持的请求媒体类型返回统一失败 |
 | 公共能力 | Story | [71163329 健康检查端点与分环境配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163329) | 健康检查端点、分环境配置 |
+| 公共能力 | Story | [71305948 服务端校验与授权顺序](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305948) | 请求判定按字段格式、基准资格、引用存在性排序、目标依赖授权只窄读且不借不存在放行 |

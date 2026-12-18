@@ -1,0 +1,2627 @@
+{
+  "purpose": "本轮更新前的历史对照，不代表当前远端；equal_fields 表示该字段在当时清单与详情快照中相等。详情快照位于本地忽略缓存。",
+  "baseline_revision": "cdfd4141f97cd8b0c96795a4ce01a6182470f626",
+  "baseline_manifest_sha256": "2cecf0114a2985666e4086660f01a361317ae562abc6fbcba0cfcf3d8f806486",
+  "remote_list_sha256": "53f4ddeee95eca633a3eab4f779a594e4e66250f58dc44a83ced093876c40771",
+  "manifest_count": 217,
+  "list_count": 217,
+  "detail_count": 217,
+  "list_missing_ids": [],
+  "list_extra_ids": [],
+  "detail_missing_ids": [],
+  "detail_extra_ids": [],
+  "items": [
+    {
+      "id": 71163304,
+      "key": "goal.epic",
+      "detail_sha256": "6c460fa3895b4812c374517e5ac6a569924af7edc32f693259ae8a25acf73979",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163305,
+      "key": "goal.feature.record",
+      "detail_sha256": "b5fb87a0fc3b8a874b59c0ddddbb297ee0cfbbe76018882972eb5192c2ebe2a8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163306,
+      "key": "goal.story.record-persist",
+      "detail_sha256": "d6daf2a936de16b9ca9151172af18b9a773d066eedb6485a04c7852637fe2f25",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163307,
+      "key": "goal.story.create-edit-identity",
+      "detail_sha256": "bada85c518861f9b0debea5bf99ec965545282ceb567d0fb42a0f36679901e64",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163308,
+      "key": "goal.feature.permission",
+      "detail_sha256": "08c026f2f9fe4f9c8ebe73fe79843cc5cd8db09470394fdc77068a39477ae684",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163309,
+      "key": "goal.story.goal-permission",
+      "detail_sha256": "753bbd9ade2a1313f4127a39d0637e3c7bfb0580f87b9d827dab3a7b24e69041",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163311,
+      "key": "goal.feature.company-trends",
+      "detail_sha256": "c5cc5db0bf1c13fcda7aba3b16a4f8c45c8daf32085664eeb06cbfb09ce81063",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163312,
+      "key": "goal.story.trends-goal-source",
+      "detail_sha256": "4e656c530e60255ac0e1b98f3e3afc293b2f6ab6da9677570d77f87dfc572e0b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163313,
+      "key": "goal.feature.home-slot",
+      "detail_sha256": "42e8ee18664a9734f01dc872aec04decbdcb12546fe3d2c9756c65fe3056b850",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163314,
+      "key": "goal.story.home-goal-blank",
+      "detail_sha256": "b0dda75abc5aec20a37ddae7f323795d238043aa019f5f0723d2edc4ccdb207b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163315,
+      "key": "role-permission.epic",
+      "detail_sha256": "e0efd7c69ed6491ceb6a082134f51461fe3d79d7ae5c9211de925ba217ae1c86",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163316,
+      "key": "user.epic",
+      "detail_sha256": "c0f8558c5e0fe413a16c23a0b2dfe0d5ac43f0217278bc8df5f15f6512434baa",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163317,
+      "key": "common.epic",
+      "detail_sha256": "ae5551681f94b60281dac98456c181cd307415f63f6cfb35436189d57423ec30",
+      "equal_fields": [
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {
+        "name": {
+          "manifest": "公共基础与工程规范",
+          "remote": "[非功能性需求]公共基础与工程规范"
+        }
+      }
+    },
+    {
+      "id": 71163318,
+      "key": "role-permission.feature.entity-config",
+      "detail_sha256": "11e4a4c67a1c4b02f42f83e1734c015b16adf56978f65127000df39a84e10cd6",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163319,
+      "key": "user.feature.identity",
+      "detail_sha256": "cc581b1c3c4465d657e11f15ed9427a2080b7afb81d2e8d3ccede39ae741a81b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163320,
+      "key": "common.feature.server-foundation",
+      "detail_sha256": "0d53c914ddd7f2209b9dae5835d617105a95a730ceb07e894749176615eb62c8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163321,
+      "key": "role-permission.story.entity-triple",
+      "detail_sha256": "a5db17603067501212819bb6a2e29feffb97f9cfca0334d5eb91a514a030b830",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163322,
+      "key": "user.story.roster-write",
+      "detail_sha256": "d0cef3462a21b841de42a08c80b2c13b6c319ca7048b30d3141e969399b6ded1",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163323,
+      "key": "common.story.layering",
+      "detail_sha256": "1b61565fb8ed3399f3575b36268a4beb3f8e4ed14177df665e6e7601ab7883f6",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163324,
+      "key": "role-permission.story.config-storage",
+      "detail_sha256": "7646e0746e9deb5d161fdae560556decdd59ed9e9c28279545b514633190d9c6",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163325,
+      "key": "user.story.roster-list",
+      "detail_sha256": "9b162e718dbebefb53e3a89b583f16c2f3d17e007e5e125209740d96c6d459b2",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163326,
+      "key": "common.story.response-errors",
+      "detail_sha256": "f676f34ebd36be8cb6d664c2927f474c5a03d4566b205c23eb5c81dad8604462",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163327,
+      "key": "role-permission.story.jrpc-retired",
+      "detail_sha256": "78748d369d4e78affc7f2c78d7dd04c853a34a1e0c0bbb6141d02c9e9ff44730",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163328,
+      "key": "user.story.roster-read",
+      "detail_sha256": "38e983014bfbc9e7ac4130cd81ebc7c61a12e573f8c7d64eb01614e5ac562256",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163329,
+      "key": "common.story.health-config",
+      "detail_sha256": "0d3f8ad65556e041a1d250c3da868446957efcac527813b4d705ce47ade67cce",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163330,
+      "key": "role-permission.feature.matrix-decision",
+      "detail_sha256": "ec6ea9edb8652b7edfc0bb42999678d75fc95ff5cbcddb3967a204b8c526b684",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163331,
+      "key": "user.story.phone-text",
+      "detail_sha256": "8b5710843cd96c8421995d1769fa9556c689a02a4aab3fa2425ede3ce0b6cd39",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163332,
+      "key": "common.story.logical-delete",
+      "detail_sha256": "9bc436cb071750b7e5066d17bec92b50f5ba8df845412f507341fe20ec303e22",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163333,
+      "key": "role-permission.story.authority-matrix",
+      "detail_sha256": "538f18fd969fd20e3fd5b77f7bcf296dedcfc57dd7d3677ae36db81436238c22",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163334,
+      "key": "user.story.position-facts",
+      "detail_sha256": "08b6b07b5e7e5de5b500ebc1e12af64e55228845fa5adde4e47c1d26bfbdd59d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163335,
+      "key": "common.story.tenant-reserve",
+      "detail_sha256": "3cc68e127debaedd9397285960c083023dcae022b703e483ce8bd3587166fcef",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163336,
+      "key": "role-permission.story.decision-facts",
+      "detail_sha256": "a9c7898c0fbc8aa08bf446bed8073c0689fea8747099b3af46baae7b0bcf00e4",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163337,
+      "key": "user.feature.profile",
+      "detail_sha256": "251fb2ced68e5adf453a10ed06d5e0d1546cb9e0820d15999df8b97f42ef8d36",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163338,
+      "key": "common.feature.scope-boundaries",
+      "detail_sha256": "1ee36a60ca52486c9d6cded36b1e2ed6d75f030126e6ced810f7ab0fb220a51a",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163339,
+      "key": "user.story.profile-view-edit",
+      "detail_sha256": "6d2cc8d1495107a8ab0cd1598411bed7d6f6c49d3e7fa02e7dd14b406c7b6498",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163340,
+      "key": "role-permission.story.subordinate-hierarchy",
+      "detail_sha256": "30a087c626f9e6393001b0be1fa671e762565923c5f35fdcfb2318f21a608805",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163341,
+      "key": "common.story.scope-info-first",
+      "detail_sha256": "ba272d862a74d63dcd901157e71e02cc5348c98b777e3a47af70c130cd8955d0",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163342,
+      "key": "user.story.activity-workload-pending",
+      "detail_sha256": "3c1534ecb1d1f0dc7c127e6beb28abc9d355cba87aef74d074725938f5ffbc52",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163343,
+      "key": "role-permission.feature.access-boundary",
+      "detail_sha256": "a4f6b23f3365a8e66a84519651a3afe2a8076321b2d5762172266d22227c8350",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163344,
+      "key": "common.story.scope-ai-core",
+      "detail_sha256": "1ab12b50a9613226a87ee3be912ffdc200a60ba24b0086f0627d8e5eeebe1f91",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163345,
+      "key": "user.story.password-self",
+      "detail_sha256": "11795593346910eeaa780525fff63737bf4ecff625acf264e67ce55a90ac8750",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163346,
+      "key": "role-permission.story.audit-qualification",
+      "detail_sha256": "ffe3a86ee8a39dc411e50d184e10700f71cc487d8922541b9ccca691fd18d042",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163347,
+      "key": "common.story.scope-task-schedule",
+      "detail_sha256": "069c10b01ba8bc90bdff0484dfcdedd7e610b155d4c3b13717392f22a53e1c69",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163348,
+      "key": "role-permission.story.system-report-exemption",
+      "detail_sha256": "c11f6733aa7d2b892b9e84e1a711609c971db153f0dc6e5e3af51fd3e9f82eaf",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163349,
+      "key": "user.feature.session",
+      "detail_sha256": "d22ae2ceb1dd00c4dfb964fc8b13d65860f164a0b71e63e69e57fa66f9db5e1e",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163350,
+      "key": "common.story.scope-no-geo",
+      "detail_sha256": "015c5bec935245ba8f6c0da9f16b1317c106036990f6512044cc4a98454d83cc",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163351,
+      "key": "role-permission.story.admin-login-access",
+      "detail_sha256": "ef3454f1760e6bd4301e14b151063977fecf38e0272cee7a4fb6a967e8e802ae",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163352,
+      "key": "user.story.logout-session",
+      "detail_sha256": "f62acad51a915ab3e74418d7fd2e08639c23e609589b7d04a325ba0e39ac7aa7",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163353,
+      "key": "common.story.scope-role-permission",
+      "detail_sha256": "e2d56030a01a842af2a782e6b405265ca5520c109d440f63960f72883cf7aa16",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163354,
+      "key": "user.story.login-authorization",
+      "detail_sha256": "55734ae39cfec6a0384da913662b6cb2ae1d803233b28d008833623de7c1e269",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163355,
+      "key": "common.feature.data-access",
+      "detail_sha256": "6b637c927ce9e1d77e104b2d0d1eb1e0ba476541ab1759d54df02d6f50bfaaa3",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163356,
+      "key": "common.story.db-connection",
+      "detail_sha256": "ea904890f396ae72ecc86510ed29c706ca15a3b7da259d2a45c7ce767197d10e",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163357,
+      "key": "common.story.schema-requests-split",
+      "detail_sha256": "f8fb751bcb61b0fcbeff83c52bec8fb4fe561c72fd86a59645e516a81ae6e9b1",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163408,
+      "key": "common.story.one-table-one-file",
+      "detail_sha256": "b22abbbc20fb3de3923bc491e850599cb6f900d8f11faa4230c8dfae0a601095",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163409,
+      "key": "common.story.migrations",
+      "detail_sha256": "5ff4caf2c6fb0649790d6bbf63ee17bd3f284fe0f5864c7b928197040db8fff1",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163410,
+      "key": "common.feature.api-contract",
+      "detail_sha256": "709620b807186bc3d3cda7fbf6c5a5d7d1e44877a58c114ccb096f704f961921",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163411,
+      "key": "common.story.contract-export",
+      "detail_sha256": "810490022fd08facb22d05c61605cc03eb88c891b00b6287bdb72a0ce329e51b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163412,
+      "key": "common.story.contract-clients",
+      "detail_sha256": "32961970f7ddf382e61e0506320d56436b259b55072c5941384c0b38059e7117",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163413,
+      "key": "common.story.contract-ci",
+      "detail_sha256": "1b7203d1ab3ecc0fc412bf54c5ea65c2d1e73d6ec9024046cda21376efc10b0d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163414,
+      "key": "common.feature.admin-web-hosting",
+      "detail_sha256": "8df08d0be4d643e2fd3e752c276b58722e3833eb160d3f58c3d5aa94d843763a",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163415,
+      "key": "common.story.admin-hosting",
+      "detail_sha256": "5c21186c4308216fdffba6c847769a8abc6218f57ea564a1a58af788c13a7bab",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163416,
+      "key": "common.feature.containerized-deployment",
+      "detail_sha256": "0143bb1f48ef6b8cbfc0263700a411fb42b8bffcb0f050423d17982f707aaa14",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163417,
+      "key": "common.story.container-single",
+      "detail_sha256": "6bc225ea98ce4869a29d0ef6951405072894612d8b3ce2ce455d50efb64d5320",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163418,
+      "key": "common.story.container-config",
+      "detail_sha256": "af625ddb408d7a57a8e50cc48f49ecb64053c72c81bfc45dd0b44da97d166972",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163419,
+      "key": "common.story.container-db-health",
+      "detail_sha256": "1bd612a2fd03deba6326e2a4f55e9cc55a15fd77201841759567f84df9bc4e3d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163420,
+      "key": "common.feature.transport-security",
+      "detail_sha256": "d6c62a18784e07eb73e79194774adc51cb058f919a0139baaa465d61218ff94c",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163421,
+      "key": "common.story.tls-transport",
+      "detail_sha256": "78d731cef54c5cd775ddc49a15bc3759459369c7c702d3dd6a75b09df877de23",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163422,
+      "key": "common.story.tls-cert",
+      "detail_sha256": "e6160cdf1803a379a72a33db91d43ea85e2fad95047a99981e05cae78cc47773",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163423,
+      "key": "common.feature.self-contained-build",
+      "detail_sha256": "f70bdaa13328ca87fba1d900acfb3226b25e99643025a3452c7e1993f44683e0",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163425,
+      "key": "common.story.offline-build",
+      "detail_sha256": "7e9b2c1ce4cfaabe8240f8335c5997b964dafbb19e610a967c5cbb10eb4e800a",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163427,
+      "key": "common.feature.ci-pipeline",
+      "detail_sha256": "1709892e202d8014ff525c91b128621f505e9b8716bfc424a6983c71845b3894",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163428,
+      "key": "common.story.ci-pipeline",
+      "detail_sha256": "63331c2616fb44fc452b87a2ead46b0ce7c043ebcd01d403ea649922ea535bb1",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163429,
+      "key": "common.story.ci-quality",
+      "detail_sha256": "e259e73b08fe1380f8ae6e4a7261073f31d107f6c15b74b88fe1c2f4e8709ac2",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163430,
+      "key": "common.story.coverage",
+      "detail_sha256": "b7a799f905525f42c1a230447532762ca17128009049f2e264fd840401c4aa7c",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163431,
+      "key": "common.feature.ui-entrypoints",
+      "detail_sha256": "01c2b9d1e2a66a6ba393d957f92cf48cba46b0851da1e9a84affdf69467270e9",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163433,
+      "key": "common.story.entrypoints",
+      "detail_sha256": "12177f939452cc252318632fdc1df78067a0819bc84f23f6c33a0daa53402b79",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163434,
+      "key": "common.story.drag-single-line",
+      "detail_sha256": "96ac1de7aaf73020010e0a43c24ffb5717d97e17cd878006f64a8bbe6a419634",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163435,
+      "key": "common.story.drag-stacked",
+      "detail_sha256": "5e6c5b314a46c97ca6de87b202032b47b0ab9e45f03ec76af8cdc500eaaa19ef",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163436,
+      "key": "common.story.drag-consistency",
+      "detail_sha256": "f87d8d2774cea752afab3a397cf4f9fe88f4eed1886f35fb1a0deaa0e64e8158",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163437,
+      "key": "common.feature.ui-navigation",
+      "detail_sha256": "6d8b7c7015eb6c28a9c98cc673595428fba1f203546e19599448d1c1c2528dad",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163438,
+      "key": "common.story.field-nav-bottom",
+      "detail_sha256": "42b06e52c9b03f32ddd2eb9534d24bb13eb2353336f920bf9570bb6ce6312ae3",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163439,
+      "key": "common.story.field-nav-flip",
+      "detail_sha256": "60010eeb73bfa6e2f2fc15124dbe42b1ba832a562c4c2081b67e0b9fb73c6852",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163440,
+      "key": "common.story.admin-shell",
+      "detail_sha256": "8265d3263aa8283947c31e9ed8a6a68b58aa9f2ac16c3da7ffba7ffb9f3ec24b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163442,
+      "key": "common.story.admin-system",
+      "detail_sha256": "435f629f3b4eb291f7004da29485da4496f7fd747a044e9ee5c0eb5be20326f7",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163443,
+      "key": "common.feature.home-frame",
+      "detail_sha256": "295506e72057d6fb30f87252f5c5816f261638685e5b51ef78d832fb4b9e1165",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163444,
+      "key": "common.story.home-grid",
+      "detail_sha256": "3e6c95cab510dfe2da1cc5795453fdb58f3cd99c36dd6732b87d3b84684ee80c",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163445,
+      "key": "common.story.home-summary",
+      "detail_sha256": "3a55186501df820a72ac1bb0910b4db8dab73d6de1a689c02d7ea3dd2bcb3687",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163446,
+      "key": "common.feature.spec-standards",
+      "detail_sha256": "1d302447fd9b234be46d279a4dcf4d4394e813c537d35bd7dcced3ce1c9893a0",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163447,
+      "key": "common.story.commit-format",
+      "detail_sha256": "61147545565f636a858aff8c63f7921d3c77b65b9f1273d6315dbcf48d5abdb3",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163448,
+      "key": "common.story.script-exec",
+      "detail_sha256": "78111faee2e9d77bf928b813b905169df1b13c571e683dd5043cef55a1780d0c",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163449,
+      "key": "common.story.spec-granularity",
+      "detail_sha256": "775e00c5e94c01a3aa7b390b28fe03902cb7bc9c81a984e7ac0eb783181854a8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163450,
+      "key": "common.story.codearts-linkage",
+      "detail_sha256": "1b096629beb033445599990dabfddb37748a689fbe783a93197f57397bd6f903",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163451,
+      "key": "common.story.codearts-ownership",
+      "detail_sha256": "64aff1c287ae75fb942e50e1e6b37a645f93c965f3e1fcba6d4f6ef3580f34c3",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163452,
+      "key": "task.epic",
+      "detail_sha256": "176561412e925710de980e510a5234f70672a4d87c8c7ee9a5acf7bb9842d237",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163453,
+      "key": "common.story.pr-format",
+      "detail_sha256": "de7bd4ea20df2b9fece8ed6e5d6e9cdcd6cd3439247b4ba413c683bede7ff833",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163454,
+      "key": "task.feature.record",
+      "detail_sha256": "9325d4c7ffcf1660724c0907ffef57f1819161c7d16aa0c8e8aff1097c9a76fe",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163455,
+      "key": "common.story.repo-layout",
+      "detail_sha256": "5044fb901ba2644f6135133d4134f668451eaa319f5d3731e50bd449641b401f",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163456,
+      "key": "task.story.persist",
+      "detail_sha256": "ba364a39c71ab9b6f7fddb1bc7159a5caf6681cc722a9965e57e0f3315a9aad6",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163457,
+      "key": "common.feature.spec-naming",
+      "detail_sha256": "f14b1b08771c2d6cf993a4ab9580abdb52fc015b228a6500b2992156f81113ff",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163458,
+      "key": "ai-report.epic",
+      "detail_sha256": "563586a741a64a3f071f3d0b3fbcdcffb64f4436f90866d0a39ff064cf15e022",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163459,
+      "key": "journal.epic",
+      "detail_sha256": "1a4243b764bcb144cac33a5038258e302da6b99617d8e160090be48611ed659d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163460,
+      "key": "task.story.enums",
+      "detail_sha256": "db4e25353192516cedbe655d667b5adf3740586a30aa0dfadaa8abd3a12b77db",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163461,
+      "key": "common.story.naming-prefix",
+      "detail_sha256": "b8d3c670b71344ab737e66b43f1f80d12a8db2f5488bf92702664dfa6025f7ac",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163462,
+      "key": "journal.feature.daily-write",
+      "detail_sha256": "a27c9123d94d430018a2ce7773299ec7ee6e42002090d9afbe889ec80a553f50",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163463,
+      "key": "ai-report.feature.record",
+      "detail_sha256": "5a22581897add758ae13f305666b0514c00b5d24c6c71cdd78e5063f75d2b5ae",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163464,
+      "key": "task.story.source-derivation",
+      "detail_sha256": "b0b9bdd61c73a3d2082b3b68efb24daab1dd0a29635f9db516bcf57e79ab5da9",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163465,
+      "key": "common.story.naming-boundaries",
+      "detail_sha256": "c7fc850edd8a120ca3a60132156300c433bbd8a9b47e38042d9ee7371d596d0b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163466,
+      "key": "journal.story.record-fields",
+      "detail_sha256": "205f5d64eab8dd654382b1b9aec52342c52d08ee936901c41ddf1ca7a03d2838",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163467,
+      "key": "ai-report.story.record-granularity",
+      "detail_sha256": "31bb9795f155e50d2b94b2de811f06074b0a22ecdfe12411ff7efdf3b75630ab",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163468,
+      "key": "task.feature.creation-review",
+      "detail_sha256": "3f9796caea04e39b0d79ba4ced5144308e3c7329f533ff78f9e631c83e22e436",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163469,
+      "key": "common.story.spec-migration",
+      "detail_sha256": "f2fdf07531ac88d0585895b91c20adcea37ca49192f3dca68fdc1bff9d8f73bb",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163470,
+      "key": "journal.story.day-edit-record",
+      "detail_sha256": "04c048fd05e1c5a516322d0f4958feb4c01bda9c34bed792887628ea2c91cad5",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163471,
+      "key": "ai-report.feature.generation",
+      "detail_sha256": "c475a73bf6f07c16eec46f5a5bf2575e3315682d9a5768c919d763fe246bb23f",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163473,
+      "key": "task.story.create",
+      "detail_sha256": "084bf89f49f3820e7f7f7bd62bd485c0806f898a515cf6ee29d2c03f0dfc53ae",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163474,
+      "key": "common.feature.prototype-workflow",
+      "detail_sha256": "101e76854bf553172129c703758fc49717929068c0dc1a66868f4b00d5828e76",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163475,
+      "key": "journal.story.save-before-report",
+      "detail_sha256": "6ce2450adcf40056ff1348f7b7fa2d970d7ca72727df07e106a55af0b754918b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163476,
+      "key": "ai-report.story.system-triggered",
+      "detail_sha256": "87950f59b6709758c04fbbde4bfed4f424ae4d7d9b860f3e02c202d021b3bea3",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163477,
+      "key": "task.story.review-scope",
+      "detail_sha256": "bd79838b9f4fba832da7d92aa376069af9033b30122a38b397ebb07acea3b3f6",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163478,
+      "key": "journal.story.no-ai-split",
+      "detail_sha256": "3bbae2612febc91a47544026158d2909510b4cfbcbca1b31d2303ec0995055e5",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163479,
+      "key": "common.story.proto-source-of-truth",
+      "detail_sha256": "613998530fb72cf68943accf73cfbd27228b9df5566fd9631055f14b2de3b7f9",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163480,
+      "key": "ai-report.story.saved-source-context",
+      "detail_sha256": "3c3c765e1d62ea26a8724ea457db141b03a8919fd3459baace8e10f41dc72c2d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163481,
+      "key": "task.story.review-state",
+      "detail_sha256": "3ff5599c3c4b1f5908b1de11cd50388c383ba284c54dc65c1ec87347f97549ff",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163482,
+      "key": "ai-report.story.generate-three-sections",
+      "detail_sha256": "9463ae4041e29f9e7d4d2f4a74267bfbb9ad07dbdfc8e32718250d061fe6f9e2",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163483,
+      "key": "common.story.proto-branch",
+      "detail_sha256": "a4c61e29381446e0c03f4db94a23dbb03b29d6b443411a32467824ad4b3b6c21",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163484,
+      "key": "journal.feature.access-and-query",
+      "detail_sha256": "1db3d3ed76bbc65e304d4652e70b97f64db03827383ae32f9dd9a1b53aad9eb3",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163485,
+      "key": "task.feature.termination",
+      "detail_sha256": "7e6c27541ff572812a503b9ade128e3de08cdc88be2be8d5cdb4a8b9414e34e3",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163486,
+      "key": "ai-report.feature.model-contract",
+      "detail_sha256": "f18e2f159fedd091a33b051f585338a366afc8dc1f51deef9621146427591f10",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163487,
+      "key": "journal.story.resource-permission",
+      "detail_sha256": "fa38d855b6735dec51a435734f9bb32c61702da5323e3886ec054bc803a88905",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163488,
+      "key": "common.story.proto-exemption",
+      "detail_sha256": "2a42cf71c90060397b5db17e8afafd348fd1b9ac38c52da7ec957c5667fdf173",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163489,
+      "key": "task.story.terminate",
+      "detail_sha256": "fc9db91d13a0ca181756a5203e19dc261fe7699295216fa0c21e69953222406a",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163490,
+      "key": "journal.story.recent-journal-query",
+      "detail_sha256": "043abd50d4aed37949c5dbd9fdc373a002285806a9ee82dd7caa05fa29679717",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163491,
+      "key": "common.story.proto-construction",
+      "detail_sha256": "e146a018440bd048e47da452261b33fb5a7ac8bf72b6829717ecf60fd14d36da",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163492,
+      "key": "ai-report.story.model-json-once",
+      "detail_sha256": "946ee165c13cea01ef526b3c909e7114fa1aa422dc4054b36c6bae4e9cbf780e",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163493,
+      "key": "task.story.completion-rate",
+      "detail_sha256": "922bd2219a3783f0324f4274b1c74d5a7b03984e91d9c1613ccab68e4a044a4e",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163494,
+      "key": "common.story.proto-apk",
+      "detail_sha256": "021245e51a6bf9a4ea55aa40b647f7652a8fea2714538ac9dd2392a603e59730",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163495,
+      "key": "ai-report.story.external-no-fallback",
+      "detail_sha256": "b3bb39f8b872fe3bfdcc27fef717bf8ca4c4577fb95337e38e45c52059d34b86",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163496,
+      "key": "journal.feature.page-reading",
+      "detail_sha256": "b3a28dfe0ac2a604a86201a9cf4e3a55ae9f5b2f6c43b13147cc562de4a8463d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163497,
+      "key": "task.feature.progress",
+      "detail_sha256": "bc19fa96dbe768361024bacf727be7ce807518e5f01b3b0102da55a92793547a",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163498,
+      "key": "journal.story.history-read",
+      "detail_sha256": "3e08b78c5d3fb009d9ded7d923d9326d0d42eba906f663f6ef69fb9b5414cd77",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163499,
+      "key": "common.story.proto-goal",
+      "detail_sha256": "511b2bd3008753a330dac755ebb11ef3589781182cf517a8a824de2e2e619d15",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163500,
+      "key": "ai-report.story.stale-result",
+      "detail_sha256": "5d7219980477c56dff21df59e5866fbe2266972f4536870ca2f357f5957bc153",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163501,
+      "key": "task.story.progress-pending",
+      "detail_sha256": "b8ea417b116cac06edf94eaf703810422d261e5c9a267e3e82c8c1334e682243",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163502,
+      "key": "journal.story.page-task-reference",
+      "detail_sha256": "b7671108f7e78a275d016f4084c3d0bc87a68f71bfcfc40e2f0f4d907090ed76",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163503,
+      "key": "ai-report.feature.read",
+      "detail_sha256": "b7a28451ec4d6f9adffe24cb03fddd456dec3dc666ebd6c4a77cf7d0aab40411",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163504,
+      "key": "task.feature.admin",
+      "detail_sha256": "ea7fa36853f3b3c76cc4c2990310e5341a98f9b9437c36a0690db642c2d5c48e",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163505,
+      "key": "ai-report.story.read-permission",
+      "detail_sha256": "1f5528d1228b114785aac5a3f63be248d072d90746e140e1bd8a64773d74fe53",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163506,
+      "key": "task.story.admin-crud",
+      "detail_sha256": "1025a35162f48caf89e94a9911c78b41475f9e87bcf9e3fa1099727cb2354976",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163507,
+      "key": "ai-report.feature.page",
+      "detail_sha256": "3c173a82cfcac08d56f62d4e971f0b47ecf98ac1926b3e8875508f6eec5a2b37",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163508,
+      "key": "task.story.top-ten-config",
+      "detail_sha256": "cb6dd9119301ea5b520f0c9fc79bf210613f5716099e625c1249bf9a78d1aae8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163509,
+      "key": "ai-report.story.page-objective-data",
+      "detail_sha256": "1dd1c7ddfc248e822a5772bee88f045c17b9a8eaf60a80399aa77e4c9d959c75",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163510,
+      "key": "task.story.admin-home-stats",
+      "detail_sha256": "a38721f83f2eb36c5150586f215bdb568d411f18c52f4dcb84c452d7717fdaba",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163511,
+      "key": "ai-report.story.page-reader",
+      "detail_sha256": "710369fa4e87021862fdd53902fdcfdbf46f10020dc04acd31cbb1c429d23e47",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163512,
+      "key": "task.feature.field-list",
+      "detail_sha256": "6aefd266359f1dbbbe6b11333d8e0854be376487056fc87ebc817ccc7e441a57",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163513,
+      "key": "ai-report.story.page-no-fabrication",
+      "detail_sha256": "08a400807587c6e71ecc5a6569ea1b6b5415e8316710310ea973179b75e5ed4d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163514,
+      "key": "task.story.field-list",
+      "detail_sha256": "c884d20d8ac338b2955a40dc6b998cda5a529649d2b28f857eda23fdb4f8f062",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163515,
+      "key": "task.story.detail",
+      "detail_sha256": "d5cc8970fdd4ab05736bd9f6457246f3e90c35cfc723c1e39ed9b5985788b420",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163516,
+      "key": "task.feature.calendar",
+      "detail_sha256": "6e943ef29a3471299887eec845c3c08f6cd1a7f7e99989faa2c8db56da106933",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163517,
+      "key": "task.story.calendar-levels",
+      "detail_sha256": "05826a94bb85e7de6d3bd2f9ca90afb624e0f055b089d74034d34ae13077cf78",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163518,
+      "key": "task.story.calendar-month-cell",
+      "detail_sha256": "e9df6af157e141ced3e4177f066942b0db2a47a9d8381f6a74de39028b94f44e",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163519,
+      "key": "task.story.calendar-month-picker",
+      "detail_sha256": "64a55997817d9d57fc76633ba20fd9bd741c5930360ded6569b6bd5368d0a07b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163520,
+      "key": "task.feature.home",
+      "detail_sha256": "3c87a5fda572b6259d254f477eb8ce93bea948eb8d7d3088a08247f3f2ae762c",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163521,
+      "key": "task.story.home-readonly-expand",
+      "detail_sha256": "d8da9876367dc7a6d108f66589cbd798daeba29972add603580c61e2e041e4a8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163523,
+      "key": "department.epic",
+      "detail_sha256": "71b2e8443380f8f96e9ad950e73efe4b581d74295c9331b9ef5c580b030879ea",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163524,
+      "key": "team.epic",
+      "detail_sha256": "05f983e9035021521e5a05fa4d48c2f9bb92c2f43dbd63fb5e375eb79181e246",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163525,
+      "key": "task-user.epic",
+      "detail_sha256": "efeecfd94f725051d01fb3405d69ef7407ae957d5093a2b524eed62d98a1a2af",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163526,
+      "key": "department.feature.record-and-head",
+      "detail_sha256": "8fe1282eb8fd72b51a2963bdbe048ef773b2f37fc678a896a1ccf1d994d249f5",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163527,
+      "key": "team.feature.entity",
+      "detail_sha256": "4b7c0640928c170aa90de6c3b5b70d5b2d734cf95902590f4d74a4b909515f7d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163528,
+      "key": "task-user.feature.record",
+      "detail_sha256": "e4ac98e235db96f0763793827d181751dd4c92053fea0354b96013ce0c084707",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163529,
+      "key": "department.story.record-fields",
+      "detail_sha256": "a555509dffdff1c9649ba890da5f576f92386c966f5a6b2ebcf11083048595f7",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163530,
+      "key": "team.story.record-fields",
+      "detail_sha256": "a14d44821b4e556815fa316cffa065df60e90916c3f77b5b7a7890d85c4bbfdc",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163531,
+      "key": "task-user.story.record-two-ends",
+      "detail_sha256": "5b5ca5bfa3aebbfef037276c251766f622731d55f164735651abd4914c5a1aaf",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163532,
+      "key": "department.feature.create-and-scope",
+      "detail_sha256": "eec9b1fc7d928ed539f685d4fc66f2746c196719e5b0d723a90d3ef6fe571da2",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163533,
+      "key": "team.story.no-department-field",
+      "detail_sha256": "db0cbe01d6dd2e7ed398a107edb980b462e48f8ccaad27c36bd194be1f19497c",
+      "equal_fields": [
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {
+        "name": {
+          "manifest": "团队归属一个部门且禁止改属",
+          "remote": "团队不持部门字段且不绑定部门归属"
+        }
+      }
+    },
+    {
+      "id": 71163534,
+      "key": "task-user.story.unique-key-query",
+      "detail_sha256": "a5c959eb4fffdf70f8ab73415d84de9b6acad81c34fabc959542272a16cf64c4",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163535,
+      "key": "department.story.create-and-appoint",
+      "detail_sha256": "ffd87a1397c9c38318129eb93c36c2cfb2c96345ed80ee5c50484683017c9b97",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163536,
+      "key": "team.story.derivation-facts",
+      "detail_sha256": "ff3261cd3ef49c2ff797e4b18d2c710caad79989e3414eb2fb53c9a7a0474f5f",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163537,
+      "key": "team.feature.scoped-creation",
+      "detail_sha256": "ba807da6811ab818bcf46ab4d70e5150a6bc6a6ad711a4b38eb66efd9f17e2f4",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163538,
+      "key": "task-user.feature.write-guard",
+      "detail_sha256": "1bd230986b4b8ac39dbb16e0ee6038435cc6f76c83d1818e7ddda6040947f1ad",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163539,
+      "key": "department.story.head-edit-scope",
+      "detail_sha256": "2cead4bc320fd2e8664f8ab178c87679b0878adf35d448b20c910e04052a02a8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163540,
+      "key": "team.story.scoped-create-appoint",
+      "detail_sha256": "8e77f79f7ea60f2ac1dee895ec71976446ca3ef04011005ee755c98af8587948",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163541,
+      "key": "department.feature.org-tree-presentation",
+      "detail_sha256": "c51a71b37778082bc761436c59a27e3e73d165ae2a0e7bd8b6e87a1b076b3a1d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163542,
+      "key": "task-user.story.cross-dept-superior",
+      "detail_sha256": "260032257b94a09c75cdc39fd7a1f001e12f957e4eb92701961b87fcc7a895a5",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163543,
+      "key": "team.feature.org-tree",
+      "detail_sha256": "9394229b9559d8e7bee838584f570e26892949bb8a5fec1145f72738d594ed90",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163544,
+      "key": "department.story.org-tree-dept-segment",
+      "detail_sha256": "7fb25883a2068977596f30859f7872452f4bd450524a2ab55221bdf204cf3f99",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163545,
+      "key": "task-user.story.write-with-task-review",
+      "detail_sha256": "f18d8e404445de4132a62be71e73091a2a59477969d86110d2b941441a3def3a",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163546,
+      "key": "team.story.org-tree-team-node",
+      "detail_sha256": "302585c7b1564c1f6d0e6282bbc5ff86119f1a7c63a22b4370b116122a0cc23d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163547,
+      "key": "task-user.feature.my-tasks",
+      "detail_sha256": "a3f370b73afdd902c65892d63b33190ed86d1174ab24288a60e9344c4370d2f2",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163548,
+      "key": "task-user.story.my-tasks-top-ten",
+      "detail_sha256": "c3854132c0629cdd58776f662029dafdfd19d0ba812a0c843b2c7e9b38118f53",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163549,
+      "key": "task-user.story.home-tile-framing",
+      "detail_sha256": "9a2b9cbcffe0830c0bcbd84d6df8353653a83870180538ea339bd5edcd411552",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163550,
+      "key": "task-user.feature.relation-display",
+      "detail_sha256": "e0625a244768279785fb0dafa5567b74b2cce4a367ce066306e02920e9f59522",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163551,
+      "key": "task-user.story.task-face-two-kinds",
+      "detail_sha256": "20e807317913095d9ce48ff4ecbd6c2d22a55d8f13e7b4e1d570968eb2157444",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163552,
+      "key": "task-user.story.detail-assignees",
+      "detail_sha256": "6522152d09e4271412da981bc13081d0ebb796063d02dd4b9cd595601901cd0d",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163555,
+      "key": "user-team.epic",
+      "detail_sha256": "db0238d2b38159b8edb9073fcab2de7bfd24073488df2ce08c41db06ddbffa03",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163556,
+      "key": "user-department.epic",
+      "detail_sha256": "c03206d0587254fa1f484c8a6718e0da7992d851b853909f942d688fe3de8f2e",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163557,
+      "key": "user-team.feature.membership",
+      "detail_sha256": "ac7076f05b362b69c22b9dfe946248501687e15f5edd8fa0307f5490ac2c952b",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163559,
+      "key": "user-department.feature.membership",
+      "detail_sha256": "d1f83fb6cbd288dc0acf002f75fd830d352f6537c57bc7ae0d5d7973dbabfce8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163560,
+      "key": "user-department.story.link-create",
+      "detail_sha256": "75d047ff7aa4c55beedba2f59dbe04b342e38347342cd7f28ff5a6f52ec10758",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163561,
+      "key": "user-team.story.membership-write",
+      "detail_sha256": "b7e29e72f846aa75dc2153c74355debb44e6e7e1f8b13d58108fd5e0dc366fc8",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163562,
+      "key": "user-department.story.link-integrity",
+      "detail_sha256": "5f62ba689eaddd172dca23724b8bae5ffb3305135c1c2e1d558156fd652f4e64",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163563,
+      "key": "user-team.feature.lead-add",
+      "detail_sha256": "be61eeddaea30a159cfc88ea35a251303cb2d6f3d46a05cd6bd2beb202928267",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163564,
+      "key": "user-department.feature.facts",
+      "detail_sha256": "bcf32a43e93227c17b768809cde65aaf6a0e824796695c8606fb98daab1f2d41",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163565,
+      "key": "user-team.story.lead-add-member",
+      "detail_sha256": "6678f529a7fc4afc78d22d359de50472e3e078c5d351aae86ff591421f846fea",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163566,
+      "key": "user-team.feature.key-query",
+      "detail_sha256": "9107c365b53c6a9aaaf6f5acdcfb5846982e1ead8fd42c697ddb6513bd15eade",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163567,
+      "key": "user-department.story.query-and-tree",
+      "detail_sha256": "896e220f73e2ff59c12a926defd1184ea67b1b65f4495557351e2394435aca45",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163568,
+      "key": "user-team.story.key-query-tree",
+      "detail_sha256": "51d65c3d95cf853323a03b2f3d813613c228e68b129bd7065f89a483e49bd904",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163944,
+      "key": "common.feature.admin-home-metrics",
+      "detail_sha256": "f98c7d123a0ff22c9ad4e536c20a28f5a6716fdac927cb4cbbf6067632f9a753",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163945,
+      "key": "common.feature.auth-security",
+      "detail_sha256": "cc27875915bde03830be74675f5cfd31b46f69872d501c43f09024cd20495cf4",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163946,
+      "key": "goal.feature.admin-goal-page",
+      "detail_sha256": "7dca0ebbdbde5134d92837f4db58d355121249362bce19dfb8d627086b53f3f5",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163947,
+      "key": "common.story.admin-home-metrics",
+      "detail_sha256": "9462e47fc6af1fd4f09e85d15a4f61f3af157f95c24338e05a7600af24e97ea4",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163950,
+      "key": "common.story.api-read-pattern",
+      "detail_sha256": "681c10ca66cef9e8d4d582e1c60a5fa59831096b55b6d000a636af4703dd4442",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163951,
+      "key": "common.story.auth-hardening",
+      "detail_sha256": "d80ccbf168a15bcc8f1fb2358db0580c62fde781d2c5469710bcf6ab10f2acfb",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163952,
+      "key": "common.story.design-language-display",
+      "detail_sha256": "38efdaf351146037db6a0f4eebae0e0067ca868e1ffac23eb0563e7e5168d4cc",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163953,
+      "key": "common.story.proto-import-check",
+      "detail_sha256": "5ca90fe54dd84457dde675b22237f25a35ba5f41ed121794c46574ff90968cc6",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163954,
+      "key": "goal.story.admin-goal-archive",
+      "detail_sha256": "6e7e21cf651e368a38ae0924bbf8fb1e5ea8f04702e47aede596594d4ab217fd",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163955,
+      "key": "goal.story.admin-goal-config",
+      "detail_sha256": "79c51c9c0db546bcbf14f456045efb32787c0c67ab63048ca3918ecdb150fa2a",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163956,
+      "key": "task-user.story.personal-top-tasks",
+      "detail_sha256": "e6bdea84cc65093cb73c2e321b2934aeb64bdb076e52aca031e76c96f1e5c0dd",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    },
+    {
+      "id": 71163957,
+      "key": "user.story.admin-password-reset",
+      "detail_sha256": "d98e42b86fab0f8303ae6f354463072a9a673315aafbf8f09d9f9068792e2234",
+      "equal_fields": [
+        "name",
+        "tracker_id",
+        "module_id",
+        "parent_id"
+      ],
+      "differences": {}
+    }
+  ]
+}

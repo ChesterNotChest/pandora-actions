@@ -88,7 +88,7 @@ def load_migrations(path: Optional[Path] = None) -> tuple[Any, list[str]]:
 #: 固定模块顺序（与 README 模块表一致），保证清单 diff 稳定。
 MODULE_ORDER = ["user", "task", "journal", "goal", "task-user", "department",
                 "user-department", "team", "user-team", "role-permission",
-                "ai-report", "common"]
+                "ai-report", "audit-log", "comment", "daily-item", "notification", "tag", "tag-target", "task-history", "customer", "customer-task", "customer-user", "employee-contract", "common"]
 
 TRACKER_EPIC, TRACKER_FEATURE, TRACKER_STORY = 5, 6, 7
 #: 清单只承载这三种 tracker（**结构约束**，不是规模契约）。
@@ -234,6 +234,11 @@ def validate(data: Any, *, specs_dir: Optional[Path] = None,
                  f"item {key} 缺少 name")
         sources = entry.get("sources")
         _require(isinstance(sources, list), f"item {key} sources 必须是数组")
+        if "retired" in entry:
+            _require(entry["retired"] is True and key == "task.story.source-derivation"
+                     and entry["id"] == 71163464 and entry["module"] == "task"
+                     and entry["tracker_id"] == TRACKER_STORY and sources == [],
+                     f"item {key} 的退役标记必须对应已登记的历史 Story，且不得声明当前覆盖")
         for source in sources:
             _require(isinstance(source, dict), f"item {key} 的 source 不是对象：{source!r}")
             spec = source.get("spec")
@@ -698,7 +703,8 @@ def _draft_nodes(draft: dict[str, Any]) -> list[dict[str, Any]]:
                 raise ManifestError(f"{feature['key']} 下有 Story 缺少 key")
             nodes.append({"key": story["key"], "name": story.get("name"),
                           "tracker": TRACKER_STORY, "parent_key": feature["key"],
-                          "sources": story.get("sources") or []})
+                          "sources": story.get("sources") or [],
+                          "retired": story.get("retired") is True})
     return nodes
 
 
@@ -803,7 +809,7 @@ def build_from_cache(cache_dir: Path = DEFAULT_CACHE_DIR, *,
                 if actual_parent is not None and actual_parent != parent_id:
                     raise ManifestError(f"{key}:{node['key']} 父级回读 {actual_parent} != "
                                         f"draft 父级 {parent_id}")
-            items.append({
+            manifest_item = {
                 "key": node["key"],
                 "id": entry.get("issue_id"),
                 "tracker_id": entry.get("tracker_id"),
@@ -811,7 +817,10 @@ def build_from_cache(cache_dir: Path = DEFAULT_CACHE_DIR, *,
                 "parent_id": parent_id,
                 "name": entry.get("name") or node["name"],
                 "sources": _normalise_sources(node["sources"], set(known_specs), migrations),
-            })
+            }
+            if node.get("retired"):
+                manifest_item["retired"] = True
+            items.append(manifest_item)
 
     plans = _plans_from_cache(Path(cache_dir))
     data = {

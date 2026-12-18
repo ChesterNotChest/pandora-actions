@@ -86,7 +86,7 @@ CodeArts 关联 SHALL 使用实际需求项详情页的稳定链接，并记录�
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 主规格末尾统一记录 CodeArts 关联、需求关联保留表模块与页面边界、公共能力按实际职责关联、未录入内容明确保留待办状态、链接直接定位真实需求项、需求项反向引用规格并同步维护 |
-| 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | 主规格末尾统一记录 CodeArts 关联、需求关联保留表模块与页面边界、公共能力按实际职责关联、未录入内容明确保留待办状态、链接直接定位真实需求项、需求项反向引用规格并同步维护 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 主规格末尾统一记录 CodeArts 关联、公共能力按实际职责关联、未录入内容明确保留待办状态、链接直接定位真实需求项、需求关联保留表模块与页面边界、需求项反向引用规格并同步维护 |
+| 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | 主规格末尾统一记录 CodeArts 关联、公共能力按实际职责关联、未录入内容明确保留待办状态、链接直接定位真实需求项、需求关联保留表模块与页面边界、需求项反向引用规格并同步维护 |
 | 公共能力 | Story | [71163450 CodeArts 关联格式与真实链接](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163450) | 主规格末尾统一记录 CodeArts 关联、链接直接定位真实需求项、需求项反向引用规格并同步维护 |
-| 公共能力 | Story | [71163451 需求归属与未录入状态](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163451) | 需求关联保留表模块与页面边界、公共能力按实际职责关联、未录入内容明确保留待办状态 |
+| 公共能力 | Story | [71163451 需求归属与未录入状态](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163451) | 公共能力按实际职责关联、未录入内容明确保留待办状态、需求关联保留表模块与页面边界 |

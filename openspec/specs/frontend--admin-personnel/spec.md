@@ -569,10 +569,17 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 人员增删仅限管理员、完整的人员生命周期、重置他人密码是独立授权动作、人员管理以列表形式呈现 |
-| 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 人员增删仅限管理员、完整的人员生命周期、重置他人密码是独立授权动作、人员管理以列表形式呈现 |
+| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 人员列表关键词搜索由服务端执行、人员列表状态筛选使用服务端统一查询、人员增删仅限管理员、人员归属按授权进入维护入口、人员管理以列表形式呈现、人员表单登记身份证号邮箱与生日、人员详情呈现单值部门与团队、人员资料可选字段以留空表达清除、人员资料字段校验与错误反馈、人员资料文本字段按 Unicode 代码点限定边界、人员页归属只读且写入只走组织命令、人员页按用户上下文进入并刷新、人员页角色只读且无变更控件、复职入口与重复身份证提示、完整的人员生命周期、新增人员后可继续分配归属、身份字段对非管理员只读、重置他人密码是独立授权动作 |
+| 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 人员列表关键词搜索由服务端执行、人员列表状态筛选使用服务端统一查询、人员增删仅限管理员、人员归属按授权进入维护入口、人员管理以列表形式呈现、人员表单登记身份证号邮箱与生日、人员详情呈现单值部门与团队、人员资料可选字段以留空表达清除、人员资料字段校验与错误反馈、人员资料文本字段按 Unicode 代码点限定边界、人员页归属只读且写入只走组织命令、人员页按用户上下文进入并刷新、人员页角色只读且无变更控件、复职入口与重复身份证提示、完整的人员生命周期、新增人员后可继续分配归属、身份字段对非管理员只读、重置他人密码是独立授权动作 |
 | 用户 | Story | [71163322 管理员录入与变更人员](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163322) | 人员增删仅限管理员、完整的人员生命周期 |
-| 用户 | Story | [71163325 人员列表与生命周期呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163325) | 完整的人员生命周期、人员管理以列表形式呈现 |
+| 用户 | Story | [71163325 人员列表与生命周期呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163325) | 人员管理以列表形式呈现、完整的人员生命周期 |
 | 用户 | Story | [71163328 查看人员资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163328) | 人员管理以列表形式呈现 |
 | 用户 | Story | [71163334 职位取值与层级事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163334) | 人员管理以列表形式呈现 |
 | 用户 | Story | [71163957 管理员独立授权重置他人密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163957) | 重置他人密码是独立授权动作 |
+| 用户 | Story | [71303918 管理端人员表单校验与复职](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303918) | 人员资料可选字段以留空表达清除、人员资料文本字段按 Unicode 代码点限定边界、人员资料字段校验与错误反馈、人员表单登记身份证号邮箱与生日、身份字段对非管理员只读、复职入口与重复身份证提示、上方动作与原字段编辑 |
+| 用户 | Story | [71303919 管理端人员列表与单值归属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303919) | 人员列表关键词搜索由服务端执行、人员列表状态筛选使用服务端统一查询、人员归属按授权进入维护入口、新增人员后可继续分配归属、人员页按用户上下文进入并刷新、人员页归属只读且写入只走组织命令、人员详情呈现单值部门与团队、人员页角色只读且无变更控件、表头排序与多列筛选共同作用、详情选择与跳转生命周期分离、表顶常驻行与轻搜索布局、人员面板留白与动作间距、人员条目横向分隔 |
+| 劳动合同 | Epic | [71310363 员工劳动合同与受控附件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310363) | 劳动合同在员工右栏原位管理、完整表单与附件成功后提交、默认合同跨页及规范文件名、停用下载和列表到期提示 |
+| 劳动合同 | Feature | [71310364 劳动合同管理与受控附件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310364) | 劳动合同在员工右栏原位管理、完整表单与附件成功后提交、默认合同跨页及规范文件名、停用下载和列表到期提示 |
+| 劳动合同 | Story | [71310365 劳动合同事实、状态与期间约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310365) | 劳动合同在员工右栏原位管理 |
+| 劳动合同 | Story | [71310366 合同受控附件、凭据与清理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310366) | 完整表单与附件成功后提交、默认合同跨页及规范文件名 |
+| 劳动合同 | Story | [71310367 合同全局默认与到期提醒](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310367) | 停用下载和列表到期提示 |

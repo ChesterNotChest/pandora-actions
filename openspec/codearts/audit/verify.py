@@ -118,18 +118,21 @@ except Exception:            # pragma: no cover - 解析器随仓库提交，缺
 MODULES: list[dict[str, Any]] = [
     dict(key="user", name="用户", table="用户", primary="backend--user",
          frontend=["frontend--admin-personnel", "frontend--field-profile",
-                   "frontend--admin-organization"]),
+                   "frontend--admin-organization", "frontend--people-lookup",
+                   "frontend--field-person-calendar"]),
     dict(key="task", name="任务", table="任务", primary="backend--task",
          frontend=["frontend--admin-home", "frontend--admin-task", "frontend--field-task",
                    "frontend--field-task-detail", "frontend--field-calendar",
-                   "frontend--field-home"]),
+                   "frontend--field-home", "frontend--field-person-calendar",
+                   "frontend--field-personal-top-tasks", "frontend--field-task-overview"]),
     dict(key="journal", name="日志", table="日志", primary="backend--journal",
-         frontend=["frontend--field-journal", "frontend--field-home"]),
+         frontend=["frontend--field-journal"]),
     dict(key="goal", name="目标", table="目标", primary="backend--goal",
          frontend=["frontend--field-home"]),
     dict(key="task-user", name="任务—用户关系", table="任务—用户关系", primary="backend--task-user",
          frontend=["frontend--field-home", "frontend--field-task",
-                   "frontend--field-task-detail"]),
+                   "frontend--field-task-detail", "frontend--field-personal-top-tasks",
+                   "frontend--field-task-overview"]),
     dict(key="department", name="部门", table="部门", primary="backend--department",
          frontend=["frontend--admin-organization"]),
     dict(key="user-department", name="用户—部门关系", table="用户—部门关系",
@@ -142,14 +145,37 @@ MODULES: list[dict[str, Any]] = [
          primary="backend--role-permission", frontend=["frontend--admin-shell"]),
     dict(key="ai-report", name="AI 分析报告", table="AI 分析报告", primary="backend--ai-report",
          frontend=["frontend--field-ai"]),
+    dict(key="audit-log", name="操作审计", table="操作审计", primary="backend--admin-audit-log",
+         frontend=["frontend--admin-operation-audit"]),
+    dict(key="comment", name="评论", table="评论", primary="backend--comment",
+         frontend=["frontend--field-task-detail", "frontend--field-journal"]),
+    dict(key="daily-item", name="每日事项", table="每日事项", primary="backend--daily-item",
+         frontend=["frontend--field-daily-plans"]),
+    dict(key="notification", name="通知", table="通知", primary="backend--notification",
+         frontend=["frontend--field-notification"]),
+    dict(key="tag", name="标签", table="标签", primary="backend--tag",
+         frontend=["frontend--field-tag-management"]),
+    dict(key="tag-target", name="标签目标关系", table="标签目标关系", primary="backend--tag-target",
+         frontend=["frontend--field-task-detail", "frontend--field-journal"]),
+    dict(key="task-history", name="任务历史", table="任务历史", primary="backend--task-history",
+         frontend=["frontend--admin-task-history"]),
+    dict(key="customer", name="客户", table="客户", primary="backend--customer",
+         frontend=["frontend--field-customer-list", "frontend--field-customer-detail", "frontend--field-navigation", "frontend--field-profile"]),
+    dict(key="customer-task", name="客户任务关系", table="客户任务关系", primary="backend--customer-task",
+         frontend=["frontend--field-task-detail"]),
+    dict(key="customer-user", name="客户用户授权", table="客户用户授权", primary="backend--customer-user",
+         frontend=["frontend--field-customer-detail"]),
+    dict(key="employee-contract", name="劳动合同", table="劳动合同", primary="backend--employee-contract",
+         frontend=["frontend--admin-personnel"]),
     dict(key="common", name="公共能力（非业务表）", table=None, primary=None,
          frontend=["frontend--admin-shell", "frontend--field-home",
                    "frontend--field-navigation", "frontend--design-language",
-                   "frontend--client-entrypoints", "frontend--admin-system"],
+                   "frontend--client-entrypoints", "frontend--admin-system",
+                   "frontend--field-holiday-calendar"],
          nonbiz=["standard--backend-api-contract", "standard--backend-data-access",
                  "standard--backend-data-model-common", "standard--backend-server-foundation",
                  "standard--backend-transport-security", "standard--backend-containerized-deployment",
-                 "standard--backend-admin-web-hosting"]),
+                 "standard--backend-admin-web-hosting", "backend--holiday-calendar"]),
 ]
 
 MODULE_BY_KEY = {m["key"]: m for m in MODULES}
@@ -168,23 +194,84 @@ LEGACY_NODE_KEYS: dict[str, set[str]] = {
     "common": {"task.story.admin-home-stats"},
 }
 
+# 历史工作项仍需核对真实 ID、父级和远端描述，但不承担当前 Requirement。
+RETIRED_STORY = {
+    "key": "task.story.source-derivation",
+    "id": 71163464,
+    "module": "task",
+    "spec": "backend--task",
+    "summary_marker": "旧任务来源分类已清退",
+}
+
+
+def is_registered_retired_story(module: str, story: dict[str, Any]) -> bool:
+    """仅承认有明确退役说明且不宣称当前覆盖的已登记历史项。"""
+    return (module == RETIRED_STORY["module"]
+            and story.get("key") == RETIRED_STORY["key"]
+            and story.get("retired") is True
+            and RETIRED_STORY["summary_marker"] in str(story.get("summary") or "")
+            and story.get("acceptance") == []
+            and story.get("sources") == [{"spec": RETIRED_STORY["spec"], "requirements": []}])
+
+
+def reviewed_distinct_organization_segments(
+        spec: str, requirement: str, first: str, second: str,
+        sources: dict[str, set[tuple[str, str]]]) -> bool:
+    """部门和团队查询各自读取独立的当前归属事实，共用组织树页面。"""
+    department = "user-department.story.query-and-tree"
+    team = "user-team.story.key-query-tree"
+    return (spec == "frontend--admin-organization"
+            and requirement == "组织架构以树形结构呈现"
+            and {first, second} == {department, team}
+            and ("backend--user-department", "部门成员当前事实查询") in sources.get(department, set())
+            and ("backend--user-team", "团队成员当前事实查询") in sources.get(team, set()))
+
+
+def check_retired_manifest_consistency(audit: "Audit", manifest: dict[str, Any]) -> None:
+    """退役豁免须同时存在于草稿和永久清单，并指向约定的真实工作项。"""
+    record = audit.drafts.get(RETIRED_STORY["module"]) or {}
+    if not record.get("parse_ok"):
+        return
+    stories = [s for s in iter_stories(record.get("json") or {})
+               if s.get("key") == RETIRED_STORY["key"]]
+    entries = [e for e in manifest.get("items", [])
+               if isinstance(e, dict) and e.get("key") == RETIRED_STORY["key"]]
+    draft_retired = len(stories) == 1 and is_registered_retired_story(RETIRED_STORY["module"], stories[0])
+    manifest_retired = (len(entries) == 1 and entries[0].get("id") == RETIRED_STORY["id"]
+                        and entries[0].get("retired") is True and entries[0].get("sources") == [])
+    if draft_retired != manifest_retired:
+        audit.add("FAIL", "retired_manifest_mismatch", RETIRED_STORY["module"],
+                  "退役 Story 的草稿与永久清单标记或真实 ID 不一致")
+
 #: 前端规格的分段归属（来自 README 与主代理本轮分工；仅用于归因与人工审核提示）
 FRONTEND_SEGMENT_OWNERS: dict[str, list[str]] = {
     "frontend--admin-home": ["common"],
     "frontend--admin-shell": ["role-permission", "common"],
     "frontend--admin-organization": ["user", "department", "user-department",
                                      "team", "user-team"],
-    "frontend--admin-personnel": ["user"],
+    "frontend--admin-personnel": ["user", "employee-contract"],
+    "frontend--admin-operation-audit": ["audit-log"],
+    "frontend--admin-task-history": ["task-history"],
+    "frontend--field-customer-list": ["customer"],
+    "frontend--field-customer-detail": ["customer", "customer-user"],
     "frontend--admin-task": ["task"],
     "frontend--admin-system": ["common"],
     "frontend--field-ai": ["ai-report"],
     "frontend--field-calendar": ["task"],
-    "frontend--field-home": ["goal", "task", "task-user", "journal", "common"],
-    "frontend--field-journal": ["journal"],
-    "frontend--field-navigation": ["common"],
-    "frontend--field-profile": ["user"],
+    "frontend--field-person-calendar": ["user", "task"],
+    "frontend--people-lookup": ["user"],
+    "frontend--field-daily-plans": ["daily-item"],
+    "frontend--field-home": ["goal", "task", "task-user", "common"],
+    "frontend--field-holiday-calendar": ["common"],
+    "frontend--field-journal": ["journal", "comment", "tag-target"],
+    "frontend--field-navigation": ["common", "notification", "customer"],
+    "frontend--field-notification": ["notification"],
+    "frontend--field-tag-management": ["tag"],
+    "frontend--field-profile": ["user", "customer"],
+    "frontend--field-personal-top-tasks": ["task", "task-user"],
     "frontend--field-task": ["task", "task-user"],
-    "frontend--field-task-detail": ["task", "task-user"],
+    "frontend--field-task-overview": ["task", "task-user"],
+    "frontend--field-task-detail": ["task", "task-user", "comment", "tag-target", "customer-task"],
     "frontend--design-language": ["common"],
     "frontend--client-entrypoints": ["common"],
 }
@@ -698,7 +785,8 @@ def check_story(audit: Audit, key: str, record: dict, story: Any, label: str) ->
         if not str(story.get(f) or "").strip():
             audit.add("FAIL", f"story_{f}_missing", key, f"{label}.{f} 缺失或为空")
     acceptance = story.get("acceptance")
-    if not isinstance(acceptance, list) or not acceptance:
+    retired = is_registered_retired_story(key, story)
+    if not isinstance(acceptance, list) or (not acceptance and not retired):
         audit.add("FAIL", "story_acceptance_missing", key, f"{label}.acceptance 缺失或为空")
     else:
         for ai, item in enumerate(acceptance):
@@ -710,6 +798,14 @@ def check_story(audit: Audit, key: str, record: dict, story: Any, label: str) ->
     sources = story.get("sources")
     if not isinstance(sources, list) or not sources:
         audit.add("FAIL", "story_sources_missing", key, f"{label}.sources 缺失或为空")
+    elif retired:
+        spec = RETIRED_STORY["spec"]
+        if spec not in audit.specs:
+            audit.add("FAIL", "source_spec_fake", key, f"{label}.spec={spec!r} 不存在")
+        else:
+            record["source_specs"][spec] = record["source_specs"].get(spec, 0) + 1
+            audit.add("INFO", "retired_story_history", key,
+                      f"{skey} 保留退役历史，不计入当前 Requirement 覆盖")
     else:
         for xi, source in enumerate(sources):
             check_source(audit, key, record, source, f"{label}.sources[{xi}]")
@@ -1135,6 +1231,13 @@ def check_duplicate_behaviour(audit: Audit) -> None:
                             na, nb = names.get(ka, ""), names.get(kb, "")
                             ratio = difflib.SequenceMatcher(None, na, nb).ratio() if na and nb else 0.0
                             if ratio >= 0.80:
+                                if reviewed_distinct_organization_segments(
+                                        spec, req, ka, kb, story_source_map(audit)):
+                                    audit.add("INFO", "reviewed_distinct_segments",
+                                              f"{module_a},{module_b}",
+                                              "组织树的部门与团队查询分别承载不同的当前归属事实",
+                                              evidence=f"{ka} vs {kb}")
+                                    continue
                                 audit.add("REVIEW", "duplicate_story_behaviour",
                                           f"{module_a},{module_b}",
                                           f"跨模块 Story 名称高度相似（{ratio:.2f}），"
@@ -2005,6 +2108,7 @@ def check_manifest(audit: Audit, manifest_path: Path, *,
     except Exception as exc:  # ManifestError 及任何解析错误都算清单不可用
         audit.add("FAIL", "manifest_invalid", "-", f"清单校验失败：{exc}")
         return
+    check_retired_manifest_consistency(audit, data)
     baseline_note = ""
     if baseline:
         migrations = getattr(audit, "migrations", None)

@@ -99,6 +99,28 @@ class ShapeTest(unittest.TestCase):
     def check(self, data: dict, **kwargs) -> dict:
         return ms.validate(data, specs_dir=self.specs, strict_counts=False, **kwargs)
 
+    def test_retirement_marker_is_limited_to_the_recorded_historical_story(self):
+        data = two_module_manifest()
+        story = data["items"][-1]
+        story.update(key="task.story.source-derivation", id=71163464,
+                     sources=[], retired=True)
+        ms.validate(data, specs_dir=None, strict_counts=False)
+        story["sources"] = [{"spec": "spec--b", "requirements": [R3]}]
+        with self.assertRaises(ms.ManifestError):
+            ms.validate(data, specs_dir=None, strict_counts=False)
+        story["sources"] = []
+        story["id"] = 202
+        with self.assertRaises(ms.ManifestError):
+            ms.validate(data, specs_dir=None, strict_counts=False)
+
+        draft = {"epic": {"key": "task.epic", "features": [{
+            "key": "task.feature.record", "stories": [{
+                "key": "task.story.source-derivation", "retired": True,
+                "sources": [{"spec": "backend--task", "requirements": []}],
+            }],
+        }]}}
+        self.assertTrue(ms._draft_nodes(draft)[-1]["retired"])
+
     def test_valid_manifest_passes_and_reports_counts(self) -> None:
         summary = self.check(sample_manifest())
         self.assertEqual(summary["modules"], 1)
@@ -371,8 +393,9 @@ class CommittedManifestTest(unittest.TestCase):
         data = self.committed()
         summary = ms.validate(data, specs_dir=None, module_registry=ms.MODULE_ORDER)
         snapshot = ms.INITIALIZATION_ITEM_PROFILE
-        self.assertEqual(summary["trackers"][5], snapshot["trackers"][5],
-                         "不得新增或删除 Epic：12 个模块一一对应")
+        self.assertEqual(summary["trackers"][5], summary["modules"],
+                         "每个模块必须恰有一个 Epic")
+        self.assertGreaterEqual(summary["trackers"][5], snapshot["trackers"][5])
         self.assertGreaterEqual(summary["items"], snapshot["items"])
         self.assertGreaterEqual(summary["modules"], snapshot["modules"])
         self.assertTrue(ms.compare_profile(summary["profile"], ms.INITIALIZATION_PROFILE),

@@ -412,18 +412,22 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 组织架构以树形结构呈现（用户 段） |
-| 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 组织架构以树形结构呈现 |
+| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 创始人管理员只读区、成员候选按身份与真实关系筛选、用户池拖拽分配、组织与人员上下文双向进入并刷新、组织架构以树形结构呈现、组织维护人员字段统一使用职工树、组织页只读单值归属与命令写入 |
+| 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 创始人管理员只读区、成员候选按身份与真实关系筛选、用户池拖拽分配、组织与人员上下文双向进入并刷新、组织架构以树形结构呈现、组织维护人员字段统一使用职工树、组织页只读单值归属与命令写入 |
 | 用户 | Story | [71163328 查看人员资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163328) | 组织架构以树形结构呈现 |
-| 部门 | Epic | [71163523 部门管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 组织架构以树形结构呈现（部门 段） |
-| 部门 | Feature | [71163541 组织架构树的部门分段](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163541) | 组织架构以树形结构呈现 |
+| 部门 | Epic | [71163523 部门管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 组织架构以树形结构呈现、组织树与当前节点操作采用清晰主从布局、负责人字段可暂不指定、负责人缺部门的可恢复错误、部门归档树、部门成员读取的失败与空结果区分 |
+| 部门 | Feature | [71163541 组织架构树的部门分段](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163541) | 组织架构以树形结构呈现、组织树与当前节点操作采用清晰主从布局、负责人字段可暂不指定、负责人缺部门的可恢复错误、部门归档树、部门成员读取的失败与空结果区分 |
 | 部门 | Story | [71163544 组织架构树的部门节点与负责人呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163544) | 组织架构以树形结构呈现 |
-| 用户-部门关系 | Epic | [71163556 部门成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163556) | 组织架构以树形结构呈现（用户-部门关系 段） |
+| 用户-部门关系 | Epic | [71163556 部门成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163556) | 团队成员候选来自真实部门成员、组织成员与负责人遵循合法层级、组织操作按职位权限共同判定、组织架构以树形结构呈现、组织维护按横向组织范围限制、组织页维护部门成员关系、负责人任命与成员维护遵循部门归属一致性、部门成员关系移除遵循团队一致性 |
 | 用户-部门关系 | Feature | [71163564 部门成员查询与组织架构展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163564) | 组织架构以树形结构呈现 |
-| 用户-部门关系 | Story | [71163567 查询部门成员关系并展示组织架构](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163567) | 组织架构以树形结构呈现 |
+| 用户-部门关系 | Story | [71163567 查询当前部门成员与组织树](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163567) | 组织架构以树形结构呈现 |
 | 团队 | Epic | [71163524 团队管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 组织架构以树形结构呈现（团队 段） |
 | 团队 | Feature | [71163543 组织树中的团队呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163543) | 组织架构以树形结构呈现 |
 | 团队 | Story | [71163546 在组织架构中展示团队与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163546) | 组织架构以树形结构呈现 |
-| 用户-团队关系 | Epic | [71163555 团队成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163555) | 组织架构以树形结构呈现（用户-团队关系 段） |
+| 用户-团队关系 | Epic | [71163555 团队成员关系管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163555) | 组织架构以树形结构呈现 |
 | 用户-团队关系 | Feature | [71163566 团队成员关系查询与组织架构展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163566) | 组织架构以树形结构呈现 |
-| 用户-团队关系 | Story | [71163568 双向查询团队成员关系并展示组织架构](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163568) | 组织架构以树形结构呈现 |
+| 用户-团队关系 | Story | [71163568 查询当前团队成员与组织树](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163568) | 组织架构以树形结构呈现 |
+| 部门 | Story | [71303679 组织树、部门负责人与归档展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303679) | 负责人字段可暂不指定、组织树与当前节点操作采用清晰主从布局、负责人缺部门的可恢复错误、部门成员读取的失败与空结果区分、部门归档树、组织分区底色标识 |
+| 用户-部门关系 | Story | [71303680 组织维护范围与部门团队一致性](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303680) | 组织维护按横向组织范围限制、组织操作按职位权限共同判定、负责人任命与成员维护遵循部门归属一致性、组织成员与负责人遵循合法层级、组织页维护部门成员关系、部门成员关系移除遵循团队一致性、团队成员候选来自真实部门成员 |
+| 用户 | Story | [71303681 组织人员候选、单值归属与拖拽](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303681) | 成员候选按身份与真实关系筛选、组织与人员上下文双向进入并刷新、组织维护人员字段统一使用职工树、组织页只读单值归属与命令写入、用户池拖拽分配、创始人管理员只读区 |
+| 用户-部门关系 | Feature | [71163559 部门单值归属与组织维护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163559) | 团队成员候选来自真实部门成员、组织成员与负责人遵循合法层级、组织操作按职位权限共同判定、组织维护按横向组织范围限制、组织页维护部门成员关系、负责人任命与成员维护遵循部门归属一致性、部门成员关系移除遵循团队一致性 |
