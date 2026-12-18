@@ -447,17 +447,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     });
   }
 
-  static const _widths = <double>[
-    44,
-    114,
-    156,
-    88,
-    170,
-    128,
-    128,
-    106,
-    106,
-  ];
+  static const _widths = <double>[44, 114, 156, 88, 170, 128, 128, 106, 106];
 
   Widget _cell(int column, Widget child) => SizedBox(
     width: _widths[column],

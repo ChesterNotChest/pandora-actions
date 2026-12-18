@@ -55,10 +55,12 @@ public class CustomerLiaisonService {
         Paging.requireValid(page, size);
         boolean viewAll = access.viewAll(actor);
         long total = liaisons.countVisible(customerId, actor.id(), viewAll);
-        List<Object[]> rows = (long) page * size >= total
-                ? List.of()
-                : liaisons.findPageVisibleWithAuthorName(customerId, actor.id(), viewAll,
-                        PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<Object[]> rows = liaisons.findPageVisibleWithAuthorName(customerId, actor.id(), viewAll,
+                PageRequest.of(page, size));
         return PageResult.of(rows.stream().map(CustomerLiaisonService::item).toList(),
                 page, size, total);
     }

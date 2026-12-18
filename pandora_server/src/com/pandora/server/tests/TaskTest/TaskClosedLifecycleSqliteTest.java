@@ -487,6 +487,14 @@ public class TaskClosedLifecycleSqliteTest {
                 null, null, 0, null, null, 0, 20));
         assertCode(ErrorCode.VALIDATION_FAILED, () -> service.archived(ADMIN, null, null,
                 null, null, 11, -1L, null, 0, 20));
+        var archivedOverflow = org.junit.jupiter.api.Assertions.assertThrows(
+                com.pandora.server.services.shared.ApiException.class,
+                () -> service.archived(ADMIN, null, null, null, null, 11, null, null,
+                        Integer.MAX_VALUE, 20));
+        assertEquals(ErrorCode.VALIDATION_FAILED, archivedOverflow.getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                archivedOverflow.getFields().containsKey("page"),
+                "归档列表溢出偏移须返回 fields.page");
         assertCode(ErrorCode.VALIDATION_FAILED, () -> service.archived(ADMIN, null, null,
                 null, null, 11, null, -1L, 0, 20));
         assertCode(ErrorCode.NOT_FOUND, () -> service.archivedDetail(ADMIN, active));
@@ -499,6 +507,24 @@ public class TaskClosedLifecycleSqliteTest {
         assertEquals(taskCount, countRows("task"), "归档读取不写任务");
         assertEquals(relationCount, countRows("task_user"), "归档读取不写关联");
         assertEquals(firstState, taskState(first), "归档读取不改任务字段");
+    }
+
+    @Test
+    @DisplayName("SQLite：归档任务列表溢出页码在查询前拒绝且归档数据不变")
+    void oversizedArchivedPageRejected() {
+        long archived = seedArchivedTask();
+        String stateBefore = taskState(archived);
+        int taskCountBefore = countRows("task");
+        int relationCountBefore = countRows("task_user");
+
+        ApiException failure = assertThrows(ApiException.class, () ->
+                service.archived(ADMIN, null, null, null, null,
+                        null, null, null, Integer.MAX_VALUE, 20));
+        assertEquals(ErrorCode.VALIDATION_FAILED, failure.getCode());
+        assertTrue(failure.getFields().containsKey("page"));
+        assertEquals(taskCountBefore, countRows("task"));
+        assertEquals(relationCountBefore, countRows("task_user"));
+        assertEquals(stateBefore, taskState(archived));
     }
 
     @Test

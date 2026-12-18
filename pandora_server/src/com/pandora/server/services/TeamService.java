@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 import com.pandora.server.repositories.TeamRepository.TeamRepository;
+import com.pandora.server.services.shared.Paging;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.AdminAuditLogModule.AuditEvent;
@@ -44,7 +45,9 @@ public class TeamService {
     }
     @Transactional(readOnly=true)
     public PageResult<TeamSummary> readTeams(String name,Integer page,Integer size){
-        view();var request=PageRequest.of(DepartmentService.page(page),DepartmentService.size(size));
+        view(); int safePage=DepartmentService.page(page); int safeSize=DepartmentService.size(size);
+        Paging.requireSafeOffset(safePage, safeSize);
+        var request=PageRequest.of(safePage, safeSize);
         var result=teams.findSummaries(RecordStatus.ENABLED,name==null?"":name.trim(),request);
         return PageResult.of(result.getContent(),request.getPageNumber(),request.getPageSize(),result.getTotalElements());
     }

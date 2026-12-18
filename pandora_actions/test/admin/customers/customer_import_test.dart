@@ -321,10 +321,7 @@ void main() {
     expect(find.text('选择 Excel'), findsOneWidget);
     expect(find.text('必需列'), findsNothing);
     expect(find.text(customerImportHeaders.join('、')), findsNothing);
-    expect(
-      find.text('会员备注将用作客户名称。客户备注可在草稿中单独编辑。'),
-      findsNothing,
-    );
+    expect(find.text('会员备注将用作客户名称。客户备注可在草稿中单独编辑。'), findsNothing);
     await tester.tap(find.text('选择 Excel'));
     await tester.pumpAndSettle();
     expect(find.textContaining('缺少必需列：会员备注'), findsOneWidget);

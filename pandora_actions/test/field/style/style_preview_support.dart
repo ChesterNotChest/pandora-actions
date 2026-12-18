@@ -161,7 +161,9 @@ class PreviewCustomers implements CustomerRepository {
     required int page,
     required int size,
   }) async {
-    final matches = view.name.contains(keyword) ? <CustomerView>[view] : <CustomerView>[];
+    final matches = view.name.contains(keyword)
+        ? <CustomerView>[view]
+        : <CustomerView>[];
     return CustomerDirectoryPage(
       sections: matches.isEmpty
           ? const []

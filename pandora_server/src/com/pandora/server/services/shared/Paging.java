@@ -31,4 +31,27 @@ public final class Paging {
             throw ApiException.validation("size", "每页条数须在 1 到 " + MAX_PAGE_SIZE + " 之间");
         }
     }
+
+    /** 长整型分页偏移，避免 int 乘法溢出。 */
+    public static long offset(int page, int size) {
+        return (long) page * size;
+    }
+
+    /** 偏移是否超出 JPA 整型 firstResult 可表示范围。 */
+    public static boolean beyondIntOffset(long offset) {
+        return offset > Integer.MAX_VALUE;
+    }
+
+    /**
+     * 校验分页参数并拒绝无法用整型偏移表示的组合，失败归入
+     * {@code VALIDATION_FAILED} 并指明 {@code page}。
+     */
+    public static void requireSafeOffset(int page, int size) {
+        // 偏移溢出优先归到 page 字段：page=size=Integer.MAX_VALUE 时
+        // size 虽超上限，但场景要求 error.fields.page 而不是 fields.size。
+        if (page >= 0 && size >= 1 && beyondIntOffset(offset(page, size))) {
+            throw ApiException.validation("page", "分页偏移超出可表示范围");
+        }
+        requireValid(page, size);
+    }
 }

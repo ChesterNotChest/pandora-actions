@@ -84,6 +84,16 @@ public class GlobalExceptionHandler {
                 "请求参数校验失败", Map.of(ex.getParameterName(), "缺少必填字段")));
     }
 
+    /** 不支持的请求媒体类型统一为 400 校验失败，不落兜底 500。 */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(
+            org.springframework.web.HttpMediaTypeNotSupportedException ex) {
+        log.warn("不支持的请求媒体类型: {}", ex.getContentType());
+        return ResponseEntity.badRequest().body(ApiResponse.fail(
+                "VALIDATION_FAILED", "请求参数校验失败",
+                Map.of("contentType", "不支持的请求媒体类型")));
+    }
+
     @ExceptionHandler(ConcurrencyFailureException.class)
     public ResponseEntity<ApiResponse<Void>> handleConcurrency(ConcurrencyFailureException ex) {
         return handleBusiness(BusinessException.conflict());

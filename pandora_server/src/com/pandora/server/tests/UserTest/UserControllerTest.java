@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -107,6 +108,29 @@ public class UserControllerTest {
         mvc.perform(get("/api/users").param("realName", "字".repeat(33)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.realName").exists());
+    }
+
+    @Test
+    @DisplayName("用户表格超大页码返回结构化 400 且用户数据不变")
+    void oversizedPageRejected() throws Exception {
+        long countBefore = users.count();
+        String usernameBefore = target.getUsername();
+        String realNameBefore = target.getRealName();
+        var result = mvc.perform(get("/api/users")
+                        .param("page", "2147483647").param("size", "20"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data").isEmpty())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.page").exists())
+                .andReturn();
+        String body = result.getResponse().getContentAsString();
+        assertFalse(body.contains("Exception"));
+        assertFalse(body.contains("stacktrace"));
+        assertFalse(body.contains("SQL"));
+        assertEquals(countBefore, users.count());
+        assertEquals(usernameBefore, target.getUsername());
+        assertEquals(realNameBefore, target.getRealName());
     }
 
     @Test

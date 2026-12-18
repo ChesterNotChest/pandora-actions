@@ -38,6 +38,7 @@ public final class FakeTaskRepository implements TaskRepository {
 
     public boolean loseNextUpdateRace;
     public int lockedReads;
+    public int assignedRowsFilteredCalls;
     public boolean terminateOnNextLockedRead;
 
     private Function<Collection<Long>, Collection<Long>> associatedTaskIds = userIds -> List.of();
@@ -125,6 +126,7 @@ public final class FakeTaskRepository implements TaskRepository {
             boolean viewSelfAny,
             Integer viewDepartmentId, Collection<Long> teamMemberIds,
             Long actorId, Pageable pageable) {
+        assignedRowsFilteredCalls++;
         Collection<Long> assigned = associatedTaskIds.apply(List.of(actorId));
         List<Task> selected = store.values().stream()
                 .filter(task -> statuses.contains(task.getStatus()))
