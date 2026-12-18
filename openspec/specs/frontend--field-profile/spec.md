@@ -379,12 +379,17 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 陈列个人信息、修改个人信息、提供修改本人密码入口、页面底部提供红色退出登录按钮、退出前确认、退出后不能恢复原登录状态、展示活跃度与工作量、统计随数据变化 |
-| 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 陈列个人信息、修改个人信息、提供修改本人密码入口、展示活跃度与工作量、统计随数据变化 |
-| 用户 | Story | [71163339 查看与修改本人资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163339) | 陈列个人信息、修改个人信息 |
+| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 上传前预览、即时上传与失败保留、修改个人信息、创始人的标签管理入口、可选资料字段的清除与保留、头像认证读取与文字回退、头像选择入口可达与过程反馈、展示活跃度与工作量、我的、人员列表与详情复用统一头像、提供修改本人密码入口、本人资料字段校验边界、本人资料表单仅三个可写字段、概览使用紧凑顶部留白、点击「我的」现有头像即可更换、统计随数据变化、退出前确认、退出后不能恢复原登录状态、陈列个人信息、页面底部提供红色退出登录按钮 |
+| 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 上传前预览、即时上传与失败保留、修改个人信息、创始人的标签管理入口、可选资料字段的清除与保留、头像认证读取与文字回退、头像选择入口可达与过程反馈、展示活跃度与工作量、我的、人员列表与详情复用统一头像、提供修改本人密码入口、本人资料字段校验边界、本人资料表单仅三个可写字段、概览使用紧凑顶部留白、点击「我的」现有头像即可更换、统计随数据变化、陈列个人信息 |
+| 用户 | Story | [71163339 查看与修改本人资料](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163339) | 修改个人信息、陈列个人信息 |
 | 用户 | Story | [71163342 展示当月活跃度与任务引用工作量](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163342) | 展示活跃度与工作量、统计随数据变化 |
 | 用户 | Story | [71163345 本人修改密码](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163345) | 提供修改本人密码入口 |
-| 用户 | Feature | [71163349 登录会话与退出](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163349) | 页面底部提供红色退出登录按钮、退出前确认、退出后不能恢复原登录状态 |
-| 用户 | Story | [71163352 退出登录与会话失效](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163352) | 页面底部提供红色退出登录按钮、退出前确认、退出后不能恢复原登录状态 |
+| 用户 | Feature | [71163349 登录会话与退出](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163349) | 退出前确认、退出后不能恢复原登录状态、页面底部提供红色退出登录按钮 |
+| 用户 | Story | [71163352 退出登录与会话失效](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163352) | 退出前确认、退出后不能恢复原登录状态、页面底部提供红色退出登录按钮 |
+| 用户 | Story | [71305922 本人资料可写字段与校验](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305922) | 本人资料表单仅三个可写字段、本人资料字段校验边界、可选资料字段的清除与保留 |
+| 用户 | Story | [71305923 本人头像读取与上传反馈](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305923) | 头像认证读取与文字回退、头像选择入口可达与过程反馈、上传前预览、即时上传与失败保留 |
+| 用户 | Story | [71305924 创始人标签管理入口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305924) | 创始人的标签管理入口 |
+| 用户 | Story | [71305925 个人资料概览与头像入口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305925) | 概览使用紧凑顶部留白、点击「我的」现有头像即可更换、我的、人员列表与详情复用统一头像 |
 
 本次评论、共享标签及主页展开相关新增／修改要求尚未录入或同步到 CodeArts；以上既有链接不代表这些变更已同步。
+| 客户 | Story | [71310017 客户基础资料与类型](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310017) | 我的页提供客户列表入口 |

@@ -321,10 +321,10 @@ class RemoteStageTest(unittest.TestCase):
             self.assertEqual(codes(audit, module=module, prefix="spec_footer"), [])
         self.assertEqual([i.module for i in audit.issues
                           if i.code == "spec_footer_link_not_in_checkpoint"], [])
-        # 其余 10 个模块无 remote.json：严格模式下必须是 FAIL（最终证据缺失）
+        # 未提供证据的每个模块都必须报告最终证据缺失。
         missing = [i for i in audit.issues if i.code == "remote_missing_final"
                    and i.severity == "FAIL"]
-        self.assertEqual(len(missing), 10)
+        self.assertEqual({i.module for i in missing}, V.MODULE_KEYS - {"user", "task"})
 
     def test_shared_frontend_segmentation_keeps_original_ownership(self) -> None:
         audit = self.run_case(
@@ -715,7 +715,8 @@ class CacheEvidenceTest(unittest.TestCase):
         for module in ("user", "task"):
             self.assertEqual(codes(audit, module=module, prefix="remote_"), [],
                              f"{module} 的缓存证据应被采纳：" + str(codes(audit, module=module)))
-        self.assertEqual(len([i for i in audit.issues if i.code == "remote_missing_final"]), 10)
+        self.assertEqual({i.module for i in audit.issues if i.code == "remote_missing_final"},
+                         V.MODULE_KEYS - {"user", "task"})
         self.assertEqual(audit.remote["modules"]["user"]["evidence_source"], "cache",
                          "证据来源必须如实标注为本地缓存")
 
@@ -739,7 +740,8 @@ class CacheEvidenceTest(unittest.TestCase):
         case = self.build("no-evidence", {}, specs=self.SPECS, to_cache=False)
         strict = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
                        strict_remote=True, project_id=PROJECT, cache_dir=case["cache_dir"])
-        self.assertEqual(len([i for i in strict.issues if i.code == "remote_missing_final"]), 12)
+        self.assertEqual({i.module for i in strict.issues if i.code == "remote_missing_final"},
+                         V.MODULE_KEYS)
         draft = V.run(case["specs_dir"], case["modules_dir"], QUESTIONS,
                       strict_remote=False, project_id=PROJECT, cache_dir=case["cache_dir"])
         pending = issue_for(draft, "remote_json_missing", "user")

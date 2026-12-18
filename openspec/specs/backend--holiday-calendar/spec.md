@@ -67,3 +67,13 @@
 #### Scenario: 主来源恢复
 - **WHEN** 主快照恢复有效且覆盖查询日期
 - **THEN** 使用主来源，降级检修字段为空，并记录降级状态恢复
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Story | [71303030 公共节假日日历与月历标记](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303030) | 节假日日历提供来源无关的公共查询、来源可替换并披露数据可靠性、备选来源的降级可审计 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 备选来源的降级可审计、来源可替换并披露数据可靠性、节假日日历提供来源无关的公共查询 |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 备选来源的降级可审计、来源可替换并披露数据可靠性、节假日日历提供来源无关的公共查询 |

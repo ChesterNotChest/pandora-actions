@@ -61,3 +61,13 @@
 #### Scenario: 展开任务信息分层
 - **WHEN** 用户查看展开任务卡片
 - **THEN** 可以区分名称、真实状态和截止日期，并经卡片进入详情，不显示猜测的人员信息
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Story | [71163445 公司摘要与展开页阅读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163445) | 展开页允许滚动并遵循三级返回、两个公司板块提供全屏展开页、两个公司板块展开列表留白与信息分层 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 两个公司板块展开列表留白与信息分层、两个公司板块提供全屏展开页、展开页允许滚动并遵循三级返回 |
+| 公共能力 | Feature | [71163443 主页四格框架与摘要只读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163443) | 两个公司板块展开列表留白与信息分层、两个公司板块提供全屏展开页、展开页允许滚动并遵循三级返回 |

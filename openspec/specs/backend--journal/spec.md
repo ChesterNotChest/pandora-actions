@@ -301,15 +301,16 @@ D-1 或 D-2 的补写创建 SHALL 依靠既有 `(creator_id, business_date)` 唯
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志近三天可改写、窗口外只读、日志读写采用日志资源权限、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录、日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数（日志 段） |
-| 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 日志记录标识原文日期和创建人、日志以人加日期为单位持久化、日志近三天可改写、窗口外只读、日志原文保存独立于报告生成、日志不产生 AI 拆解的衍生记录 |
+| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 下级日志按人员日期筛选、下级日志摘要整页携带标签、日志不产生 AI 拆解的衍生记录、日志业务异常按统一错误族映射、日志以人加日期为单位持久化、日志创建可原子设置初始标签、日志创建窗口与建后 24 小时编辑窗口、日志原文保存独立于报告生成、日志按下级范围提供只读列表、日志按业务日期提供绿墙聚合读数、日志按创建人及日期区间查询、日志记录标识原文日期和创建人、日志读写采用日志资源权限、日志附属写入与评论边界、补写创建的并发唯一与跨日复核 |
+| 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 日志不产生 AI 拆解的衍生记录、日志以人加日期为单位持久化、日志创建可原子设置初始标签、日志创建窗口与建后 24 小时编辑窗口、日志原文保存独立于报告生成、日志记录标识原文日期和创建人、日志附属写入与评论边界、补写创建的并发唯一与跨日复核 |
 | 日志 | Story | [71163466 记录日志原文、业务日期与创建人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163466) | 日志记录标识原文日期和创建人 |
-| 日志 | Story | [71163470 当天日志写入、改写与历史原文保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 日志以人加日期为单位持久化、日志近三天可改写、窗口外只读 |
+| 日志 | Story | [71163470 日志人日唯一、创建与编辑窗口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 日志以人加日期为单位持久化、日志创建窗口与建后 24 小时编辑窗口、补写创建的并发唯一与跨日复核、日志附属写入与评论边界、日志创建可原子设置初始标签 |
 | 日志 | Story | [71163475 先保存原文再触发报告，报告失败不回滚](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163475) | 日志原文保存独立于报告生成 |
 | 日志 | Story | [71163478 原文整体保存不做 AI 拆解](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163478) | 日志不产生 AI 拆解的衍生记录 |
-| 日志 | Feature | [71163484 日志访问权限与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 日志读写采用日志资源权限、日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数 |
+| 日志 | Feature | [71163484 日志访问权限与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 下级日志按人员日期筛选、下级日志摘要整页携带标签、日志业务异常按统一错误族映射、日志按下级范围提供只读列表、日志按业务日期提供绿墙聚合读数、日志按创建人及日期区间查询、日志读写采用日志资源权限 |
 | 日志 | Story | [71163487 日志读写权限与资源归属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163487) | 日志读写采用日志资源权限 |
-| 日志 | Story | [71163490 最近十天查询与主页最近日志显示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163490) | 日志按创建人及日期区间查询、日志按业务日期提供绿墙聚合读数 |
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 日志业务异常按统一错误族映射（公共能力 段） |
+| 日志 | Story | [71163490 日志范围查询、下级筛选与绿墙统计](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163490) | 日志按业务日期提供绿墙聚合读数、日志按创建人及日期区间查询、日志按下级范围提供只读列表、下级日志按人员日期筛选、下级日志摘要整页携带标签 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 日志业务异常按统一错误族映射 |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 日志业务异常按统一错误族映射 |
 | 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 日志业务异常按统一错误族映射 |
+| 日志 | Story | [71306130 日志业务错误映射](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71306130) | 日志业务异常按统一错误族映射 |

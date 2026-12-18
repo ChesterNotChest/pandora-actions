@@ -337,25 +337,20 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 主页四格固定标题与位置、右上自动即将到期任务、主页只读，点击任务进入完整详情、首页严格保持四宫格（任务 段） |
-| 任务 | Feature | [71163504 管理端任务管理与公司十大任务配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163504) | Web 任务管理已退役，后端任务 API 保留；公司十大任务配置要求已撤销，不再是主页数据来源 |
-| 任务 | Feature | [71163520 主页公司任务区域](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163520) | 主页只读，点击任务进入完整详情、首页严格保持四宫格 |
-| 任务 | Story | [71163521 主页公司任务只读与就地展开](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163521) | 主页只读，点击任务进入完整详情、首页严格保持四宫格 |
-| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 本人今天的单条日志、主页摘要允许详情阅读（日志 段） |
-| 日志 | Feature | [71163484 日志访问权限与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 本人今天的单条日志 |
-| 日志 | Story | [71163490 最近十天查询与主页最近日志显示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163490) | 今天查询与主页今天的单条日志 |
-| 日志 | Feature | [71163496 日志阅读与任务引用](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163496) | 主页摘要允许详情阅读 |
-| 日志 | Story | [71163498 全部历史摘要与只读全文阅读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163498) | 主页摘要允许详情阅读 |
-| 目标 | Epic | [71163304 目标管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 主页四格固定标题与位置、主页摘要允许详情阅读（目标 段） |
-| 目标 | Feature | [71163313 主页公司十大目标展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163313) | 主页四格固定标题与位置、主页摘要允许详情阅读 |
-| 目标 | Story | [71163314 按配置展示主页公司十大目标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314) | 主页四格固定标题与位置、主页摘要允许详情阅读 |
-| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 主页四格、个人十大任务手选名单、主页摘要阅读 |
-| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 本人名单与首页展示 |
-| 任务-用户关系 | Story | [71163548 自动展示本人关联任务前十条](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163548) | 历史自动前十口径已由本人手选名单取代 |
-| 任务-用户关系 | Story | [71163549 主页左下格标题、位置与只读摘要](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163549) | 主页四格固定标题与位置、主页摘要允许详情阅读 |
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 主页四格固定标题与位置、主页摘要允许详情阅读（公共能力 段） |
-| 公共能力 | Feature | [71163443 主页四格框架与摘要只读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163443) | 主页四格固定标题与位置、主页摘要允许详情阅读 |
-| 公共能力 | Story | [71163444 主页四格框架与固定标题位置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163444) | 主页四格固定标题与位置 |
-| 公共能力 | Story | [71163445 主页摘要只读与四格保持](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163445) | 主页摘要允许详情阅读 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 公司十大任务展示本人即将到期任务、公司摘要先展开再进详情、公司摘要名称与状态呈现 |
+| 任务 | Feature | [71163504 管理端任务管理与公司十大任务配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163504) | 公司十大任务展示本人即将到期任务 |
+| 任务 | Feature | [71163520 主页公司任务区域](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163520) | 公司摘要先展开再进详情、公司摘要名称与状态呈现 |
+| 任务 | Story | [71163521 首页公司摘要展开与任务详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163521) | 公司摘要先展开再进详情、公司摘要名称与状态呈现 |
+| 目标 | Epic | [71163304 目标管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163304) | 公司十大目标展示、公司目标条目使用描边与主题衬底 |
+| 目标 | Feature | [71163313 主页公司十大目标展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163313) | 公司十大目标展示、公司目标条目使用描边与主题衬底 |
+| 目标 | Story | [71163314 首页目标展示与阅读样式](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163314) | 公司十大目标展示、公司目标条目使用描边与主题衬底 |
+| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 公司十大任务展示本人即将到期任务 |
+| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 公司十大任务展示本人即将到期任务 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 中断的首页摘要读取可恢复、公司摘要先展开再进详情、公司摘要名称与状态呈现、未读徽标来自本人收件关系并按生命周期刷新、视觉改造不改变首页既有业务链路、问候头像随本人换头像即时刷新、顶部摘要密度与每日事项文本、首页三区独立读取状态、首页公司摘要与每日事项分区、首页参考图几何、颜色与真实渲染、首页固定通知入口与未读徽标、首页无完整页眉且不提供共享任务新建、首页问候使用真实会话与业务时段 |
+| 公共能力 | Feature | [71163443 主页四格框架与摘要只读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163443) | 中断的首页摘要读取可恢复、公司摘要先展开再进详情、公司摘要名称与状态呈现、未读徽标来自本人收件关系并按生命周期刷新、视觉改造不改变首页既有业务链路、问候头像随本人换头像即时刷新、顶部摘要密度与每日事项文本、首页三区独立读取状态、首页公司摘要与每日事项分区、首页参考图几何、颜色与真实渲染、首页固定通知入口与未读徽标、首页无完整页眉且不提供共享任务新建、首页问候使用真实会话与业务时段 |
+| 公共能力 | Story | [71163444 首页布局、问候与通知入口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163444) | 首页公司摘要与每日事项分区、首页固定通知入口与未读徽标、未读徽标来自本人收件关系并按生命周期刷新、顶部摘要密度与每日事项文本、首页无完整页眉且不提供共享任务新建、首页问候使用真实会话与业务时段、问候头像随本人换头像即时刷新、首页参考图几何、颜色与真实渲染、视觉改造不改变首页既有业务链路 |
+| 公共能力 | Story | [71163445 公司摘要与展开页阅读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163445) | 公司摘要先展开再进详情、公司摘要名称与状态呈现、首页三区独立读取状态、中断的首页摘要读取可恢复 |
+| 任务 | Story | [71163508 首页任务看板自动展示本人关联任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163508) | 公司十大任务展示本人即将到期任务 |
+| 任务-用户关系 | Story | [71163548 本人关联任务与首页到期任务查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163548) | 公司十大任务展示本人即将到期任务 |
 
 本次评论、共享标签及主页展开相关新增／修改要求尚未录入或同步到 CodeArts；以上既有链接不代表这些变更已同步。

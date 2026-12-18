@@ -22,3 +22,10 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+
+## 2026-12-18 合入复核
+
+- DSH 对 `d5c302ae` 逐条复核旧 PR 审查意见：三项 Blocking 均已解决。
+- 主题沿用唯一 adminLight 与现有明暗控制器；登录复用 SharedLoginPage 的 admin 变体；人员、合同、组织、日志统计和任务历史操作的测试映射已补齐。
+- 本次同步最新 dev 后保留上述设计；实施与后续主规格同步按现有任务继续推进。
+- Verdict: LGTM。

@@ -115,6 +115,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 读取分场景返回集合摘要与单对象详情两类、集合与详情使用同一资源权限、过滤与排序稳定可复现、分页结束/空结果/不存在有明确判据、内部命名不限定、外部资源与分页遵守统一合同 |
-| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 读取分场景返回集合摘要与单对象详情两类、集合与详情使用同一资源权限、过滤与排序稳定可复现、分页结束/空结果/不存在有明确判据、内部命名不限定、外部资源与分页遵守统一合同 |
-| 公共能力 | Story | [71163950 读取契约：分页摘要与单对象详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163950) | 读取分场景返回集合摘要与单对象详情两类、集合与详情使用同一资源权限、过滤与排序稳定可复现、分页结束/空结果/不存在有明确判据、内部命名不限定、外部资源与分页遵守统一合同 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 内容关键词跨字段 OR 与独立筛选 AND、内部命名不限定，外部资源与分页遵守统一合同、分页结束、空结果与不存在有明确判据、读取分场景返回集合摘要与单对象详情两类、过滤与排序稳定可复现、集合与详情使用同一资源权限 |
+| 公共能力 | Feature | [71163410 接口契约链路](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163410) | 内容关键词跨字段 OR 与独立筛选 AND、内部命名不限定，外部资源与分页遵守统一合同、分页结束、空结果与不存在有明确判据、读取分场景返回集合摘要与单对象详情两类、过滤与排序稳定可复现、集合与详情使用同一资源权限 |
+| 公共能力 | Story | [71163950 读取契约：分页摘要与单对象详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163950) | 读取分场景返回集合摘要与单对象详情两类、集合与详情使用同一资源权限、过滤与排序稳定可复现、分页结束、空结果与不存在有明确判据、内部命名不限定，外部资源与分页遵守统一合同 |
+| 公共能力 | Story | [71305941 集合读取搜索与筛选](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305941) | 内容关键词跨字段 OR 与独立筛选 AND |

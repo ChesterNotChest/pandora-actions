@@ -235,7 +235,9 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 实体只做逻辑删除，`user_team` 关系行按窄接口物理删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
-| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 实体只做逻辑删除，`user_team` 关系行按窄接口物理删除、服务端创建时间是共用的不可变生命周期元数据、数据模型预留多公司的余地 |
-| 公共能力 | Story | [71163332 统一实体逻辑删除与创建时间元数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163332) | 实体只做逻辑删除，`user_team` 关系行按窄接口物理删除、服务端创建时间是共用的不可变生命周期元数据 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 交接申请保存事实且不物化资格、任务单值归属及负责人合法写入、任务归档仅由部门逻辑删除派生、历史东八区时刻迁移只偏移一次、实体与关系只做逻辑删除并保留历史、数据模型预留多公司的余地、旧归属模型一次性退役与审计导出、服务端创建时间是共用的不可变生命周期元数据、目标 schema 与契约启动校验、瞬时统一以 UTC 存储并保留毫秒精度、通知收件关系保留历史且资格按当前事实派生 |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 实体与关系只做逻辑删除并保留历史、数据模型预留多公司的余地、服务端创建时间是共用的不可变生命周期元数据 |
+| 公共能力 | Story | [71163332 实体与关系保留历史及创建时间元数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163332) | 实体与关系只做逻辑删除并保留历史、服务端创建时间是共用的不可变生命周期元数据 |
 | 公共能力 | Story | [71163335 单公司前提与多公司预留](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163335) | 数据模型预留多公司的余地 |
+| 公共能力 | Story | [71305946 公共数据模型当前约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305946) | 瞬时统一以 UTC 存储并保留毫秒精度、历史东八区时刻迁移只偏移一次、旧归属模型一次性退役与审计导出、目标 schema 与契约启动校验、任务归档仅由部门逻辑删除派生、通知收件关系保留历史且资格按当前事实派生、任务单值归属及负责人合法写入、交接申请保存事实且不物化资格 |
+| 公共能力 | Feature | [71163355 数据访问与迁移](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163355) | 交接申请保存事实且不物化资格、任务单值归属及负责人合法写入、任务归档仅由部门逻辑删除派生、历史东八区时刻迁移只偏移一次、旧归属模型一次性退役与审计导出、目标 schema 与契约启动校验、瞬时统一以 UTC 存储并保留毫秒精度、通知收件关系保留历史且资格按当前事实派生 |
