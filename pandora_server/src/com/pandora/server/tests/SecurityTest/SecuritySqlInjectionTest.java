@@ -496,8 +496,10 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
     @DisplayName("SQL-12 任务列表超大页码被拒绝")
     void sql12OversizedTaskPageRejected() throws Exception {
         UserFact a = user(Role.EMPLOYEE);
-        taskId(a, uniq("sql12page任务"), a.id());
+        long tid = taskId(a, uniq("sql12page任务"), a.id());
         long tasksBefore = jdbc.queryForObject("select count(*) from task", Long.class);
+        Map<String, Object> taskBefore = jdbc.queryForMap(
+                "select name,status,responsible_user_id,department_id from task where id=?", tid);
 
         R single = callAs(a, get("/api/tasks").param("page", "2147483647"));
         assertThat(single.status()).isEqualTo(400);
@@ -517,6 +519,9 @@ public class SecuritySqlInjectionTest extends SyntheticSecuritySupport {
         assertNoSqlDetails(product);
 
         assertThat(jdbc.queryForObject("select count(*) from task", Long.class)).isEqualTo(tasksBefore);
+        assertThat(jdbc.queryForMap(
+                "select name,status,responsible_user_id,department_id from task where id=?", tid))
+                .isEqualTo(taskBefore);
     }
 
     @Test
