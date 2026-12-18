@@ -242,6 +242,25 @@ public class TaskHistoryMysqlTest {
         assertTrue(archivedFar.last());
     }
 
+    @Test void oversizedTaskHistoryPageRejected() {
+        long id=create();
+        Map<String,Object> taskBefore=jdbc.queryForMap("select * from task where id=?",id);
+        long taskCount=jdbc.queryForObject("select count(*) from task",Long.class);
+        long archivedCount=jdbc.queryForObject(
+                "select count(*) from task where department_id in (select dept_id from department where status='DISABLED')",Long.class);
+        for (var call : List.<org.junit.jupiter.api.function.Executable>of(
+                () -> history.tasks(admin,null,Integer.MAX_VALUE,20),
+                () -> history.archivedTasks(admin,null,Integer.MAX_VALUE,20))) {
+            ApiException failure=assertThrows(ApiException.class,call::execute);
+            assertEquals(ErrorCode.VALIDATION_FAILED,failure.getCode());
+            assertTrue(failure.getFields().containsKey("page"));
+        }
+        assertEquals(taskCount,jdbc.queryForObject("select count(*) from task",Long.class));
+        assertEquals(archivedCount,jdbc.queryForObject(
+                "select count(*) from task where department_id in (select dept_id from department where status='DISABLED')",Long.class));
+        assertEquals(taskBefore,jdbc.queryForMap("select * from task where id=?",id));
+    }
+
     @Test void recordsImmutableVersionsAndDeduplicates() {
         long id=create(); assertEquals(1,count(id));
         var original=oldest(id); edit(id,"第二版"); edit(id,"第二版");

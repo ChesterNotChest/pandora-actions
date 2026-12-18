@@ -117,4 +117,18 @@ public class AuditLogPagingBoundaryTest {
         }
         verifyNoInteractions(logs);
     }
+
+    @Test
+    void overflowingOffsetWithHugeTotalSkipsQuery() {
+        when(logs.count(any(), any(), any(), any(), any(), eq(false))).thenReturn(4_000_000_000L);
+
+        PageResult<AuditLogItem> result = service.page(
+                ADMIN, null, null, null, null, null, false, 30_000_000, 100);
+
+        assertTrue(result.items().isEmpty(), "偏移超出整型范围时不得查询仓储");
+        assertTrue(result.last(), "超大总数下仍必须结束分页");
+        assertEquals(4_000_000_000L, result.total());
+        verify(logs, never()).page(any(), any(), any(), any(), any(), eq(false), anyInt(), anyInt());
+    }
+
 }

@@ -59,3 +59,23 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+
+## 实现复审（2026-12-18，基于 `2f60f96d`）
+
+**REQUEST_CHANGES。** DSH 完成全 PR 调用链复审后，父代理核对了以下代码和测试；请按现有 SPEC 与任务清单整体收尾。
+
+1. **归档任务列表漏接偏移校验。** `pandora_server/src/com/pandora/server/services/TaskModule/TaskOperations.java:420-456` 的 `archived` 在既有权限和筛选校验后直接使用 `PageRequest.of(page,size)`。管理员传入 `page=2147483647&size=20` 时仍会进入分页仓储。依照 `fix-security-http-boundaries/specs/standard--backend-api-contract/spec.md` 的 Scenario「其余整型分页入口拒绝溢出偏移」及 design/tasks 1.2，在分页查询前接入 `Paging.requireSafeOffset(page,size)`，返回 400、`VALIDATION_FAILED` 和 `fields.page`。补齐归档入口的精确回归断言。
+
+2. **补齐已规划的入口回归并据实勾选。** `fix-security-http-boundaries` 的 test-plan/tasks 中，候选任务、人员列表、员工合同、归档任务、任务历史的溢出分页回归仍缺失。DepartmentServiceTest、TeamServiceTest、OrganizationArchiveReadServiceTest 的现有溢出用例还需按各自 Assertion scope 断言 `VALIDATION_FAILED` 与 `fields.page`。`sql12OversizedTaskPageRejected` 还需按计划核对原任务字段保持不变。请沿 tasks 1.2、1.3、2.2、2.3 核对调用入口与实际断言，同步完成情况；不新增计划外规则。
+
+3. **更新修复后的安全执行记录。** `security/security-report.md` 仍以 `64fe6bbc` 记录 SQL-12、SQL-13 失败；`align-security-test-expectations` 的 2.1/2.2 与 fix change 的收尾任务尚未关闭。按原计划在隔离库运行受影响回归及安全 suite/report，更新实际结果、问题清单和任务勾选，保留仍未解决项。
+
+前次的共享校验顺序问题已修复，`fields.page` 路径及相应 Core 测试已接通；媒体类型统一 400、长偏移空页 `last=true`、AUTH-10/ACL-14 的主规格对齐也已核对通过。前次冲突已解除，当前复审集中于上面三项。
+
+本轮核对源码及现有记录，未重跑该 PR 的测试。
+
+## 实现收尾记录（2026-12-18，基于 `17a4b320` 工作树）
+
+- AUTH-10、ACL-14 断言已按主规格对齐并在 Jenkins #158 未受影响类结果中通过；本次未重跑这两个类。
+- 安全报告证据按最新验证要求组合：复用 Jenkins #158 的 `SecurityAuthTest`、`SecurityAccessTest`、`SecurityFileTest`（保留 FILE-09、FILE-11 失败）结果；在隔离库 `pandora_test_pr150_cleanup` 定向复测 `SecuritySqlInjectionTest` 受影响方法 SQL-10、SQL-12、SQL-13 与新增精确断言方法，全部通过；其余未受影响 SQL 方法复用 Jenkins #158 结果。使用既有 `security/report.py` 生成报告（56 条：54 通过、2 失败、0 阻塞），同步 `security/security-issues.md`，并更新本 change 的 test-plan 预期与 tasks 2.1/2.2。
+- 说明：本变更为实施收尾记录；test-plan 的预期结果随真实复测更新，最终复审结论由父代理复核后追加。

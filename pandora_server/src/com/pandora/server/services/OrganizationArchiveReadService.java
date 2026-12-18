@@ -1,5 +1,6 @@
 package com.pandora.server.services;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.services.shared.Paging;
 import com.pandora.server.services.shared.ApiException;
 
 
@@ -25,14 +26,20 @@ public class OrganizationArchiveReadService {
     @Transactional(readOnly = true)
     public PageResult<DepartmentSummary> departments(PermissionEvaluator.UserFact actor, int page, int size) {
         requireAdmin(actor);
-        var request = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)));
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        Paging.requireSafeOffset(safePage, safeSize);
+        var request = PageRequest.of(safePage, safeSize);
         var result = departments.findSummaries(RecordStatus.DISABLED, "", request);
         return PageResult.of(result.getContent(), request.getPageNumber(), request.getPageSize(), result.getTotalElements());
     }
     @Transactional(readOnly = true)
     public PageResult<TeamSummary> teams(PermissionEvaluator.UserFact actor, int page, int size) {
         requireAdmin(actor);
-        var request = PageRequest.of(Math.max(0, page), Math.min(100, Math.max(1, size)));
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        Paging.requireSafeOffset(safePage, safeSize);
+        var request = PageRequest.of(safePage, safeSize);
         var result = teams.findSummaries(RecordStatus.DISABLED, "", request);
         return PageResult.of(result.getContent(), request.getPageNumber(), request.getPageSize(), result.getTotalElements());
     }
