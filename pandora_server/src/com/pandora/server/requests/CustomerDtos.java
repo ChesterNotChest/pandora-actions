@@ -359,7 +359,23 @@ public final class CustomerDtos {
             Instant reviewedAt,
             @JsonInclude(JsonInclude.Include.NON_NULL)
             @Schema(maxLength = 2000, description = "可选审核理由；空值省略键")
-            String reviewComment) {
+            String reviewComment,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(description = "可见分页从 0 起页码；仅请求 positionSize 时返回",
+                    nullable = true)
+            Integer positionPage,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(description = "目标在所在页内从 0 起下标；仅请求 positionSize 时返回",
+                    nullable = true)
+            Integer positionIndex) {
+
+        /** 不请求位置时保持旧响应形状。 */
+        public LiaisonItem(long id, long customerId, long authorUserId, String authorName,
+                           Instant liaisonAt, String content, LiaisonStatus status,
+                           Long reviewerUserId, Instant reviewedAt, String reviewComment) {
+            this(id, customerId, authorUserId, authorName, liaisonAt, content, status,
+                    reviewerUserId, reviewedAt, reviewComment, null, null);
+        }
     }
 
     /** 创始人审核请求：只接受决定与可选理由。 */

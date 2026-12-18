@@ -1953,6 +1953,22 @@
             "format": "date-time",
             "type": "string"
           },
+          "positionIndex": {
+            "description": "目标在所在页内从 0 起下标；仅请求 positionSize 时返回",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "positionPage": {
+            "description": "可见分页从 0 起页码；仅请求 positionSize 时返回",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "reviewComment": {
             "description": "可选审核理由；空值省略键",
             "maxLength": 2000,
@@ -6465,6 +6481,14 @@
             "schema": {
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "positionSize",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],

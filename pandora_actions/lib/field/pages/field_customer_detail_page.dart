@@ -15,7 +15,6 @@ import '../../core/ui/paper_date_time_field.dart';
 import '../../core/ui/paper_fields.dart';
 import '../../core/ui/paper_icon.dart';
 import '../features/customer/customer_detail_controller.dart';
-import '../features/customer/customer_list_controller.dart';
 import '../features/customer/customer_models.dart';
 import '../features/customer/widgets/customer_form_fields.dart';
 
@@ -40,7 +39,14 @@ class FieldCustomerDetailPage extends StatefulWidget {
 
 class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
   final _form = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
   CustomerInput? _input;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +110,7 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                   ),
                 )
               : ListView(
+                  controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   children: [
                     if (editing)
@@ -126,9 +133,10 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                         build(controller),
                     if (!editing)
                       _LiaisonSection(
-                        key: ObjectKey((view, widget.liaisonId)),
+                        key: ValueKey('liaison-section-${view.id}-${widget.liaisonId}'),
                         customer: controller,
                         focusLiaisonId: widget.liaisonId,
+                        scrollController: _scrollController,
                       ),
                   ],
                 ),
@@ -220,52 +228,456 @@ class _LiaisonSection extends StatefulWidget {
     super.key,
     required this.customer,
     this.focusLiaisonId,
+    this.scrollController,
   });
 
   final CustomerDetailController customer;
   final int? focusLiaisonId;
+  final ScrollController? scrollController;
 
   @override
   State<_LiaisonSection> createState() => _LiaisonSectionState();
 }
 
+class _Anchor {
+  const _Anchor(this.id, this.top);
+
+  final int id;
+  final double top;
+}
+
 class _LiaisonSectionState extends State<_LiaisonSection> {
-  late final CustomerPagedController<CustomerLiaison> _page = widget.customer
-      .collection(
-        (id, page, size) => widget.customer.repository.listCustomerLiaisons(
-          id,
-          page: page,
-          size: size,
-        ),
-      );
+  static const int _pageSize = 20;
+  static const Duration _highlightDuration = Duration(milliseconds: 2500);
+
+  final List<CustomerLiaison> _items = <CustomerLiaison>[];
   final Set<int> _expanded = <int>{};
-  CustomerLiaison? _focused;
-  bool _focusUnavailable = false;
+  final Map<int, GlobalKey> _rowKeys = <int, GlobalKey>{};
+  GlobalKey? _targetHeaderKey;
+  Timer? _highlightTimer;
+  int _total = 0;
+  int _firstPage = 0;
+  int _lastPage = -1;
+  int _generation = 0;
+  bool _disposed = false;
+  bool _initialLoading = false;
+  bool _initialLoaded = false;
+  bool _loadingNewer = false;
+  bool _loadingOlder = false;
+  bool _targetMode = false;
+  bool _targetUnavailable = false;
+  int? _targetId;
+  int? _highlightId;
+  int _locateAttempts = 0;
+  Object? _initialError;
+  Object? _newerError;
+  Object? _olderError;
+
+  bool get _hasMoreOlder =>
+      _initialLoaded && _lastPage >= 0 && (_lastPage + 1) * _pageSize < _total;
+  bool get _canLoadNewer => _initialLoaded && _firstPage > 0;
+  bool get _anyBusy => _initialLoading || _loadingNewer || _loadingOlder;
+
+  bool _active(int customerId, int generation, int local) =>
+      mounted &&
+      !_disposed &&
+      local == _generation &&
+      widget.customer.customerId == customerId &&
+      widget.customer.generation == generation &&
+      !widget.customer.accessLost;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_page.loadNext());
-    final focus = widget.focusLiaisonId;
-    if (focus != null) unawaited(_loadFocus(focus));
+    _startForWidget();
   }
 
-  Future<void> _loadFocus(int liaisonId) async {
+  @override
+  void didUpdateWidget(_LiaisonSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.customer, widget.customer) ||
+        oldWidget.focusLiaisonId != widget.focusLiaisonId) {
+      _startForWidget();
+    }
+  }
+
+  void _startForWidget() {
     final customerId = widget.customer.customerId;
     if (customerId == null) return;
+    final focus = widget.focusLiaisonId;
+    if (focus == null) {
+      unawaited(_loadInitial(customerId, widget.customer.generation));
+    } else {
+      _beginTarget(focus, customerId, widget.customer.generation);
+    }
+  }
+
+  void _resetListState({bool keepTarget = false}) {
+    _highlightTimer?.cancel();
+    _highlightTimer = null;
+    _highlightId = null;
+    if (!keepTarget) {
+      _targetMode = false;
+      _targetId = null;
+      _targetHeaderKey = null;
+      _locateAttempts = 0;
+    }
+    _items.clear();
+    _expanded.clear();
+    _rowKeys.clear();
+    _total = 0;
+    _firstPage = 0;
+    _lastPage = -1;
+    _initialLoading = false;
+    _initialLoaded = false;
+    _loadingNewer = false;
+    _loadingOlder = false;
+    _targetUnavailable = false;
+    _initialError = null;
+    _newerError = null;
+    _olderError = null;
+  }
+
+  Future<void> _loadInitial(int customerId, int customerGeneration) async {
+    final local = ++_generation;
+    setState(() {
+      _resetListState();
+      _initialLoading = true;
+    });
     try {
-      final item = await widget.customer.repository.loadCustomerLiaison(
+      final page = await widget.customer.repository.listCustomerLiaisons(
+        customerId,
+        page: 0,
+        size: _pageSize,
+      );
+      if (!_active(customerId, customerGeneration, local)) return;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(_dedup(page.items));
+        _total = page.total;
+        _firstPage = page.page;
+        _lastPage = page.page;
+        _initialLoading = false;
+        _initialLoaded = true;
+      });
+    } catch (failure) {
+      if (!_active(customerId, customerGeneration, local)) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        widget.customer.handleFailure(failure);
+        return;
+      }
+      setState(() {
+        _initialLoading = false;
+        _initialLoaded = true;
+        _initialError = failure;
+      });
+    }
+  }
+
+  void _beginTarget(int liaisonId, int customerId, int customerGeneration) {
+    final local = ++_generation;
+    _targetHeaderKey = GlobalKey();
+    setState(() {
+      _resetListState(keepTarget: true);
+      _targetMode = true;
+      _targetId = liaisonId;
+      _locateAttempts = 0;
+      _initialLoading = true;
+    });
+    unawaited(
+      _locateAndLoadTarget(liaisonId, customerId, customerGeneration, local),
+    );
+  }
+
+  Future<void> _locateAndLoadTarget(
+    int liaisonId,
+    int customerId,
+    int customerGeneration,
+    int local,
+  ) async {
+    try {
+      final location = await widget.customer.repository.locateCustomerLiaison(
         customerId,
         liaisonId,
+        positionSize: _pageSize,
       );
-      if (mounted && widget.customer.customerId == customerId) {
-        setState(() => _focused = item);
+      if (!_active(customerId, customerGeneration, local)) return;
+      if (!location.hasPosition || location.liaison.id != liaisonId) {
+        _markTargetUnavailable(customerId, customerGeneration, local);
+        return;
       }
-    } catch (_) {
-      if (mounted && widget.customer.customerId == customerId) {
-        setState(() => _focusUnavailable = true);
+      final requestPage = location.positionPage!;
+      final page = await widget.customer.repository.listCustomerLiaisons(
+        customerId,
+        page: requestPage,
+        size: _pageSize,
+      );
+      if (!_active(customerId, customerGeneration, local)) return;
+      if (!page.items.any((item) => item.id == liaisonId)) {
+        if (_locateAttempts < 1) {
+          _locateAttempts++;
+          await _locateAndLoadTarget(
+            liaisonId,
+            customerId,
+            customerGeneration,
+            local,
+          );
+          return;
+        }
+        _markTargetUnavailable(customerId, customerGeneration, local);
+        return;
+      }
+      final positioned = location.positionIndex;
+      if (positioned != null && positioned < 0) {
+        _markTargetUnavailable(customerId, customerGeneration, local);
+        return;
+      }
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(_dedup(page.items));
+        _total = page.total;
+        _firstPage = page.page;
+        _lastPage = page.page;
+        _initialLoading = false;
+        _initialLoaded = true;
+        _targetUnavailable = false;
+            _initialError = null;
+        _expanded.add(liaisonId);
+        _highlightId = liaisonId;
+      });
+      _startHighlightTimer(
+        liaisonId,
+        customerId,
+        customerGeneration,
+        local,
+      );
+      _scheduleCenterTarget(liaisonId, customerId, customerGeneration, local);
+    } catch (failure) {
+      if (!_active(customerId, customerGeneration, local)) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        widget.customer.handleFailure(failure);
+        return;
+      }
+      final kind = failure is AppFailure ? failure.kind : null;
+      if (kind == FailureKind.notFound || kind == FailureKind.validation) {
+        _markTargetUnavailable(customerId, customerGeneration, local);
+      } else {
+        setState(() {
+          _initialLoading = false;
+          _initialLoaded = true;
+          _initialError = failure;
+        });
       }
     }
+  }
+
+  void _markTargetUnavailable(int customerId, int customerGeneration, int local) {
+    if (!_active(customerId, customerGeneration, local)) return;
+    _highlightTimer?.cancel();
+    _highlightTimer = null;
+    setState(() {
+      _items.clear();
+      _expanded.clear();
+      _total = 0;
+      _firstPage = 0;
+      _lastPage = -1;
+      _initialLoading = false;
+      _initialLoaded = true;
+      _targetUnavailable = true;
+        _initialError = null;
+      _highlightId = null;
+    });
+  }
+
+  void _startHighlightTimer(
+    int targetId,
+    int customerId,
+    int customerGeneration,
+    int local,
+  ) {
+    _highlightTimer?.cancel();
+    _highlightTimer = Timer(_highlightDuration, () {
+      if (!_active(customerId, customerGeneration, local)) return;
+      if (_highlightId != targetId) return;
+      setState(() => _highlightId = null);
+    });
+  }
+
+  void _scheduleCenterTarget(
+    int targetId,
+    int customerId,
+    int customerGeneration,
+    int local,
+  ) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_active(customerId, customerGeneration, local)) return;
+      final context = _targetHeaderKey?.currentContext;
+      if (context == null) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: Duration.zero,
+      );
+    });
+  }
+
+  Future<void> _loadNewer() async {
+    final customerId = widget.customer.customerId;
+    if (customerId == null || _loadingNewer || !_canLoadNewer) return;
+    final customerGeneration = widget.customer.generation;
+    final local = _generation;
+    final requestPage = _firstPage - 1;
+    final anchor = _visibleAnchor();
+    setState(() {
+      _loadingNewer = true;
+      _newerError = null;
+    });
+    try {
+      final page = await widget.customer.repository.listCustomerLiaisons(
+        customerId,
+        page: requestPage,
+        size: _pageSize,
+      );
+      if (!_active(customerId, customerGeneration, local)) return;
+      final existing = _items.map((item) => item.id).toSet();
+      final incoming = _dedup(
+        page.items.where((item) => !existing.contains(item.id)).toList(),
+      );
+      final old = List<CustomerLiaison>.of(_items);
+      setState(() {
+        _items
+          ..clear()
+          ..addAll([...incoming, ...old]);
+        _firstPage = page.page;
+        _total = page.total;
+        _loadingNewer = false;
+      });
+      if (anchor != null) {
+        _restoreAnchor(anchor, customerId, customerGeneration, local);
+      }
+    } catch (failure) {
+      if (!_active(customerId, customerGeneration, local)) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        widget.customer.handleFailure(failure);
+        return;
+      }
+      setState(() {
+        _loadingNewer = false;
+        _newerError = failure;
+      });
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    final customerId = widget.customer.customerId;
+    if (customerId == null || _loadingOlder || !_hasMoreOlder) return;
+    final customerGeneration = widget.customer.generation;
+    final local = _generation;
+    final requestPage = _lastPage + 1;
+    setState(() {
+      _loadingOlder = true;
+      _olderError = null;
+    });
+    try {
+      final page = await widget.customer.repository.listCustomerLiaisons(
+        customerId,
+        page: requestPage,
+        size: _pageSize,
+      );
+      if (!_active(customerId, customerGeneration, local)) return;
+      final existing = _items.map((item) => item.id).toSet();
+      final incoming = _dedup(
+        page.items.where((item) => !existing.contains(item.id)).toList(),
+      );
+      final old = List<CustomerLiaison>.of(_items);
+      setState(() {
+        _items
+          ..clear()
+          ..addAll([...old, ...incoming]);
+        _lastPage = page.page;
+        _total = page.total;
+        _loadingOlder = false;
+      });
+    } catch (failure) {
+      if (!_active(customerId, customerGeneration, local)) return;
+      if (widget.customer.isAccessDenied(failure)) {
+        widget.customer.handleFailure(failure);
+        return;
+      }
+      setState(() {
+        _loadingOlder = false;
+        _olderError = failure;
+      });
+    }
+  }
+
+  _Anchor? _visibleAnchor() {
+    final viewport = MediaQuery.maybeOf(context)?.size.height ?? 800.0;
+    for (final item in _items) {
+      final context = _rowKeys[item.id]?.currentContext;
+      if (context == null) continue;
+      final render = context.findRenderObject();
+      if (render is! RenderBox || !render.hasSize) continue;
+      final top = render.localToGlobal(Offset.zero).dy;
+      if (top + render.size.height > 0 && top < viewport) {
+        return _Anchor(item.id, top);
+      }
+    }
+    return null;
+  }
+
+  void _restoreAnchor(
+    _Anchor anchor,
+    int customerId,
+    int customerGeneration,
+    int local,
+  ) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_active(customerId, customerGeneration, local)) return;
+      final context = _rowKeys[anchor.id]?.currentContext;
+      if (context == null) return;
+      final render = context.findRenderObject();
+      if (render is! RenderBox || !render.hasSize) return;
+      final delta = render.localToGlobal(Offset.zero).dy - anchor.top;
+      final controller = widget.scrollController;
+      if (delta.abs() > 0.01 && controller != null && controller.hasClients) {
+        final position = controller.position;
+        controller.jumpTo(
+          (position.pixels + delta).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
+        );
+      }
+    });
+  }
+
+  List<CustomerLiaison> _dedup(List<CustomerLiaison> source) {
+    final seen = <int>{};
+    return [
+      for (final item in source)
+        if (seen.add(item.id)) item,
+    ];
+  }
+
+  GlobalKey _keyFor(int id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
+
+  Future<void> _returnToLatest() async {
+    final customerId = widget.customer.customerId;
+    if (customerId == null) return;
+    await _loadInitial(customerId, widget.customer.generation);
+  }
+
+  Future<void> _retryInitialOrTarget() async {
+    final customerId = widget.customer.customerId;
+    if (customerId == null) return;
+    if (_targetMode && _targetId != null) {
+      _beginTarget(_targetId!, customerId, widget.customer.generation);
+      return;
+    }
+    await _loadInitial(customerId, widget.customer.generation);
   }
 
   Future<void> _create() async {
@@ -285,102 +697,118 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
         widget.customer.generation != generation) {
       return;
     }
-    // 成功新增：回到第一页刷新时间轴，让新记录按服务端排序落到正确位置。
-    _page.reset();
-    await _page.loadNext();
+    await _loadInitial(customerId, generation);
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _page,
-    builder: (context, _) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '对接记录',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '对接记录',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-            PaperButton(
-              key: const ValueKey('liaison-create-entry'),
-              label: '新增',
-              variant: PaperButtonVariant.secondary,
-              cartoon: true,
-              height: 32,
-              onPressed: _page.busy ? null : () => unawaited(_create()),
-            ),
-          ],
+          ),
+          PaperButton(
+            key: const ValueKey('liaison-create-entry'),
+            label: '新增',
+            variant: PaperButtonVariant.secondary,
+            cartoon: true,
+            height: 32,
+            onPressed: _anyBusy ? null : () => unawaited(_create()),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      if (_initialLoading)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: LinearProgressIndicator(minHeight: 2),
         ),
-        const SizedBox(height: 8),
-        if (_focused case final focused?) ...[
-          _LiaisonTimelineRow(
-            key: ValueKey('liaison-focused-${focused.id}'),
-            item: focused,
-            dateLabel: _liaisonDateText(focused.liaisonAt),
-            expanded: true,
-            onTap: () {},
-            onAccept:
-                widget.customer.canManage &&
-                    focused.status == CustomerLiaisonStatus.pending
-                ? () => unawaited(_review(focused, decision: 'ACCEPT'))
-                : null,
-            onReject:
-                widget.customer.canManage &&
-                    focused.status == CustomerLiaisonStatus.pending
-                ? () => unawaited(_review(focused, decision: 'REJECT'))
-                : null,
-          ),
-          const SizedBox(height: 8),
-        ],
-        if (_focusUnavailable) const Text('对接记录不可用或无权查看'),
-        for (var index = 0; index < _page.items.length; index++)
-          if (_focused?.id != _page.items[index].id) _timelineRow(index),
-        if (_page.items.isEmpty &&
-            _focused == null &&
-            _page.error == null &&
-            !_page.busy &&
-            _page.hasLoadedPage)
-          const Text('暂无对接记录'),
-        if (_page.busy)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: LinearProgressIndicator(minHeight: 2),
-          ),
-        if (_page.error != null) ...[
-          const Text('对接记录加载失败'),
-          TextButton(
-            onPressed: _page.busy ? null : _page.loadNext,
-            child: const Text('重试'),
-          ),
-        ],
-        if (_page.error == null && !_page.busy && _page.hasMore)
-          TextButton(
-            onPressed: _page.loadNext,
-            child: Text('加载更多（共 ${_page.total} 条）'),
-          ),
+      if (_targetUnavailable) ...[
+        const Text('无法定位该对接记录'),
+        TextButton(
+          key: const ValueKey('liaison-return-latest'),
+          onPressed: () => unawaited(_returnToLatest()),
+          child: const Text('返回最新页'),
+        ),
       ],
-    ),
+      if (_initialError != null) ...[
+        Text(_targetMode ? '对接记录定位失败' : '对接记录加载失败'),
+        TextButton(
+          key: const ValueKey('liaison-initial-retry'),
+          onPressed: _anyBusy
+              ? null
+              : () => unawaited(_retryInitialOrTarget()),
+          child: const Text('重试'),
+        ),
+      ],
+      if (_canLoadNewer) ...[
+        TextButton(
+          key: const ValueKey('liaison-load-newer'),
+          onPressed: _anyBusy || _loadingNewer
+              ? null
+              : () => unawaited(_loadNewer()),
+          child: Text(_loadingNewer ? '加载中...' : '加载更新'),
+        ),
+      ],
+      if (_newerError != null) ...[
+        const Text('加载更新失败，请重试'),
+        TextButton(
+          key: const ValueKey('liaison-newer-retry'),
+          onPressed: _anyBusy ? null : () => unawaited(_loadNewer()),
+          child: const Text('重试加载更新'),
+        ),
+      ],
+      for (var index = 0; index < _items.length; index++) _timelineRow(index),
+      if (_items.isEmpty &&
+          !_initialLoading &&
+          _initialError == null &&
+          !_targetUnavailable &&
+          _initialLoaded)
+        const Text('暂无对接记录'),
+      if (_loadingOlder)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: LinearProgressIndicator(minHeight: 2),
+        ),
+      if (_olderError != null) ...[
+        const Text('对接记录加载失败'),
+        TextButton(
+          key: const ValueKey('liaison-older-retry'),
+          onPressed: _anyBusy ? null : () => unawaited(_loadOlder()),
+          child: const Text('重试'),
+        ),
+      ],
+      if (_olderError == null && !_anyBusy && _hasMoreOlder)
+        TextButton(
+          key: const ValueKey('liaison-load-older'),
+          onPressed: () => unawaited(_loadOlder()),
+          child: Text('加载更多（共 $_total 条）'),
+        ),
+    ],
   );
 
   Widget _timelineRow(int index) {
-    final items = _page.items;
+    final items = _items;
     final item = items[index];
     final date = _liaisonDateText(item.liaisonAt);
-    final isLastOfLocalDay =
-        index == items.length - 1 ||
-        date != _liaisonDateText(items[index + 1].liaisonAt);
+    final isFirstOfLocalDay =
+        index == 0 || date != _liaisonDateText(items[index - 1].liaisonAt);
     final canReview =
         widget.customer.canManage &&
         item.status == CustomerLiaisonStatus.pending;
-    return _LiaisonTimelineRow(
+    final row = _LiaisonTimelineRow(
       key: ValueKey('liaison-timeline-${item.id}'),
       item: item,
-      dateLabel: isLastOfLocalDay ? date : null,
+      dateLabel: isFirstOfLocalDay ? date : null,
       expanded: _expanded.contains(item.id),
+      highlighted: _highlightId == item.id,
+      headerKey: item.id == _targetId ? _targetHeaderKey : null,
       onTap: () => setState(() {
         if (!_expanded.remove(item.id)) _expanded.add(item.id);
       }),
@@ -391,11 +819,13 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
           ? () => unawaited(_review(item, decision: 'REJECT'))
           : null,
     );
+    return KeyedSubtree(key: _keyFor(item.id), child: row);
   }
 
   Future<void> _review(CustomerLiaison item, {required String decision}) async {
     final customerId = widget.customer.customerId;
     final generation = widget.customer.generation;
+    final local = _generation;
     if (customerId == null || widget.customer.accessLost) return;
     final reason = await showDialog<String>(
       context: context,
@@ -407,7 +837,8 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
     if (reason == null ||
         !mounted ||
         widget.customer.customerId != customerId ||
-        widget.customer.generation != generation) {
+        widget.customer.generation != generation ||
+        local != _generation) {
       return;
     }
     try {
@@ -417,16 +848,16 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
         decision: decision,
         reviewComment: reason.trim().isEmpty ? null : reason.trim(),
       );
-      if (!mounted ||
-          widget.customer.customerId != customerId ||
-          widget.customer.generation != generation) {
-        return;
-      }
-      if (_focused?.id == updated.id) {
-        setState(() => _focused = updated);
-      }
-      _page.reset();
-      await _page.loadNext();
+      if (!_active(customerId, generation, local)) return;
+      final index = _items.indexWhere((entry) => entry.id == updated.id);
+      if (index < 0) return;
+      final old = List<CustomerLiaison>.of(_items);
+      old[index] = updated;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(old);
+      });
     } catch (failure) {
       if (!mounted) return;
       if (widget.customer.isAccessDenied(failure)) {
@@ -437,14 +868,17 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
           failure is AppFailure && failure.kind == FailureKind.conflict
           ? '该对接记录已被处理，请刷新后重试'
           : '审核失败，请重试';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
   @override
   void dispose() {
-    _page.dispose();
+    _disposed = true;
+    _generation++;
+    _highlightTimer?.cancel();
     super.dispose();
   }
 }
@@ -458,13 +892,17 @@ class _LiaisonTimelineRow extends StatelessWidget {
     required this.onTap,
     this.onAccept,
     this.onReject,
+    this.highlighted = false,
+    this.headerKey,
   });
 
   final CustomerLiaison item;
 
-  /// 只有设备本地日期组的最下方一条记录才把日期文字作为节点。
+  /// 只有设备本地日期组的最上方一条记录才把日期文字作为节点。
   final String? dateLabel;
   final bool expanded;
+  final bool highlighted;
+  final GlobalKey? headerKey;
   final VoidCallback onTap;
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
@@ -555,6 +993,8 @@ class _LiaisonTimelineRow extends StatelessWidget {
             child: _LiaisonRow(
               item: item,
               expanded: expanded,
+              highlighted: highlighted,
+              headerKey: headerKey,
               onTap: onTap,
               onAccept: onAccept,
               onReject: onReject,
@@ -573,10 +1013,14 @@ class _LiaisonRow extends StatelessWidget {
     required this.onTap,
     this.onAccept,
     this.onReject,
+    this.highlighted = false,
+    this.headerKey,
   });
 
   final CustomerLiaison item;
   final bool expanded;
+  final bool highlighted;
+  final GlobalKey? headerKey;
   final VoidCallback onTap;
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
@@ -590,9 +1034,12 @@ class _LiaisonRow extends StatelessWidget {
     final liaisonShape = themeShape is CheerfulCardShape
         ? themeShape.copyWith(gapOffset: _gapOffset)
         : null;
-    return Card(
+    final card = Card(
       key: ValueKey('liaison-card-${item.id}'),
       shape: liaisonShape,
+      color: highlighted
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
+          : null,
       margin: const EdgeInsets.only(bottom: 8),
       child: InkWell(
         key: ValueKey('liaison-row-${item.id}'),
@@ -604,6 +1051,7 @@ class _LiaisonRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(
+                key: headerKey,
                 spacing: 8,
                 runSpacing: 2,
                 crossAxisAlignment: WrapCrossAlignment.start,
@@ -672,6 +1120,12 @@ class _LiaisonRow extends StatelessWidget {
         ),
       ),
     );
+    return highlighted
+        ? KeyedSubtree(
+            key: ValueKey('liaison-highlight-${item.id}'),
+            child: card,
+          )
+        : card;
   }
 }
 
