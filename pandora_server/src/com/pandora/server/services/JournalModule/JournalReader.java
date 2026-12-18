@@ -53,8 +53,10 @@ public class JournalReader {
         JournalRepository.Scope scope = access.scope(actor);
         long total = journals.count(scope, creatorId, start, end);
         long offset = (long) page * size;
-        List<JournalView> items = offset >= total ? List.of()
-                : journals.page(scope, creatorId, start, end, Math.toIntExact(offset), size);
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<JournalView> items = journals.page(scope, creatorId, start, end, Math.toIntExact(offset), size);
         return new PageResult<>(tags.journals(items), page, size, total, ((long) page + 1) * size >= total);
     }
     public PageResult<JournalView> recent(PermissionEvaluator.UserFact actor, long creatorId, int page, int size) {
@@ -91,7 +93,7 @@ public class JournalReader {
         long total = keyword == null ? journals.countSubordinates(scope, actor.id(), from, to)
                 : journals.countSubordinates(scope, actor.id(), from, to, keyword);
         long offset = (long) page * size;
-        if (offset >= total) {
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
             return new PageResult<>(List.of(), page, size, total, true);
         }
         List<JournalView> rows = keyword == null

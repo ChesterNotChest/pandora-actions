@@ -74,8 +74,11 @@ public class GoalService {
         if (page < 0) throw BusinessException.invalid("page", "页码不能为负数");
         if (size < 1 || size > 100) throw BusinessException.invalid("size", "每页数量须为 1 至 100");
         long total = goals.countActive(state);
-        List<GoalView> items = (long) page * size >= total ? List.of()
-                : goals.page(state, PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<GoalView> items = goals.page(state, PageRequest.of(page, size));
         return new PageResult<>(items, page, size, total,
                 ((long) page + 1) * size >= total);
     }

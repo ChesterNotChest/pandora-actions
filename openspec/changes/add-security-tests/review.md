@@ -214,3 +214,25 @@ VERDICT: APPROVE
 VERDICT: REVISE
 
 阻塞点：SQL-09 wrapper 的虚假 clean/缺失 summary 目录缺陷；AUTH-10/ACL-14 与现行正式 SPEC 相反的测试预期（PR147 对齐计划可承接修改，但当前资产不能按现状视为正确）；ACL-16 跨部门关联的计划范围错误与手工删除掩盖；以及多处可导致虚假通过的弱断言/遗漏断言和报告证据引用缺失。修正测试预期与覆盖、修复 wrapper 并重新生成可复现证据/报告后，方可再评估 LGTM。
+
+## Anvil 复审：AUTH-10 / ACL-14 对齐（2026-12-17）
+
+- 范围：仅复审 `align-security-test-expectations` 涉及的 AUTH-10 与 ACL-14 测试预期及 `test-plan.md`、`design.md` 措辞对齐。
+- 依据：`backend--user`（刷新返回新访问凭据且 `refreshToken` 与登录时同值、不轮换）、`backend--notification`（个人删除关系不存在时按幂等成功无操作处理）。
+- 核对：
+  - `SecurityAuthTest#auth10TokenFormatAndRefresh` 已移除刷新令牌轮换、旧刷新凭据重放拒绝、并发刷新至多一个成功的旧断言；覆盖畸形头拒绝、令牌通道隔离、串行刷新同值 `refreshToken`、两次并发刷新均 200 且各自返回可用新访问凭据、退出后全部访问凭据与刷新凭据 401。
+  - `SecurityAccessTest#acl14NotificationUnreadDeleteDenied` 已验证非收件人未读被拒、非收件人删除幂等 200 无操作、事件行与全部 `notification_user` 行快照不变、A 的 `read_at`/`deleted_at` 不变、响应不泄露正文。
+  - `test-plan.md` 的 AUTH-10、ACL-14 Assertion scope 与 Coverage note 已对齐主规格；`design.md` 不再保留刷新重放/轮换措辞。
+- 结论：AUTH-10、ACL-14 的测试预期与权威规格一致，不再构成阻塞。
+
+VERDICT: APPROVE
+
+## 关闭说明（基于 64fe6bbc 及后续修复分支）
+
+前文 Implementation Review 的 REVISE 阻塞项已在 `64fe6bbc` 修复并随 PR #146 合入 dev：SQL-09 wrapper 对非零退出/连接阻断按 blocked 记录、AUTH-10/ACL-14 预期已对齐主规格、ACL-16 跨部门关联按 `backend--task-user` 保留关系、弱断言/遗漏断言已补齐、报告与脱敏证据引用已更新。本节之后的 AUTH-10/ACL-14 复审（VERDICT: APPROVE）只覆盖该项对齐，不改变上述关闭结论；最终状态以本节为准。
+
+## CI 修复记录：SQL-10 全量测试库分页定位（2026-12-18）
+
+- Jenkins #158 在 `SecuritySqlInjectionTest#sql10StoredFieldSecondOrder` 第 390 行 `tagFound` 失败：共享测试库已有超过 100 个标签时，新创建标签不保证位于 `GET /api/tags?page=0&size=100` 第一页。同一用例对全局 `/api/departments`、`/api/teams` 列表也存在同样的第一页假设。
+- 修正仅调整测试的读取方式：按既有端点正常分页逐页查找新创建标签、含载荷部门和团队，保持 SQL 注入文本完整回读、`assertNoSqlDetails` 与既有业务排序不变，不清理共享测试库、不改排序、不减少原断言。
+- 本次在独立隔离库定向复测 `sql10StoredFieldSecondOrder` 通过；其余未受影响的 SQL 用例与 AUTH/ACL/FILE 类复用 Jenkins #158 结果。

@@ -1,5 +1,6 @@
 package com.pandora.server.tests.TagTest;
 import com.pandora.server.tests.TagTargetTest.FakeTagTargetRepository;
+import static org.mockito.ArgumentMatchers.anyInt;
 import com.pandora.server.tests.TaskTest.TaskFixture;
 import com.pandora.server.tests.TaskTest.TestTaskWriteLocks;
 import com.pandora.server.tests.shared.OrganizationFixtures;
@@ -615,4 +616,17 @@ public class TagServiceTest {
     private static Instant instantAt(int day) {
         return TaskFixture.at(day).toInstant(ZoneOffset.ofHours(8));
     }
+
+    @Test
+    @DisplayName("超大偏移且总数更大时不读取仓储且 last=true")
+    void overflowingOffsetWithHugeTotalSkipsQuery() {
+        when(repository.count()).thenReturn(4_000_000_000L);
+
+        var result = service.page(30_000_000, 100);
+
+        org.junit.jupiter.api.Assertions.assertTrue(result.items().isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(result.last());
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).page(anyInt(), anyInt());
+    }
+
 }
