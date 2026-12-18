@@ -61,3 +61,13 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+
+## 实现复审（2026-12-18，基于 `384aab11`）
+
+**LGTM。** DSH 已完成只读复审，父代理复核了实际 multipart 校验、两个上传入口、下载响应头和前次阻断项。
+
+前次要求的 dev 同步及端到端回归已闭合：当前分支包含 `db32476b`；任务 2.2 记录的 SecurityFileTest 11、EmployeeContractHttpTest 7、EmployeeContractHttpUploadTest 1、AvatarHttpTest 13，共 32 条通过，包含 FILE-09/FILE-11。头像测试已使用真正无效的 Bearer 令牌。上传保留既有认证顺序，唯一 `file` 文件部分校验和头像 200/304、合同附件 nosniff 响应头符合 SPEC。
+
+两处非阻断记录可顺手对齐：test-plan.md:80-81 与 design.md:39 更新为合同下载用例已断言 nosniff；tasks.md:13 将同步基线更新为实际提交。当前实现无合并前阻断项。
+
+本轮核对源码及已有执行记录；当前 dev 的 Jenkins 验证另行进行。

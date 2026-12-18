@@ -2059,3 +2059,42 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/SingleAdminMigrationMysqlTest.java::rejectsSecondAdministrator
 - Assertion scope: 完成设置后，更新既有账号、插入新管理员、创建过渡标记绕过唯一约束均被数据库约束拒绝，最终管理员数量仍为一。
+
+### Requirement: 头像上传只接受单个文件部分
+
+#### Scenario: 缺失或错误字段名沿用绑定失败
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::missingFileReturnsFieldValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::duplicateAndMultipleFilePartsRejected
+- Assertion scope: 既有 `missingFileReturnsFieldValidation` 仅断言 `POST /api/profile/avatar` 无文件部分时返回 HTTP 400、`error.code=VALIDATION_FAILED`、`error.fields.file` 存在；已实现的 `duplicateAndMultipleFilePartsRejected` 补充断言缺失 `file` 与字段名错误（仅有其他字段名文件部分）请求返回 HTTP 400、`success=false`、`error.code=VALIDATION_FAILED`、`error.fields.file` 存在、无新增 OSS 对象、原头像 Key 与用户记录不变。
+- Coverage note: 既有用例未断言无写入及旧头像/用户记录不变，也未覆盖错误字段名；这些 THEN 断言由已实现并勾选的 `duplicateAndMultipleFilePartsRejected` 覆盖，端到端由 `SecurityFileTest#file09SizeAndMultipartBoundaries` 佐证。
+
+#### Scenario: 重复或多余文件部分在认证后被拒绝
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file09SizeAndMultipartBoundaries
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::duplicateAndMultipleFilePartsRejected
+- Assertion scope: 现有 FILE-09 用例提交头像重复同名 `file` 部分时断言响应为 400/413、存储对象数量不增加；已实现的 `duplicateAndMultipleFilePartsRejected` 覆盖错误字段名（400 `VALIDATION_FAILED`、`error.fields.file` 存在）、已认证重复同名 `file` 与 `file`+其他文件字段（HTTP 400、`success=false`、`error.code=VALIDATION_FAILED`、`error.fields.file` 存在、旧头像 Key 不变、OSS/DB 无新增、响应不含对象 Key 或存储路径）、无效令牌同类请求返回 401 且不写入。
+- Coverage note: 现有 FILE-09 对头像重复部分只断言状态范围与存储计数，未单独断言业务码、字段、无效令牌优先级和旧引用；这些由已实现并勾选的 `duplicateAndMultipleFilePartsRejected` 覆盖，端到端由 `SecurityFileTest#file09SizeAndMultipartBoundaries` 佐证。头像入口现有 `MatrixRolePermissions` 对所有职位授予 `edit:user=slf`，无天然无权限账号，故不声明/测试头像无权限畸形优先级。
+
+#### Scenario: 合法单文件上传保持成功
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::uploadSucceedsWithoutReviewState
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::clientLocationNeverSelectsObject
+- Assertion scope: `uploadSucceedsWithoutReviewState` 断言单个 `file` PNG 上传返回 HTTP 200、`$.success=true`、`avatarUrl` 以 `/api/users/{id}/avatar?v=` 开头且不含 `avatars/`；`clientLocationNeverSelectsObject` 断言客户端路径/文件名参数不参与对象选择、`reviewStatus` 与 `pendingReview` 键不存在、用户记录 `avatarObjectKey` 写入 `avatars/{id}/` 新 Key 且属于本人、OSS 只新增一次 PUT 且无 GET/DELETE。
+- Coverage note: 两个既有 HTTP 方法未直接断言缩放/归一化后的图片尺寸；该部分由既有 `AvatarServiceTest::validContentIsNormalizedBeforePut` 与 `dimensionAndPixelBoundariesRejectBeforeStorage` 覆盖，本变更不修改。`clientLocationNeverSelectsObject` 只断言响应 JSON 无 `reviewStatus`/`pendingReview` 键及用户 `avatarObjectKey` 与最后一次 PUT Key 一致，不断言数据库层原子写入。认证、权限与不存在语义保持不变由既有 `AvatarHttpTest::unauthenticatedReadNeverCallsOss`（未认证上传/读取 401）、`unsetAvatarReturnsNotFound`（无头像 NOT_FOUND）与 `colleagueWithViewPermissionReadsTargetAvatar` 覆盖。
+
+### Requirement: 头像响应禁止 MIME 嗅探
+
+#### Scenario: 头像 200 与 304 响应带 nosniff
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file11DownloadHeadersAndDisguisedContent
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::authorizedReadReturnsPngAndPrivateVersionCaching
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::avatarResponsesSetNosniff
+- Assertion scope: 现有 FILE-11 用例断言头像 200 响应的 `Content-Type=image/png` 与 `X-Content-Type-Options: nosniff` 存在；`authorizedReadReturnsPngAndPrivateVersionCaching` 断言头像读取 200 的 `Content-Type=image/png`、存在非空 ETag、PNG 魔数首字节，以及匹配 `If-None-Match` 再次读取返回 304；已实现的 `avatarResponsesSetNosniff` 断言 200 与 304 均含 nosniff、200 与 304 的 `Cache-Control` 同时包含 `private` 与 `no-cache`、304 无正文及版本 ETag，200 不泄露对象 Key/存储路径。
+- Coverage note: FILE-11 未覆盖 304 分支的响应头，`authorizedReadReturnsPngAndPrivateVersionCaching` 未断言 `Cache-Control` 与 nosniff；这些断言由已实现并勾选的 `avatarResponsesSetNosniff` 覆盖。FILE-11 端到端在同步 dev 后运行通过。
+
+## backend--employee-contract
