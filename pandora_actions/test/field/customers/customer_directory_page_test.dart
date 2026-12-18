@@ -23,21 +23,17 @@ class _Entry {
   String name;
   final int order;
 
-  CustomerView toView() => CustomerView(
-    id: id,
-    name: name,
-    type: CustomerType.ordinary,
-  );
+  CustomerView toView() =>
+      CustomerView(id: id, name: name, type: CustomerType.ordinary);
 }
 
 int _keyOrder(String key) => key == '#' ? 26 : key.codeUnitAt(0) - 65;
 
-typedef _Responder =
-    Future<CustomerDirectoryPage> Function(
-      String keyword,
-      int page,
-      int callIndex,
-    );
+typedef _Responder = Future<CustomerDirectoryPage> Function(
+  String keyword,
+  int page,
+  int callIndex,
+);
 
 class _FakeRepository implements CustomerRepository {
   _FakeRepository(this.entries);
@@ -204,12 +200,7 @@ List<_Entry> _groupedEntries() {
   }
   for (var i = 0; i < 2; i++) {
     entries.add(
-      _Entry(
-        id: id++,
-        key: '#',
-        name: '3号店${i + 1}',
-        order: order++,
-      ),
+      _Entry(id: id++, key: '#', name: '3号店${i + 1}', order: order++),
     );
   }
   return entries;
@@ -229,7 +220,7 @@ Future<_Harness> _pumpDirectory(
   double? textScale,
   Size? surfaceSize,
   Widget Function(BuildContext context, int id, GoRouterState state)?
-      detailBuilder,
+  detailBuilder,
 }) async {
   if (surfaceSize != null) {
     await tester.binding.setSurfaceSize(surfaceSize);
@@ -241,10 +232,8 @@ Future<_Harness> _pumpDirectory(
     routes: [
       GoRoute(
         path: '/customers',
-        builder: (_, _) => CustomerDirectoryRoute(
-          repository: repository,
-          isFounder: founder,
-        ),
+        builder: (_, _) =>
+            CustomerDirectoryRoute(repository: repository, isFounder: founder),
       ),
       GoRoute(
         path: '/customers/:id',
@@ -273,7 +262,6 @@ Future<_Harness> _pumpDirectory(
 }
 
 Finder get _list => find.byType(ListView);
-
 
 void main() {
   testWidgets('直达远端分组并双向跨页', (tester) async {
@@ -335,7 +323,10 @@ void main() {
     final gesture = await tester.startGesture(centerA);
     await gesture.moveTo(centerM);
     await tester.pump();
-    expect(find.byKey(const ValueKey('directory-index-preview')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('directory-index-preview')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('directory-index-preview')),
@@ -346,11 +337,7 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('directory-index-preview')), findsNothing);
-    expect(
-      repository.requests,
-      [('', 0)],
-      reason: 'M 是空组，松手不跳转也不请求',
-    );
+    expect(repository.requests, [('', 0)], reason: 'M 是空组，松手不跳转也不请求');
     expect(harness.opened, isEmpty);
 
     // Drag to an enabled group and release: locate once.
@@ -385,11 +372,17 @@ void main() {
     final cancelGesture = await tester.startGesture(centerA);
     await cancelGesture.moveTo(cancelTarget);
     await tester.pump();
-    expect(find.byKey(const ValueKey('directory-index-preview')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('directory-index-preview')),
+      findsOneWidget,
+    );
     await cancelGesture.cancel();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('directory-index-preview')), findsNothing);
-    expect(tester.widget<ListView>(_list).controller!.offset, controllerOffsetBefore);
+    expect(
+      tester.widget<ListView>(_list).controller!.offset,
+      controllerOffsetBefore,
+    );
     expect(repository.requests.length, requestsBefore);
     expect(find.text('浙客户01'), findsOneWidget);
     expect(harness.opened, isEmpty);
@@ -424,15 +417,11 @@ void main() {
     final repository = _FakeRepository(_groupedEntries());
     await _pumpDirectory(tester, repository);
     await tester.pumpAndSettle();
-    final semanticsZ = tester.getSemantics(
-      find.bySemanticsLabel('Z'),
-    );
+    final semanticsZ = tester.getSemantics(find.bySemanticsLabel('Z'));
     expect(semanticsZ.label, contains('Z'));
     expect(semanticsZ.flagsCollection.isButton, isTrue);
     expect(semanticsZ.flagsCollection.isEnabled, Tristate.isTrue);
-    final semanticsM = tester.getSemantics(
-      find.bySemanticsLabel('M'),
-    );
+    final semanticsM = tester.getSemantics(find.bySemanticsLabel('M'));
     expect(semanticsM.flagsCollection.isEnabled, Tristate.isFalse);
     handle.dispose();
   });
@@ -591,10 +580,7 @@ void main() {
         return CustomerDirectoryPage(
           sections: normal.sections,
           result: CustomerPage(
-            items: [
-              ...normal.result.items.take(1),
-              normal.result.items.first,
-            ],
+            items: [...normal.result.items.take(1), normal.result.items.first],
             page: page,
             size: 20,
             total: normal.result.total,
@@ -642,9 +628,8 @@ void main() {
       if (page == 2 && shiftOnce) {
         shiftOnce = false;
         // Move 4 B customers to '#'; Z keeps 15 rows but now starts at 39.
-        for (final entry in repository.entries
-            .where((entry) => entry.key == 'B')
-            .take(4)) {
+        for (final entry
+            in repository.entries.where((entry) => entry.key == 'B').take(4)) {
           entry.key = '#';
         }
         return repository.buildPage(keyword, page);
@@ -771,12 +756,7 @@ void main() {
     expect(repository.requests.length, before);
 
     repository.onCreate = (input) async {
-      final created = _Entry(
-        id: 3,
-        key: 'Z',
-        name: input.name,
-        order: 99,
-      );
+      final created = _Entry(id: 3, key: 'Z', name: input.name, order: 99);
       repository.entries.add(created);
       return created.toView();
     };
@@ -874,7 +854,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('北客户01'), findsOneWidget);
     expect(find.text('浙客户01'), findsNothing);
-    expect(tester.widget<ListView>(_list).controller!.offset, closeTo(offsetB, 1));
+    expect(
+      tester.widget<ListView>(_list).controller!.offset,
+      closeTo(offsetB, 1),
+    );
   });
 
   testWidgets('首屏失败只显示一个重试入口', (tester) async {

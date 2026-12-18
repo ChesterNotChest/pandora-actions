@@ -65,7 +65,10 @@ public class TagService {
     public PageResult<TagView> page(int page, int size) {
         CommentService.pagination(page, size);
         long count = tags.count(), offset = (long) page * size;
-        return new PageResult<>(offset >= count ? List.of() : tags.page(Math.toIntExact(offset), size),
+        if (offset >= count || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, count, true);
+        }
+        return new PageResult<>(tags.page(Math.toIntExact(offset), size),
                 page, size, count, offset + size >= count);
     }
 

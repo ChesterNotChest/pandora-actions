@@ -48,7 +48,10 @@ public class CommentService {
         targets.require(actor, type, id, false, false);
         long count = comments.count(type, id);
         long offset = (long) page * size;
-        List<Comment> rows = offset >= count ? List.of() : comments.page(type, id, Math.toIntExact(offset), size);
+        if (offset >= count || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, count, true);
+        }
+        List<Comment> rows = comments.page(type, id, Math.toIntExact(offset), size);
         Map<Long, String> names = comments.authorNames(rows.stream().map(Comment::getCreatorId).distinct().toList());
         return new PageResult<>(rows.stream().map(c -> view(c, names)).toList(), page, size,
                 count, offset + size >= count);

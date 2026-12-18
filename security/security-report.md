@@ -1,15 +1,16 @@
 # Pandora 后端安全测试报告
 
-- 执行日期（UTC）：2026-12-17T10:25:34+00:00
-- 当前提交：`64fe6bbc`；工作树：干净；基线对照：`a2b3bbcd`（安全规划基线）
-- 环境：Windows 11；JDK：java version "24.0.1" 2025-04-15；Python：3.12.9
-- 测试库配置：DB_HOST=127.0.0.1，DB_PORT=33307，TEST_DB_NAME=pandora_test_security（隔离 pandora_test* 库）
-- 执行命令：`PANDORA_MYSQL_TEST=true bash security/run-security.sh suite`、`bash security/run-security.sh static`、`bash security/run-security.sh sqlmap`、`bash security/run-security.sh report`
+- 执行日期（UTC）：2026-12-18T07:23:15+00:00
+- 当前提交：基于 PR150 HEAD `17a4b320` 的收尾工作树（含 `fix-security-http-boundaries`、`align-security-test-expectations` 与 SQL-10 分页修正）；基线对照：`a2b3bbcd`（安全规划基线）
+- 环境：Linux 6.6.87.2-microsoft-standard-WSL2（Jenkins 容器 `pandora-jenkins-local`）；JDK：openjdk version "21.0.8" 2025-07-15 LTS；Python：3.11.2
+- 测试库配置：DB_HOST=pandora-ci-mysql-verify，DB_PORT=3306，TEST_DB_NAME=pandora_test_pr150_cleanup（从现有隔离库克隆的独立临时库，验证后已清理）
+- 证据来源：`SecurityAuthTest`（13）、`SecurityAccessTest`（19）、`SecurityFileTest`（11，含 FILE-09/FILE-11 2 条失败）复用 Jenkins #158 在未改动这些测试类时产生的 Surefire 结果；`SecuritySqlInjectionTest` 中受本次修复影响的 `sql10StoredFieldSecondOrder`、`sql12PaginationNumberAndDate`、`sql12OversizedTaskPageRejected`、`sql13MalformedRequests`、`sql13WrongContentTypeStructured400` 为本次在独立测试库 `pandora_test_pr150_cleanup` 定向执行的新结果（全部通过），其余未受影响的 SQL 方法复用 Jenkins #158 结果；SQL-12/SQL-13 仅以本次实际复测通过记为通过，FILE-09/FILE-11 未在本次重跑，保留 Jenkins #158 失败记录
+- 执行命令：`PANDORA_MYSQL_TEST=true bash security/run-security.sh suite`（Jenkins #158 基线结果）、`bash security/run-security.sh static`、`bash security/run-security.sh sqlmap`、`bash security/run-security.sh report`；受影响回归以 `mvn -o -f pandora_server/pom.xml -Dtest=... test` 在隔离库定向执行
 - 测试方案：`openspec/changes/add-security-tests/Pandora后端安全测试方案.md`（56 条）
 - 测试计划：`openspec/changes/add-security-tests/test-plan.md`
 - 静态 SQL 审查：exit=0；结果：`OK: 9 SQL review entries verified`
 - SQL-09 只读扫描：PASS；说明：`scan completed`
-- 用例总数：56；通过：52；失败：4；跳过：0；缺少证据：0；阻塞：0
+- 用例总数：56；通过：54；失败：2；跳过：0；缺少证据：0；阻塞：0
 
 ## 用例结果
 
@@ -58,8 +59,8 @@
 | SQL-09 在本机隔离服务上使用 sqlmap 或等价只读扫描器，先以合成账号登录仅换取内存会话令牌，再对固定只读清单 GET /api/tasks、GET /api/notifications、GET /api/notifications/unread-count、GET /api/customers、GET /api/customers/{id}/liaisons、GET /api/tasks/{id}、GET /api/journals/{id}、GET /api/comments 携带对应查询参数执行 `--batch --risk=1 --level=2 --flush-session --crawl=0` 只读扫描（login 仅用于认证不纳入扫描；POST 写入类接口仅由 SQL-07 手工验证），禁用 `--dump`、`--file`、`--os-shell`、`--sql-shell` | `bash security/run-security.sh sqlmap` | 通过 | scan completed |
 | SQL-10 将含引号、注释和布尔逻辑的合成文本保存到用户名、姓名、部门/团队名、客户名称、标签名等可检索字段，随后通过任务 `keyword`/人员搜索、客户搜索和通知查询再次读取并检索 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql10StoredFieldSecondOrder` | 通过 | 断言通过 |
 | SQL-11 对 `GET /api/tasks` 的 `keyword` 提交 `%`、`_`、`\`、连续通配符和混合引号文本，并以普通关键词和空关键词对照 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql11TaskKeywordWildcards` | 通过 | 断言通过 |
-| SQL-12 对分页和数字/日期参数提交 `page=-1`、`size=0/101`、超大整数、`page*size` 溢出值、路径 ID 为负数/超出范围值，以及畸形 `rangeStart`/`rangeEnd` | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql12PaginationNumberAndDate` | 失败 | SecuritySqlInjectionTest::sql12PaginationNumberAndDate 失败: Multiple Failures (1 failure)  java.lang.AssertionError: [{param=page, path=/api/tasks, value=2147483647}]  Expecting actual:   500 to be between:   [200, 499] |
-| SQL-13 向查询和写入接口提交畸形 JSON、未知字段、重复键、错误 Content-Type、超长字符串及超限请求体，观察响应与日志 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql13MalformedRequests` | 失败 | SecuritySqlInjectionTest::sql13MalformedRequests 失败: Multiple Failures (1 failure)  java.lang.AssertionError: [{"success":false,"data":null,"error":{"code":"INTERNAL_ERROR","message":"服务内部错误","fields":{}}}]  Expecting actual:   500 to be in:   [400, 415] |
+| SQL-12 对分页和数字/日期参数提交 `page=-1`、`size=0/101`、超大整数、`page*size` 溢出值、路径 ID 为负数/超出范围值，以及畸形 `rangeStart`/`rangeEnd` | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql12PaginationNumberAndDate` | 通过 | 断言通过 |
+| SQL-13 向查询和写入接口提交畸形 JSON、未知字段、重复键、错误 Content-Type、超长字符串及超限请求体，观察响应与日志 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql13MalformedRequests` | 通过 | 断言通过 |
 | FILE-01 登录用户上传规格允许的正常头像后读取 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file01AvatarUploadRead` | 通过 | 断言通过 |
 | FILE-02 向头像上传入口提交声明类型与实际内容不一致的无害文件 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file02AvatarTypeMismatch` | 通过 | 断言通过 |
 | FILE-03 有权限用户向合同上传入口提交超过文件大小上限的样本 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file03ContractOverLimit` | 通过 | 断言通过 |
@@ -68,15 +69,13 @@
 | FILE-06 用有下载权限的账号读取同一份合同附件 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file06AttachmentAllowed` | 通过 | 断言通过 |
 | FILE-07 由有权用户提交恰好达到接口内容上限的合法样本：头像 2 MiB（2,097,152 字节）合法 PNG/JPEG，合同 20 MiB（20,971,520 字节）合法 PDF，且 multipart 请求在 21MB 文件/22MB 请求容器限制内 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file07ExactLimit` | 通过 | 断言通过 |
 | FILE-08 向头像和合同上传入口提交文件名包含 `../`、`..\`、编码路径穿越、绝对路径、空字节、双扩展名、空文件名和超长文件名的无害文件 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file08FilenamePathBoundaries` | 通过 | 断言通过 |
-| FILE-09 对头像和合同上传提交 0 字节、1 字节、各自内容上限-1、上限、上限+1（头像 2 MiB、合同 20 MiB），以及缺失文件字段、重复文件字段、多文件字段、单文件超过容器 21MB 和 multipart 总大小超过 22MB 的请求，容器限制用例走真实 HTTP 服务器 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file09SizeAndMultipartBoundaries` | 失败 | SecurityFileTest::file09SizeAndMultipartBoundaries 失败: Multiple Failures (3 failures)  java.lang.AssertionError: [{"success":true,"data":{"avatarUrl":"/api/users/153603509284927/avatar?v=14e2d42e-2279-4870-bd36-9600dcedddba"},"error":null}]  Expecting actual:   200 to be in:   [400, 413]   java.lang.AssertionError: [{"success":true,"data":{"uploadReceipt":"<redacted>","fil… |
+| FILE-09 对头像和合同上传提交 0 字节、1 字节、各自内容上限-1、上限、上限+1（头像 2 MiB、合同 20 MiB），以及缺失文件字段、重复文件字段、多文件字段、单文件超过容器 21MB 和 multipart 总大小超过 22MB 的请求，容器限制用例走真实 HTTP 服务器 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file09SizeAndMultipartBoundaries` | 失败 | SecurityFileTest::file09SizeAndMultipartBoundaries 失败: Multiple Failures (3 failures)  java.lang.AssertionError: [{"success":true,"data":{"avatarUrl":"/api/users/70899307321202/avatar?v=26728cbb-acf1-4006-87e3-0ee1863ddb05"},"error":null}]  Expecting actual:   200 to be in:   [400, 413]   java.lang.AssertionError: [{"success":true,"data":{"uploadReceipt":"<redacted>","file… |
 | FILE-10 合同上传凭证使用过期/篡改样本，在同凭证同字段重试、同凭证改字段/换目标/换操作者或跨 userId、伪造合同或对象键、过期上传凭证的合同创建请求中验证；再用有/无下载权限账号直接请求附件接口 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file10UploadReceiptAndAttachmentBoundaries` | 通过 | 断言通过 |
 | FILE-11 用有权账号下载头像和合同附件，检查响应 Content-Type、Content-Disposition 与 X-Content-Type-Options；再尝试上传伪装成图片或 PDF 的 HTML/SVG/脚本多态无害文件 | `pandora_server/src/com/pandora/server/tests/SecurityTest/SecurityFileTest.java::file11DownloadHeadersAndDisguisedContent` | 失败 | SecurityFileTest::file11DownloadHeadersAndDisguisedContent 失败: Multiple Failures (2 failures)  org.opentest4j.AssertionFailedError:  expected: "nosniff"  but was: null  org.opentest4j.AssertionFailedError:  expected: "nosniff"  but was: null |
 
 ## 失败项与阻塞项说明
 
-- **SQL-12 失败**：SecuritySqlInjectionTest::sql12PaginationNumberAndDate 失败: Multiple Failures (1 failure)  java.lang.AssertionError: [{param=page, path=/api/tasks, value=2147483647}]  Expecting actual:   500 to be between:   [200, 499]
-- **SQL-13 失败**：SecuritySqlInjectionTest::sql13MalformedRequests 失败: Multiple Failures (1 failure)  java.lang.AssertionError: [{"success":false,"data":null,"error":{"code":"INTERNAL_ERROR","message":"服务内部错误","fields":{}}}]  Expecting actual:   500 to be in:   [400, 415]
-- **FILE-09 失败**：SecurityFileTest::file09SizeAndMultipartBoundaries 失败: Multiple Failures (3 failures)  java.lang.AssertionError: [{"success":true,"data":{"avatarUrl":"/api/users/153603509284927/avatar?v=14e2d42e-2279-4870-bd36-9600dcedddba"},"error":null}]  Expecting actual:   200 to be in:   [400, 413]   java.lang.AssertionError: [{"success":true,"data":{"uploadReceipt":"<redacted>","fil…
+- **FILE-09 失败**：SecurityFileTest::file09SizeAndMultipartBoundaries 失败: Multiple Failures (3 failures)  java.lang.AssertionError: [{"success":true,"data":{"avatarUrl":"/api/users/70899307321202/avatar?v=26728cbb-acf1-4006-87e3-0ee1863ddb05"},"error":null}]  Expecting actual:   200 to be in:   [400, 413]   java.lang.AssertionError: [{"success":true,"data":{"uploadReceipt":"<redacted>","file…
 - **FILE-11 失败**：SecurityFileTest::file11DownloadHeadersAndDisguisedContent 失败: Multiple Failures (2 failures)  org.opentest4j.AssertionFailedError:  expected: "nosniff"  but was: null  org.opentest4j.AssertionFailedError:  expected: "nosniff"  but was: null
 
 ## 证据位置与复测方式

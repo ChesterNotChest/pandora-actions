@@ -2047,6 +2047,8 @@ CustomerLiaison _$CustomerLiaisonFromJson(Map<String, dynamic> json) =>
       customerId: (json['customerId'] as num).toInt(),
       id: (json['id'] as num).toInt(),
       liaisonAt: DateTime.parse(json['liaisonAt'] as String),
+      positionIndex: (json['positionIndex'] as num?)?.toInt(),
+      positionPage: (json['positionPage'] as num?)?.toInt(),
       reviewComment: json['reviewComment'] as String?,
       reviewedAt: json['reviewedAt'] == null
           ? null
@@ -2063,6 +2065,8 @@ Map<String, dynamic> _$CustomerLiaisonToJson(CustomerLiaison instance) =>
       'customerId': instance.customerId,
       'id': instance.id,
       'liaisonAt': instance.liaisonAt.toIso8601String(),
+      'positionIndex': instance.positionIndex,
+      'positionPage': instance.positionPage,
       'reviewComment': instance.reviewComment,
       'reviewedAt': instance.reviewedAt?.toIso8601String(),
       'reviewerUserId': instance.reviewerUserId,

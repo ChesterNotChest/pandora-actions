@@ -73,3 +73,14 @@ customer_task SHALL 保存 id、customer_id、task_id、bound_by、bound_at；�
 #### Scenario: 候选查询无写入
 - **WHEN** 读取创建前客户候选或翻页
 - **THEN** 不建立 `customer_task` 关系，不修改任务、客户或授权事实，也不发审核或客户通知
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 客户任务关系 | Epic | [71310336 客户任务关联与授权](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310336) | 绑定解绑直接生效且双重核验、任务客户查看不扩大资格、关系候选与分页排序明确 |
+| 客户任务关系 | Feature | [71310337 任务客户关系与访问](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310337) | 绑定解绑直接生效且双重核验、任务客户查看不扩大资格、关系候选与分页排序明确 |
+| 客户任务关系 | Story | [71310338 客户任务绑定解绑与双重资格](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310338) | 绑定解绑直接生效且双重核验 |
+| 客户任务关系 | Story | [71310339 任务客户查看与授权候选分页](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310339) | 任务客户查看不扩大资格、关系候选与分页排序明确 |

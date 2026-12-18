@@ -340,7 +340,6 @@ public class TaskOperations {
                     "associatedUserId", "associatedUserId 不能与 associatedOnly=true 同时使用",
                     "associatedOnly", "associatedOnly 不能与 associatedUserId 同时使用"));
         }
-        Paging.requireValid(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
         if (creatorFilter != null && creatorFilter <= 0) {
@@ -370,6 +369,8 @@ public class TaskOperations {
         if (!scope.allowed()) {
             return PageResult.of(List.of(), page, size, 0);
         }
+        // 范围早退之后再做偏移校验：无查看范围时维持既有 200 空页语义。
+        Paging.requireSafeOffset(page, size);
 
         List<com.pandora.server.requests.TaskSearchPerson> people =
                 normalizedKeyword == null ? List.of() : repository.findSearchPeople();
@@ -428,7 +429,6 @@ public class TaskOperations {
                                                     int page,
                                                     int size) {
         requireAdministrator(actorId);
-        Paging.requireValid(page, size);
         String normalizedKeyword = normalizeKeyword(keyword);
         requireValidQueryRange(rangeStart, rangeEnd);
         if (departmentId != null && departmentId <= 0) {
@@ -440,6 +440,7 @@ public class TaskOperations {
         if (responsibleFilter != null && responsibleFilter <= 0) {
             throw ApiException.validation("responsibleUserId", "负责人筛选必须为正整数");
         }
+        Paging.requireSafeOffset(page, size);
         List<TaskStatus> boundary = statuses == null || statuses.isEmpty()
                 ? List.of(TaskStatus.values()) : List.copyOf(statuses);
         List<com.pandora.server.requests.TaskSearchPerson> people =

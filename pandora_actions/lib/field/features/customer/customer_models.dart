@@ -38,10 +38,7 @@ final class CustomerDirectorySection {
 }
 
 final class CustomerDirectoryPage {
-  const CustomerDirectoryPage({
-    required this.sections,
-    required this.result,
-  });
+  const CustomerDirectoryPage({required this.sections, required this.result});
 
   final List<CustomerDirectorySection> sections;
   final CustomerPage<CustomerView> result;
@@ -80,6 +77,21 @@ typedef CustomerLiaison = ({
   DateTime? reviewedAt,
   String? reviewComment,
 });
+
+/// 带可选可见位置的单条读取结果；旧服务未返回位置时两个位置字段为空。
+final class CustomerLiaisonLocation {
+  const CustomerLiaisonLocation({
+    required this.liaison,
+    this.positionPage,
+    this.positionIndex,
+  });
+
+  final CustomerLiaison liaison;
+  final int? positionPage;
+  final int? positionIndex;
+
+  bool get hasPosition => positionPage != null && positionIndex != null;
+}
 
 final class CustomerView {
   const CustomerView({

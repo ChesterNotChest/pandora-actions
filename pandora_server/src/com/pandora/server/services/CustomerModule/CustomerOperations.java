@@ -192,9 +192,11 @@ public class CustomerOperations {
         Long visibleUser = full ? null : actor.id();
         java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
         long total = customers.countSearch(pattern, visibleUser, now);
-        List<Customer> rows = (long) page * size >= total
-                ? List.of()
-                : customers.searchPage(pattern, visibleUser, now, PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(), page, size, total, true);
+        }
+        List<Customer> rows = customers.searchPage(pattern, visibleUser, now, PageRequest.of(page, size));
         if (rows.isEmpty()) {
             return PageResult.of(List.of(), page, size, total);
         }
@@ -217,9 +219,12 @@ public class CustomerOperations {
 
         long total = customers.countSearch(pattern, visibleUser, now);
         List<CustomerDtos.DirectorySection> sections = sections(pattern, visibleUser, now);
-        List<Customer> rows = (long) page * size >= total
-                ? List.of()
-                : customers.searchDirectoryPage(pattern, visibleUser, now, PageRequest.of(page, size));
+        long offset = (long) page * size;
+        if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new CustomerDtos.DirectoryView(sections,
+                    new PageResult<>(List.of(), page, size, total, true));
+        }
+        List<Customer> rows = customers.searchDirectoryPage(pattern, visibleUser, now, PageRequest.of(page, size));
         List<Map<String, Object>> items = projectRows(rows, actor, full, now);
         PageResult<Map<String, Object>> result = PageResult.of(items, page, size, total);
 

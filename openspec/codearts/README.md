@@ -2,7 +2,7 @@
 
 项目：爱与正义的火箭队（`63a38a7675b34b5a8dfec42659837fe6`）。
 
-2026-10-16 规格归并后，当前本地来源覆盖 48 份主规格、318 条 Requirement；业务分工见 [规格索引](../README.md)，旧来源到现行条款的兼容映射见 [spec-migrations.json](spec-migrations.json)。本次只迁移本地规格与 `manifest.json` 的来源，保留全部工作项 ID、名称、模块、父级及 `source_revision`，未改远端对象或固定提交上的反链。下述 49 份 / 319 条及实时回读结论属于先前同步快照，不是本次迁移后的线上验收。
+2026-10-16 规格归并后，彼时本地来源覆盖 48 份主规格、318 条 Requirement；业务分工见 [规格索引](../README.md)，旧来源到现行条款的兼容映射见 [spec-migrations.json](spec-migrations.json)。该批次只迁移本地规格与 `manifest.json` 的来源，未改远端对象或固定提交上的反链。下述 49 份 / 319 条及实时回读结论属于先前同步快照，不代表后续规格已验收。
 
 需求初始化与 **43ab430c 同步**已完成：12 个分类模块 / 217 个工作项（12 Epic + 59 Feature + 146 Story）已真实录入，49 份主规格的 319 条 Requirement 全部映射，双向关联（主 SPEC 关联区 ↔ 工作项描述反链）已建立。相对初始化批次（12 Epic + 56 Feature + 137 Story / 44 份 SPEC / 243 条 Requirement），本轮只增不删：新建 12 项、改写 205 项、迁移 1 项。**这些是快照，不是永久上限**：工具默认只校验与规模无关的结构与覆盖契约，规模要按快照核对时显式传期望或冻结基线（见下）。本目录保留**日常维护**需要的轻量清单、说明和共享工具；初始化批次的一次性过程记录与一次性迁移工具已移出跟踪，只留在本地忽略缓存。关联规范见 [standard--codearts-traceability](../specs/standard--codearts-traceability/spec.md)。
 
@@ -10,7 +10,7 @@
 
 仓库**只提交**可读的轻量资料与可复用的共享工具：
 
-- [`manifest.json`](manifest.json)：12 模块 / 217 工作项的永久映射（source key、真实 ID、tracker、父级、模块、名称）与来源 SPEC Requirement，schema_version=1。**不要把 ID 映射当草稿手工改写**。
+- [`manifest.json`](manifest.json)：工作项永久映射（source key、真实 ID、tracker、父级、模块、名称）与来源 SPEC Requirement，schema_version=1；最新规模以清单和实时回读为准。**不要把 ID 映射当草稿手工改写**。
 - [`spec-migrations.json`](spec-migrations.json)：明确登记旧规格、旧条款到当前落点；兼容读取历史证据，不覆盖旧缓存或将离线结果视为实时回读。
 - [`inventory.md`](inventory.md)：交付状态、真实模块 ID 表、范围与未决事项、验收证据入口。
 - [`modules/README.md`](modules/README.md)：各模块审查结论与未决范围的精简说明。
@@ -81,6 +81,17 @@ python -B openspec/codearts/scripts/manifest_store.py build --source-revision <4
 | user-team | 用户—团队关系 | backend--user-team | 多对多团队成员关系，组织页面的团队成员行为 |
 | role-permission | 职位—权限实体关系 | backend--role-permission | 权限实体、权威矩阵、跨表授权配置、管理端准入；不重复创建各业务模块的具体操作 Story |
 | ai-report | AI 分析报告 | backend--ai-report | 报告生成、读取、失败行为，AI 页面及未决报告 JSON |
+| audit-log | 操作审计 | backend--admin-audit-log | 业务写入审计、查询与统计，以及管理端系统日志页面 |
+| comment | 评论 | backend--comment | 评论记录、目标继承授权、分页与任务和日志评论交互 |
+| daily-item | 每日事项 | backend--daily-item | 本人事项的读写、时间处理和首页月历交互 |
+| notification | 通知 | backend--notification | 事件投递、个人收件关系、权限和通知中心交互 |
+| tag | 标签 | backend--tag | 共享标签定义、创始人管理及变更传播 |
+| tag-target | 标签目标关系 | backend--tag-target | 任务和日志的有序标记、编辑资格与页面交互 |
+| task-history | 任务历史 | backend--task-history | 任务版本记录、管理员访问和历史恢复 |
+| customer | 客户 | backend--customer | 客户基础资料、权限裁剪及 App 客户列表与详情 |
+| customer-task | 客户任务关系 | backend--customer-task | 任务客户绑定、双重资格和授权候选读取 |
+| customer-user | 客户用户授权 | backend--customer-user | 创始人维护客户人员授权和五项字段范围 |
+| employee-contract | 劳动合同 | backend--employee-contract | 合同事实、受控附件、默认合同与到期提醒 |
 | common | 公共能力（非业务表） | 其余主规格 | 公共后端、跨页面前端、标准与流程，按实际职责组织；不虚构业务表 |
 
 ## 维护约束
@@ -99,6 +110,10 @@ python -B openspec/codearts/scripts/manifest_store.py build --source-revision <4
 
 每条主规格 Requirement 至少由一个 Story 的 sources 覆盖，Story 验收应涵盖相关场景；一个行为可覆盖多个 Requirement。前端按具体行为归属，公共呈现交给 common；不为每个字段机械建 Story。未决事项写入相关 Story 的 pending_questions，并在描述明确已确认范围与待确认部分，不擅自定值。
 
+历史 Story `task.story.source-derivation`（`71163464`）对应的旧来源分类已清退；清单以 `retired: true` 保留其 ID，关联说明明确退役，不计入当前 Requirement 覆盖。严格审计仅对这条已登记且带退役说明的历史项接受空验收和空 Requirement，仍核对其模块、父级、真实链接及远端回读；不得将该规则用于其他工作项。
+
 ## 验收要求
 
 核对全部主规格的要求覆盖、模块归属、父子类型、远端模块分类和重复项；回读每个录入对象核对描述与来源。SPEC 使用真实详情链接，并核对 CodeArts 的反向规格引用。模块清单、需求链接、未决事项和验收结果见 [`inventory.md`](inventory.md) 与缓存报告。
+
+2026-12-01 起按模块增量同步：`manifest.json` 的 `source_revision` 仍是历史同步批次的默认反链基线，不代表所有工作项当前反链均指向同一提交。已完成部分及其固定提交见 [同步记录](../changes/sync-codearts-current-specs/sync-log.md)；其余旧关联不自动代表现行需求已同步。

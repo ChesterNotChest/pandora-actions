@@ -1,5 +1,8 @@
 package com.pandora.server.tests.JournalTest;
 import com.pandora.server.tests.integration.AnnotationMysqlTest;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyInt;
 
 
 
@@ -254,4 +257,20 @@ public class JournalReaderBoundaryTest {
         }
         verifyNoInteractions(journals, users, access, tags, dates);
     }
+
+    @Test
+    @DisplayName("超大偏移且总数更大时不读取仓储且 last=true")
+    void overflowingOffsetWithHugeTotalSkipsQuery() {
+        JournalRepository.Scope scope = new JournalRepository.Scope(7L, false, Set.of());
+        when(users.find(7L)).thenReturn(Optional.of(ACTOR));
+        when(access.scope(ACTOR)).thenReturn(scope);
+        when(journals.count(scope, 7L, DAY, DAY)).thenReturn(4_000_000_000L);
+
+        PageResult<JournalView> result = reader.page(ACTOR, 7L, DAY, DAY, 30_000_000, 100);
+
+        assertTrue(result.items().isEmpty());
+        assertTrue(result.last());
+        verify(journals, never()).page(any(), anyLong(), any(), any(), anyInt(), anyInt());
+    }
+
 }

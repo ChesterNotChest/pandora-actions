@@ -107,6 +107,25 @@ abstract final class CustomerProjectionCodec {
     );
   }
 
+  static CustomerLiaisonLocation locatedLiaison(Object? payload) {
+    final data = _object(payload);
+    final positionPage = data.containsKey('positionPage')
+        ? _int(data, 'positionPage')
+        : null;
+    final positionIndex = data.containsKey('positionIndex')
+        ? _int(data, 'positionIndex')
+        : null;
+    if ((positionPage == null) != (positionIndex == null) ||
+        (positionPage != null && (positionPage < 0 || positionIndex! < 0))) {
+      throw const FormatException('Invalid customer liaison position');
+    }
+    return CustomerLiaisonLocation(
+      liaison: liaison(payload),
+      positionPage: positionPage,
+      positionIndex: positionIndex,
+    );
+  }
+
   static CustomerUser user(Object? payload) {
     final data = _object(payload);
     return (

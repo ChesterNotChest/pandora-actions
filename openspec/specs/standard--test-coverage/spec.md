@@ -71,6 +71,6 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 各端覆盖率分别报告、覆盖率报告必须来自有效执行数据、初始基线不擅自形成阻断阈值、测试语义与覆盖率分别验收、测试基础设施失败必须阻断后续负载并保留清理 |
-| 公共能力 | Feature | [71163427 流水线、回归反馈与覆盖率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163427) | 各端覆盖率分别报告、覆盖率报告必须来自有效执行数据、初始基线不擅自形成阻断阈值、测试语义与覆盖率分别验收、测试基础设施失败必须阻断后续负载并保留清理 |
-| 公共能力 | Story | [71163430 覆盖率如实报告且初期不设阈值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163430) | 各端覆盖率分别报告、覆盖率报告必须来自有效执行数据、初始基线不擅自形成阻断阈值、测试语义与覆盖率分别验收、测试基础设施失败必须阻断后续负载并保留清理 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 初始基线不擅自形成阻断阈值、各端覆盖率分别报告、测试语义与覆盖率分别验收、覆盖率报告必须来自有效执行数据、测试基础设施失败必须阻断后续负载并保留清理 |
+| 公共能力 | Feature | [71163427 流水线、回归反馈与覆盖率](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163427) | 初始基线不擅自形成阻断阈值、各端覆盖率分别报告、测试语义与覆盖率分别验收、覆盖率报告必须来自有效执行数据、测试基础设施失败必须阻断后续负载并保留清理 |
+| 公共能力 | Story | [71163430 覆盖率如实报告且初期不设阈值](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163430) | 初始基线不擅自形成阻断阈值、各端覆盖率分别报告、测试语义与覆盖率分别验收、覆盖率报告必须来自有效执行数据、测试基础设施失败必须阻断后续负载并保留清理 |

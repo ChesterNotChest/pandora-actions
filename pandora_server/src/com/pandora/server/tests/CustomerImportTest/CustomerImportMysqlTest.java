@@ -173,7 +173,14 @@ class CustomerImportMysqlTest {
                     Integer.class, create.customer().name));
             assertEquals(1, jdbc.queryForObject("select count(*) from customer where id = ? and benefits_returned_amount = 35",
                     Integer.class, id));
-            jdbc.update("insert into customer select * from customer where id = ?", id);
+            jdbc.update("insert into customer(id, name, directory_group, directory_key, customer_type, "
+                    + "contact_name, contact_phone, address, notes, membership_expires_on, "
+                    + "benefits_returned_amount, activity_participation_count, no_win_count, "
+                    + "source_order_at, created_at, updated_at) "
+                    + "select id, name, directory_group, directory_key, customer_type, contact_name, "
+                    + "contact_phone, address, notes, membership_expires_on, benefits_returned_amount, "
+                    + "activity_participation_count, no_win_count, source_order_at, created_at, updated_at "
+                    + "from customer where id = ?", id);
             throw new AssertionError("预期 MySQL 拒绝重复主键");
         }).when(repository).lockImportMatches(last.customer().name);
 

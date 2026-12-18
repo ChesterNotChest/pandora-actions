@@ -53,11 +53,11 @@ Spec: [spec.md](spec.md)
 #### Scenario: 账号不一致丢弃跳转
 
 - Test/check:
-  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时安全回通知列表
+  - [X] pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时统一回首页
   - [X] pandora_actions/test/field/notifications/background/background_notification_account_test.dart::账号不一致丢弃系统通知跳转
   - [X] `pandora_actions/test/field/notifications/push/notification_push_tap_test.dart::账号不一致丢弃系统通知跳转`
-  - [X] `pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时安全回通知列表`
-- Assertion scope: 账号不符不导航、不显示旧内容；既有深链回退行为不变。
+  - [X] `pandora_actions/test/field/navigation/notification_deep_link_test.dart::通知详情刷新深链无来源时统一回首页`
+- Assertion scope: 账号不符不导航、不显示旧内容；深链无返回栈时按统一规则先回 APP 首页，不回到开屏或旧账号页面。
 
 #### Scenario: 冷启动等待会话恢复与路由就绪
 

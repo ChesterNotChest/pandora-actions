@@ -376,3 +376,16 @@
 #### Scenario: 目标人员权限变化
 - **WHEN** 滚动时目标人员任务或日志读取被拒绝
 - **THEN** 不展示未经授权的内容并沿用人员详情无权限处理。
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 用户 | Story | [71304012 目标员工资料与授权外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71304012) | 目标员工视图的入口与人员契约、目标资料、横向联系卡与数据授权、人员详情头像槽复用认证头像、人员详情窗口切换保持已授权页面外壳稳定、人员详情窗口读取的加载、失败与权限边界 |
+| 任务 | Story | [71304013 目标员工任务日历与指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71304013) | 目标月完成率与 AI 分析同源、共享日志 marker 与日周月任务布局、本人视图不变而目标交互与状态如实呈现、人员详情紧凑日卡整卡使用首标签底色、人员详情月溢出任务行整行使用首标签底色、人员详情日历按当前模式左右滑动翻阅、人员工作月历连续浏览 |
+| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 人员详情头像槽复用认证头像、人员详情窗口切换保持已授权页面外壳稳定、人员详情窗口读取的加载、失败与权限边界、目标员工视图的入口与人员契约、目标资料、横向联系卡与数据授权 |
+| 用户 | Feature | [71163337 个人资料与本人操作](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163337) | 人员详情头像槽复用认证头像、人员详情窗口切换保持已授权页面外壳稳定、人员详情窗口读取的加载、失败与权限边界、目标员工视图的入口与人员契约、目标资料、横向联系卡与数据授权 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 人员工作月历连续浏览、人员详情日历按当前模式左右滑动翻阅、人员详情月溢出任务行整行使用首标签底色、人员详情紧凑日卡整卡使用首标签底色、共享日志 marker 与日周月任务布局、本人视图不变而目标交互与状态如实呈现、目标月完成率与 AI 分析同源 |
+| 任务 | Feature | [71163516 员工端日历视图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163516) | 人员工作月历连续浏览、人员详情日历按当前模式左右滑动翻阅、人员详情月溢出任务行整行使用首标签底色、人员详情紧凑日卡整卡使用首标签底色、共享日志 marker 与日周月任务布局、本人视图不变而目标交互与状态如实呈现、目标月完成率与 AI 分析同源 |

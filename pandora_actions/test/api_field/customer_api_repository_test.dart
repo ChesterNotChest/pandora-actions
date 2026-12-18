@@ -202,6 +202,19 @@ void main() {
     final harness = FieldApiTestHarness((request) async {
       if (request.method == 'GET') {
         expect(request.url.path, '/api/customers/9/liaisons/11');
+        if (request.url.queryParameters['positionSize'] == '20') {
+          return jsonResponse({
+            'id': 11,
+            'customerId': 9,
+            'authorUserId': 17,
+            'authorName': '王敏',
+            'liaisonAt': '2026-01-02T03:04:05.678Z',
+            'content': '第一行',
+            'status': 'PENDING',
+            'positionPage': 2,
+            'positionIndex': 1,
+          });
+        }
         return jsonResponse({
           'id': 11,
           'customerId': 9,
@@ -236,6 +249,11 @@ void main() {
     final pending = await repository.loadCustomerLiaison(9, 11);
     expect(pending.status, CustomerLiaisonStatus.pending);
     expect(pending.reviewerUserId, isNull);
+
+    final located = await repository.locateCustomerLiaison(9, 11);
+    expect(located.liaison.status, CustomerLiaisonStatus.pending);
+    expect(located.positionPage, 2);
+    expect(located.positionIndex, 1);
 
     final approved = await repository.reviewCustomerLiaison(
       9,
@@ -584,7 +602,10 @@ void main() {
       harness.requests.single.headers['Authorization'],
       'Bearer test-token',
     );
-    expect(harness.requests.map((r) => r.url.path), isNot(contains('/api/customers')));
+    expect(
+      harness.requests.map((r) => r.url.path),
+      isNot(contains('/api/customers')),
+    );
   });
 
   test('目录页拒绝分组总数不一致的响应', () async {
@@ -663,5 +684,4 @@ void main() {
     );
     expect(repository.directoryRevision, 1);
   });
-
 }

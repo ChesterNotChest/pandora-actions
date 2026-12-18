@@ -362,7 +362,7 @@ public class TaskUserOperations {
      * 候选是选择的前提，截断它会让第十一条永远选不进来。
      */
     public PageResult<TaskSummaryResponse> candidateTasks(long actorId, int page, int size) {
-        Paging.requireValid(page, size);
+        Paging.requireSafeOffset(page, size);
         Page<TaskListRow> found = assignedRows(actorId, PageRequest.of(page, size));
         List<TaskSummaryResponse> items = found.getContent().stream()
                 .map(this::summary)

@@ -2,7 +2,11 @@
 
 项目：[爱与正义的火箭队（工作项列表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/list)，项目 ID `63a38a7675b34b5a8dfec42659837fe6`。
 
-## 当前本地规格来源
+## 本轮增量同步
+
+当前进行中的同步及已验证条目见 [同步记录](../changes/sync-codearts-current-specs/sync-log.md)。下文的 12 模块、217 工作项和覆盖数字均为历史批次快照，不代表当前规模或现行规格已经全部同步；新增操作审计模块及各工作项以 `manifest.json` 和实际回读为准。
+
+## 历史本地规格来源
 
 2026-10-16 按业务职责归并后为 48 份主规格、318 条 Requirement；本地清单来源已同步，12 模块与 217 个工作项的 ID、名称、层级和父级不变。认证与密码统一归用户模块，7 份公共技术规范改用 `standard--backend-`。本次未写远端、未重新实时回读；以下为既有同步批次的历史记录。
 

@@ -84,7 +84,7 @@ public class CustomerLiaisonMysqlTest {
 
         assertEquals(List.of("id", "customerId", "authorUserId", "authorName",
                         "liaisonAt", "content", "status", "reviewerUserId", "reviewedAt",
-                        "reviewComment"),
+                        "reviewComment", "positionPage", "positionIndex"),
                 Arrays.stream(CustomerDtos.LiaisonItem.class.getRecordComponents())
                         .map(RecordComponent::getName).toList());
         JsonNode serialized = json.readTree(json.writeValueAsString(item));

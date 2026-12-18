@@ -319,10 +319,11 @@ AI 分析页面 SHALL 仅依据服务端读取结果中的派生布尔 `canRetry
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| AI分析报告 | Epic | [71163458 AI 分析报告](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | 呈现客观数据、分析结果分为三个独立板块、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与异步生成状态如实呈现、仅本人当日失败生成可按服务端资格重试 |
-| AI分析报告 | Feature | [71163471 系统触发与输入上下文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163471) | 分析结果分为三个独立板块 |
+| AI分析报告 | Epic | [71163458 AI 分析报告](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163458) | 仅本人当日失败生成可按服务端资格重试、全文采用统一且可完整阅读的层级、分析结果分为三个独立板块、呈现客观数据、折叠条目与段落摘要的滚动、换行及溢出、报告日期与异步生成状态如实呈现、条目可换行展开并再次收起、条目展开状态重置与无障碍、预览与排版不编造分析内容、默认摘要并独立展开全文 |
+| AI分析报告 | Feature | [71163471 系统触发与输入上下文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163471) | 仅本人当日失败生成可按服务端资格重试、分析结果分为三个独立板块 |
 | AI分析报告 | Story | [71163482 生成并分板块呈现画像、近期建议与职业规划建议](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163482) | 分析结果分为三个独立板块 |
-| AI分析报告 | Feature | [71163507 AI 分析页面呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163507) | 呈现客观数据、默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、预览与排版不编造分析内容、报告日期与异步生成状态如实呈现、仅本人当日失败生成可按服务端资格重试 |
+| AI分析报告 | Feature | [71163507 AI 分析页面呈现](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163507) | 全文采用统一且可完整阅读的层级、呈现客观数据、折叠条目与段落摘要的滚动、换行及溢出、报告日期与异步生成状态如实呈现、条目可换行展开并再次收起、条目展开状态重置与无障碍、预览与排版不编造分析内容、默认摘要并独立展开全文 |
 | AI分析报告 | Story | [71163509 展示任务完成率与日志客观数据](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163509) | 呈现客观数据 |
-| AI分析报告 | Story | [71163511 三板块摘要预览、独立展开与统一阅读层级](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163511) | 默认摘要并独立展开全文、全文采用统一且可完整阅读的层级、报告日期与异步生成状态如实呈现 |
+| AI分析报告 | Story | [71163511 三板块摘要预览、独立展开与统一阅读层级](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163511) | 全文采用统一且可完整阅读的层级、报告日期与异步生成状态如实呈现、默认摘要并独立展开全文、折叠条目与段落摘要的滚动、换行及溢出、条目可换行展开并再次收起、条目展开状态重置与无障碍 |
 | AI分析报告 | Story | [71163513 预览与排版不编造分析内容](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163513) | 预览与排版不编造分析内容 |
+| AI分析报告 | Story | [71302922 报告生成尝试、租约恢复与本人重试](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302922) | 仅本人当日失败生成可按服务端资格重试 |

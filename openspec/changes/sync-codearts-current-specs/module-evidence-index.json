@@ -1,0 +1,1064 @@
+{
+  "purpose": "补充 batch-evidence-index 中未在 current 顶层批次 checkpoint 找到的工作项。模块记录可能由本轮回读重建；状态、时间和单项文件的存在不证明完整写前状态、写入历史或失败恢复。原始文件位于本地忽略缓存。",
+  "prior_batch_index_sha256": "4ea23c3d4906f29c07d6e5265aa105b469497068a65bd491e186dc7284b8440a",
+  "modules": [
+    {
+      "module": "ai-report",
+      "checkpoint": "modules/ai-report/remote.json",
+      "sha256": "6cd5ed775e8babd79a71b01d118869d54eb43c0fa81a6298c14939ee5845d4f4",
+      "entries": [
+        {
+          "id": 71306065,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "audit-log",
+      "checkpoint": "modules/audit-log/remote.json",
+      "sha256": "6e09f9a3809cb3a4cabe4666aa8c0335c58d626bb2e80086203f11adb06cf7c7",
+      "entries": [
+        {
+          "id": 71302830,
+          "state": "verified",
+          "created_at": "2026-12-01T14:06:52+00:00",
+          "verified_at": "2026-12-01T14:06:53+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71302831,
+          "state": "verified",
+          "created_at": "2026-12-01T14:06:53+00:00",
+          "verified_at": "2026-12-01T14:06:54+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71302832,
+          "state": "verified",
+          "created_at": "2026-12-01T14:06:54+00:00",
+          "verified_at": "2026-12-01T14:06:54+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71302833,
+          "state": "verified",
+          "created_at": "2026-12-01T14:06:55+00:00",
+          "verified_at": "2026-12-01T14:06:55+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71302834,
+          "state": "verified",
+          "created_at": "2026-12-01T14:06:55+00:00",
+          "verified_at": "2026-12-01T14:06:56+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "comment",
+      "checkpoint": "modules/comment/remote.json",
+      "sha256": "fec4ef1f5bba57e7811cddbdf7c193814c39412aa6d3d7ed832750a68ef8dffa",
+      "entries": [
+        {
+          "id": 71302923,
+          "state": "verified",
+          "created_at": "2026-12-01T14:21:18+00:00",
+          "verified_at": "2026-12-01T14:21:18+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71302924,
+          "state": "verified",
+          "created_at": "2026-12-01T14:21:19+00:00",
+          "verified_at": "2026-12-01T14:21:19+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71302925,
+          "state": "verified",
+          "created_at": "2026-12-01T14:21:20+00:00",
+          "verified_at": "2026-12-01T14:21:20+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71302926,
+          "state": "verified",
+          "created_at": "2026-12-01T14:21:20+00:00",
+          "verified_at": "2026-12-01T14:21:20+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "common",
+      "checkpoint": "modules/common/remote.json",
+      "sha256": "b86ec6e6f66f444e06fd56d0bfc70b2a7ae8775fe5b4d64bcb6d59109a4b4ea5",
+      "entries": [
+        {
+          "id": 71303030,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303030-final.json",
+          "final_sha256": "10d0c3440cd0170b3566c301ba986e1da8069947133ac8a958f5bdb997c58860"
+        },
+        {
+          "id": 71303958,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303958-final.json",
+          "final_sha256": "e61d2a1133865c5cafd51f105f72df4b77b0af82853a4cf8fee54078b5357eca"
+        },
+        {
+          "id": 71303959,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303959-final.json",
+          "final_sha256": "658a009aaadbceb2ece371227108367c1111bdb631adf355aba708c9a94a9720"
+        },
+        {
+          "id": 71305940,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305940-final.json",
+          "final_sha256": "a95f85ea8a9c73236b7680d92ec7e4850d02c8f8cbf6e28beb6a363d2812f393"
+        },
+        {
+          "id": 71305941,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305941-final.json",
+          "final_sha256": "b89cb6b17b3354ed74663ff353e19932499014d4009fac56dd3a3c6355e439f5"
+        },
+        {
+          "id": 71305942,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305942-final.json",
+          "final_sha256": "a9b0f856a9b1c68d2c59cd0cf02e5a9ff6df9f9864811d905f8bf304c46b354f"
+        },
+        {
+          "id": 71305943,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305943-final.json",
+          "final_sha256": "32b9e66237be396be9a294f8ead3c2833a965df7c69a76e76fc454affe98c3f7"
+        },
+        {
+          "id": 71305944,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305944-final.json",
+          "final_sha256": "ec0b2cdc0a1cc96d9b599d647b683ae58b182ea1b3e585549c30ef9e43830d94"
+        },
+        {
+          "id": 71305945,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305945-final.json",
+          "final_sha256": "b7c2361c90bd9afe05c76d23bcb4a76a5ebff570dbad5eed5481290e12020f95"
+        },
+        {
+          "id": 71305946,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305946-final.json",
+          "final_sha256": "c86b75ba97948c26e05befed81e77884ee004bf138831fd0ad096009a9de807a"
+        },
+        {
+          "id": 71305948,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305948-final.json",
+          "final_sha256": "2ddf81aeaa77cda1c5abe2c849ad1be02a227eb9ec346152548038d4bf8e3032"
+        },
+        {
+          "id": 71305949,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305949-final.json",
+          "final_sha256": "5a826c264e1237d767d757a3cc32b797d3a9d5394cde0a7874c9808b28e55502"
+        },
+        {
+          "id": 71305950,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305950-final.json",
+          "final_sha256": "7fe20569f6ab930519b18d9fbadcbe2e9c998d5fda0248b5acb1aa9772c8adf5"
+        },
+        {
+          "id": 71305951,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305951-final.json",
+          "final_sha256": "1b7c1b0494f4bbda4cf4c41f9d2695226237a54071861d403a98ebd640d66a51"
+        },
+        {
+          "id": 71305952,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305952-final.json",
+          "final_sha256": "f29c71fb824ea427b8cf10111a8796f15eef9e5db7632daf3f3e79261841643e"
+        },
+        {
+          "id": 71305959,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305959-final.json",
+          "final_sha256": "07014c4c2dcefdf733cd8f0da0508c308731a2b16a759b4a70b25e041054916d"
+        },
+        {
+          "id": 71305960,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305960-final.json",
+          "final_sha256": "b89d84994d47efec1ea365a3205f4af693bbca778e25f28b21997833b395e2a7"
+        },
+        {
+          "id": 71305961,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305961-final.json",
+          "final_sha256": "3d0146043d46db55ed33c71009d6e2ecf40d8513228bbc51f1382ffbcf86f88d"
+        },
+        {
+          "id": 71305962,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305962-final.json",
+          "final_sha256": "8655988700cc70bb067070872cae2f85807afde5c036fb32c9b51b0209e8b09a"
+        },
+        {
+          "id": 71305963,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305963-final.json",
+          "final_sha256": "f634159b4674c2e34e3c0132092a25c6c7e1b7091f2f00ca5a0d438162560a92"
+        }
+      ]
+    },
+    {
+      "module": "daily-item",
+      "checkpoint": "modules/daily-item/remote.json",
+      "sha256": "19e32fc7ee71116799da31d99baebd25be4b7cc6aee6c0b21625fddd7927f6c4",
+      "entries": [
+        {
+          "id": 71303010,
+          "state": "verified",
+          "created_at": "2026-12-01T14:26:37+00:00",
+          "verified_at": "2026-12-01T14:26:37+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303011,
+          "state": "verified",
+          "created_at": "2026-12-01T14:26:38+00:00",
+          "verified_at": "2026-12-01T14:26:38+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303012,
+          "state": "verified",
+          "created_at": "2026-12-01T14:26:38+00:00",
+          "verified_at": "2026-12-01T14:26:39+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303013,
+          "state": "verified",
+          "created_at": "2026-12-01T14:26:39+00:00",
+          "verified_at": "2026-12-01T14:26:39+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303015,
+          "state": "verified",
+          "created_at": "2026-12-01T14:26:40+00:00",
+          "verified_at": "2026-12-01T14:26:41+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303016,
+          "state": "verified",
+          "created_at": "2026-12-01T14:26:41+00:00",
+          "verified_at": "2026-12-01T14:26:41+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303017,
+          "state": "verified",
+          "created_at": "2026-12-01T14:26:42+00:00",
+          "verified_at": "2026-12-01T14:26:42+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "department",
+      "checkpoint": "modules/department/remote.json",
+      "sha256": "fe520ac1df76c7c79a5e31ddcd77bff446898e01a8c244dbf91f7bbbc159b0ec",
+      "entries": [
+        {
+          "id": 71306055,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "goal",
+      "checkpoint": "modules/goal/remote.json",
+      "sha256": "c0bddbdf7aaafa30f4850c1c0b25d2f0a669cf94f023ed02b58609df828af1ce",
+      "entries": [
+        {
+          "id": 71306036,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "journal",
+      "checkpoint": "modules/journal/remote.json",
+      "sha256": "ea343cbc9bc83cc793fb9d8d5c4a15820bad77a469d6121f23c546119a0f1ce0",
+      "entries": [
+        {
+          "id": 71306130,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "notification",
+      "checkpoint": "modules/notification/remote.json",
+      "sha256": "f826853d9fd5294602996545aa620c906cefe22f58ee7a9fb0482ef9b9f9d614",
+      "entries": [
+        {
+          "id": 71303021,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:05+00:00",
+          "verified_at": "2026-12-01T14:41:05+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303022,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:06+00:00",
+          "verified_at": "2026-12-01T14:41:06+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303023,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:06+00:00",
+          "verified_at": "2026-12-01T14:41:07+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303024,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:08+00:00",
+          "verified_at": "2026-12-01T14:41:08+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303025,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:09+00:00",
+          "verified_at": "2026-12-01T14:41:09+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303026,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:09+00:00",
+          "verified_at": "2026-12-01T14:41:10+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303027,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:10+00:00",
+          "verified_at": "2026-12-01T14:41:10+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303029,
+          "state": "verified",
+          "created_at": "2026-12-01T14:41:11+00:00",
+          "verified_at": "2026-12-01T14:41:12+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "tag",
+      "checkpoint": "modules/tag/remote.json",
+      "sha256": "5799b62a1e11dd4d49c83f57f2a48a28b3e19727731983dc487ec54172478103",
+      "entries": [
+        {
+          "id": 71303301,
+          "state": "verified",
+          "created_at": "2026-12-02T00:19:03+00:00",
+          "verified_at": "2026-12-02T00:19:04+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303302,
+          "state": "verified",
+          "created_at": "2026-12-02T00:19:04+00:00",
+          "verified_at": "2026-12-02T00:19:05+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303303,
+          "state": "verified",
+          "created_at": "2026-12-02T00:19:05+00:00",
+          "verified_at": "2026-12-02T00:19:06+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303304,
+          "state": "verified",
+          "created_at": "2026-12-02T00:19:06+00:00",
+          "verified_at": "2026-12-02T00:19:07+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "tag-target",
+      "checkpoint": "modules/tag-target/remote.json",
+      "sha256": "384d7fd0b19330a172d1516a171621abc6e6f3514f48d09d2eb078034f0213ac",
+      "entries": [
+        {
+          "id": 71303353,
+          "state": "verified",
+          "created_at": "2026-12-02T00:23:25+00:00",
+          "verified_at": "2026-12-02T00:23:25+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303354,
+          "state": "verified",
+          "created_at": "2026-12-02T00:23:26+00:00",
+          "verified_at": "2026-12-02T00:23:26+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303355,
+          "state": "verified",
+          "created_at": "2026-12-02T00:23:26+00:00",
+          "verified_at": "2026-12-02T00:23:27+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303356,
+          "state": "verified",
+          "created_at": "2026-12-02T00:23:27+00:00",
+          "verified_at": "2026-12-02T00:23:27+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303357,
+          "state": "verified",
+          "created_at": "2026-12-02T00:23:28+00:00",
+          "verified_at": "2026-12-02T00:23:28+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "task",
+      "checkpoint": "modules/task/remote.json",
+      "sha256": "69050316c31696328cca4e81ea14b47b19661452d80f4e7c93333c3c5bd16d7c",
+      "entries": [
+        {
+          "id": 71303365,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303365-final.json",
+          "final_sha256": "cfd39150b0aee3f0ca192270b57ef70c95aeca0507833079b20cfd84f6b9e36c"
+        },
+        {
+          "id": 71303367,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303367-final.json",
+          "final_sha256": "5c307876a18559fbde74608481c3f65d9fd2d86e785d650e1cd79b4ba831d8a1"
+        },
+        {
+          "id": 71303368,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303368-final.json",
+          "final_sha256": "de4a3468bc868989a1f5ab9e1ed36de912fa257d714e160e66e80651603480a2"
+        },
+        {
+          "id": 71303369,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303369-final.json",
+          "final_sha256": "560e20deec81e7f9790907dec2da1cfd89852f827c1b84793925cfd5f5f88af5"
+        },
+        {
+          "id": 71303985,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303985-final.json",
+          "final_sha256": "be2ac0114ac0357eb41171d78a856ea43348232890fc72ef1148ffd48d6823ec"
+        },
+        {
+          "id": 71303986,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303986-final.json",
+          "final_sha256": "b7001256741984f5666d7551f41ac7c05378fe080f60cff380c7b02b514b061d"
+        },
+        {
+          "id": 71303987,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303987-final.json",
+          "final_sha256": "7b2895a6796b9966e1579e4366596d86699293c9185c4a3c64deff160017edc1"
+        },
+        {
+          "id": 71303988,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303988-final.json",
+          "final_sha256": "e039b2c2b6d10afd0003e5b695e3e2f78eb460006b563b37f7a29f9c4dcaa979"
+        },
+        {
+          "id": 71303989,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303989-final.json",
+          "final_sha256": "5868205c5c08a45338b6873daace062a2dca0bcc47756cf3abbb30ca04503529"
+        },
+        {
+          "id": 71303990,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303990-final.json",
+          "final_sha256": "5a5095f4eb0071637369e1f3664fb2a4d90aa05123136bb18fdee92a1be247f1"
+        },
+        {
+          "id": 71304013,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71304013-final.json",
+          "final_sha256": "42b9931711dc21fbc81d46f7dc86a339d4791998153291c463a363e2c740011e"
+        },
+        {
+          "id": 71305929,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305929-final.json",
+          "final_sha256": "2f459655b89cd49fd21d6e3d7f54a70400e65db9def9fbe7d6cb81681e6452d4"
+        },
+        {
+          "id": 71305930,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305930-final.json",
+          "final_sha256": "476a816fb1d5557a264e7855229297c32d0ae60f37104bc8189637dd8812f16e"
+        },
+        {
+          "id": 71305931,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305931-final.json",
+          "final_sha256": "9ebc54234b1cc676fc4ed5278fd499881b58d8db92b33b2c082437a5756da31f"
+        },
+        {
+          "id": 71305932,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305932-final.json",
+          "final_sha256": "925d066d3cdf6512c7ff621908ecc9cb8ba2cf64895151e9942c6ef97894aa22"
+        },
+        {
+          "id": 71305936,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305936-final.json",
+          "final_sha256": "e0506e18d77a8209ec78407557e136211a0f2f855f613b3ca56a5151e069b012"
+        },
+        {
+          "id": 71305937,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305937-final.json",
+          "final_sha256": "c86fe2c408b206e5e8538d2cb63c52dff92124e29ed032f504b0e67f3d9fd0f0"
+        },
+        {
+          "id": 71305938,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305938-final.json",
+          "final_sha256": "4214602ff9960f996aa72c60e5e2a76e8f1102f18ce8c3cec75c386766ac2431"
+        },
+        {
+          "id": 71309276,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "task-history",
+      "checkpoint": "modules/task-history/remote.json",
+      "sha256": "66a6ac708026cd9ca3269164ff6c9891f7ed2b5affe776926c945c6059055efc",
+      "entries": [
+        {
+          "id": 71303389,
+          "state": "verified",
+          "created_at": "2026-12-02T00:32:54+00:00",
+          "verified_at": "2026-12-02T00:32:55+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303390,
+          "state": "verified",
+          "created_at": "2026-12-02T00:32:55+00:00",
+          "verified_at": "2026-12-02T00:32:55+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303391,
+          "state": "verified",
+          "created_at": "2026-12-02T00:32:56+00:00",
+          "verified_at": "2026-12-02T00:32:56+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71303392,
+          "state": "verified",
+          "created_at": "2026-12-02T00:32:56+00:00",
+          "verified_at": "2026-12-02T00:32:57+00:00",
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "task-user",
+      "checkpoint": "modules/task-user/remote.json",
+      "sha256": "c359a7c778bac1934f93db56b157698b865e55b2d5bf3255316687580e0ee8c3",
+      "entries": [
+        {
+          "id": 71305920,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305920-final.json",
+          "final_sha256": "52caef4c34f0f6243de48044c0379b3f2054b03b46bd247226c5d52dc6fdd76b"
+        },
+        {
+          "id": 71305921,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305921-final.json",
+          "final_sha256": "17ae36c49033a7778660f3c488be2730cdf6e3c20c491096d21d5ea2574fe83f"
+        },
+        {
+          "id": 71305933,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305933-final.json",
+          "final_sha256": "63acf6f64b29a033cdefefc2fe327399ea4045ccbbd79186e03aa9f338187da3"
+        },
+        {
+          "id": 71305939,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305939-final.json",
+          "final_sha256": "d69fb36c745526d77152d30e022fd4f534112633b1b8425c4ebf4ad177ef9f61"
+        },
+        {
+          "id": 71306251,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "team",
+      "checkpoint": "modules/team/remote.json",
+      "sha256": "6c08a571516a6bf431d9c434f6b70ed358cb373a7c0c217d2da8296d44465eb7",
+      "entries": [
+        {
+          "id": 71306042,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    },
+    {
+      "module": "user",
+      "checkpoint": "modules/user/remote.json",
+      "sha256": "6201c15ad16bf8e3b693ac27a21390a725f684e060d69d99b9201abf93f9389c",
+      "entries": [
+        {
+          "id": 71303646,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303646-final.json",
+          "final_sha256": "db444d7e784e026ee0f163cc699c0b93cf490bb1e8629c07ff8a1b141f85c8f7"
+        },
+        {
+          "id": 71303654,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303654-final.json",
+          "final_sha256": "a7229fc236fb35257204458d973b42317f5ba4408f22fc3ad03b5ece85ad37a0"
+        },
+        {
+          "id": 71303655,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303655-final.json",
+          "final_sha256": "e3351cf0b26912fb0d229bb950b38a12eb9d3712df1c446160d577b299db2dc8"
+        },
+        {
+          "id": 71303656,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303656-final.json",
+          "final_sha256": "fe4bc89b635907d907ca845d7291da4ba072729df2df66789730cebe5d5c38de"
+        },
+        {
+          "id": 71303657,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303657-final.json",
+          "final_sha256": "cbb2715a6cc0c528aca9000bd3beaa8927cf217d05bd2a27e71ee3f080bf6a91"
+        },
+        {
+          "id": 71303658,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303658-final.json",
+          "final_sha256": "2c49e2120b3631b2423377f6f62db3973290262e0e3aa4840c9cc3b720d4a21e"
+        },
+        {
+          "id": 71303659,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303659-final.json",
+          "final_sha256": "99faf324b3c7b1cf1f8dbe327ea15b04cdbdaca66da0aef85110a2d7af73d64f"
+        },
+        {
+          "id": 71303681,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303681-final.json",
+          "final_sha256": "6a13c312a948bae590b1e004bb6fa4c84f33a8cfd008d896aa11be872603c2a1"
+        },
+        {
+          "id": 71303918,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303918-final.json",
+          "final_sha256": "095dc195bb4b16ec1f61609118c0c23329006f44c50168079314d173a6b1ab27"
+        },
+        {
+          "id": 71303919,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71303919-final.json",
+          "final_sha256": "8e704a338cf7d32a45faa228f106ce2fbe37c03063850a8428bcd43225c44304"
+        },
+        {
+          "id": 71304010,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71304010-final.json",
+          "final_sha256": "ede0082723a35903ef78ca202cbd99880bb1cede53b977270fc47beabe502d66"
+        },
+        {
+          "id": 71304011,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71304011-final.json",
+          "final_sha256": "09015b0d8fe91f469f9a1af93beb0da7b391befe626d0e39151f9078a5a96609"
+        },
+        {
+          "id": 71304012,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71304012-final.json",
+          "final_sha256": "5c854216f250fd0fea8b55630af2019b4d80a3d2b06ce5c2fbae05fe96429c9a"
+        },
+        {
+          "id": 71305922,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305922-final.json",
+          "final_sha256": "2aa8e88e99d92a640b8a8df565733975ad05f6312cd1ad8d14f8cf2d9d90d425"
+        },
+        {
+          "id": 71305923,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305923-final.json",
+          "final_sha256": "579a3a6c1f3c2167715da5d674af12d3405421ecf60b233eee5afaeaece9db22"
+        },
+        {
+          "id": 71305924,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305924-final.json",
+          "final_sha256": "6c2924de7a3bfeaf5abc68ec26e2d52753996192dad0cf10a93c93aa26e4ab59"
+        },
+        {
+          "id": 71305925,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": "71305925-final.json",
+          "final_sha256": "8925ea54fe75871c3c4c879e83be4a3d222a27020c1aa9a09f7311ca44428ed1"
+        },
+        {
+          "id": 71306514,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        },
+        {
+          "id": 71306515,
+          "state": "verified",
+          "created_at": null,
+          "verified_at": null,
+          "problems_present": false,
+          "final_file": null,
+          "final_sha256": null
+        }
+      ]
+    }
+  ],
+  "not_found_in_module_checkpoints": []
+}

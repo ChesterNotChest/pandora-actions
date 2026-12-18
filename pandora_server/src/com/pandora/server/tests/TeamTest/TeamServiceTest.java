@@ -404,4 +404,25 @@ public class TeamServiceTest {
         assertThat(teamService.findEnabledTeamLocation(0)).isEmpty();
         verify(teamRepository, never()).findLocationByTeamIdAndStatus(null, RecordStatus.ENABLED);
     }
+
+    @Test
+    @DisplayName("溢出偏移在分页查询前被拒绝")
+    void readTeamsRejectsOverflowingOffsetBeforeQuery() {
+        // 管理员查看权限
+        when(rolePermissionRepository.findActive(Role.ADMIN, PermissionOperation.view.name(),
+                PermissionResource.team.name()))
+                .thenReturn(Optional.of(OrganizationFixtures.config(Role.ADMIN, "mng:view:team")));
+        when(currentOperatorProvider.currentOperator())
+                .thenReturn(OrganizationFixtures.userFact(100L, Role.ADMIN));
+
+        var failure = org.junit.jupiter.api.Assertions.assertThrows(
+                com.pandora.server.services.shared.ApiException.class,
+                () -> teamService.readTeams(null, Integer.MAX_VALUE, 100));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                com.pandora.server.services.shared.ErrorCode.VALIDATION_FAILED, failure.getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(failure.getFields().containsKey("page"));
+        org.mockito.Mockito.verify(teamRepository, org.mockito.Mockito.never())
+                .findSummaries(any(), any(), any());
+    }
+
 }

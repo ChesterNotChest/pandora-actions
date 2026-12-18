@@ -192,3 +192,15 @@ PATCH SHALL 接受 content、start_time、end_time 中至少一个非空字段�
 #### Scenario: 迁移旧记录
 - **WHEN** V45 应用于已有每日事项
 - **THEN** 每条旧记录的结束时刻等于原开始时刻
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 每日事项 | Epic | [71303010 本人每日事项](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303010) | 每日事项仅由本人读写、每日事项表保持最小形状、创建与时间输入、时间范围读取、部分更新、逻辑删除、统一错误与契约同步、每日事项支持跨天结束时刻 |
+| 每日事项 | Feature | [71303011 事项数据与本人授权](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303011) | 每日事项仅由本人读写、每日事项表保持最小形状、创建与时间输入、时间范围读取、部分更新、逻辑删除、统一错误与契约同步、每日事项支持跨天结束时刻 |
+| 每日事项 | Story | [71303012 本人私有事项与存储](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303012) | 每日事项仅由本人读写、每日事项表保持最小形状 |
+| 每日事项 | Story | [71303013 事项创建、更新与删除](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303013) | 创建与时间输入、部分更新、逻辑删除、统一错误与契约同步、每日事项支持跨天结束时刻 |
+| 每日事项 | Story | [71303014 事项时间范围与加载状态](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303014) | 时间范围读取 |

@@ -128,6 +128,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 管理端 Web 产物的托管、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库 |
-| 公共能力 | Feature | [71163414 管理端产物托管](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163414) | 管理端 Web 产物的托管、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库 |
-| 公共能力 | Story | [71163415 管理端托管、深链回退与路径一致](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163415) | 管理端 Web 产物的托管、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 内容版本字体分片复用缓存、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库、稳定资源地址重校验且缓存不阻碍版本更新、管理端 Web 产物的托管、静态托管验收使用最终镜像与真实 HTTP 响应、预压缩资源按 HTTP 内容编码协商分发 |
+| 公共能力 | Feature | [71163414 管理端产物托管](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163414) | 内容版本字体分片复用缓存、单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库、稳定资源地址重校验且缓存不阻碍版本更新、管理端 Web 产物的托管、静态托管验收使用最终镜像与真实 HTTP 响应、预压缩资源按 HTTP 内容编码协商分发 |
+| 公共能力 | Story | [71163415 管理端托管、深链回退与路径一致](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163415) | 单页应用深链回退、基础路径与服务端挂载路径一致、构建产物不入版本库、管理端 Web 产物的托管 |
+| 公共能力 | Story | [71305942 管理端静态资源编码与缓存](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305942) | 预压缩资源按 HTTP 内容编码协商分发、稳定资源地址重校验且缓存不阻碍版本更新、静态托管验收使用最终镜像与真实 HTTP 响应、内容版本字体分片复用缓存 |

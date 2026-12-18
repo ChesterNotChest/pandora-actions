@@ -1356,6 +1356,7 @@ final class _$Openapi extends Openapi {
     String? authorization,
     required int? id,
     required int? liaisonId,
+    String? positionSize,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: '',
@@ -1368,6 +1369,9 @@ final class _$Openapi extends Openapi {
     ),
   }) {
     final Uri $url = Uri.parse('/api/customers/${id}/liaisons/${liaisonId}');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'positionSize': positionSize,
+    };
     final Map<String, String> $headers = {
       if (authorization != null) 'Authorization': authorization,
     };
@@ -1375,6 +1379,7 @@ final class _$Openapi extends Openapi {
       'GET',
       $url,
       client.baseUrl,
+      parameters: $params,
       headers: $headers,
       tag: swaggerMetaData,
     );

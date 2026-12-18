@@ -8,8 +8,8 @@
 
 本阶段职责（严格边界）：
 * 只创建/复用**本项目**的规划（mind、gantt），绝不新建任何 Epic/Feature/Story/Task；
-* 只把**既有的 12 个 Epic**（真实 ID 白名单）关联进规划，不新建、不删除工作项；
-* 甘特日期只写这 12 个 Epic 的 ``begin_time`` / ``end_time``；不写受派人、不改状态/标题/层级/描述；
+* 只把清单中既有的 Epic 关联进规划，不新建、不删除工作项；
+* 甘特日期只写排期草稿明确列出的 Epic ``begin_time`` / ``end_time``；不写受派人、不改状态/标题/层级/描述；
 * 每个 Epic 写日期前先 ``ShowIssueV4`` 快照，已存在其它起止值则**停下报告**，不覆盖；
 * 写日期后用 ``ShowIssueV4`` 逐项比对**除日期以外的所有字段**，确认原样保留。
 
@@ -20,9 +20,8 @@
 CLI 覆盖缺口（实测证据见 ``.cache/codearts/planning/api/api-evidence.md``）：KooCLI 7.2.12 的
 ProjectMan 元数据 **不含** ``ImportScrumIssueToPlan`` / ``ListIssuesInPlanByCondition`` /
 ``ListPlanInfo``（``[USE_ERROR]不支持的operation``）。本仓库工具**不再改动本机 KooCLI 缓存**：
-缺操作时只给提示，登记/回滚交给本机 skill 工具
-``~/.codex/skills/codearts-req-setup/scripts/planning_metadata.py``（先备份、逐文件哈希归属、
-CLI 版本保护，回滚只撤销它可证明拥有且未被后续修改的内容）。本文件不改认证配置、不读凭据、不输出 token。
+缺操作时只给提示；若本机安装了独立的 skill 工具，可使用该工具登记/回滚。
+本文件不改认证配置、不读凭据、不输出 token。
 """
 
 from __future__ import annotations
@@ -105,18 +104,24 @@ def metadata_status() -> dict:
         except (OSError, ValueError):
             api_list = {}
         registered = sorted(name for name in CLI_GAP_OPERATIONS if name.lower() in api_list)
+    incomplete = sorted(name for name in registered
+                        if not (META_DIR / f"{name}_cn.yaml").is_file())
     return {"meta_dir": str(META_DIR), "registered": registered,
             "missing": sorted(set(CLI_GAP_OPERATIONS) - set(registered)),
+            "missing_template": incomplete,
             "local_tool": str(LOCAL_METADATA_TOOL),
-            "note": "本工具不修改本机 KooCLI 缓存；登记/回滚请用上面的 local_tool"}
+            "local_tool_available": LOCAL_METADATA_TOOL.is_file(),
+            "note": "本工具不修改本机 KooCLI 缓存；registered 仅表示索引存在"}
 
 
 def metadata_hint(operation: Optional[str] = None) -> str:
     """缺 CLI 操作时的接入提示：交给本机 skill 工具，本仓库工具不动本机缓存。"""
     names = [operation] if operation else list(CLI_GAP_OPERATIONS)
-    return ("KooCLI 缺少规划接口 " + "、".join(names)
-            + f"；请在本机运行元数据登记工具：{LOCAL_METADATA_TOOL} ensure "
-            "（会先备份并按哈希记录归属；本仓库工具不写本机缓存、也不整体还原旧索引）")
+    prefix = "KooCLI 缺少规划接口 " + "、".join(names)
+    if LOCAL_METADATA_TOOL.is_file():
+        return prefix + f"；可使用本机元数据登记工具：{LOCAL_METADATA_TOOL} ensure"
+    return (prefix + "；本机未安装规划元数据登记工具。请参照华为云 API 文档及 KooCLI "
+            "元数据配置处理，或使用已支持这些接口的客户端；本工具不会修改本机缓存。")
 
 
 def is_unsupported_operation_error(exc: BaseException) -> bool:
@@ -350,7 +355,8 @@ def load_expected_tree(modules_dir: Optional[Path] = None, *, manifest_path: Any
                     break
         if root is None or not list(root.glob("*/remote.json")):
             raise cr.PreconditionError(
-                "没有可用的期望树来源：manifest 缺失，且本地镜像/仓库模块均无 remote.json；"
+                "没有可用的期望树来源：缺少包含 source_revision 的完整清单（manifest 缺失或被显式跳过），"
+                "且本地镜像/仓库模块均无 remote.json；"
                 f"先运行清单生成或恢复 {CACHE_MODULES_DIR}")
         module_count = len(list(root.glob("*/remote.json")))
         expected = _tree_from_nodes(_nodes_from_modules(root), origin=str(root))
@@ -520,7 +526,14 @@ def list_issues_in_plan(client: cr.HcloudClient, project_id: str, plan_id: str, 
                               "pageSize": str(page_size)},
                         attempts=2).parsed,
             "ListIssuesInPlanByCondition")
-        page = collect_issue_nodes(payload)
+        result = payload.get("result") if isinstance(payload, dict) else None
+        containers = ([result.get(k) for k in ("issues", "issue_list", "items", "data")]
+                      if isinstance(result, dict) else [result])
+        if isinstance(payload, dict):
+            containers.append(payload.get("issues"))
+        if not any(isinstance(value, list) for value in containers):
+            raise cr.PreconditionError("规划工作项回读缺少列表，不能当作空规划")
+        page = collect_issue_nodes(payload, strict=True)
         if not page:
             break
         collected.extend(page)
@@ -546,7 +559,7 @@ def remote_workitem_index(client: cr.HcloudClient, project_id: str) -> dict:
     return {"by_id": by_id, "parent_of": parent_of, "tracker_of": tracker_of, "total": len(by_id)}
 
 
-def collect_issue_nodes(payload: Any) -> list[dict]:
+def collect_issue_nodes(payload: Any, *, strict: bool = False) -> list[dict]:
     """取出规划内工作项节点：只认 ``result.issues``（及其 ``children``）这类**声明列表**。
 
     不做"任意递归找 id"——真实响应里 ``assigned_to`` / ``author`` / ``order`` 也含整数 ``id``，
@@ -572,13 +585,19 @@ def collect_issue_nodes(payload: Any) -> list[dict]:
 
     def walk(node: Any) -> None:
         if not isinstance(node, dict):
+            if strict:
+                raise cr.PreconditionError("规划工作项回读包含非对象节点，不能判断关联状态")
             return
         if cr._is_int(node.get("id")):
             found.append(node)
+        elif strict:
+            raise cr.PreconditionError("规划工作项回读包含无有效 ID 的节点，不能判断关联状态")
         children = node.get("children")
         if isinstance(children, list):
             for child in children:
                 walk(child)
+        elif strict and children is not None:
+            raise cr.PreconditionError("规划工作项的 children 不是列表，不能判断关联状态")
 
     for root in roots:
         walk(root)
@@ -752,27 +771,50 @@ def associate_epics(client: cr.HcloudClient, cp: cr.Checkpoint, expected: dict, 
                     apply: bool) -> dict:
     entry = cp.item_entry(plan_key) or {}
     plan_id = entry.get("plan_id")
-    if not plan_id:
-        raise cr.PreconditionError(f"{plan_key} 尚无真实 plan_id，先 ensure-plan")
+    if not plan_id or entry.get("state") != "verified":
+        raise cr.PreconditionError(f"{plan_key} 尚无已验证的真实 plan_id，先 ensure-plan")
     assoc_key = f"assoc.{plan_key}"
     blocked = cp.blocking_state(assoc_key)
     epic_ids = expected["epic_ids"]
     if blocked:
         raise cr.PreconditionError(f"{assoc_key} 处于 {blocked}：先查询确认，禁止盲目重试")
+    info = plan_info(client, PROJECT_ID, str(plan_id))
+    require_plan_identity(info, plan_id=str(plan_id), name=entry.get("name"),
+                          plan_type=entry.get("type"))
+    current = list_issues_in_plan(client, PROJECT_ID, str(plan_id))
+    current_ids = {node_issue_id(node) for node in current}
+    if None in current_ids or current_ids - set(epic_ids):
+        raise cr.PreconditionError("规划包含无法确认的项目或清单外根项，拒绝关联")
+    missing = [issue_id for issue_id in epic_ids if issue_id not in current_ids]
     if not apply:
-        return {"action": "dry-run-import", "plan_id": plan_id, "issue_ids": epic_ids}
-    cp.record_item(assoc_key, state="creating", plan_id=plan_id, issue_ids=epic_ids,
+        return {"action": "dry-run-import", "plan_id": plan_id, "issue_ids": missing,
+                "existing_ids": sorted(current_ids)}
+    if not missing:
+        cp.record_item(assoc_key, state="verified", plan_id=plan_id,
+                       issue_ids=epic_ids, verified_at=cr._now())
+        return {"action": "already-associated", "plan_id": plan_id, "issue_ids": []}
+    cp.record_item(assoc_key, state="creating", plan_id=plan_id, issue_ids=missing,
+                   existing_ids=sorted(current_ids),
                    intent="import_issues_to_plan", intent_at=cr._now())
     try:
-        result = import_issues(client, PROJECT_ID, str(plan_id), epic_ids,
-                              allowed_ids=expected["all_ids"])
+        result = import_issues(client, PROJECT_ID, str(plan_id), missing,
+                              allowed_ids=epic_ids)
     except cr.UnknownOutcome as exc:
         cp.record_item(assoc_key, state="unknown_outcome", plan_id=plan_id,
-                       issue_ids=epic_ids, problems=[str(exc)])
+                       issue_ids=missing, problems=[str(exc)])
         raise
-    cp.record_item(assoc_key, state="created_unverified", plan_id=plan_id, issue_ids=epic_ids,
+    cp.record_item(assoc_key, state="created_unverified", plan_id=plan_id, issue_ids=missing,
                    response=result.parsed, created_at=cr._now())
-    return {"action": "imported", "plan_id": plan_id, "issue_ids": epic_ids,
+    observed = list_issues_in_plan(client, PROJECT_ID, str(plan_id))
+    observed_ids = {node_issue_id(node) for node in observed}
+    if observed_ids != set(epic_ids):
+        cp.record_item(assoc_key, state="created_unverified", plan_id=plan_id,
+                       observed_ids=sorted(i for i in observed_ids if i is not None),
+                       problems=["规划回读与预期 Epic 集合不一致"])
+        raise cr.PreconditionError("规划回读与预期 Epic 集合不一致，停止后续写入")
+    cp.record_item(assoc_key, state="verified", plan_id=plan_id, issue_ids=epic_ids,
+                   observed_ids=sorted(observed_ids), problems=[], verified_at=cr._now())
+    return {"action": "imported", "plan_id": plan_id, "issue_ids": missing,
             "response": result.parsed}
 
 
@@ -1123,9 +1165,10 @@ def cmd_ensure_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_assoc(args: argparse.Namespace) -> int:
-    require_baseline()
+    checkpoint_path = Path(args.checkpoint) if getattr(args, "checkpoint", None) else REMOTE_PLANS
+    require_baseline(checkpoint_path)
     client = _client(args)
-    cp = _checkpoint()
+    cp = cr.Checkpoint(checkpoint_path, project_id=PROJECT_ID)
     expected = load_expected_tree()
     result = associate_epics(client, cp, expected, plan_key=args.key, apply=args.apply)
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
@@ -1190,8 +1233,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_plan.add_argument("--apply", action="store_true")
     p_plan.set_defaults(func=cmd_ensure_plan)
 
-    p_assoc = sub.add_parser("assoc", help="把 12 个既有 Epic 关联进规划")
+    p_assoc = sub.add_parser("assoc", help="把清单中缺失的既有 Epic 关联进规划")
     p_assoc.add_argument("--key", required=True)
+    p_assoc.add_argument("--checkpoint", help="显式指定已有规划关联 checkpoint；不替代日期基线")
     p_assoc.add_argument("--apply", action="store_true")
     p_assoc.set_defaults(func=cmd_assoc)
 

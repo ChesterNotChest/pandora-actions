@@ -292,9 +292,13 @@ Web 管理端每个页面 SHALL 以本页当前实际标题字号为上限，其
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 职位-权限实体关系 | Epic | [71163315 职位权限与访问控制](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163315) | 管理端登录不按职位拦截（职位-权限实体关系 段） |
+| 职位-权限实体关系 | Epic | [71163315 职位权限与访问控制](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163315) | 管理端登录不按职位拦截 |
 | 职位-权限实体关系 | Feature | [71163343 审核资格、管理端准入与系统调用边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163343) | 管理端登录不按职位拦截 |
-| 职位-权限实体关系 | Story | [71163351 按当前职位校验管理端准入](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163351) | 管理端登录不按职位拦截 |
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口（公共能力 段） |
-| 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |
-| 公共能力 | Story | [71163440 管理端左导航右工作区与闭环分组](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163440) | 管理端采用左侧导航加右侧工作区、导航按业务闭环组织、管理端导航提供目标管理入口 |
+| 职位-权限实体关系 | Story | [71163351 管理端登录不按职位拦截](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163351) | 管理端登录不按职位拦截 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 仅管理员提供独立任务历史入口、导航按业务闭环组织、管理端侧栏提供登出入口、管理端只读长文本可通过鼠标与键盘完整阅读、管理端导航提供目标管理入口、管理端清退系统信息页面、管理端采用左侧导航加右侧工作区 |
+| 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 仅管理员提供独立任务历史入口、导航按业务闭环组织、管理端侧栏提供登出入口、管理端只读长文本可通过鼠标与键盘完整阅读、管理端导航提供目标管理入口、管理端清退系统信息页面、管理端采用左侧导航加右侧工作区 |
+| 公共能力 | Story | [71163440 管理端导航、视觉与适配](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163440) | 导航按业务闭环组织、管理端导航提供目标管理入口、管理端采用左侧导航加右侧工作区、管理端侧栏提供登出入口、管理端只读长文本可通过鼠标与键盘完整阅读、仅管理员提供独立任务历史入口、工作区准备完成前隐藏左侧栏目、紧凑管理页面标题、管理端品牌首字母大写 |
+| 公共能力 | Story | [71163442 管理端清退系统信息页面](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163442) | 管理端清退系统信息页面 |
+| 任务 | Story | [71163506 清退管理端任务管理页面与查询合同](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163506) | 管理端不提供任务管理入口、路由或页面 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 管理端不提供任务管理入口、路由或页面 |
+| 任务 | Feature | [71163504 管理端任务管理与公司十大任务配置](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163504) | 管理端不提供任务管理入口、路由或页面 |

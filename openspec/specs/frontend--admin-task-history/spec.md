@@ -68,3 +68,13 @@
 #### Scenario: 版本人员与空集合
 - **WHEN** 版本详情含创建人、关联人或空的关联人及标签
 - **THEN** 人名不显示内部编号，空集合显示“无”
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 任务历史 | Epic | [71303389 任务版本与历史恢复](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303389) | 三列任务历史与可恢复版本、明确确认恢复选项及结果 |
+| 任务历史 | Feature | [71303390 任务版本记录与恢复](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303390) | 三列任务历史与可恢复版本、明确确认恢复选项及结果 |
+| 任务历史 | Story | [71303392 版本恢复与管理端交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303392) | 三列任务历史与可恢复版本、明确确认恢复选项及结果 |

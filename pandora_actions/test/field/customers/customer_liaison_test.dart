@@ -20,6 +20,12 @@ typedef _LiaisonLoader = Future<CustomerPage<CustomerLiaison>> Function(
   int size,
 );
 
+typedef _LocateLoader = Future<CustomerLiaisonLocation> Function(
+  int customerId,
+  int liaisonId,
+  int positionSize,
+);
+
 class _RecordingCanvas implements Canvas {
   final List<Path> paths = <Path>[];
 
@@ -33,9 +39,22 @@ class _RecordingCanvas implements Canvas {
 }
 
 class _Repository implements CustomerRepository {
-  _Repository({required this.loadLiaisons, this.createLiaison});
+  _Repository({
+    required this.loadLiaisons,
+    this.createLiaison,
+    this.locateLiaison,
+    this.reviewLiaison,
+  });
 
   final _LiaisonLoader loadLiaisons;
+  final _LocateLoader? locateLiaison;
+  final Future<CustomerLiaison> Function(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
+  })?
+  reviewLiaison;
   final Future<void> Function(
     int customerId,
     DateTime liaisonAt,
@@ -63,6 +82,34 @@ class _Repository implements CustomerRepository {
     final create = createLiaison;
     if (create == null) return Future.error(UnimplementedError());
     return create(customerId, liaisonAt, content);
+  }
+
+  @override
+  Future<CustomerLiaisonLocation> locateCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    int positionSize = 20,
+  }) {
+    final locate = locateLiaison;
+    if (locate == null) return Future.error(UnimplementedError());
+    return locate(customerId, liaisonId, positionSize);
+  }
+
+  @override
+  Future<CustomerLiaison> reviewCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    required String decision,
+    String? reviewComment,
+  }) {
+    final review = reviewLiaison;
+    if (review == null) return Future.error(UnimplementedError());
+    return review(
+      customerId,
+      liaisonId,
+      decision: decision,
+      reviewComment: reviewComment,
+    );
   }
 
   @override
@@ -116,6 +163,7 @@ Future<CustomerDetailController> _pumpDetail(
   WidgetTester tester,
   _Repository repository, {
   int customerId = 1,
+  int? liaisonId,
   bool settle = true,
   ThemeData? theme,
   bool isFounder = false,
@@ -129,7 +177,11 @@ Future<CustomerDetailController> _pumpDetail(
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
-      home: FieldCustomerDetailPage(controller: controller, onBack: () {}),
+      home: FieldCustomerDetailPage(
+        controller: controller,
+        onBack: () {},
+        liaisonId: liaisonId,
+      ),
     ),
   );
   if (settle) {
@@ -252,7 +304,7 @@ Path _paintTicketShape(CheerfulCardShape shape, Rect rect) {
 }
 
 void main() {
-  testWidgets('列表折叠与行内展开', (tester) async {
+  testWidgets('时间轴定位 列表折叠与行内展开', (tester) async {
     final repository = _Repository(
       loadLiaisons: (customerId, page, size) async => _page([
         _liaison(
@@ -316,7 +368,7 @@ void main() {
     expect(tester.widget<Text>(_content(1)).maxLines, 2);
   });
 
-  testWidgets('分页、空态与失败', (tester) async {
+  testWidgets('时间轴定位 分页、空态与失败', (tester) async {
     final calls = <(int, int, int)>[];
     final repository = _Repository(
       loadLiaisons: (customerId, page, size) async {
@@ -385,7 +437,7 @@ void main() {
     expect(find.text('对接内容 21'), findsOneWidget);
   });
 
-  testWidgets('切换客户与失权隔离', (tester) async {
+  testWidgets('时间轴定位 切换客户与失权隔离', (tester) async {
     final old = Completer<CustomerPage<CustomerLiaison>>();
     final repository = _Repository(
       loadLiaisons: (customerId, page, size) {
@@ -428,7 +480,7 @@ void main() {
     expect(find.text('重试'), findsNothing);
   });
 
-  testWidgets('正文完整展示', (tester) async {
+  testWidgets('时间轴定位 正文完整展示', (tester) async {
     final content = '<b>不是富文本</b>\n${'长正文' * 1200}\n结尾';
     final repository = _Repository(
       loadLiaisons: (_, page, size) async =>
@@ -450,7 +502,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('作者姓名与历史作者展示', (tester) async {
+  testWidgets('时间轴定位 作者姓名与历史作者展示', (tester) async {
     final longName = List.filled(64, '张').join();
     final repository = _Repository(
       loadLiaisons: (_, page, size) async => _page([
@@ -559,7 +611,7 @@ void main() {
     expect(find.text('暂无对接记录'), findsOneWidget);
   });
 
-  testWidgets('一日多条仅一个节点且对齐最末', (tester) async {
+  testWidgets('时间轴定位 左侧日期时间轴与同日合并', (tester) async {
     _useNarrowTallViewport(tester);
     final repository = _Repository(
       loadLiaisons: (_, page, size) async => _page([
@@ -578,24 +630,22 @@ void main() {
     expect(_dateNode('2026-05-10'), findsOneWidget);
     expect(_dateLabel('2026-05-10'), findsOneWidget);
     expect(_dateNode('2026-05-09'), findsOneWidget);
-    _expectNodeAlignedWithHeader(tester, '2026-05-10', 3);
-    _expectDateNodeOnAxis(tester, '2026-05-10', 3);
+    _expectNodeAlignedWithHeader(tester, '2026-05-10', 1);
+    _expectDateNodeOnAxis(tester, '2026-05-10', 1);
     _expectCompactRailAndWideCard(tester, 1, '2026-05-10');
     expect(
       (tester.getCenter(_dateNode('2026-05-10')).dy -
               tester.getCenter(_time(1)).dy)
           .abs(),
-      greaterThan(20),
-      reason: '节点应落在同日最下方一条，而不是首条',
+      lessThanOrEqualTo(4),
+      reason: '节点应落在同日最上方一条，而不是末条',
     );
 
-    final before = tester.getCenter(_dateNode('2026-05-10')).dy;
     await tester.tap(_row(1));
     await tester.pumpAndSettle();
-    final after = tester.getCenter(_dateNode('2026-05-10')).dy;
-    expect(after, greaterThan(before), reason: '前序记录变高时节点随布局自然下移');
-    _expectNodeAlignedWithHeader(tester, '2026-05-10', 3);
-    _expectDateNodeOnAxis(tester, '2026-05-10', 3);
+    _expectNodeAlignedWithHeader(tester, '2026-05-10', 1);
+    _expectDateNodeOnAxis(tester, '2026-05-10', 1);
+    expect(_dateNode('2026-05-10'), findsOneWidget);
   });
 
   testWidgets('同日跨页合并且失败与展开不错位', (tester) async {
@@ -633,7 +683,7 @@ void main() {
 
     expect(_dateNodes(), findsOneWidget);
     await _scrollIntoView(tester, _dateNode('2026-06-01'));
-    _expectNodeAlignedWithHeader(tester, '2026-06-01', 20);
+    _expectNodeAlignedWithHeader(tester, '2026-06-01', 1);
 
     final more = find.text('加载更多（共 23 条）');
     await _scrollIntoView(tester, more);
@@ -641,7 +691,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('对接记录加载失败'), findsOneWidget);
     expect(_dateNodes(), findsOneWidget, reason: '失败必须保留已加载的日期节点');
-    _expectNodeAlignedWithHeader(tester, '2026-06-01', 20);
+    _expectNodeAlignedWithHeader(tester, '2026-06-01', 1);
 
     await _scrollIntoView(tester, find.text('重试'));
     await tester.tap(find.text('重试'));
@@ -652,14 +702,14 @@ void main() {
     expect(_dateNode('2026-06-01'), findsOneWidget);
     expect(_dateNode('2026-05-31'), findsOneWidget);
     await _scrollIntoView(tester, _dateNode('2026-06-01'));
-    _expectNodeAlignedWithHeader(tester, '2026-06-01', 22);
+    _expectNodeAlignedWithHeader(tester, '2026-06-01', 1);
 
     await _scrollIntoView(tester, _row(21));
     await tester.tap(_row(21));
     await tester.pumpAndSettle();
     await _scrollIntoView(tester, _dateNode('2026-06-01'));
     expect(_dateNode('2026-06-01'), findsOneWidget);
-    _expectNodeAlignedWithHeader(tester, '2026-06-01', 22);
+    _expectNodeAlignedWithHeader(tester, '2026-06-01', 1);
   });
 
   testWidgets('真实中文字体下完整日期不截断', (tester) async {
@@ -714,10 +764,10 @@ void main() {
     );
     await _pumpDetail(tester, repository, theme: AppTheme.light());
 
-    final lightContext = tester.element(_axisFull(1));
+    final lightContext = tester.element(_axisFull(2));
     final lightTheme = Theme.of(lightContext);
-    final lightAxis = tester.widget<ColoredBox>(_axisFull(1));
-    expect(tester.getSize(_axisFull(1)).width, 1);
+    final lightAxis = tester.widget<ColoredBox>(_axisFull(2));
+    expect(tester.getSize(_axisFull(2)).width, 1);
     expect(lightAxis.color, lightTheme.colorScheme.outlineVariant);
     final label = tester.widget<Text>(_dateLabel('2026-04-01'));
     expect(label.style?.color, lightTheme.colorScheme.outlineVariant);
@@ -735,15 +785,15 @@ void main() {
       ),
       findsNothing,
     );
-    _expectDateNodeOnAxis(tester, '2026-04-01', 2);
+    _expectDateNodeOnAxis(tester, '2026-04-01', 1);
     _expectCompactRailAndWideCard(tester, 1, '2026-04-01');
     final lightColor = lightAxis.color;
 
     await _pumpDetail(tester, repository, theme: AppTheme.dark());
-    final darkContext = tester.element(_axisFull(1));
+    final darkContext = tester.element(_axisFull(2));
     final darkTheme = Theme.of(darkContext);
-    final darkAxis = tester.widget<ColoredBox>(_axisFull(1));
-    expect(tester.getSize(_axisFull(1)).width, 1);
+    final darkAxis = tester.widget<ColoredBox>(_axisFull(2));
+    expect(tester.getSize(_axisFull(2)).width, 1);
     expect(darkAxis.color, darkTheme.colorScheme.outlineVariant);
     expect(darkAxis.color, isNot(lightColor));
     final darkLabel = tester.widget<Text>(_dateLabel('2026-04-01'));
@@ -754,10 +804,10 @@ void main() {
       darkLabelSize,
       lessThanOrEqualTo(darkTheme.textTheme.bodyMedium!.fontSize!),
     );
-    _expectDateNodeOnAxis(tester, '2026-04-01', 2);
+    _expectDateNodeOnAxis(tester, '2026-04-01', 1);
   });
 
-  testWidgets('对接卡片缺口固定顶部并与日期对齐', (tester) async {
+  testWidgets('时间轴定位 对接卡片缺口固定顶部', (tester) async {
     _useNarrowTallViewport(tester);
     final longName = List.filled(64, '张').join();
     final repository = _Repository(
@@ -1021,5 +1071,483 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('新增对接'), findsNothing);
     expect(find.text('客户1记录'), findsOneWidget);
+  });
+
+  testWidgets('时间轴定位 定位只执行一次', (tester) async {
+    _useNarrowTallViewport(tester);
+    final records = <CustomerLiaison>[
+      for (var id = 1; id <= 65; id++)
+        _liaison(
+          id,
+          status: id == 42
+              ? CustomerLiaisonStatus.pending
+              : CustomerLiaisonStatus.approved,
+          liaisonAt: DateTime(2026, 6, 1, 12).subtract(Duration(minutes: id)),
+        ),
+    ];
+    var target = records[41];
+    final locateCalls = <(int, int)>[];
+    final listCalls = <(int, int)>[];
+    var reviewCalls = 0;
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        listCalls.add((page, size));
+        return _page(
+          records.skip(page * size).take(size).toList(),
+          page: page,
+          size: size,
+          total: records.length,
+        );
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        locateCalls.add((liaisonId, positionSize));
+        return CustomerLiaisonLocation(
+          liaison: target,
+          positionPage: 2,
+          positionIndex: 1,
+        );
+      },
+      reviewLiaison:
+          (customerId, liaisonId, {required decision, reviewComment}) async {
+            reviewCalls++;
+            target = _liaison(
+              42,
+              status: CustomerLiaisonStatus.approved,
+              liaisonAt: DateTime(
+                2026,
+                6,
+                1,
+                12,
+              ).subtract(const Duration(minutes: 42)),
+              content: '对接内容 42',
+            );
+            return target;
+          },
+    );
+    final controller = await _pumpDetail(
+      tester,
+      repository,
+      liaisonId: 42,
+      isFounder: true,
+    );
+
+    expect(locateCalls, [(42, 20)]);
+    expect(listCalls, [(2, 20)]);
+    expect(find.byKey(const ValueKey('liaison-focused-42')), findsNothing);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsOneWidget);
+    expect(tester.widget<Text>(_content(42)).maxLines, isNull);
+    expect(find.byKey(const ValueKey('liaison-highlight-42')), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-accept-42')), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byKey(const ValueKey('liaison-highlight-42')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byKey(const ValueKey('liaison-highlight-42')), findsNothing);
+
+    await tester.tap(_row(42));
+    await tester.pump();
+    expect(tester.widget<Text>(_content(42)).maxLines, 2);
+
+    await tester.tap(find.byKey(const ValueKey('liaison-accept-42')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('liaison-review-confirm')));
+    await tester.pumpAndSettle();
+    expect(reviewCalls, 1);
+    expect(locateCalls, hasLength(1));
+    expect(listCalls, hasLength(1));
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('liaison-status-42'))).data,
+      '已通过',
+    );
+    expect(find.byKey(const ValueKey('liaison-highlight-42')), findsNothing);
+    expect(tester.widget<Text>(_content(42)).maxLines, 2);
+
+    controller.notifyListeners();
+    await tester.pump();
+    expect(locateCalls, hasLength(1));
+    expect(listCalls, hasLength(1));
+    expect(find.byKey(const ValueKey('liaison-highlight-42')), findsNothing);
+
+    locateCalls.clear();
+    listCalls.clear();
+    final normal = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        listCalls.add((page, size));
+        return _page(
+          records.skip(page * size).take(size).toList(),
+          page: page,
+          size: size,
+          total: records.length,
+        );
+      },
+    );
+    await _pumpDetail(tester, normal);
+    expect(listCalls, [(0, 20)]);
+    expect(locateCalls, isEmpty);
+    expect(find.byKey(const ValueKey('liaison-highlight-1')), findsNothing);
+    expect(tester.widget<Text>(_content(1)).maxLines, 2);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('时间轴定位 资料编辑进出不重复定位并保留审核', (tester) async {
+    _useNarrowTallViewport(tester);
+    final records = <CustomerLiaison>[
+      for (var id = 1; id <= 65; id++)
+        _liaison(
+          id,
+          status: id == 42
+              ? CustomerLiaisonStatus.pending
+              : CustomerLiaisonStatus.approved,
+          liaisonAt: DateTime(2026, 6, 1, 12).subtract(Duration(minutes: id)),
+        ),
+    ];
+    final locateCalls = <(int, int)>[];
+    final listCalls = <(int, int)>[];
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        listCalls.add((page, size));
+        return _page(
+          records.skip(page * size).take(size).toList(),
+          page: page,
+          size: size,
+          total: records.length,
+        );
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        locateCalls.add((liaisonId, positionSize));
+        return CustomerLiaisonLocation(
+          liaison: records[41],
+          positionPage: 2,
+          positionIndex: 1,
+        );
+      },
+      reviewLiaison:
+          (customerId, liaisonId, {required decision, reviewComment}) async =>
+              _liaison(
+                42,
+                status: CustomerLiaisonStatus.approved,
+                liaisonAt: DateTime(
+                  2026,
+                  6,
+                  1,
+                  12,
+                ).subtract(const Duration(minutes: 42)),
+              ),
+    );
+    await _pumpDetail(tester, repository, liaisonId: 42, isFounder: true);
+    expect(locateCalls, [(42, 20)]);
+    expect(listCalls, [(2, 20)]);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsOneWidget);
+    expect(tester.widget<Text>(_content(42)).maxLines, isNull);
+
+    await tester.tap(find.text('资料编辑'));
+    await tester.pumpAndSettle();
+    expect(find.text('保存'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsNothing);
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('资料编辑'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsOneWidget);
+    expect(tester.widget<Text>(_content(42)).maxLines, isNull);
+    expect(locateCalls, [(42, 20)], reason: '资料编辑进出不得重复定位');
+    expect(listCalls, [(2, 20)], reason: '资料编辑进出不得重新加载目标页');
+
+    await tester.tap(find.byKey(const ValueKey('liaison-accept-42')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('liaison-review-confirm')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('liaison-status-42'))).data,
+      '已通过',
+    );
+    expect(locateCalls, [(42, 20)]);
+    expect(listCalls, [(2, 20)]);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('时间轴定位 双向浏览相邻页', (tester) async {
+    _useNarrowTallViewport(tester);
+    final records = <CustomerLiaison>[
+      for (var id = 1; id <= 65; id++)
+        _liaison(
+          id,
+          liaisonAt: DateTime(2026, 6, 1, 12).subtract(Duration(minutes: id)),
+        ),
+    ];
+    final calls = <(int, int)>[];
+    var failPage1Once = true;
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        calls.add((page, size));
+        if (page == 1 && failPage1Once) {
+          failPage1Once = false;
+          throw AppFailure.network();
+        }
+        return _page(
+          records.skip(page * size).take(size).toList(),
+          page: page,
+          size: size,
+          total: records.length,
+        );
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async =>
+          CustomerLiaisonLocation(
+            liaison: records[41],
+            positionPage: 2,
+            positionIndex: 1,
+          ),
+    );
+    await _pumpDetail(tester, repository, liaisonId: 42);
+    expect(calls, [(2, 20)]);
+
+    await _scrollIntoView(
+      tester,
+      find.byKey(const ValueKey('liaison-load-newer')),
+    );
+    final anchorRow = find.byKey(const ValueKey('liaison-row-41'));
+    await tester.tap(find.byKey(const ValueKey('liaison-load-newer')));
+    await tester.pumpAndSettle();
+    expect(find.text('加载更新失败，请重试'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-row-41')), findsOneWidget);
+    expect(calls, [(2, 20), (1, 20)]);
+    final anchorTop = tester.getRect(anchorRow).top;
+
+    await tester.tap(find.byKey(const ValueKey('liaison-newer-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('加载更新失败，请重试'), findsNothing);
+    expect(calls, [(2, 20), (1, 20), (1, 20)]);
+    expect(find.byKey(const ValueKey('liaison-row-21')), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-row-41')), findsOneWidget);
+    expect(
+      tester.getRect(anchorRow).top,
+      closeTo(anchorTop, 2),
+      reason: '向上补页后可见锚点不得跳动',
+    );
+    expect(
+      tester.getRect(find.byKey(const ValueKey('liaison-row-21'))).top,
+      lessThan(tester.getRect(anchorRow).top),
+    );
+    expect(find.text('对接内容 41'), findsOneWidget, reason: '按 id 去重');
+
+    await _scrollIntoView(
+      tester,
+      find.byKey(const ValueKey('liaison-load-newer')),
+    );
+    await tester.tap(find.byKey(const ValueKey('liaison-load-newer')));
+    await tester.pumpAndSettle();
+    expect(calls.last, (0, 20));
+    expect(find.byKey(const ValueKey('liaison-load-newer')), findsNothing);
+
+    final older = find.byKey(const ValueKey('liaison-load-older'));
+    await _scrollIntoView(tester, older);
+    await tester.tap(older);
+    await tester.pumpAndSettle();
+    expect(calls.last, (3, 20));
+    expect(find.byKey(const ValueKey('liaison-row-65')), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-load-older')), findsNothing);
+    expect(find.text('对接内容 21'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('时间轴定位 定位漂移与失效', (tester) async {
+    _useNarrowTallViewport(tester);
+    final records = <CustomerLiaison>[
+      for (var id = 1; id <= 65; id++)
+        _liaison(
+          id,
+          liaisonAt: DateTime(2026, 6, 1, 12).subtract(Duration(minutes: id)),
+        ),
+    ];
+
+    // 1) 目标页不含目标 -> 最多重新定位一次并加载新页。
+    var driftLocate = 0;
+    final driftListCalls = <int>[];
+    final drift = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        driftListCalls.add(page);
+        if (page == 2) {
+          return _page(
+            records.skip(40).take(20).where((item) => item.id != 42).toList(),
+            page: 2,
+            total: records.length,
+          );
+        }
+        return _page(
+          [records[41], ...records.skip(21).take(19)],
+          page: 1,
+          total: records.length,
+        );
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        driftLocate++;
+        if (driftLocate == 1) {
+          return CustomerLiaisonLocation(
+            liaison: records[41],
+            positionPage: 2,
+            positionIndex: 1,
+          );
+        }
+        return CustomerLiaisonLocation(
+          liaison: records[41],
+          positionPage: 1,
+          positionIndex: 1,
+        );
+      },
+    );
+    await _pumpDetail(tester, drift, liaisonId: 42);
+    expect(driftLocate, 2);
+    expect(driftListCalls, [2, 1]);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsOneWidget);
+    expect(tester.widget<Text>(_content(42)).maxLines, isNull);
+    await tester.pump(const Duration(seconds: 3));
+
+    // 2) 始终找不到 -> 提示无法定位并可返回最新页。
+    var missingLocate = 0;
+    final missingListCalls = <int>[];
+    final missing = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        missingListCalls.add(page);
+        if (page == 0) {
+          return _page([records.first], total: 1, page: 0);
+        }
+        return _page(
+          records.skip(40).take(20).where((item) => item.id != 42).toList(),
+          page: page,
+          total: records.length,
+        );
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        missingLocate++;
+        return CustomerLiaisonLocation(
+          liaison: records[41],
+          positionPage: 2,
+          positionIndex: 1,
+        );
+      },
+    );
+    await _pumpDetail(tester, missing, liaisonId: 42);
+    expect(missingLocate, 2);
+    expect(missingListCalls, [2, 2]);
+    expect(find.text('无法定位该对接记录'), findsOneWidget);
+    expect(find.text('返回最新页'), findsOneWidget);
+    expect(find.text('对接内容 42'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('liaison-return-latest')));
+    await tester.pumpAndSettle();
+    expect(missingListCalls, [2, 2, 0]);
+    expect(find.byKey(const ValueKey('liaison-row-1')), findsOneWidget);
+
+    // 3) 位置缺失 -> 不加载页面并提示无法定位。
+    var missingPositionLocate = 0;
+    final noPositionListCalls = <int>[];
+    final noPosition = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        noPositionListCalls.add(page);
+        return _page([records.first], total: 1);
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        missingPositionLocate++;
+        return CustomerLiaisonLocation(liaison: records[41]);
+      },
+    );
+    await _pumpDetail(tester, noPosition, liaisonId: 42);
+    expect(missingPositionLocate, 1);
+    expect(noPositionListCalls, isEmpty);
+    expect(find.text('无法定位该对接记录'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('liaison-return-latest')));
+    await tester.pumpAndSettle();
+    expect(noPositionListCalls, [0]);
+
+    // 4) 网络失败可手动重试。
+    var failLocate = true;
+    final retryListCalls = <int>[];
+    final retry = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        retryListCalls.add(page);
+        return _page(
+          records.skip(40).take(20).toList(),
+          page: 2,
+          total: records.length,
+        );
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        if (failLocate) throw AppFailure.network();
+        return CustomerLiaisonLocation(
+          liaison: records[41],
+          positionPage: 2,
+          positionIndex: 1,
+        );
+      },
+    );
+    await _pumpDetail(tester, retry, liaisonId: 42);
+    expect(find.text('对接记录定位失败'), findsOneWidget);
+    expect(find.text('重试'), findsOneWidget);
+    failLocate = false;
+    await tester.tap(find.byKey(const ValueKey('liaison-initial-retry')));
+    await tester.pumpAndSettle();
+    expect(retryListCalls, [2]);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+
+    // 5) 失权清空详情，不展示目标或操作。
+    final denied = _Repository(
+      loadLiaisons: (customerId, page, size) async => _page([]),
+      locateLiaison: (customerId, liaisonId, positionSize) async =>
+          throw AppFailure.forbidden(),
+    );
+    final deniedController = await _pumpDetail(tester, denied, liaisonId: 42);
+    expect(deniedController.accessLost, isTrue);
+    expect(find.text('客户访问权限已失效'), findsOneWidget);
+    expect(find.text('对接内容 42'), findsNothing);
+    expect(find.byKey(const ValueKey('liaison-accept-42')), findsNothing);
+
+    // 6) 切换客户后丢弃在途目标响应。
+    final gate = Completer<CustomerLiaisonLocation>();
+    final switching = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        if (customerId == 1) return gate.future.then((_) => _page([]));
+        return _page([_liaison(201, customerId: 2, content: '客户2记录')]);
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        if (customerId == 1) return gate.future;
+        return CustomerLiaisonLocation(
+          liaison: records[41],
+          positionPage: 0,
+          positionIndex: 0,
+        );
+      },
+    );
+    final switchController = await _pumpDetail(
+      tester,
+      switching,
+      settle: false,
+      liaisonId: 42,
+    );
+    await switchController.open(2, isFounder: false);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FieldCustomerDetailPage(
+          controller: switchController,
+          onBack: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('客户2记录'), findsOneWidget);
+    gate.complete(
+      CustomerLiaisonLocation(
+        liaison: records[41],
+        positionPage: 0,
+        positionIndex: 0,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('客户2记录'), findsOneWidget);
+    expect(find.text('对接内容 42'), findsNothing);
+    expect(find.byKey(const ValueKey('liaison-highlight-42')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
   });
 }

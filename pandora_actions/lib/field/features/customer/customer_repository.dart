@@ -38,6 +38,13 @@ abstract interface class CustomerRepository {
   /// 通知/深链定位单条对接记录；不逐页扫描。
   Future<CustomerLiaison> loadCustomerLiaison(int customerId, int liaisonId);
 
+  /// 带位置的单条定位：返回目标及当前用户可见分页中的页/下标。
+  Future<CustomerLiaisonLocation> locateCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    int positionSize = 20,
+  });
+
   /// 创始人显式审核；[decision] 为 ACCEPT 或 REJECT。
   Future<CustomerLiaison> reviewCustomerLiaison(
     int customerId,

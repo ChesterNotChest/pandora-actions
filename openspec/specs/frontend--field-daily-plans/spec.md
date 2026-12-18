@@ -298,3 +298,18 @@
 #### Scenario: 拖动连续条
 - **WHEN** 用户长按跨天事项条并移动到其他日期
 - **THEN** 整个事项移动且保留原起止时刻和跨度，编辑和隐藏浮窗仍操作同一事项
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 每日事项 | Epic | [71303010 本人每日事项](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303010) | 私有每日事项与共享任务隔离、首页月历与连续滚动、每日事项页头月份控制、每日事项卡页级图标动作底部小字、每日前两条与隐藏计数、隐藏事项浮窗、新建、编辑与删除、长按拖放改期、加载、失败与刷新、账号隔离与迟到响应、每日事项月历视觉几何、同一事项的写入互斥、表单长度与隐藏事项实时一致、每日事项可编辑跨天时分、跨天事项连续展示 |
+| 每日事项 | Feature | [71303011 事项数据与本人授权](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303011) | 私有每日事项与共享任务隔离、新建、编辑与删除、加载、失败与刷新、账号隔离与迟到响应、同一事项的写入互斥、表单长度与隐藏事项实时一致、每日事项可编辑跨天时分 |
+| 每日事项 | Story | [71303012 本人私有事项与存储](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303012) | 私有每日事项与共享任务隔离 |
+| 每日事项 | Story | [71303013 事项创建、更新与删除](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303013) | 新建、编辑与删除、同一事项的写入互斥、表单长度与隐藏事项实时一致、每日事项可编辑跨天时分 |
+| 每日事项 | Story | [71303014 事项时间范围与加载状态](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303014) | 加载、失败与刷新、账号隔离与迟到响应 |
+| 每日事项 | Feature | [71303015 首页事项月历交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303015) | 首页月历与连续滚动、每日事项页头月份控制、每日事项卡页级图标动作底部小字、每日前两条与隐藏计数、隐藏事项浮窗、长按拖放改期、每日事项月历视觉几何、跨天事项连续展示 |
+| 每日事项 | Story | [71303016 首页月历与事项展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303016) | 首页月历与连续滚动、每日事项页头月份控制、每日事项卡页级图标动作底部小字、每日前两条与隐藏计数、隐藏事项浮窗、每日事项月历视觉几何、跨天事项连续展示 |
+| 每日事项 | Story | [71303017 事项长按拖放改期](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303017) | 长按拖放改期 |

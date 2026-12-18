@@ -71,10 +71,7 @@ class _Repository implements CustomerRepository {
 }
 
 class _RevisionRepository implements CustomerRepository {
-  final entries = <(int, String, String)>[
-    (1, 'A', '安客户'),
-    (2, 'Z', '浙江商贸'),
-  ];
+  final entries = <(int, String, String)>[(1, 'A', '安客户'), (2, 'Z', '浙江商贸')];
   int revision = 0;
   final directoryRequests = <(String, int)>[];
 
@@ -199,6 +196,11 @@ void main() {
       initialLocation: FieldRoutes.profile,
       routes: [
         GoRoute(
+          path: FieldRoutes.home,
+          builder: (context, _) =>
+              const Scaffold(body: Center(child: Text('首页'))),
+        ),
+        GoRoute(
           path: FieldRoutes.profile,
           builder: (context, _) => Scaffold(
             body: Column(
@@ -278,7 +280,8 @@ void main() {
     expect(find.text('企业客户样例'), findsNothing);
     await tester.tap(find.byTooltip('返回上一页'));
     await tester.pumpAndSettle();
-    expect(find.text('客户入口'), findsOneWidget);
+    expect(find.text('首页'), findsOneWidget);
+    expect(find.text('客户入口'), findsNothing);
     expect(find.text('搜索客户名称'), findsNothing);
   });
   testWidgets('搜索结果详情返回按会话变更刷新', (tester) async {
@@ -342,11 +345,7 @@ void main() {
     repository.entries[1] = (2, 'Z', '浙江新商贸');
     await tester.tap(find.text('保存返回'));
     await tester.pumpAndSettle();
-    expect(repository.directoryRequests, [
-      ('', 0),
-      ('商贸', 0),
-      ('商贸', 0),
-    ]);
+    expect(repository.directoryRequests, [('', 0), ('商贸', 0), ('商贸', 0)]);
     expect(find.text('浙江新商贸'), findsOneWidget);
     expect(find.text('浙江商贸'), findsNothing);
     expect(
@@ -354,5 +353,4 @@ void main() {
       '商贸',
     );
   });
-
 }

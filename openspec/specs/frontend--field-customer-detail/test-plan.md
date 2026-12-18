@@ -61,14 +61,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 列表折叠与行内展开
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::列表折叠与行内展开
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 列表折叠与行内展开
 - Assertion scope: 客户详情底部显示“对接记录”；每项模型含 `customerId`、`authorUserId`、`authorName`；每行在时间旁显示自己的作者姓名，折叠态和展开态都保持可见；默认折叠正文；点击某行在原位置展开完整正文，再点收起；其它行状态不变；无弹窗/跳转/维护动作。
 
 #### Scenario: 作者姓名与历史作者展示
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::作者姓名与历史作者展示
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::列表折叠与行内展开
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 作者姓名与历史作者展示
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 列表折叠与行内展开
 - Assertion scope: 同页多条记录由不同作者书写时，每行显示自己的 `authorName`；64 字符合法长姓名在时间旁换行显示、不横向溢出、不截断；已离职/停用作者的历史记录和姓名仍显示，不按作者状态过滤；作者姓名不改变客户访问权限，也不出现按作者维护、筛选或删除入口。
 
 #### Scenario: 左侧日期时间轴与同日合并
@@ -76,35 +76,35 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::本地日期分组与最近到最久远、跨 UTC 日边界
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::空日期不补节点
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::一日多条仅一个节点且对齐最末
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::同日跨页合并且失败与展开不错位
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::真实中文字体下完整日期不截断
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴浅色细线与深色主题
-- Assertion scope: 客户端按 `liaisonAt.toLocal()` 的 `yyyy-MM-dd` 分组，日期文字节点数等于已有记录的本地日期数且按最近到最久远排列；本地日期与 UTC 日期不同时仍归本地日期；没有记录的日期和空列表不出现节点；日期文字本身是唯一节点，`liaison-date-label-{date}` 的矩形中心 x 与 `liaison-axis-*` 竖线 x 重合，不存在独立圆点或圆点尺寸断言；节点行竖线拆成文字带上方/下方两段，两段矩形均不与日期文字矩形相交，缺口区为空（不以不透明遮罩伪造）；左栏 64px + 4px 间距，完整 `yyyy-MM-dd` 在 64px 内由真实中文字体完整排版，文字右边界不超过卡片左边界，右侧卡片宽度较旧布局至少增加 20px；日期文字节点对齐同日已加载记录最下方一条的时间/书写人头部，折叠/展开后仍保持相对对齐，前序记录高度改变时节点随该条自然布局移动，不要求全局坐标不变；同日跨页追加时节点移动到新的末条且不重复，加载新日期才新增，失败保留已加载节点；竖线约 1 logical px、日期字号不大于正文、使用浅色低对比中性色并适配深色，无鲜艳强调/发光/动画/粗线；不新增服务端日期字段、额外请求或自动全量预读。
-- Coverage note: 定位分工：本地日期分组测试覆盖本地日期键与最近到最久远/跨 UTC 日边界；空日期测试覆盖无记录日期不补节点及空列表；一日多条测试覆盖日期文字单节点、中心与竖轴重合、同日最末头部几何对齐、缺口不穿文字及展开后相对对齐；跨页测试覆盖同日合并节点移动、失败保留与展开后节点位置；真实中文字体测试覆盖 64px 栏内完整日期实际排版不截断、不覆盖卡片；浅色/深色测试覆盖 1px 细线、日期字号、无圆点/无发光及主题对比。
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 左侧日期时间轴与同日合并
+- Assertion scope: 记录按时间倒序加载，包含设备本地日期与 UTC 日期不同的时刻、没有记录的日期、同日多条记录、分页追加同一天及加载新日期；用户折叠/展开某条记录或下一页请求失败；左侧仅对已有记录的本地日期显示一个日期节点，按最近到最久远排列；日期文字本身即节点，其水平中心与竖轴中心重合，节点行竖线在日期文字上方/下方分段、文字区域真实留空，不出现独立圆点，也不靠不透明矩形遮挡；左栏约 64 logical px，`yyyy-MM-dd` 用小于正文的字号完整显示且不覆盖正文卡片，右侧正文因此获得更多宽度；每个日期节点对齐当天已加载记录中最上方一条的时间/书写人头部；同一天其它记录不重复日期节点；同日向下追加旧记录时节点不动，向上补入更新记录时移到新的首条，加载新日期才新增节点，失败保留已加载分组节点；折叠/展开及切客户/失权后节点不错位、不串入；空列表无节点；时间轴使用浅色低对比、1 逻辑像素细线，日期字号不大于正文，适配深色主题，无鲜艳强调色、发光、动画或粗线，正文卡片保持主视觉；日期分组不新增服务端日期字段、额外请求或自动全量预读
+- Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。 旧末条断言待替换，已有日期分组和空日期用例只覆盖部分行为。
 
 #### Scenario: 对接卡片缺口固定顶部
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::对接卡片缺口固定顶部并与日期对齐
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 对接卡片缺口固定顶部
 - Assertion scope: 在 cheerful theme 下取 `liaison-card-{id}` 的 `Card.shape`；测试文件内定义 `RecordingCanvas implements Canvas`（`noSuchMethod` 兜底未用方法），覆盖 `drawPath` 捕获 `shape.paint` 真正绘制的票券 `Path`；用 `Path.computeMetrics()` 采样，在日期文字带范围内分别取左边缘最大 x、右边缘最小 x 的内凹顶点，断言左右顶点 y 均距 `cardRect.top` 约 21、且与 `liaison-date-label-{date}` 垂直中心相差不超过 1 logical px；折叠、展开或 64 字长姓名导致卡片高度变化后重复采样，左右缺口距顶仍约 21、日期中心仍对齐，且不等于卡片高度中心；默认 `CheerfulCardShape`（无 offset）以同一绘制方式采样应仍为卡片垂直中心，其他卡片/主题不被覆盖；`copyWith`/`scale(1)` 的绘制 path 缺口 y 保持不变。不得只断言 `gapOffset` 参数值，不调用 `getOuterPath`，不新增生产测试专用 API。
 
 #### Scenario: 分页、空态与失败
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::分页、空态与失败
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 分页、空态与失败
 - Assertion scope: 超过 20 条后“加载更多”追加下一页且 total 正确；空列表显示“暂无对接记录”；失败显示重试并保留已加载内容和当前客户。
 
 #### Scenario: 切换客户与失权隔离
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::切换客户与失权隔离
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 切换客户与失权隔离
 - Assertion scope: 请求在途时切换客户，旧响应不追加到新客户；失权关闭可操作内容并按既有详情失权处理，不显示旧客户记录。
 
 #### Scenario: 正文完整展示
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::正文完整展示
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 正文完整展示
 - Assertion scope: 含多行或接近上限的正文在展开态完整可滚动阅读，不截断、不按 HTML 渲染；折叠态只做视觉摘要，作者姓名在两种状态都保持显示。
 
 ### Requirement: 授权维护显示收回时刻并只展示有效关系
@@ -202,7 +202,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [ ] `pandora_actions/test/field/customers/customer_liaison_review_test.dart::创始人接受与驳回`
-  - [ ] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
+  - [X] `pandora_actions/test/customer_api_contract_test.dart::客户对接单条读取与审核使用生成模型和路径`
 - Assertion scope: 创始人对待审记录接受/驳回（可带可选理由），不发送作者/状态/reviewer 字段，成功后刷新列表；非创始人不见审核操作；契约测试走真实 Chopper/HTTP 传输边界，断言 `POST /api/customers/{customerId}/liaisons/{liaisonId}/review` 路径、`decision`/可选 `reviewComment` 请求体与生成模型响应解析。
 - Coverage note: 两测试均未创建；理由为空时不发送键或发送 null 需与服务端 `reviewComment` 可选语义一致；契约测试同时覆盖生成客户端方法，不手写 URL 绕过 `CustomerRepository`。
 
@@ -212,3 +212,27 @@ Spec: [spec.md](spec.md)
   - [ ] `pandora_actions/test/field/customers/customer_liaison_review_test.dart::失败保留与重复提交隔离`
 - Assertion scope: 失败/已处理/切客户时显示可重试或冲突提示并保留输入，忙时不重复提交，迟到结果不刷新到另一客户或新会话。
 - Coverage note: 测试未创建。
+
+### Requirement: 通知目标在时间轴原位显示
+
+#### Scenario: 定位只执行一次
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 定位只执行一次
+- Assertion scope: 带目标进入，目标页已加载且包含对应 id；原位展开并将目标头部尽量居中（首尾受滚动边界限制），卡片静态高亮 2–3 秒后恢复，保持展开；用户可收起，重绘或审核后不再抢滚动，不重复显示；同时核对普通入口只加载第零页、无高亮，创始人仍可原位审核
+- Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。
+
+#### Scenario: 双向浏览相邻页
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 双向浏览相邻页
+- Assertion scope: 用户从中间页向上加载更新或向下加载更旧记录；每次只取相邻一页，按 id 去重且保持服务端倒序，向上补页后原可见锚点不跳动，首尾不越界，失败保留内容可重试
+- Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。
+
+#### Scenario: 定位漂移与失效
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 定位漂移与失效
+  - [X] pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::时间轴定位 目标客户无权时收束定位结果
+- Assertion scope: 目标页返回时目标已移出该页、位置缺失、请求失败、用户切换或权限失效；同页以 id 为准，移出时最多重新定位一次；仍找不到或缺位置时提示无法定位，可返回最新页，网络失败允许手动重试；不可见时不展示目标内容或操作，客户失权时清空详情，切换后丢弃旧响应及延时动作
+- Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。

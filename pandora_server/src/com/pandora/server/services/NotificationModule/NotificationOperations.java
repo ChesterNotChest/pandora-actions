@@ -461,6 +461,9 @@ public class NotificationOperations {
         long total=events.countInbox(query);
         // 合法大页码也必须用长整型计算窗口；超出总数时不发起取页，避免 int 偏移溢出。
         long offset=(long)page*size;
+        if(com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
+            return new PageResult<>(List.of(),page,size,total,true);
+        }
         List<Summary> summaries=new ArrayList<>();
         if(offset<total && offset<=Integer.MAX_VALUE) {
             List<Object[]> rows=events.pageInbox(query,org.springframework.data.domain.PageRequest.of(page,size));

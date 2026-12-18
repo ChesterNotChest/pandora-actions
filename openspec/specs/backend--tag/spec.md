@@ -40,3 +40,14 @@
 #### Scenario: 删除不删目标
 - **WHEN** 创始人删除一个被任务和日志引用的标签
 - **THEN** 该标签不再可选，目标仍存在，引用不再对外显示，任务颜色重新计算
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 标签 | Epic | [71303301 共享标签定义管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303301) | 标签定义与 HEX 颜色持久化、只有创始人管理标签定义、标签修改和删除传播到引用 |
+| 标签 | Feature | [71303302 标签定义与管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303302) | 标签定义与 HEX 颜色持久化、只有创始人管理标签定义、标签修改和删除传播到引用 |
+| 标签 | Story | [71303303 标签定义与创始人管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303303) | 标签定义与 HEX 颜色持久化、只有创始人管理标签定义 |
+| 标签 | Story | [71303304 标签修改与删除传播](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303304) | 标签修改和删除传播到引用 |

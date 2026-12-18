@@ -419,15 +419,16 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 团队 | Epic | [71163524 团队管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 团队记录标识名称与负责人、团队归属一个部门、部门负责人创建团队并任命负责人、团队组织操作按团队权限判定、团队模块提供组织关系事实（团队 段） |
-| 团队 | Feature | [71163527 团队信息与负责人关系](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163527) | 团队记录标识名称与负责人、团队归属一个部门、团队模块提供组织关系事实 |
-| 团队 | Story | [71163530 团队记录的标识、名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163530) | 团队记录标识名称与负责人 |
-| 团队 | Story | [71163533 团队归属一个部门且禁止改属](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163533) | 历史要求已由“团队归属一个部门”替代，远端待同步 |
-| 团队 | Story | [71163536 对外提供负责人与组织关系事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163536) | 团队模块提供组织关系事实 |
-| 团队 | Feature | [71163537 团队创建与负责人任命](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163537) | 部门负责人创建团队并任命负责人、团队组织操作按团队权限判定 |
-| 团队 | Story | [71163540 按团队权限创建团队并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163540) | 部门负责人创建团队并任命负责人、团队组织操作按团队权限判定 |
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 团队集合读取与团队数计数、团队业务异常按统一错误族映射（公共能力 段） |
+| 团队 | Epic | [71163524 团队管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163524) | 团队业务异常按统一错误族映射、团队任命先锁用户并按用户、部门、团队取锁、团队任命基线授权与目标依赖错误不变、团队任命锁后使用最新用户与槽位事实、团队停用不归档部门任务、团队创建与修改请求形状、团队删除清团队保留部门、团队归属一个部门、团队接口面、团队摘要与详情的字段按场景取用、团队模块提供组织关系事实、团队组织操作按团队权限判定、团队记录与负责人任命、团队负责人单一槽位、团队负责人及成员受组织层级与任命约束、团队负责人命令接口、团队集合读取与团队数计数、团队集合读取与计数的分页判据、改属请求在接口层被拒绝、离职清空团队负责人并保留团队、组织接口使用共享认证和零起始分页、部门负责人创建团队并任命负责人 |
+| 团队 | Feature | [71163527 团队信息与负责人关系](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163527) | 团队业务异常按统一错误族映射、团队任命先锁用户并按用户、部门、团队取锁、团队任命基线授权与目标依赖错误不变、团队任命锁后使用最新用户与槽位事实、团队创建与修改请求形状、团队归属一个部门、团队接口面、团队摘要与详情的字段按场景取用、团队模块提供组织关系事实、团队记录与负责人任命、团队负责人单一槽位、团队负责人及成员受组织层级与任命约束、团队负责人命令接口、团队集合读取与团队数计数、团队集合读取与计数的分页判据、改属请求在接口层被拒绝、组织接口使用共享认证和零起始分页 |
+| 团队 | Story | [71163530 团队记录、负责人任命与并发约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163530) | 团队记录与负责人任命、团队负责人及成员受组织层级与任命约束、团队任命先锁用户并按用户、部门、团队取锁、团队任命锁后使用最新用户与槽位事实、团队任命基线授权与目标依赖错误不变、团队负责人命令接口、团队负责人单一槽位 |
+| 团队 | Story | [71163533 团队归属一个部门](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163533) | 团队归属一个部门、改属请求在接口层被拒绝 |
+| 团队 | Story | [71163536 团队组织事实与接口读取](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163536) | 团队模块提供组织关系事实、团队接口面、团队创建与修改请求形状、团队摘要与详情的字段按场景取用、团队集合读取与计数的分页判据、组织接口使用共享认证和零起始分页 |
+| 团队 | Feature | [71163537 团队创建与负责人任命](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163537) | 团队停用不归档部门任务、团队删除清团队保留部门、团队组织操作按团队权限判定、离职清空团队负责人并保留团队、部门负责人创建团队并任命负责人 |
+| 团队 | Story | [71163540 团队创建任命、负责人离职与停用](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163540) | 团队组织操作按团队权限判定、部门负责人创建团队并任命负责人、离职清空团队负责人并保留团队、团队停用不归档部门任务、团队删除清团队保留部门 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 团队业务异常按统一错误族映射、团队集合读取与团队数计数 |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 团队业务异常按统一错误族映射 |
 | 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 团队业务异常按统一错误族映射 |
 | 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 团队集合读取与团队数计数 |
 | 公共能力 | Story | [71163947 管理端首页五项指标取自各表真实计数](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163947) | 团队集合读取与团队数计数 |
+| 团队 | Story | [71306042 团队集合计数与错误映射](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71306042) | 团队集合读取与团队数计数、团队业务异常按统一错误族映射 |

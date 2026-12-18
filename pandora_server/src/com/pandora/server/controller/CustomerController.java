@@ -106,8 +106,20 @@ public class CustomerController {
     @GetMapping("/{id}/liaisons/{liaisonId}")
     public ApiResponse<CustomerDtos.LiaisonItem> getLiaison(
             @RequestHeader(value = "Authorization", required = false) String token,
-            @PathVariable long id, @PathVariable long liaisonId) {
-        return ApiResponse.ok(liaisons.get(permissions.currentActor(token), id, liaisonId));
+            @PathVariable long id, @PathVariable long liaisonId,
+            @RequestParam(required = false) String positionSize) {
+        Integer size = parsePositionSize(positionSize);
+        return ApiResponse.ok(liaisons.get(permissions.currentActor(token), id, liaisonId, size));
+    }
+
+    private static Integer parsePositionSize(String raw) {
+        if (raw == null) return null;
+        try {
+            return Integer.valueOf(raw.trim());
+        } catch (NumberFormatException ex) {
+            throw com.pandora.server.services.shared.BusinessException.invalid(
+                    "positionSize", "positionSize 必须为 1 到 100 的整数");
+        }
     }
 
     @PostMapping("/{id}/liaisons/{liaisonId}/review")

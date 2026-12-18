@@ -98,3 +98,14 @@
 #### Scenario: 只读目标不出现标记编辑
 - **WHEN** 有查看资格的用户打开窗口外日志或已关闭任务
 - **THEN** 资格接口返回 false，页面只展示标签；直接调用写接口仍被拒绝
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 标签目标关系 | Epic | [71303353 任务和日志标签标记](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303353) | 标记关系以类型区分目标并保持唯一、标记写入遵循目标的完整编辑资格、第一个所选标签决定任务颜色、标记接口返回完整有序结果、客户端读取真实标记编辑资格 |
+| 标签目标关系 | Feature | [71303354 目标标记保存与授权](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303354) | 标记关系以类型区分目标并保持唯一、标记写入遵循目标的完整编辑资格、第一个所选标签决定任务颜色、标记接口返回完整有序结果、客户端读取真实标记编辑资格 |
+| 标签目标关系 | Story | [71303355 有序标记关系与读取](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303355) | 标记关系以类型区分目标并保持唯一、第一个所选标签决定任务颜色、标记接口返回完整有序结果 |
+| 标签目标关系 | Story | [71303356 标记遵循目标编辑资格](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303356) | 标记写入遵循目标的完整编辑资格、客户端读取真实标记编辑资格 |

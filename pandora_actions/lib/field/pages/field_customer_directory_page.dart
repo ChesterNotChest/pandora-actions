@@ -276,9 +276,7 @@ class _FieldCustomerDirectoryPageState
       return const Center(child: CircularProgressIndicator());
     }
     if (controller.sections.isEmpty) {
-      return Center(
-        child: Text(controller.keyword.isEmpty ? '暂无客户' : '无匹配客户'),
-      );
+      return Center(child: Text(controller.keyword.isEmpty ? '暂无客户' : '无匹配客户'));
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -294,11 +292,13 @@ class _FieldCustomerDirectoryPageState
         );
         _layout = layout;
         _scheduleAfterFrame();
-        final compact =
-            constraints.maxHeight < 27 * 15 + 8 || textScale > 1.5;
+        final compact = constraints.maxHeight < 27 * 15 + 8 || textScale > 1.5;
         final trailing = math.max(
           0.0,
-          math.min(constraints.maxHeight, constraints.maxHeight - layout.lastGroupExtent()),
+          math.min(
+            constraints.maxHeight,
+            constraints.maxHeight - layout.lastGroupExtent(),
+          ),
         );
         final footerItems = trailing > 0 ? 1 : 0;
         final list = NotificationListener<ScrollMetricsNotification>(
@@ -315,7 +315,10 @@ class _FieldCustomerDirectoryPageState
             },
             itemBuilder: (context, index) {
               if (index >= layout.entryCount) {
-                return SizedBox(key: const ValueKey('directory-tail'), height: trailing);
+                return SizedBox(
+                  key: const ValueKey('directory-tail'),
+                  height: trailing,
+                );
               }
               return _buildEntry(context, controller, layout, index);
             },
@@ -399,9 +402,8 @@ class _FieldCustomerDirectoryPageState
             padding: const EdgeInsets.only(left: 16),
             child: Text(
               section.key,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -546,8 +548,7 @@ class _AlphabetIndexState extends State<_AlphabetIndex> {
                         key: ValueKey('directory-index-$key'),
                         label: key,
                         enabled: widget.enabledKeys.contains(key),
-                        active:
-                            widget.activeKey == key || _candidate == key,
+                        active: widget.activeKey == key || _candidate == key,
                         onTap: () {
                           setState(() => _candidate = null);
                           widget.onPreview(null);
@@ -617,7 +618,9 @@ class _IndexKey extends StatelessWidget {
                 fontSize: 11,
                 height: 1,
                 color: color,
-                fontWeight: active && enabled ? FontWeight.bold : FontWeight.w500,
+                fontWeight: active && enabled
+                    ? FontWeight.bold
+                    : FontWeight.w500,
               ),
             ),
           ),

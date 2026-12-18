@@ -11,10 +11,7 @@ import 'customer_repository.dart';
 /// directory. Pages are fetched on demand and validated before they can be
 /// merged into the local cache.
 final class CustomerDirectoryController extends ChangeNotifier {
-  CustomerDirectoryController(
-    this.repository, {
-    this.isAccessDenied,
-  });
+  CustomerDirectoryController(this.repository, {this.isAccessDenied});
 
   final CustomerRepository repository;
   final bool Function(Object failure)? isAccessDenied;
@@ -114,11 +111,11 @@ final class CustomerDirectoryController extends ChangeNotifier {
   /// The previous keyword is preserved. Pages are discarded so stale rows can
   /// never be merged with the new snapshot.
   Future<void> refreshAfterChange({String? anchor}) => _loadFirst(
-        clearKeyword: false,
-        anchor: anchor,
-        keepKeyword: true,
-        preserveAnchor: anchor == null,
-      );
+    clearKeyword: false,
+    anchor: anchor,
+    keepKeyword: true,
+    preserveAnchor: anchor == null,
+  );
 
   Future<void> manualRefresh() async {
     if (_disposed) return;
@@ -375,7 +372,9 @@ final class CustomerDirectoryController extends ChangeNotifier {
         _pageRequests.remove(page);
       }
       if (!completer.isCompleted) {
-        completer.complete(_disposed || generation != _generation ? false : outcome);
+        completer.complete(
+          _disposed || generation != _generation ? false : outcome,
+        );
       }
     }
   }

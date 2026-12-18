@@ -306,3 +306,20 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::changeOwnPasswordRevokesAllSessions
 - Assertion scope: 主源码中只有 `repositories/UserRepository.java` 使用 BCrypt；重写口令后仍只有一个散列层，新口令可校验、旧口令失效；本人改密走服务层入口并撤销会话。
 - Coverage note: 静态检查限制散列入口，契约用例使用内存仓储；未在真实 MySQL 上验证所有改密/重置路径。
+
+### Requirement: 不支持的请求媒体类型返回统一失败
+
+#### Scenario: 非 JSON 请求体在评论接口被拒绝
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql13MalformedRequests
+  - [X] pandora_server/src/com/pandora/server/tests/SecurityTest/SecuritySqlInjectionTest.java::sql13WrongContentTypeStructured400
+- Assertion scope: 现有 SQL-13 用例的畸形 JSON 循环断言状态 400/415 且无 SQL 细节；`text/plain` 请求只断言状态在 400/415（未断言无 SQL/堆栈细节、`data=null` 或 `fields.contentType`）；未知字段断言状态 200/400 且无 SQL 细节并清理临时评论；重复键断言 200/400；201 字符任务名返回 400；70000 字符评论断言状态 200/400/413 并清理临时评论；最后断言 task/comment/customer 行数恢复基线。规划中的 `sql13WrongContentTypeStructured400` 将精确断言真实 `POST /api/comments` 的 `text/plain` 请求返回 HTTP 400、`success=false`、`data=null`、`error.code=VALIDATION_FAILED`、`error.fields.contentType` 存在，响应不含异常类名、堆栈或 SQL 细节，评论行数不变。
+- Coverage note: `sql13WrongContentTypeStructured400` 已实现并核对精确 400、`success=false`、`data=null`、`fields.contentType`、无异常/堆栈/SQL 细节及评论行数不变断言。70000 字符长评论走既有 `LONGTEXT` 存储（已有 `AnnotationMysqlTest::commentContentAcceptsFivePointLengths` 覆盖 500000/999999/1000000 长度写入读回），本变更不修改数据库列。
+
+#### Scenario: 全局媒体类型异常处理器返回统一结构
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/shared/GlobalExceptionHandlerTest.java::unsupportedMediaTypeReturnsStructured400
+- Assertion scope: 规划中的 Web 切片测试对 `ExceptionProbeController` 的 `POST /test/body` 提交 `Content-Type: text/plain`，断言 HTTP 400、`success=false`、`data` 为 null、`error.code=VALIDATION_FAILED`、`error.fields.contentType` 存在，且响应文本不包含 `HttpMediaTypeNotSupportedException`、`java.lang.`、`Exception` 堆栈痕迹、`SQL` 或 `ExceptionProbeController.INTERNAL_SECRET`（探针敏感常量）。
+- Coverage note: 该测试方法已实现并核对实际断言与勾选；`ExceptionProbeController` 与 `GlobalExceptionHandlerTest` 复用相同 `@WebMvcTest` 探针。

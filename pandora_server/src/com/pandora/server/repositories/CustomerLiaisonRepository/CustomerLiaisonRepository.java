@@ -55,6 +55,17 @@ public interface CustomerLiaisonRepository extends Repository<Liaison, Long> {
                       @Param("actor") long actor,
                       @Param("viewAll") boolean viewAll);
 
+    /** 稳定排序中排在目标之前的可见记录数：时间更晚，或同时间且 id 更大。 */
+    @Query("select count(l) from Liaison l where l.customerId=:customerId "
+            + "and (:viewAll=true or l.status=com.pandora.server.schema.LiaisonStatus.APPROVED "
+            + "or l.authorUserId=:actor) "
+            + "and (l.liaisonAt > :liaisonAt or (l.liaisonAt = :liaisonAt and l.id > :id))")
+    long countVisibleAhead(@Param("customerId") long customerId,
+                           @Param("actor") long actor,
+                           @Param("viewAll") boolean viewAll,
+                           @Param("liaisonAt") java.time.Instant liaisonAt,
+                           @Param("id") long id);
+
     /** 作者姓名投影；返回 null 时由调用方回退为作者用户标识。 */
     @Query("select u.realName from User u where u.id=:authorId")
     String findAuthorName(@Param("authorId") long authorId);
