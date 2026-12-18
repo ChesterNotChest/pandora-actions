@@ -7,6 +7,7 @@
 - 按合并后的 78 份主规格机械重建 `source-index.json`：85 个 Requirement 标题尚无清单来源，12 个清单来源标题已不存在（含已删除的会员两份规格及前端会员投影相关条目）。这是标题差异，不直接等同新增工作项数量或语义缺失；需要逐项对照、查重、同步并回读。
 - 此前勾选的基线、draft／checkpoint、关联区及验收任务对应旧规格；因规格基线已变化，tasks 全部保持未完成。原有历史证据和记录保持不变。
 - 离线回归：scripts/tests 125 项、audit/tests 62 项均通过。`verify.py --require-remote --strict` 因本机无 25 个模块 remote.json（`.cache` 不入库）且规格基线重置后覆盖归零而报 FAIL 1305；`assoc_footer.py check` 因缺 draft 条目返回 0 份。这些是证据未入库与基线刷新所致，非本次合入引入的回归，不追改工件求转绿。
+- 同日并入远端 `moyi-feat-codearts` 的清单同步提交：`manifest.json` 移除已删规格引用、登记会员规格迁移，并把 dev 新增需求挂接到既有 Story；`manifest_store.py check` 通过（25 模块／353 项／78 规格／964 需求全覆盖）。据此按最终 manifest 重建 `source-index.json`，未映射 0、失效来源 0，机械映射差异清零。
 
 ## 2026-12-03：同步新的 dev 规格基线
 

@@ -21,6 +21,7 @@ customer_user SHALL 保存 id、customer_id、user_id、六项 bool、granted_by
 - **THEN** 收回已物理删除旧关系，组织变化不补建；再次授权通过创建生成新关系，不复用旧行、不提供重授端点
 
 #### Scenario: 普通人与管理员不能授权
+
 - **WHEN** 管理员或关联员工尝试建立授权、修改六项范围或收回时刻、收回他人授权
 - **THEN** 按矩阵拒绝且不写入或删除关系
 

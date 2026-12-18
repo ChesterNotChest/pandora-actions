@@ -8,7 +8,9 @@
     "backend--transport-security": "standard--backend-transport-security",
     "backend--containerized-deployment": "standard--backend-containerized-deployment",
     "backend--admin-web-hosting": "standard--backend-admin-web-hosting",
-    "backend--security": "backend--user"
+    "backend--security": "backend--user",
+    "backend--customer-membership": "backend--customer",
+    "backend--membership": "backend--customer"
   },
   "requirement_aliases": [
     {

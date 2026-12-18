@@ -1,7 +1,7 @@
 {
   "purpose": "清单来源与规格的机械索引；不代表语义复核、远端当前状态或历史写前证据。in_prior_baseline 只表示 ID 是否在更新前清单，不单独证明后续创建过程。问题编号仅提取 Requirement 正文和场景内的 Q-数字。",
   "hash_convention": "UTF-8 文本按 LF 换行计算 SHA256；与本地原始缓存的字节哈希不同。",
-  "manifest_sha256": "479a9abc9c3b5da32f96dcbaffa1bcb5eacef239959bf9d158f179ab59cec586",
+  "manifest_sha256": "ea64150b4b024bfaf7383ff2a6fdff906c92397b0d2d964d4d7658482e1e7bdc",
   "baseline_index_sha256": "caefad24ad7f86ea359ac0fb374975462cad7a4baf00e8531fd7f609c38c8c0f",
   "spec_sha256": {
     "backend--admin-audit-log": "9c4db8a7b8c88d4abc301043631093499ebf3a7d6579a9060597885ff640686a",
@@ -11,7 +11,7 @@
     "backend--customer-import": "950a96e2e63316440d8226798d7c70c30f82cd198b686df73c1023060527fd72",
     "backend--customer-liaison": "349bf5d827bba41c6e68b094190bd9c1c67e69a77eb80bddce7c0f5201994842",
     "backend--customer-task": "4ead35911e574499536c3f0c0803ac7dd5260e9d7e6e5071f108e598f2bb189f",
-    "backend--customer-user": "440de58c0aab03869368c62abb828762195bd41b53f6748d63bfa24b5bc81cea",
+    "backend--customer-user": "21d1d40454a5ba40879b986c10e85c1e9d56c00336b09f426b02fac022130f95",
     "backend--daily-item": "aad2bcca693626d25dba38221b298cc8a8649ef88efd443848e5cccc2b8df0f7",
     "backend--department": "ccbe450ee2ec2254133b62fe94acd9ce807c99059bbb31d31a29e09ea3f161fe",
     "backend--employee-contract": "34c4779f18cc3b8396c0d0fdd7c7fe014774fc51663f7082e5acd47ece52f842",
@@ -464,6 +464,18 @@
             },
             {
               "spec": "frontend--field-profile",
+              "requirement": "我的页并排提供风格与明暗控制",
+              "scenarios": [
+                "并排按钮显示当前状态",
+                "风格与明暗分别切换",
+                "保存失败按偏好提示",
+                "窄屏大字保留布局和业务状态",
+                "保存期间不接受重复切换"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-profile",
               "requirement": "退出前确认",
               "scenarios": [
                 "取消退出",
@@ -553,12 +565,62 @@
           "sources": [
             {
               "spec": "backend--user",
-              "requirement": "用户基础字段边界",
+              "requirement": "MBTI 必须属于十六型",
               "scenarios": [
-                "姓名 64/65 字符边界",
-                "电话 32/33 字符与控制字符",
-                "邮箱长度与地址形状边界",
-                "非法更新不留半写"
+                "合法十六型与大小写标准化",
+                "非十六型反例被拒",
+                "空值与清空保持既有语义",
+                "绕过前端也由后端拒绝"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "员工姓名按字符集与码点长度校验",
+              "scenarios": [
+                "姓名五点边界",
+                "姓名空值与非法字符",
+                "只允许汉字与间隔号",
+                "存量姓名未改写时不阻断其他字段"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "姓名与身份证号仅管理员可改",
+              "scenarios": [
+                "非管理员改自己的姓名被拒",
+                "非管理员清空身份证号被拒",
+                "原值回填不算改动",
+                "管理员可改"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "手机号统一为可空中国大陆 11 位",
+              "scenarios": [
+                "合法手机号与空清除",
+                "非法手机号"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "新字段的留空语义",
+              "scenarios": [
+                "空串清除文本字段",
+                "缺省保持原值",
+                "不因空串清空生日"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "生日只读且仅由身份证推导",
+              "scenarios": [
+                "独立生日写入被拒",
+                "换证同步生日"
               ],
               "questions": []
             },
@@ -573,6 +635,26 @@
             },
             {
               "spec": "backend--user",
+              "requirement": "用户基础字段边界",
+              "scenarios": [
+                "姓名 64/65 字符边界",
+                "电话 32/33 字符与控制字符",
+                "邮箱长度与地址形状边界",
+                "非法更新不留半写"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
+              "requirement": "用户详情提供真实日历工龄",
+              "scenarios": [
+                "日历年月日与业务时区",
+                "只读并实时派生"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--user",
               "requirement": "用户详情返回在职天数派生字段",
               "scenarios": [
                 "按创建时间派生",
@@ -582,23 +664,12 @@
             },
             {
               "spec": "backend--user",
-              "requirement": "MBTI 必须属于十六型",
+              "requirement": "管理员账号最多一个",
               "scenarios": [
-                "合法十六型与大小写标准化",
-                "非十六型反例被拒",
-                "空值与清空保持既有语义",
-                "绕过前端也由后端拒绝"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--user",
-              "requirement": "姓名与身份证号仅管理员可改",
-              "scenarios": [
-                "非管理员改自己的姓名被拒",
-                "非管理员清空身份证号被拒",
-                "原值回填不算改动",
-                "管理员可改"
+                "首次注册接管管理员",
+                "注册未成功时保留原管理员",
+                "并发和重复注册",
+                "第二名管理员写入被拒"
               ],
               "questions": []
             },
@@ -619,60 +690,12 @@
             },
             {
               "spec": "backend--user",
-              "requirement": "新字段的留空语义",
-              "scenarios": [
-                "空串清除文本字段",
-                "缺省保持原值",
-                "不因空串清空生日"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--user",
-              "requirement": "员工姓名按字符集与码点长度校验",
-              "scenarios": [
-                "姓名五点边界",
-                "姓名空值与非法字符",
-                "只允许汉字与间隔号",
-                "存量姓名未改写时不阻断其他字段"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--user",
               "requirement": "身份证必填、真实出生日期与校验位",
               "scenarios": [
                 "合法证件推导生日",
                 "缺省、空白与历史数据",
                 "非法证件与重复证件",
                 "身份修改权限"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--user",
-              "requirement": "生日只读且仅由身份证推导",
-              "scenarios": [
-                "独立生日写入被拒",
-                "换证同步生日"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--user",
-              "requirement": "手机号统一为可空中国大陆 11 位",
-              "scenarios": [
-                "合法手机号与空清除",
-                "非法手机号"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--user",
-              "requirement": "用户详情提供真实日历工龄",
-              "scenarios": [
-                "日历年月日与业务时区",
-                "只读并实时派生"
               ],
               "questions": []
             }
@@ -1311,6 +1334,14 @@
           "sources": [
             {
               "spec": "frontend--admin-personnel",
+              "requirement": "人员列表与合同工作区布局",
+              "scenarios": [
+                "无合同提醒"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
               "requirement": "人员列表关键词搜索由服务端执行",
               "scenarios": [
                 "关键词一次请求并由服务端匹配",
@@ -1332,6 +1363,19 @@
             },
             {
               "spec": "frontend--admin-personnel",
+              "requirement": "人员右栏字段与合同新建保持稳定网格",
+              "scenarios": [
+                "资料读态与编辑态同网格",
+                "紧凑控件不压缩内容表",
+                "800宽与两倍字级业务输入",
+                "合同新建复用同一网格",
+                "已提交合同只读且无编辑入口",
+                "只读合同不产生写入请求"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
               "requirement": "人员归属按授权进入维护入口",
               "scenarios": [
                 "管理员进入部门维护",
@@ -1342,6 +1386,72 @@
                 "部门老总不能维护其他部门",
                 "人员层级不合法不提供入口",
                 "组织归属预选排除不合法人员"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
+              "requirement": "人员条目横向分隔",
+              "scenarios": [
+                "相邻人员条目分隔"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
+              "requirement": "人员详情呈现单值部门与团队",
+              "scenarios": [
+                "展示单值部门与团队",
+                "空归属",
+                "归属读取失败"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
+              "requirement": "人员面板留白与动作间距",
+              "scenarios": [
+                "根人员与双栏内容对齐"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
+              "requirement": "人员页归属只读且写入只走组织命令",
+              "scenarios": [
+                "人员表单无归属写字段",
+                "旧归属载荷被拒",
+                "复职后回组织页分配"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
+              "requirement": "人员页按用户上下文进入并刷新",
+              "scenarios": [
+                "从组织成员进入人员详情",
+                "返回刷新"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
+              "requirement": "人员页角色只读且无变更控件",
+              "scenarios": [
+                "管理员看到只读角色",
+                "非管理员不提供职位变更",
+                "不新增解释性文案"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-personnel",
+              "requirement": "新合同草稿提供可修改的建议值",
+              "scenarios": [
+                "初始化新合同",
+                "更改合同期限类型",
+                "合同页面空状态",
+                "从新建合同返回合同列表"
               ],
               "questions": []
             },
@@ -1358,59 +1468,11 @@
             },
             {
               "spec": "frontend--admin-personnel",
-              "requirement": "人员页按用户上下文进入并刷新",
-              "scenarios": [
-                "从组织成员进入人员详情",
-                "返回刷新"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-personnel",
-              "requirement": "人员页归属只读且写入只走组织命令",
-              "scenarios": [
-                "人员表单无归属写字段",
-                "旧归属载荷被拒",
-                "复职后回组织页分配"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-personnel",
-              "requirement": "人员详情呈现单值部门与团队",
-              "scenarios": [
-                "展示单值部门与团队",
-                "空归属",
-                "归属读取失败"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-personnel",
-              "requirement": "人员页角色只读且无变更控件",
-              "scenarios": [
-                "管理员看到只读角色",
-                "非管理员不提供职位变更",
-                "不新增解释性文案"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-personnel",
               "requirement": "表头排序与多列筛选共同作用",
               "scenarios": [
                 "多个筛选驻留",
                 "筛选空结果失败和字面字符",
                 "每列排序循环和组合过滤"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-personnel",
-              "requirement": "详情选择与跳转生命周期分离",
-              "scenarios": [
-                "三种返回后继续选人",
-                "窄视口键盘与凭据保持"
               ],
               "questions": []
             },
@@ -1425,17 +1487,10 @@
             },
             {
               "spec": "frontend--admin-personnel",
-              "requirement": "人员面板留白与动作间距",
+              "requirement": "详情选择与跳转生命周期分离",
               "scenarios": [
-                "根人员与双栏内容对齐"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-personnel",
-              "requirement": "人员条目横向分隔",
-              "scenarios": [
-                "相邻人员条目分隔"
+                "三种返回后继续选人",
+                "窄视口键盘与凭据保持"
               ],
               "questions": []
             }
@@ -1448,6 +1503,24 @@
           "parent_id": 71163319,
           "in_prior_baseline": false,
           "sources": [
+            {
+              "spec": "frontend--people-lookup",
+              "requirement": "人员列表复用认证头像与文字回退",
+              "scenarios": [
+                "可见人员显示真实头像",
+                "无头像或读取失败",
+                "分组行不伪造头像"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--people-lookup",
+              "requirement": "会话切换清理人员查找",
+              "scenarios": [
+                "换账号"
+              ],
+              "questions": []
+            },
             {
               "spec": "frontend--people-lookup",
               "requirement": "共享人员层级查找",
@@ -1473,19 +1546,11 @@
             },
             {
               "spec": "frontend--people-lookup",
-              "requirement": "会话切换清理人员查找",
+              "requirement": "部门节点业务提示灰度但保持可进入",
               "scenarios": [
-                "换账号"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--people-lookup",
-              "requirement": "人员列表复用认证头像与文字回退",
-              "scenarios": [
-                "可见人员显示真实头像",
-                "无头像或读取失败",
-                "分组行不伪造头像"
+                "受限部门灰度但仍可进入",
+                "缺少或类型错误不猜测",
+                "灰度不扩大人员或日历权限"
               ],
               "questions": []
             }
@@ -2554,6 +2619,38 @@
           "sources": [
             {
               "spec": "backend--task",
+              "requirement": "任务筛选、total 与分页使用同一集合",
+              "scenarios": [
+                "状态、关键词与日期同时 AND",
+                "total 与分页同一集合"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--task",
+              "requirement": "任务集合按目标人员有效关联过滤",
+              "scenarios": [
+                "上级查看目标人员的月任务",
+                "未关联的任务不混入",
+                "目标人员无任务",
+                "参数冲突",
+                "旧调用不变"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--task",
+              "requirement": "任务集合读取支持仅本人关联的过滤",
+              "scenarios": [
+                "返回我有效关联的任务，包括本人创建",
+                "关联关系失效后不再出现",
+                "与状态过滤同时生效",
+                "不传参数时行为不变"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--task",
               "requirement": "任务集合读取支持关键词过滤",
               "scenarios": [
                 "关键词跨名称与详情 OR",
@@ -2576,26 +2673,6 @@
             },
             {
               "spec": "backend--task",
-              "requirement": "任务筛选、total 与分页使用同一集合",
-              "scenarios": [
-                "状态、关键词与日期同时 AND",
-                "total 与分页同一集合"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--task",
-              "requirement": "任务集合读取支持仅本人关联的过滤",
-              "scenarios": [
-                "返回我有效关联的任务，包括本人创建",
-                "关联关系失效后不再出现",
-                "与状态过滤同时生效",
-                "不传参数时行为不变"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--task",
               "requirement": "关联人扩展关键词匹配",
               "scenarios": [
                 "扩展匹配不改变授权分页"
@@ -2604,13 +2681,46 @@
             },
             {
               "spec": "backend--task",
-              "requirement": "任务集合按目标人员有效关联过滤",
+              "requirement": "创建任务可原子写入客户关联",
               "scenarios": [
-                "上级查看目标人员的月任务",
-                "未关联的任务不混入",
-                "目标人员无任务",
-                "参数冲突",
-                "旧调用不变"
+                "合法客户随创建一次写入",
+                "任一客户无权时整单回滚",
+                "空或缺省客户不建立关系",
+                "仅重复标识去重后建立一条",
+                "混合重复标识保序去重",
+                "任务 edit 失败不伪装成客户错误",
+                "创始人也不扩大客户范围",
+                "客户写入不触发重审或通知"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--task",
+              "requirement": "当前用户独立任务置顶",
+              "scenarios": [
+                "隔离与幂等持久化",
+                "授权与非法请求"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--task",
+              "requirement": "我的任务按当前负责人与有效关联过滤",
+              "scenarios": [
+                "我的任务只含当前负责人或有效关联",
+                "组合条件与总数同源",
+                "不提供参数时行为不变",
+                "我的任务可叠加创建人与负责人筛选",
+                "历史创建人不再入选"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--task",
+              "requirement": "显式个人排序先于分页",
+              "scenarios": [
+                "跨页置顶与过滤",
+                "其他视图不变"
               ],
               "questions": []
             },
@@ -2636,36 +2746,6 @@
                 "计数口径与目标关联",
                 "零分母与最小响应",
                 "响应字段最小化"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--task",
-              "requirement": "当前用户独立任务置顶",
-              "scenarios": [
-                "隔离与幂等持久化",
-                "授权与非法请求"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--task",
-              "requirement": "显式个人排序先于分页",
-              "scenarios": [
-                "跨页置顶与过滤",
-                "其他视图不变"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--task",
-              "requirement": "我的任务按当前负责人与有效关联过滤",
-              "scenarios": [
-                "我的任务只含当前负责人或有效关联",
-                "组合条件与总数同源",
-                "不提供参数时行为不变",
-                "我的任务可叠加创建人与负责人筛选",
-                "历史创建人不再入选"
               ],
               "questions": []
             }
@@ -2986,36 +3066,20 @@
           "sources": [
             {
               "spec": "frontend--field-calendar",
-              "requirement": "翻页时固定页眉并同步日期上下文",
+              "requirement": "主视图页眉支持月周日切换",
               "scenarios": [
-                "固定页眉与新日期上下文",
-                "页眉操作保持可用"
+                "直接切换视图"
               ],
               "questions": []
             },
             {
               "spec": "frontend--field-calendar",
-              "requirement": "视图页眉图标动作显示底部小字",
+              "requirement": "周与日视图左右滑动翻阅相邻周与日",
               "scenarios": [
-                "页眉动作保留可见小字",
-                "窄屏动作行保持小字"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-calendar",
-              "requirement": "视图页眉提供新建任务入口",
-              "scenarios": [
-                "从任一视图新建任务"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-calendar",
-              "requirement": "视图页眉提供个人十大任务入口",
-              "scenarios": [
-                "从视图页眉进入个人十大任务面",
-                "日志页眉不再提供同一入口"
+                "周与日按各自粒度翻阅",
+                "翻日跨周及快速连续翻阅",
+                "文字上横拖达到阈值仍翻页",
+                "短横拖与纵向手势不翻页"
               ],
               "questions": []
             },
@@ -3029,12 +3093,19 @@
             },
             {
               "spec": "frontend--field-calendar",
-              "requirement": "周与日视图左右滑动翻阅相邻周与日",
+              "requirement": "月视图 15 秒轮询使用条件读取",
               "scenarios": [
-                "周与日按各自粒度翻阅",
-                "翻日跨周及快速连续翻阅",
-                "文字上横拖达到阈值仍翻页",
-                "短横拖与纵向手势不翻页"
+                "定时轮询 304 保持现有内容",
+                "定时轮询 200 替换完整范围",
+                "进入返回与主动刷新仍为普通 GET",
+                "主动完整读取播种缓存且旧 304 不回放",
+                "同一查询主动刷新不被轮询合并吞掉",
+                "全部 304 与混合 200/304 分页",
+                "部分分页更新后读取失败并恢复",
+                "非静默失败后条件读取恢复",
+                "401 或 403 停止定时器",
+                "TLS 或网络失败保留内容",
+                "计时与停启规则不变"
               ],
               "questions": []
             },
@@ -3062,6 +3133,33 @@
             },
             {
               "spec": "frontend--field-calendar",
+              "requirement": "翻页时固定页眉并同步日期上下文",
+              "scenarios": [
+                "固定页眉与新日期上下文",
+                "页眉操作保持可用"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-calendar",
+              "requirement": "视图页眉图标动作显示底部小字",
+              "scenarios": [
+                "页眉动作保留可见小字",
+                "窄屏动作行保持小字"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-calendar",
+              "requirement": "视图页眉提供个人十大任务入口",
+              "scenarios": [
+                "从视图页眉进入个人十大任务面",
+                "日志页眉不再提供同一入口"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-calendar",
               "requirement": "视图页眉提供人员查找入口",
               "scenarios": [
                 "从视图查找人员后返回"
@@ -3070,9 +3168,9 @@
             },
             {
               "spec": "frontend--field-calendar",
-              "requirement": "主视图页眉支持月周日切换",
+              "requirement": "视图页眉提供新建任务入口",
               "scenarios": [
-                "直接切换视图"
+                "从任一视图新建任务"
               ],
               "questions": []
             }
@@ -3538,12 +3636,6 @@
             },
             {
               "spec": "frontend--field-task-detail",
-              "requirement": "详情返回保留来源栈与登记来源",
-              "scenarios": null,
-              "questions": null
-            },
-            {
-              "spec": "frontend--field-task-detail",
               "requirement": "详情的最后一份页面不得被返回成退出应用",
               "scenarios": [
                 "系统返回与页眉返回一致"
@@ -3561,12 +3653,23 @@
           "sources": [
             {
               "spec": "frontend--field-task-detail",
-              "requirement": "新建任务表单以整合日期时间弹窗选择起止",
+              "requirement": "全天任务只选日期且保留既有时间戳",
               "scenarios": [
-                "新建任务在同一弹窗选择日期与时分",
-                "取消整次日期时间选择",
-                "开始与截止分别使用同一个整合弹窗",
-                "无自由文本且提交中不可改"
+                "勾选后只显示日期",
+                "切换开关不改写时间戳",
+                "只改日期保留隐藏时分",
+                "全天日期选择保留秒和毫秒",
+                "未勾选时行为不变"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-task-detail",
+              "requirement": "整合日期时间弹窗的年份浏览",
+              "scenarios": [
+                "远年跳转与取消不提交",
+                "年份浏览受首末日期约束",
+                "年份浏览后的日期与时分一次提交"
               ],
               "questions": []
             },
@@ -3581,11 +3684,14 @@
             },
             {
               "spec": "frontend--field-task-detail",
-              "requirement": "整合日期时间弹窗的年份浏览",
+              "requirement": "新建任务可选关联本人授权客户",
               "scenarios": [
-                "远年跳转与取消不提交",
-                "年份浏览受首末日期约束",
-                "年份浏览后的日期与时分一次提交"
+                "空选择和零候选可创建",
+                "只出现本人有效授权客户",
+                "多选随创建一次提交",
+                "授权撤销整单失败并保留草稿",
+                "候选读取失败仍可无客户创建",
+                "候选搜索与分页边界"
               ],
               "questions": []
             },
@@ -3603,13 +3709,12 @@
             },
             {
               "spec": "frontend--field-task-detail",
-              "requirement": "全天任务只选日期且保留既有时间戳",
+              "requirement": "新建任务表单以整合日期时间弹窗选择起止",
               "scenarios": [
-                "勾选后只显示日期",
-                "切换开关不改写时间戳",
-                "只改日期保留隐藏时分",
-                "全天日期选择保留秒和毫秒",
-                "未勾选时行为不变"
+                "新建任务在同一弹窗选择日期与时分",
+                "取消整次日期时间选择",
+                "开始与截止分别使用同一个整合弹窗",
+                "无自由文本且提交中不可改"
               ],
               "questions": []
             },
@@ -3624,6 +3729,15 @@
                 "读取中与读取失败不当作无部门",
                 "旧负责人或部门载荷拒绝",
                 "不调用旧归属接口"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-task-detail",
+              "requirement": "详情返回保留来源栈与空栈兜底",
+              "scenarios": [
+                "状态变更后返回仍在原来源",
+                "栈丢失时统一回 APP 首页"
               ],
               "questions": []
             }
@@ -5402,13 +5516,12 @@
           "sources": [
             {
               "spec": "backend--department",
-              "requirement": "部门记录与负责人任命",
+              "requirement": "部门业务可见性提示批量计算",
               "scenarios": [
-                "部门有负责人",
-                "负责人引用有效用户",
-                "负责人职位不是部门老总",
-                "未指定负责人",
-                "负责人任命派生部门老总"
+                "部门负责人与普通成员看到不同提示",
+                "空部门与批量边界",
+                "提示为 true 不扩大业务权限",
+                "快照失败不伪装全可见"
               ],
               "questions": []
             },
@@ -5422,6 +5535,14 @@
             },
             {
               "spec": "backend--department",
+              "requirement": "部门任命基线授权与目标依赖错误不变",
+              "scenarios": [
+                "基线授权与目标依赖错误不变"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--department",
               "requirement": "部门任命锁后使用最新用户与槽位事实",
               "scenarios": [
                 "锁后职位不合格被拒"
@@ -5430,9 +5551,13 @@
             },
             {
               "spec": "backend--department",
-              "requirement": "部门任命基线授权与目标依赖错误不变",
+              "requirement": "部门记录与负责人任命",
               "scenarios": [
-                "基线授权与目标依赖错误不变"
+                "部门有负责人",
+                "负责人引用有效用户",
+                "负责人职位不是部门老总",
+                "未指定负责人",
+                "负责人任命派生部门老总"
               ],
               "questions": []
             },
@@ -5457,6 +5582,15 @@
                 "部门老总调任团队长释放部门槽",
                 "移除部门负责人清槽",
                 "读取不修复历史槽位"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--department",
+              "requirement": "部门集合提示字段契约",
+              "scenarios": [
+                "集合响应缺少或类型错误",
+                "非集合摘要不读取提示"
               ],
               "questions": []
             }
@@ -6471,6 +6605,14 @@
           "sources": [
             {
               "spec": "backend--role-permission",
+              "requirement": "客户权限矩阵增量",
+              "scenarios": [
+                "五职位矩阵与组织层级隔离"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--role-permission",
               "requirement": "操作类别只有查看与增改",
               "scenarios": [
                 "删除是逻辑删除"
@@ -6491,6 +6633,17 @@
               "requirement": "权限实体由三段组成",
               "scenarios": [
                 "解析一条权限实体"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--role-permission",
+              "requirement": "管理端仅允许当前在职管理员准入",
+              "scenarios": [
+                "员工以有效凭据登录管理端",
+                "职位变化不使管理端会话失效",
+                "凭据错误与停用账号仍被拒绝",
+                "资源权限矩阵保持不变"
               ],
               "questions": []
             },
@@ -6609,12 +6762,6 @@
                 "无审计写入口"
               ],
               "questions": []
-            },
-            {
-              "spec": "backend--role-permission",
-              "requirement": "客户与会员权限矩阵增量",
-              "scenarios": null,
-              "questions": null
             },
             {
               "spec": "backend--role-permission",
@@ -6794,23 +6941,11 @@
           "sources": [
             {
               "spec": "backend--role-permission",
-              "requirement": "管理端登录不按职位拦截",
-              "scenarios": null,
-              "questions": null
-            },
-            {
-              "spec": "backend--role-permission",
               "requirement": "Web 准入不赋予额外服务权限",
               "scenarios": [
                 "员工登录与受限服务"
               ],
               "questions": []
-            },
-            {
-              "spec": "frontend--admin-shell",
-              "requirement": "管理端登录不按职位拦截",
-              "scenarios": null,
-              "questions": null
             }
           ]
         }
@@ -7379,25 +7514,11 @@
           "sources": [
             {
               "spec": "backend--admin-audit-log",
-              "requirement": "系统日志记录成功与失败的业务写入",
+              "requirement": "前后快照必须反映真实业务状态",
               "scenarios": [
-                "不同职位和入口的成功写入",
-                "已认证失败写入产生失败记录",
-                "读取不产生系统日志",
-                "登录、未认证与自动 AI 不产生系统日志",
-                "创建失败不伪造目标 id"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--admin-audit-log",
-              "requirement": "成功同事务、失败回滚后独立事务",
-              "scenarios": [
-                "审计写入失败",
-                "失败记录独立事务",
-                "失败审计不可用不覆盖原错误",
-                "一次请求一个终态",
-                "审计不可编辑"
+                "标签改名冲突",
+                "人员归属分配与业务关联恢复",
+                "历史截断详情升级"
               ],
               "questions": []
             },
@@ -7416,11 +7537,45 @@
             },
             {
               "spec": "backend--admin-audit-log",
-              "requirement": "前后快照必须反映真实业务状态",
+              "requirement": "客户对接审核动作审计",
               "scenarios": [
-                "标签改名冲突",
-                "人员归属分配与业务关联恢复",
-                "历史截断详情升级"
+                "成功一次一条终态审计",
+                "创始人免审查随创建一次留痕",
+                "每个失败请求各留痕"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--admin-audit-log",
+              "requirement": "客户批量导入一次终态审计",
+              "scenarios": [
+                "成功导入一条审计",
+                "其它成功空目标仍拒绝",
+                "失败导入独立留痕"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--admin-audit-log",
+              "requirement": "成功同事务、失败回滚后独立事务",
+              "scenarios": [
+                "审计写入失败",
+                "失败记录独立事务",
+                "失败审计不可用不覆盖原错误",
+                "一次请求一个终态",
+                "审计不可编辑"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--admin-audit-log",
+              "requirement": "系统日志记录成功与失败的业务写入",
+              "scenarios": [
+                "不同职位和入口的成功写入",
+                "已认证失败写入产生失败记录",
+                "读取不产生系统日志",
+                "登录、未认证与自动 AI 不产生系统日志",
+                "创建失败不伪造目标 id"
               ],
               "questions": []
             }
@@ -7461,12 +7616,45 @@
             },
             {
               "spec": "frontend--admin-operation-audit",
+              "requirement": "已知日志动作的中文映射",
+              "scenarios": [
+                "现有动作码完整映射",
+                "批量导入动作可筛选"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-operation-audit",
+              "requirement": "日志详情使用可理解的文字与差异标记",
+              "scenarios": [
+                "字段新增、删除和修改",
+                "部分或缺失快照"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-operation-audit",
               "requirement": "管理端提供只读系统日志入口",
               "scenarios": [
                 "管理员打开系统日志",
                 "非管理员被拒绝",
                 "页面只读",
                 "仅 Web 管理端提供入口"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-operation-audit",
+              "requirement": "系统日志列表显示结果并提供安全详情",
+              "scenarios": [
+                "展示一条密码重置日志",
+                "展示关联目标",
+                "失败记录显示结果与原因",
+                "动作图标与结果列保留文字语义",
+                "展开安全详情",
+                "复制脱敏记录",
+                "列表无敏感载荷",
+                "详情截断提示"
               ],
               "questions": []
             },
@@ -7495,21 +7683,6 @@
             },
             {
               "spec": "frontend--admin-operation-audit",
-              "requirement": "系统日志列表显示结果并提供安全详情",
-              "scenarios": [
-                "展示一条密码重置日志",
-                "展示关联目标",
-                "失败记录显示结果与原因",
-                "动作图标与结果列保留文字语义",
-                "展开安全详情",
-                "复制脱敏记录",
-                "列表无敏感载荷",
-                "详情截断提示"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-operation-audit",
               "requirement": "紧凑单行筛选和日志记录",
               "scenarios": [
                 "筛选与日志行压缩展示",
@@ -7523,15 +7696,6 @@
               "scenarios": [
                 "首屏可见页脚与统计入口",
                 "输入页码跳转并验证范围"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--admin-operation-audit",
-              "requirement": "已知日志动作的中文映射",
-              "scenarios": [
-                "现有动作码完整映射",
-                "批量导入动作可筛选"
               ],
               "questions": []
             }
@@ -8089,15 +8253,42 @@
           "sources": [
             {
               "spec": "backend--notification",
-              "requirement": "请求按处理权限投递而结果按任务相关性投递",
+              "requirement": "公共发布与业务变更原子且去重",
               "scenarios": [
-                "部门老总与团队长共同收到请求",
-                "结果接收者去重",
-                "没有合法处理人",
-                "创始人经部门锚点收到管理员任务的审核请求",
-                "负责人顺延后请求改投新审核人",
-                "历史创建人不是结果收件人",
-                "自审结果包含本人且不生成请求"
+                "通知写入失败",
+                "重试已存在事件"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--notification",
+              "requirement": "客户对接审核请求不参与任务刷新",
+              "scenarios": [
+                "对接请求不随人事任务刷新补建"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--notification",
+              "requirement": "客户对接审核通知投递与处理",
+              "scenarios": [
+                "创始人免审查通过不产生待审或结果通知",
+                "请求仅全部合资格创始人",
+                "结果仅作者且按当前查看权",
+                "作者撤权不收结果",
+                "普通详情可审不依赖通知关系",
+                "处理后请求仍可见但不可处理",
+                "评论与标签不接受对接目标"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--notification",
+              "requirement": "客户对接审核通知沿用统一读取与筛选",
+              "scenarios": [
+                "读取按当前创始人资格过滤",
+                "列表与详情一致",
+                "目标客户无权时排除"
               ],
               "questions": []
             },
@@ -8113,10 +8304,25 @@
             },
             {
               "spec": "backend--notification",
-              "requirement": "公共发布与业务变更原子且去重",
+              "requirement": "新增关联与关键内容变更按实际差异通知",
               "scenarios": [
-                "通知写入失败",
-                "重试已存在事件"
+                "幂等替换与重新关联",
+                "同一编辑发生重审"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--notification",
+              "requirement": "新建通知事件在事务提交后尽力推送",
+              "scenarios": [
+                "结案产生结果事件时按新事件推送",
+                "提交后按账号推送",
+                "事务回滚不推送",
+                "重放或关系刷新不重复推送",
+                "推送失败不影响事务",
+                "已展示通知不可撤回",
+                "服务端凭据使用 ECS RAM 角色",
+                "公开契约不变"
               ],
               "questions": []
             },
@@ -8128,15 +8334,6 @@
                 "只读目标产生评论通知",
                 "任务评论收件人按当前负责人与评论者",
                 "日志评论只取作者与历史评论者"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "backend--notification",
-              "requirement": "新增关联与关键内容变更按实际差异通知",
-              "scenarios": [
-                "幂等替换与重新关联",
-                "同一编辑发生重审"
               ],
               "questions": []
             },
@@ -8161,6 +8358,101 @@
                 "最高层实际编辑待审核任务即时通过",
                 "非负责人审核人不能编辑触发自审",
                 "顺延不产生自审结果"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--notification",
+              "requirement": "请求按处理权限投递而结果按任务相关性投递",
+              "scenarios": [
+                "部门老总与团队长共同收到请求",
+                "结果接收者去重",
+                "没有合法处理人",
+                "创始人经部门锚点收到管理员任务的审核请求",
+                "负责人顺延后请求改投新审核人",
+                "历史创建人不是结果收件人",
+                "自审结果包含本人且不生成请求"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-background-notifications",
+              "requirement": "EMAS 设备注册与账号绑定随登录建立",
+              "scenarios": [
+                "首次登录完成注册与绑定",
+                "同账号重启幂等确认",
+                "绑定失败不阻塞业务",
+                "一账号多设备"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-background-notifications",
+              "requirement": "中国大陆 Android 使用 EMAS 厂商通道",
+              "scenarios": [
+                "厂商离线通知可展示",
+                "厂商通知点击回到应用",
+                "不依赖到达或清除回调"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-background-notifications",
+              "requirement": "后台系统通知随登录自动启用且不改变通知页界面",
+              "scenarios": [
+                "登录后自动启用",
+                "未登录不运行",
+                "通知权限被拒绝",
+                "前台恢复检查权限"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-background-notifications",
+              "requirement": "推送只由新建通知事件触发且不建立第二套通知语义",
+              "scenarios": [
+                "结案产生结果事件时按新事件推送",
+                "新建事件按收件人推送",
+                "事务回滚不推送",
+                "重放或关系刷新不重复推送",
+                "推送失败不影响应用内通知",
+                "删除或失权后点击"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-background-notifications",
+              "requirement": "旧后台检查机制完全移除",
+              "scenarios": [
+                "依赖与 Manifest 无旧机制",
+                "运行期无周期任务",
+                "旧包已登录设备切换到新包",
+                "代码审查无旧路径"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-background-notifications",
+              "requirement": "系统通知内容与账号生命周期安全",
+              "scenarios": [
+                "账号不一致丢弃跳转",
+                "冷启动等待会话恢复与路由就绪",
+                "退出或换号",
+                "权限撤销与恢复",
+                "认证与网络失败",
+                "点击后按当前权限读取详情"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-background-notifications",
+              "requirement": "通知点击复用既有详情路由",
+              "scenarios": [
+                "冷启动等待会话恢复",
+                "热启动复用同一链",
+                "监听器安装前事件丢失后主动回收",
+                "账号不一致丢弃",
+                "重复点击只消费一次"
               ],
               "questions": []
             }
@@ -8340,10 +8632,47 @@
           "sources": [
             {
               "spec": "frontend--field-notification",
-              "requirement": "通知详情显示事件与共享处理记录",
+              "requirement": "交接通知只处理对应申请",
               "scenarios": [
-                "查看别人完成的处理",
-                "已读写入失败"
+                "接受和驳回走交接接口",
+                "失效条目不继续操作"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-notification",
+              "requirement": "会话与返回刷新保持通知上下文",
+              "scenarios": [
+                "处理后逐级返回",
+                "换账号与迟到请求"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-notification",
+              "requirement": "客户对接审核通知展示与分类",
+              "scenarios": [
+                "请求与结果分类展示",
+                "已处理未读仍计未读"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-notification",
+              "requirement": "客户对接通知定位历史记录",
+              "scenarios": [
+                "跳入不在第一页的旧记录",
+                "目标客户无权时收束"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-notification",
+              "requirement": "查看型通知只表达阅读且进入对应内容",
+              "scenarios": [
+                "评论已读不等于处理",
+                "打开评论所属页面",
+                "所有实现界面文档交付"
               ],
               "questions": []
             },
@@ -8369,29 +8698,10 @@
             },
             {
               "spec": "frontend--field-notification",
-              "requirement": "会话与返回刷新保持通知上下文",
+              "requirement": "通知详情显示事件与共享处理记录",
               "scenarios": [
-                "处理后逐级返回",
-                "换账号与迟到请求"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-notification",
-              "requirement": "查看型通知只表达阅读且进入对应内容",
-              "scenarios": [
-                "评论已读不等于处理",
-                "打开评论所属页面",
-                "所有实现界面文档交付"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-notification",
-              "requirement": "交接通知只处理对应申请",
-              "scenarios": [
-                "接受和驳回走交接接口",
-                "失效条目不继续操作"
+                "查看别人完成的处理",
+                "已读写入失败"
               ],
               "questions": []
             },
@@ -8779,10 +9089,38 @@
             },
             {
               "spec": "frontend--admin-task-history",
+              "requirement": "任务历史响应校验保持严格",
+              "scenarios": [
+                "列表模型必需字段非法",
+                "快照模型必需字段非法"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-task-history",
+              "requirement": "任务历史按现行任务字段解析",
+              "scenarios": [
+                "列表响应不含删除标记",
+                "快照响应不含删除标记",
+                "完成状态不推断删除"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-task-history",
               "requirement": "明确确认恢复选项及结果",
               "scenarios": [
                 "确认及取消",
                 "恢复期间列表重试互斥"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-task-history",
+              "requirement": "窄屏任务历史按选择顺序导航",
+              "scenarios": [
+                "尚未选择版本",
+                "版本人员与空集合"
               ],
               "questions": []
             }
@@ -8818,10 +9156,64 @@
           "sources": [
             {
               "spec": "backend--customer",
+              "requirement": "可见目录分页与分组位置",
+              "scenarios": [
+                "可见范围与名称匹配",
+                "全局位置与分页边界"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer",
+              "requirement": "客户会员日期、权益返利与统计字段",
+              "scenarios": [
+                "正常维护会员日期、返利与统计"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer",
               "requirement": "客户基础字段与类型",
               "scenarios": [
                 "客户类型往返",
                 "字段边界与整单拒绝"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer",
+              "requirement": "客户源订单时间只读元数据",
+              "scenarios": [
+                "sourceOrderAt 只读"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer",
+              "requirement": "按客户名称生成稳定目录",
+              "scenarios": [
+                "中英文及特殊名称",
+                "历史数据和各写入路径一致"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer",
+              "requirement": "目录排序数据一次性前向迁移",
+              "scenarios": [
+                "存量客户升级与重复启动",
+                "迁移中断或目标结构异常"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-list",
+              "requirement": "名称搜索与目录状态",
+              "scenarios": [
+                "搜索后定位与恢复",
+                "重试和访问失效",
+                "重复客户或分组位置变化",
+                "详情返回与名称变更"
               ],
               "questions": []
             },
@@ -8831,6 +9223,24 @@
               "scenarios": [
                 "创始人与管理员看到不同集合",
                 "列表失败分页与搜索"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-list",
+              "requirement": "客户名称分组与字母导航",
+              "scenarios": [
+                "从首屏直达未加载分组",
+                "滑动索引和触达空组",
+                "小屏及辅助操作"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-list",
+              "requirement": "客户资料手工维护",
+              "scenarios": [
+                "边界输入与草稿保留"
               ],
               "questions": []
             },
@@ -8847,6 +9257,96 @@
               "requirement": "我的页提供客户列表入口",
               "scenarios": [
                 "客户入口与五栏保持"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-import",
+              "requirement": "同名判新与整行更新",
+              "scenarios": [
+                "到期日优先于下单时间",
+                "空到期日与同键冲突"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-import",
+              "requirement": "客户名称与字段写入边界",
+              "scenarios": [
+                "新客户默认与既有资料保留",
+                "同名歧义与精确比较",
+                "既有类型与备注主动编辑"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-import",
+              "requirement": "导入全有或全无",
+              "scenarios": [
+                "创建、更新和跳过一次提交",
+                "任一失败整单回滚"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-import",
+              "requirement": "管理员只读导入预览",
+              "scenarios": [
+                "管理员预览创建、更新、跳过和歧义",
+                "预览结果不扩大客户读取权限",
+                "非管理员预览拒绝"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-customer-import",
+              "requirement": "同名判新与行级冲突",
+              "scenarios": [
+                "到期日优先",
+                "同键不同内容与完全相同",
+                "会员备注合组与会员名称无关",
+                "默认 included 与 X 排除"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-customer-import",
+              "requirement": "管理端客户 Excel 导入入口与必需列",
+              "scenarios": [
+                "选择含六必需列的合法文件",
+                "缺少必需业务列",
+                "空态不展示必需列清单与备注映射提示"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-customer-import",
+              "requirement": "精确解析与客户固定映射",
+              "scenarios": [
+                "精确金额、空日期与墙钟",
+                "非法必需值阻断了行",
+                "会员备注映射名称而非备注"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-customer-import",
+              "requirement": "紧凑草稿与客户匹配状态",
+              "scenarios": [
+                "单元格编辑与默认值",
+                "会员备注不落入客户备注列",
+                "草稿只使用预览投影",
+                "草稿不展示下单时间",
+                "X 图标与客户匹配行色"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-customer-import",
+              "requirement": "预览提交与创建/更新/跳过恢复",
+              "scenarios": [
+                "创建、更新、跳过摘要",
+                "冲突或失败保留"
               ],
               "questions": []
             }
@@ -8872,10 +9372,153 @@
             },
             {
               "spec": "frontend--field-customer-detail",
+              "requirement": "会员日期与已返金额按 bool 可见",
+              "scenarios": [
+                "有会员权益 bool",
+                "无会员权益 bool"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "六项授权由创始人维护",
+              "scenarios": [
+                "六项授权与姓名",
+                "两个统计开关独立且不显示隐藏占位"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "创始人审核入口",
+              "scenarios": [
+                "创始人接受与驳回",
+                "失败保留与重复提交隔离"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-detail",
               "requirement": "客户详情原位编辑且非创始人只读",
               "scenarios": [
                 "原位编辑和只读身份",
                 "失权和切换不串数据"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "客户详情底部对接记录列表",
+              "scenarios": [
+                "列表折叠与行内展开",
+                "作者姓名与历史作者展示",
+                "左侧日期时间轴与同日合并",
+                "对接卡片缺口固定顶部",
+                "分页、空态与失败",
+                "切换客户与失权隔离",
+                "正文完整展示"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "客户详情新增对接记录",
+              "scenarios": [
+                "新增成功刷新列表",
+                "创始人新增按免审查通过",
+                "校验与失败保留",
+                "失权或切换隔离"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "对接记录状态展示与待审可见",
+              "scenarios": [
+                "状态与可见集合",
+                "新增进入待审后仅作者可见"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-customer-detail",
+              "requirement": "授权维护显示收回时刻并只展示有效关系",
+              "scenarios": [
+                "picker 分钟向上取整与立即收回",
+                "已有收回时刻完整编辑与取消",
+                "清空收回时刻长期有效",
+                "创建、更新与冲突分流",
+                "人工与定时收回后名单消失",
+                "到期刷新与当前用户失权"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-liaison",
+              "requirement": "创始人审核对接记录",
+              "scenarios": [
+                "创始人接受与驳回",
+                "非创始人被拒",
+                "重复与并发审核至多一次",
+                "作者撤权不再收结果",
+                "跨客户记录标识不审核"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-liaison",
+              "requirement": "可查看客户的人员新增对接记录",
+              "scenarios": [
+                "有效关联人员新增并读取",
+                "创始人新增按免审查通过",
+                "失权拒绝与认证作者",
+                "正文与时间校验",
+                "补充约束原条款"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-liaison",
+              "requirement": "客户对接记录只读分页",
+              "scenarios": [
+                "分页与排序",
+                "空集合与末页",
+                "只读查询",
+                "状态可见过滤同源"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-liaison",
+              "requirement": "对接记录单条读取定位",
+              "scenarios": [
+                "单条定位与状态可见",
+                "越权或不存在不泄露",
+                "跨客户记录标识按不存在处理"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-liaison",
+              "requirement": "对接记录最小字段与稳定排序",
+              "scenarios": [
+                "最小字段往返",
+                "作者投影与历史可见性",
+                "同毫秒排序",
+                "正文完整返回",
+                "迁移回填与状态约束",
+                "补充约束原条款"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-liaison",
+              "requirement": "对接记录读取沿用客户详情授权",
+              "scenarios": [
+                "创始人与普通关联读取",
+                "授权撤销或到期即时拒绝",
+                "越权与不存在不泄露",
+                "作者身份不授予额外权限"
               ],
               "questions": []
             }
@@ -8908,20 +9551,7 @@
           "tracker_id": 7,
           "parent_id": 71310034,
           "in_prior_baseline": false,
-          "sources": [
-            {
-              "spec": "backend--membership",
-              "requirement": "会员定义由创始人维护",
-              "scenarios": null,
-              "questions": null
-            },
-            {
-              "spec": "frontend--field-customer-list",
-              "requirement": "会员目录子流程静态校验",
-              "scenarios": null,
-              "questions": null
-            }
-          ]
+          "sources": []
         }
       ]
     },
@@ -8950,32 +9580,7 @@
           "tracker_id": 7,
           "parent_id": 71310052,
           "in_prior_baseline": false,
-          "sources": [
-            {
-              "spec": "backend--customer-membership",
-              "requirement": "客户会员记录独立保存",
-              "scenarios": null,
-              "questions": null
-            },
-            {
-              "spec": "backend--customer-membership",
-              "requirement": "会员读取投影与历史稳定分页",
-              "scenarios": null,
-              "questions": null
-            },
-            {
-              "spec": "frontend--field-customer-detail",
-              "requirement": "会员合同与五项授权由创始人维护",
-              "scenarios": null,
-              "questions": null
-            },
-            {
-              "spec": "frontend--field-customer-detail",
-              "requirement": "普通人员可见会员投影不被管理入口隐藏",
-              "scenarios": null,
-              "questions": null
-            }
-          ]
+          "sources": []
         }
       ]
     },
@@ -9054,6 +9659,18 @@
               "questions": []
             },
             {
+              "spec": "backend--customer-task",
+              "requirement": "创建任务前候选只取本人客户授权",
+              "scenarios": [
+                "创始人只得到本人关联客户",
+                "普通创建人只得到本人关联客户",
+                "无创建资格不返回候选",
+                "分页、排序与关键词边界",
+                "候选查询无写入"
+              ],
+              "questions": []
+            },
+            {
               "spec": "frontend--field-task-detail",
               "requirement": "候选搜索静态校验",
               "scenarios": [
@@ -9093,15 +9710,48 @@
           "sources": [
             {
               "spec": "backend--customer-user",
-              "requirement": "显式授权与五项查看范围",
-              "scenarios": null,
-              "questions": null
+              "requirement": "共用有效授权谓词",
+              "scenarios": [
+                "客户目录与详情即时收束",
+                "任务候选、绑定与创建任务",
+                "会员读取与过期授权"
+              ],
+              "questions": []
             },
             {
-              "spec": "frontend--field-customer-detail",
-              "requirement": "会员合同与五项授权由创始人维护",
-              "scenarios": null,
-              "questions": null
+              "spec": "backend--customer-user",
+              "requirement": "创建、编辑与收回分离",
+              "scenarios": [
+                "创建重复与更新缺失",
+                "到期未清理也能再次授权",
+                "迟到更新不重建"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-user",
+              "requirement": "显式授权与字段查看范围",
+              "scenarios": [
+                "默认只见基本信息",
+                "撤销重授和组织变化",
+                "普通人与管理员不能授权",
+                "受控名单姓名与访问边界",
+                "收回时间边界与即时失权",
+                "收回时间为空长期有效与显式清空",
+                "人工收回立即删除",
+                "新统计开关默认关闭且独立维护"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "backend--customer-user",
+              "requirement": "自动到期清理的窄删除",
+              "scenarios": [
+                "到期行后台删除",
+                "延期与删除并发",
+                "有界批次、游标推进与失败隔离"
+              ],
+              "questions": []
             }
           ]
         }
@@ -10621,6 +11271,17 @@
             },
             {
               "spec": "frontend--field-navigation",
+              "requirement": "员工端统一返回栈兜底与首页返回退出",
+              "scenarios": [
+                "有可返回页面时逐层返回",
+                "空栈非首页统一回首页",
+                "首页首次返回轻提示与双击退出",
+                "开屏不进入返回历史"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-navigation",
               "requirement": "无导航不可达的顶层页面",
               "scenarios": [
                 "遍历顶层页面"
@@ -10678,6 +11339,14 @@
           "sources": [
             {
               "spec": "frontend--admin-shell",
+              "requirement": "仅管理员提供独立任务历史入口",
+              "scenarios": [
+                "管理员导航"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
               "requirement": "导航按业务闭环组织",
               "scenarios": [
                 "导航按闭环分组"
@@ -10686,21 +11355,42 @@
             },
             {
               "spec": "frontend--admin-shell",
-              "requirement": "管理端导航提供目标管理入口",
+              "requirement": "工作区准备完成前隐藏左侧栏目",
               "scenarios": [
-                "目标管理入口可达",
-                "不保留任务管理导航",
-                "不扩大操作权限"
+                "准备期间与完成后的栏目可见性",
+                "失败重试与未知深链"
               ],
               "questions": []
             },
             {
               "spec": "frontend--admin-shell",
-              "requirement": "管理端采用左侧导航加右侧工作区",
+              "requirement": "管理员在 Web 修改本人密码",
               "scenarios": [
-                "布局",
-                "窄窗口导航",
-                "缩放与短窗口"
+                "管理员本人改密"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
+              "requirement": "管理端仅允许当前在职管理员准入",
+              "scenarios": [
+                "非管理员以有效凭据登录",
+                "职位变更不触发登录资格拒绝",
+                "凭据错误仍被拒绝",
+                "未知账号、错误密码与停用账号同一失败",
+                "登录开放不扩大业务权限"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
+              "requirement": "管理端侧栏常驻明暗切换",
+              "scenarios": [
+                "登出与明暗切换同行常驻",
+                "切换明暗保留页面状态",
+                "管理端没有风格切换",
+                "加载、登录、准备和工作区主题连贯",
+                "已准入用户可见并可用"
               ],
               "questions": []
             },
@@ -10717,6 +11407,18 @@
             },
             {
               "spec": "frontend--admin-shell",
+              "requirement": "管理端全Web紧凑操作控件",
+              "scenarios": [
+                "全Web控件高度与视觉命中分离",
+                "迁移字段保留标签与语义",
+                "表格与内容容器不压缩",
+                "大字与局部扩展",
+                "不使用全局缩放"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
               "requirement": "管理端只读长文本可通过鼠标与键盘完整阅读",
               "scenarios": [
                 "表格中的长姓名或电话号码",
@@ -10726,18 +11428,57 @@
             },
             {
               "spec": "frontend--admin-shell",
-              "requirement": "仅管理员提供独立任务历史入口",
+              "requirement": "管理端品牌首字母大写",
               "scenarios": [
-                "管理员导航"
+                "品牌字样展示"
               ],
               "questions": []
             },
             {
               "spec": "frontend--admin-shell",
-              "requirement": "工作区准备完成前隐藏左侧栏目",
+              "requirement": "管理端导航提供客户导入入口与直接路由授权",
               "scenarios": [
-                "准备期间与完成后的栏目可见性",
-                "失败重试与未知深链"
+                "导入入口可达",
+                "管理员直达与非管理员回登录",
+                "已准入会话的预览提交无权态",
+                "管理端会话切换"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
+              "requirement": "管理端导航提供目标管理入口",
+              "scenarios": [
+                "目标管理入口可达",
+                "不保留任务管理导航",
+                "不扩大操作权限"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
+              "requirement": "管理端登录输入框一致",
+              "scenarios": [
+                "登录表单"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
+              "requirement": "管理端采用左侧导航加右侧工作区",
+              "scenarios": [
+                "布局",
+                "窄窗口导航",
+                "缩放与短窗口"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-shell",
+              "requirement": "管理端页面标题基准",
+              "scenarios": [
+                "每页字号不超过本页实际标题",
+                "不通过调大标题规避"
               ],
               "questions": []
             },
@@ -10751,9 +11492,10 @@
             },
             {
               "spec": "frontend--admin-shell",
-              "requirement": "管理端品牌首字母大写",
+              "requirement": "首次打开管理端自动显示管理员注册",
               "scenarios": [
-                "品牌字样展示"
+                "待设置时自动显示",
+                "注册表单提交"
               ],
               "questions": []
             },
@@ -10820,11 +11562,62 @@
           "sources": [
             {
               "spec": "frontend--field-home",
+              "requirement": "未读徽标来自本人收件关系并按生命周期刷新",
+              "scenarios": [
+                "别人处理不清除本人未读",
+                "统计读取失败",
+                "切换账号"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-home",
+              "requirement": "视觉改造不改变首页既有业务链路",
+              "scenarios": [
+                "公司摘要三级阅读保留",
+                "通知独立保留",
+                "真实 API 与独立状态保留"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-home",
+              "requirement": "问候头像随本人换头像即时刷新",
+              "scenarios": [
+                "在「我的」页换头像后返回首页",
+                "其他页面的头像同步刷新",
+                "组件销毁后不再响应",
+                "头像端口未接线"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-home",
+              "requirement": "顶部摘要密度与每日事项文本",
+              "scenarios": [
+                "参考摘要内几何与单行标题",
+                "长内容不撑高顶部",
+                "溢出提示可展开"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-home",
               "requirement": "首页公司摘要与每日事项分区",
               "scenarios": [
                 "顶部与下方比例",
                 "其他尺寸保持三段结构",
                 "旧板块不再出现"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--field-home",
+              "requirement": "首页参考图几何、颜色与真实渲染",
+              "scenarios": [
+                "参考颜色与内嵌字体",
+                "实际 Flutter 渲染对照",
+                "窄屏大字与深色可用"
               ],
               "questions": []
             },
@@ -10840,21 +11633,12 @@
             },
             {
               "spec": "frontend--field-home",
-              "requirement": "未读徽标来自本人收件关系并按生命周期刷新",
+              "requirement": "首页头像进入我的",
               "scenarios": [
-                "别人处理不清除本人未读",
-                "统计读取失败",
-                "切换账号"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-home",
-              "requirement": "顶部摘要密度与每日事项文本",
-              "scenarios": [
-                "参考摘要内几何与单行标题",
-                "长内容不撑高顶部",
-                "溢出提示可展开"
+                "点击头像进入我的",
+                "铃铛与身份命中区分离",
+                "无会话不伪造入口",
+                "身份入口不改变问候几何"
               ],
               "questions": []
             },
@@ -10877,37 +11661,6 @@
                 "业务时段边界",
                 "生命周期与时段边界刷新",
                 "无会话不伪造姓名或头像"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-home",
-              "requirement": "问候头像随本人换头像即时刷新",
-              "scenarios": [
-                "在「我的」页换头像后返回首页",
-                "其他页面的头像同步刷新",
-                "组件销毁后不再响应",
-                "头像端口未接线"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-home",
-              "requirement": "首页参考图几何、颜色与真实渲染",
-              "scenarios": [
-                "参考颜色与内嵌字体",
-                "实际 Flutter 渲染对照",
-                "窄屏大字与深色可用"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "frontend--field-home",
-              "requirement": "视觉改造不改变首页既有业务链路",
-              "scenarios": [
-                "公司摘要三级阅读保留",
-                "通知独立保留",
-                "真实 API 与独立状态保留"
               ],
               "questions": []
             }
@@ -11592,12 +12345,6 @@
                 "绿墙与范围在卡内展示"
               ],
               "questions": []
-            },
-            {
-              "spec": "frontend--admin-home",
-              "requirement": "首页绿墙内容填充卡片",
-              "scenarios": null,
-              "questions": null
             }
           ]
         },
@@ -11804,11 +12551,12 @@
             },
             {
               "spec": "frontend--admin-home",
-              "requirement": "首页各指标取自各自实体的真实计数",
+              "requirement": "绿墙使用连续八个月窗口且保留范围校验",
               "scenarios": [
-                "离职者不计入在岗人数",
-                "空集合显示零",
-                "已归档目标仍计入目标数"
+                "八个月窗口起止",
+                "不造未来日期或计数",
+                "八个月请求仍保留范围校验",
+                "卡面无统计范围但数据完整"
               ],
               "questions": []
             },
@@ -11819,6 +12567,26 @@
                 "当天重写不重复计数",
                 "不暴露个人明细",
                 "格的深浅只反映真实量"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-home",
+              "requirement": "首页全量紧凑且不全局缩放",
+              "scenarios": [
+                "首页全量缩小与标题字号上限",
+                "不无条件放大且全局不缩放",
+                "紧凑控件不压内容容器"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "frontend--admin-home",
+              "requirement": "首页各指标取自各自实体的真实计数",
+              "scenarios": [
+                "离职者不计入在岗人数",
+                "空集合显示零",
+                "已归档目标仍计入目标数"
               ],
               "questions": []
             },
@@ -11894,6 +12662,45 @@
               "requirement": "内部命名不限定，外部资源与分页遵守统一合同",
               "scenarios": [
                 "命名不同但合同成立"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--conditional-read",
+              "requirement": "客户端只在实际轮询且有缓存时发送条件请求",
+              "scenarios": [
+                "无缓存发送普通 GET",
+                "304 复用缓存且不更新界面",
+                "200 完整替换而非合并",
+                "304 且当前 token 的缓存条目丢失",
+                "主动完整读取播种缓存且旧 304 不回放"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--conditional-read",
+              "requirement": "服务端只在完整授权表示上判定条件读取",
+              "scenarios": [
+                "鉴权失败不返回 304",
+                "未变化返回 304 且无正文",
+                "无变化提前返回且跳过完整读取",
+                "相关写入与权限变化使旧表示失效",
+                "无服务端表示或时间资格到期时重新计算",
+                "影响完整授权表示的变化返回 200",
+                "无关变化但完整表示相同可 304",
+                "不同查询或分页缓存键隔离"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--conditional-read",
+              "requirement": "条件缓存按账号会话隔离且失败不伪装",
+              "scenarios": [
+                "换账号或换会话不复用旧缓存",
+                "401 停止并清空，403 只停止",
+                "TLS 或网络失败不登出",
+                "退出或换号拒绝迟到响应",
+                "缓存读写复核会话与查询代次"
               ],
               "questions": []
             }
@@ -12764,10 +13571,30 @@
           "sources": [
             {
               "spec": "standard--frontend-visual-style",
-              "requirement": "字体具有中文层次并优先保证信息可读",
+              "requirement": "两端明暗偏好可显式覆盖系统并独立保存",
               "scenarios": [
-                "标题与正文同时呈现",
-                "两主题与两端的标题字体一致"
+                "无显式偏好跟随系统",
+                "显式白天与夜间持久保存",
+                "风格与明暗互不覆盖",
+                "明暗切换保留业务状态",
+                "明暗存储失败可重试"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--frontend-visual-style",
+              "requirement": "任务着色沿用既有低饱和半透明约定",
+              "scenarios": [
+                "同一任务跨视图出现",
+                "同色任务条重叠"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--frontend-visual-style",
+              "requirement": "名单编辑区使用统一三横线把手与圆形叉号",
+              "scenarios": [
+                "两处编辑控件一致"
               ],
               "questions": []
             },
@@ -12777,6 +13604,33 @@
               "scenarios": [
                 "导航图标并排展示",
                 "复用参考图风格"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--frontend-visual-style",
+              "requirement": "圆角与间距使用有限的统一档位",
+              "scenarios": [
+                "两端文字动作按钮采用胶囊外形",
+                "多个页面并排检查",
+                "任务表格标签使用有界紧凑尺寸"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--frontend-visual-style",
+              "requirement": "字体具有中文层次并优先保证信息可读",
+              "scenarios": [
+                "标题与正文同时呈现",
+                "两主题与两端的标题字体一致"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--frontend-visual-style",
+              "requirement": "客户导入草稿首列图标不显示常驻小字",
+              "scenarios": [
+                "草稿首列图标有语义无小字"
               ],
               "questions": []
             },
@@ -12798,33 +13652,6 @@
               "scenarios": [
                 "输入失败",
                 "管理端键盘操作"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "standard--frontend-visual-style",
-              "requirement": "任务着色沿用既有低饱和半透明约定",
-              "scenarios": [
-                "同一任务跨视图出现",
-                "同色任务条重叠"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "standard--frontend-visual-style",
-              "requirement": "圆角与间距使用有限的统一档位",
-              "scenarios": [
-                "两端文字动作按钮采用胶囊外形",
-                "多个页面并排检查",
-                "任务表格标签使用有界紧凑尺寸"
-              ],
-              "questions": []
-            },
-            {
-              "spec": "standard--frontend-visual-style",
-              "requirement": "名单编辑区使用统一三横线把手与圆形叉号",
-              "scenarios": [
-                "两处编辑控件一致"
               ],
               "questions": []
             }
@@ -13109,435 +13936,8 @@
       ]
     }
   },
-  "unmapped_requirements": [
-    {
-      "spec": "backend--admin-audit-log",
-      "requirement": "客户批量导入一次终态审计"
-    },
-    {
-      "spec": "backend--admin-audit-log",
-      "requirement": "客户对接审核动作审计"
-    },
-    {
-      "spec": "backend--customer",
-      "requirement": "客户会员日期、权益返利与统计字段"
-    },
-    {
-      "spec": "backend--customer",
-      "requirement": "客户源订单时间只读元数据"
-    },
-    {
-      "spec": "backend--customer",
-      "requirement": "按客户名称生成稳定目录"
-    },
-    {
-      "spec": "backend--customer",
-      "requirement": "目录排序数据一次性前向迁移"
-    },
-    {
-      "spec": "backend--customer",
-      "requirement": "可见目录分页与分组位置"
-    },
-    {
-      "spec": "backend--customer-import",
-      "requirement": "导入全有或全无"
-    },
-    {
-      "spec": "backend--customer-import",
-      "requirement": "同名判新与整行更新"
-    },
-    {
-      "spec": "backend--customer-import",
-      "requirement": "客户名称与字段写入边界"
-    },
-    {
-      "spec": "backend--customer-import",
-      "requirement": "管理员只读导入预览"
-    },
-    {
-      "spec": "backend--customer-liaison",
-      "requirement": "可查看客户的人员新增对接记录"
-    },
-    {
-      "spec": "backend--customer-liaison",
-      "requirement": "对接记录读取沿用客户详情授权"
-    },
-    {
-      "spec": "backend--customer-liaison",
-      "requirement": "对接记录最小字段与稳定排序"
-    },
-    {
-      "spec": "backend--customer-liaison",
-      "requirement": "客户对接记录只读分页"
-    },
-    {
-      "spec": "backend--customer-liaison",
-      "requirement": "创始人审核对接记录"
-    },
-    {
-      "spec": "backend--customer-liaison",
-      "requirement": "对接记录单条读取定位"
-    },
-    {
-      "spec": "backend--customer-task",
-      "requirement": "创建任务前候选只取本人客户授权"
-    },
-    {
-      "spec": "backend--customer-user",
-      "requirement": "显式授权与字段查看范围"
-    },
-    {
-      "spec": "backend--customer-user",
-      "requirement": "自动到期清理的窄删除"
-    },
-    {
-      "spec": "backend--customer-user",
-      "requirement": "创建、编辑与收回分离"
-    },
-    {
-      "spec": "backend--customer-user",
-      "requirement": "共用有效授权谓词"
-    },
-    {
-      "spec": "backend--department",
-      "requirement": "部门业务可见性提示批量计算"
-    },
-    {
-      "spec": "backend--department",
-      "requirement": "部门集合提示字段契约"
-    },
-    {
-      "spec": "backend--notification",
-      "requirement": "新建通知事件在事务提交后尽力推送"
-    },
-    {
-      "spec": "backend--notification",
-      "requirement": "客户对接审核通知投递与处理"
-    },
-    {
-      "spec": "backend--notification",
-      "requirement": "客户对接审核请求不参与任务刷新"
-    },
-    {
-      "spec": "backend--notification",
-      "requirement": "客户对接审核通知沿用统一读取与筛选"
-    },
-    {
-      "spec": "backend--role-permission",
-      "requirement": "客户权限矩阵增量"
-    },
-    {
-      "spec": "backend--role-permission",
-      "requirement": "管理端仅允许当前在职管理员准入"
-    },
-    {
-      "spec": "backend--task",
-      "requirement": "创建任务可原子写入客户关联"
-    },
-    {
-      "spec": "backend--user",
-      "requirement": "管理员账号最多一个"
-    },
-    {
-      "spec": "frontend--admin-customer-import",
-      "requirement": "管理端客户 Excel 导入入口与必需列"
-    },
-    {
-      "spec": "frontend--admin-customer-import",
-      "requirement": "精确解析与客户固定映射"
-    },
-    {
-      "spec": "frontend--admin-customer-import",
-      "requirement": "同名判新与行级冲突"
-    },
-    {
-      "spec": "frontend--admin-customer-import",
-      "requirement": "紧凑草稿与客户匹配状态"
-    },
-    {
-      "spec": "frontend--admin-customer-import",
-      "requirement": "预览提交与创建/更新/跳过恢复"
-    },
-    {
-      "spec": "frontend--admin-home",
-      "requirement": "首页全量紧凑且不全局缩放"
-    },
-    {
-      "spec": "frontend--admin-home",
-      "requirement": "绿墙使用连续八个月窗口且保留范围校验"
-    },
-    {
-      "spec": "frontend--admin-operation-audit",
-      "requirement": "日志详情使用可理解的文字与差异标记"
-    },
-    {
-      "spec": "frontend--admin-personnel",
-      "requirement": "人员右栏字段与合同新建保持稳定网格"
-    },
-    {
-      "spec": "frontend--admin-personnel",
-      "requirement": "人员列表与合同工作区布局"
-    },
-    {
-      "spec": "frontend--admin-personnel",
-      "requirement": "新合同草稿提供可修改的建议值"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理端仅允许当前在职管理员准入"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "首次打开管理端自动显示管理员注册"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理员在 Web 修改本人密码"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理端侧栏常驻明暗切换"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理端全Web紧凑操作控件"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理端页面标题基准"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理端登录输入框一致"
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理端导航提供客户导入入口与直接路由授权"
-    },
-    {
-      "spec": "frontend--admin-task-history",
-      "requirement": "任务历史按现行任务字段解析"
-    },
-    {
-      "spec": "frontend--admin-task-history",
-      "requirement": "任务历史响应校验保持严格"
-    },
-    {
-      "spec": "frontend--admin-task-history",
-      "requirement": "窄屏任务历史按选择顺序导航"
-    },
-    {
-      "spec": "frontend--field-background-notifications",
-      "requirement": "后台系统通知随登录自动启用且不改变通知页界面"
-    },
-    {
-      "spec": "frontend--field-background-notifications",
-      "requirement": "系统通知内容与账号生命周期安全"
-    },
-    {
-      "spec": "frontend--field-background-notifications",
-      "requirement": "EMAS 设备注册与账号绑定随登录建立"
-    },
-    {
-      "spec": "frontend--field-background-notifications",
-      "requirement": "中国大陆 Android 使用 EMAS 厂商通道"
-    },
-    {
-      "spec": "frontend--field-background-notifications",
-      "requirement": "推送只由新建通知事件触发且不建立第二套通知语义"
-    },
-    {
-      "spec": "frontend--field-background-notifications",
-      "requirement": "通知点击复用既有详情路由"
-    },
-    {
-      "spec": "frontend--field-background-notifications",
-      "requirement": "旧后台检查机制完全移除"
-    },
-    {
-      "spec": "frontend--field-calendar",
-      "requirement": "月视图 15 秒轮询使用条件读取"
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "客户详情新增对接记录"
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "客户详情底部对接记录列表"
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "授权维护显示收回时刻并只展示有效关系"
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "六项授权由创始人维护"
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "会员日期与已返金额按 bool 可见"
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "对接记录状态展示与待审可见"
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "创始人审核入口"
-    },
-    {
-      "spec": "frontend--field-customer-list",
-      "requirement": "客户资料手工维护"
-    },
-    {
-      "spec": "frontend--field-customer-list",
-      "requirement": "客户名称分组与字母导航"
-    },
-    {
-      "spec": "frontend--field-customer-list",
-      "requirement": "名称搜索与目录状态"
-    },
-    {
-      "spec": "frontend--field-home",
-      "requirement": "首页头像进入我的"
-    },
-    {
-      "spec": "frontend--field-navigation",
-      "requirement": "员工端统一返回栈兜底与首页返回退出"
-    },
-    {
-      "spec": "frontend--field-notification",
-      "requirement": "客户对接审核通知展示与分类"
-    },
-    {
-      "spec": "frontend--field-notification",
-      "requirement": "客户对接通知定位历史记录"
-    },
-    {
-      "spec": "frontend--field-profile",
-      "requirement": "我的页并排提供风格与明暗控制"
-    },
-    {
-      "spec": "frontend--field-task-detail",
-      "requirement": "详情返回保留来源栈与空栈兜底"
-    },
-    {
-      "spec": "frontend--field-task-detail",
-      "requirement": "新建任务可选关联本人授权客户"
-    },
-    {
-      "spec": "frontend--people-lookup",
-      "requirement": "部门节点业务提示灰度但保持可进入"
-    },
-    {
-      "spec": "standard--conditional-read",
-      "requirement": "服务端只在完整授权表示上判定条件读取"
-    },
-    {
-      "spec": "standard--conditional-read",
-      "requirement": "客户端只在实际轮询且有缓存时发送条件请求"
-    },
-    {
-      "spec": "standard--conditional-read",
-      "requirement": "条件缓存按账号会话隔离且失败不伪装"
-    },
-    {
-      "spec": "standard--frontend-visual-style",
-      "requirement": "两端明暗偏好可显式覆盖系统并独立保存"
-    },
-    {
-      "spec": "standard--frontend-visual-style",
-      "requirement": "客户导入草稿首列图标不显示常驻小字"
-    }
-  ],
-  "stale_source_titles": [
-    {
-      "spec": "backend--role-permission",
-      "requirement": "客户与会员权限矩阵增量",
-      "item_ids": [
-        71163333
-      ]
-    },
-    {
-      "spec": "backend--role-permission",
-      "requirement": "管理端登录不按职位拦截",
-      "item_ids": [
-        71163351
-      ]
-    },
-    {
-      "spec": "frontend--admin-shell",
-      "requirement": "管理端登录不按职位拦截",
-      "item_ids": [
-        71163351
-      ]
-    },
-    {
-      "spec": "frontend--admin-home",
-      "requirement": "首页绿墙内容填充卡片",
-      "item_ids": [
-        71163510
-      ]
-    },
-    {
-      "spec": "frontend--field-task-detail",
-      "requirement": "详情返回保留来源栈与登记来源",
-      "item_ids": [
-        71305930
-      ]
-    },
-    {
-      "spec": "backend--membership",
-      "requirement": "会员定义由创始人维护",
-      "item_ids": [
-        71310035
-      ]
-    },
-    {
-      "spec": "frontend--field-customer-list",
-      "requirement": "会员目录子流程静态校验",
-      "item_ids": [
-        71310035
-      ]
-    },
-    {
-      "spec": "backend--customer-membership",
-      "requirement": "客户会员记录独立保存",
-      "item_ids": [
-        71310053
-      ]
-    },
-    {
-      "spec": "backend--customer-membership",
-      "requirement": "会员读取投影与历史稳定分页",
-      "item_ids": [
-        71310053
-      ]
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "会员合同与五项授权由创始人维护",
-      "item_ids": [
-        71310053,
-        71310358
-      ]
-    },
-    {
-      "spec": "frontend--field-customer-detail",
-      "requirement": "普通人员可见会员投影不被管理入口隐藏",
-      "item_ids": [
-        71310053
-      ]
-    },
-    {
-      "spec": "backend--customer-user",
-      "requirement": "显式授权与五项查看范围",
-      "item_ids": [
-        71310358
-      ]
-    }
-  ],
+  "unmapped_requirements": [],
+  "stale_source_titles": [],
   "excluded_retired_ids": [
     71163464
   ]
