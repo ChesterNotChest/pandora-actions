@@ -704,13 +704,13 @@ def handleReview = { String windowName, int iteration, int runSeq, String ownerT
 }
 
 if (mixedMode) {
-    def stateKey = "businessMixedState_${mixedTier}"
-    def runStartKey = "businessMixedRunStart_${mixedTier}"
-    def warmupEndKey = "businessMixedWarmupEnd_${mixedTier}"
-    def formalEndKey = "businessMixedFormalEnd_${mixedTier}"
-    def readyKey = "businessMixedReady_${mixedTier}"
-    def failedKey = "businessMixedSetupFailed_${mixedTier}"
-    def abortedKey = "businessMixedAborted_${mixedTier}"
+    def stateKey = "businessMixedState_${mixedTier}".toString()
+    def runStartKey = "businessMixedRunStart_${mixedTier}".toString()
+    def warmupEndKey = "businessMixedWarmupEnd_${mixedTier}".toString()
+    def formalEndKey = "businessMixedFormalEnd_${mixedTier}".toString()
+    def readyKey = "businessMixedReady_${mixedTier}".toString()
+    def failedKey = "businessMixedSetupFailed_${mixedTier}".toString()
+    def abortedKey = "businessMixedAborted_${mixedTier}".toString()
     def parseState = { String raw ->
         if (!raw) throw new AssertionError('mixed-state-missing')
         return new JsonSlurperClassic().parseText(raw)

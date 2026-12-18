@@ -1,3 +1,4 @@
+import html
 import importlib.util
 import subprocess
 import sys
@@ -118,7 +119,7 @@ class UnifiedPlanTests(unittest.TestCase):
     def setUpClass(cls):
         cls.plan = ET.parse(HERE / "完整性能测试.jmx").getroot()
         cls.flow = (ROOT / "performance" / "office" / "flow.groovy").read_text(encoding="utf-8")
-        cls.jmx_text = (HERE / "完整性能测试.jmx").read_text(encoding="utf-8")
+        cls.jmx_text = html.unescape((HERE / "完整性能测试.jmx").read_text(encoding="utf-8"))
 
     def test_failure_policies_and_teardown(self):
         testplan = self.plan.find(".//TestPlan")
