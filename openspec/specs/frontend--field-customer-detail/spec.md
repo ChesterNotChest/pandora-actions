@@ -172,3 +172,19 @@ APP 客户详情以服务端字段投影呈现基础资料、会员和授权范�
 
 - **WHEN** 审核请求失败、记录已被他人审核或页面在途时切换客户
 - **THEN** 显示可重试错误或冲突提示并保留输入，忙时不重复提交；迟到结果不刷新到另一客户或新会话
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 客户 | Epic | [71310015 客户资料与访问](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310015) | 客户详情原位编辑且非创始人只读 |
+| 客户 | Feature | [71310016 客户资料、范围与 App 交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310016) | 客户详情原位编辑且非创始人只读 |
+| 客户 | Story | [71310018 客户范围、字段裁剪与详情编辑](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310018) | 客户详情原位编辑且非创始人只读 |
+| 客户会员关系 | Epic | [71310050 客户会员合同与投影](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310050) | 会员合同与五项授权由创始人维护、普通人员可见会员投影不被管理入口隐藏 |
+| 客户会员关系 | Feature | [71310052 会员合同与授权投影](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310052) | 会员合同与五项授权由创始人维护、普通人员可见会员投影不被管理入口隐藏 |
+| 客户会员关系 | Story | [71310053 客户会员记录、权限投影与详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310053) | 会员合同与五项授权由创始人维护、普通人员可见会员投影不被管理入口隐藏 |
+| 客户用户授权 | Epic | [71310356 客户人员授权与字段范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310356) | 会员合同与五项授权由创始人维护 |
+| 客户用户授权 | Feature | [71310357 显式授权与查看范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310357) | 会员合同与五项授权由创始人维护 |
+| 客户用户授权 | Story | [71310358 创始人授权人员与五项字段范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310358) | 会员合同与五项授权由创始人维护 |

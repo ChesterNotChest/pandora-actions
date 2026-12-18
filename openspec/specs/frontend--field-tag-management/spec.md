@@ -25,3 +25,13 @@ App SHALL 通过我的页面的创始人专属入口提供标签管理，支持�
 #### Scenario: 保存中等待
 - **WHEN** 保存请求尚未完成时用户点击遮罩、按系统返回或尝试重复保存
 - **THEN** 弹窗不关闭、取消不可用且不发起第二次提交；完成后成功只生效一次并刷新父列表，失败保留表单、名称、颜色和错误供重试
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 标签 | Epic | [71303301 共享标签定义管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303301) | 创始人在 App 管理共享标签、标签表单直接选择固定十二色 |
+| 标签 | Feature | [71303302 标签定义与管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303302) | 创始人在 App 管理共享标签、标签表单直接选择固定十二色 |
+| 标签 | Story | [71303303 标签定义与创始人管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303303) | 创始人在 App 管理共享标签、标签表单直接选择固定十二色 |

@@ -136,6 +136,6 @@ DevTools 禁用缓存、请求 `no-cache` 的强制重校验与正常暖加载 S
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |
-| 公共能力 | Feature | [71163431 客户端双入口与共用交互规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163431) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |
-| 公共能力 | Story | [71163433 双入口、独立产物与共享边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163433) | 双入口结构、两套产物独立构建、共享代码的边界、共用界面元素的单一实现 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 两套产物独立构建、共享代码的边界、共用界面元素的单一实现、双入口结构、员工端登录表单下移并预留上方品牌区域、浏览器加载验收区分冷暖缓存并记录真实可用时间、管理端以发布构建加载当前页面所需资源、管理端首屏静态资源传输具有明确预算 |
+| 公共能力 | Feature | [71163431 客户端双入口与共用交互规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163431) | 两套产物独立构建、共享代码的边界、共用界面元素的单一实现、双入口结构、员工端登录表单下移并预留上方品牌区域、浏览器加载验收区分冷暖缓存并记录真实可用时间、管理端以发布构建加载当前页面所需资源、管理端首屏静态资源传输具有明确预算 |
+| 公共能力 | Story | [71163433 双入口、构建与加载验收](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163433) | 两套产物独立构建、共享代码的边界、共用界面元素的单一实现、双入口结构、员工端登录表单下移并预留上方品牌区域、管理端以发布构建加载当前页面所需资源、管理端首屏静态资源传输具有明确预算、浏览器加载验收区分冷暖缓存并记录真实可用时间 |

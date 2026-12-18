@@ -143,7 +143,9 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 员工端底部导航、个人十大任务归视图栏、未选中页不产生常驻加载态与无效请求 |
-| 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 员工端底部导航、个人十大任务归视图栏、未选中页不产生常驻加载态与无效请求 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 个人十大任务保持既有业务范围、个人十大任务归视图栏、员工端底部导航、无导航不可达的顶层页面、未选中页不产生常驻加载态与无效请求 |
+| 公共能力 | Feature | [71163437 员工端导航与管理端外壳](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163437) | 个人十大任务保持既有业务范围、个人十大任务归视图栏、员工端底部导航、无导航不可达的顶层页面、未选中页不产生常驻加载态与无效请求 |
 | 公共能力 | Story | [71163438 员工端底部导航与顶层可达](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163438) | 员工端底部导航、无导航不可达的顶层页面、未选中页不产生常驻加载态与无效请求 |
-| 公共能力 | Story | [71163439 日志入口两面与翻转控件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163439) | 历史日志双面入口已调整为视图栏入口与返回 |
+| 公共能力 | Story | [71163439 个人十大任务归属视图栏](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163439) | 个人十大任务归视图栏、个人十大任务保持既有业务范围 |
+| 通知 | Story | [71303028 通知详情、目标与返回](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303028) | 通知中心为首页进入的独立覆盖层、通知来源目标访问保留轮次和返回上下文、评论通知保留评论目标与只读来源 |
+| 客户 | Story | [71310017 客户基础资料与类型](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310017) | 客户路由保留来源上下文 |

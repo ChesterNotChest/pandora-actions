@@ -62,6 +62,7 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则 |
-| 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则、独立文档目录禁止与门禁 |
+| 公共能力 | Feature | [71163446 提交、规格与仓库规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163446) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则、独立文档目录禁止与门禁 |
 | 公共能力 | Story | [71163455 仓库顶层结构与忽略规则](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163455) | 仓库顶层结构、客户端工程承载两个端、版本控制忽略规则 |
+| 公共能力 | Story | [71305951 独立文档目录门禁](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305951) | 独立文档目录禁止与门禁 |

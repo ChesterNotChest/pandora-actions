@@ -275,4 +275,17 @@
 
 ## CodeArts 关联
 
-尚未录入：授权任务总表页眉入口、默认我的任务分页、飞书五列数据表与横向滑动、状态/范围/时间分类下拉、名称/内容/关联人搜索、待审核入口的范围预选与详情返回刷新。字段及范围以 2026-10-23 对[已归档问题](../../questions/archive/2026-10-23-task-overview.md)中 feat-now-i-can-see-tasks-10、-8、-7、-6、-5 的确认、本规格、2026-10-24 对[本分支问题](../../questions/archive/2026-10-24-better-for-eyes.md)以及 2026-11-03 对[任务列表字段对齐](../questions/archive/2026-11-03-task-list-fields.md)的最新确认为准。本次不虚构需求项 ID。
+字段及范围以 2026-10-23 对[已归档问题](../../questions/archive/2026-10-23-task-overview.md)中 feat-now-i-can-see-tasks-10、-8、-7、-6、-5 的确认、本规格、2026-10-24 对[本分支问题](../../questions/archive/2026-10-24-better-for-eyes.md)以及 2026-11-03 对[任务列表字段对齐](../questions/archive/2026-11-03-task-list-fields.md)的最新确认为准。
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 任务 | Story | [71305936 任务总表入口与审核返回](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305936) | 视图页眉进入任务总表、总表详情闭环、待审核入口复用任务总表并预选状态、预选状态下的空态、失败与返回、我的任务分页、归档任务不进入员工端总表 |
+| 任务 | Story | [71305937 任务总表搜索与分类筛选](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305937) | 状态标签并集筛选、任务列表关键词搜索、搜索提示覆盖关联人扩展匹配、分类下拉组合筛选、横向筛选具有右侧提示、创建人与当前负责人分别筛选 |
+| 任务 | Story | [71305938 任务总表字段和视觉](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305938) | 任务列表精简呈现、飞书字段数据表、任务数据表视觉令牌 |
+| 任务-用户关系 | Story | [71305939 任务总表个人置顶](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305939) | 置顶操作在表格左侧独立呈现、任务列表提供个人置顶 |
+| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 任务列表提供个人置顶、置顶操作在表格左侧独立呈现 |
+| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 任务列表提供个人置顶、置顶操作在表格左侧独立呈现 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务列表关键词搜索、任务列表精简呈现、任务数据表视觉令牌、分类下拉组合筛选、创建人与当前负责人分别筛选、归档任务不进入员工端总表、待审核入口复用任务总表并预选状态、总表详情闭环、我的任务分页、搜索提示覆盖关联人扩展匹配、横向筛选具有右侧提示、状态标签并集筛选、视图页眉进入任务总表、预选状态下的空态、失败与返回、飞书字段数据表 |
+| 任务 | Feature | [71163512 个人十大任务列表与任务详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 任务列表关键词搜索、任务列表精简呈现、任务数据表视觉令牌、分类下拉组合筛选、创建人与当前负责人分别筛选、归档任务不进入员工端总表、待审核入口复用任务总表并预选状态、总表详情闭环、我的任务分页、搜索提示覆盖关联人扩展匹配、横向筛选具有右侧提示、状态标签并集筛选、视图页眉进入任务总表、预选状态下的空态、失败与返回、飞书字段数据表 |

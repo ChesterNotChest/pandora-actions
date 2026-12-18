@@ -222,3 +222,15 @@
 
 - **WHEN** 非创始人审核被拒，或审核因记录已处理/并发冲突失败，且多个失败请求先后到达
 - **THEN** 业务均不写入，每个失败请求在原事务回滚后各独立追加一条 success=false 记录，安全错误码不被审计错误覆盖；不写成功记录，也不因已有失败审计合并或省略后续失败审计
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 操作审计 | Epic | [71302830 操作审计与系统日志](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302830) | 系统日志记录成功与失败的业务写入、成功同事务、失败回滚后独立事务、动作覆盖现有业务写接口、系统日志查询仅管理员可读并稳定分页、系统日志内容包含结构化详情且保持安全、系统日志提供最近52周按业务日聚合统计、前后快照必须反映真实业务状态 |
+| 操作审计 | Feature | [71302831 操作审计记录与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302831) | 系统日志记录成功与失败的业务写入、成功同事务、失败回滚后独立事务、动作覆盖现有业务写接口、系统日志查询仅管理员可读并稳定分页、系统日志内容包含结构化详情且保持安全、系统日志提供最近52周按业务日聚合统计、前后快照必须反映真实业务状态 |
+| 操作审计 | Story | [71302832 审计记录、事务与真实快照](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302832) | 系统日志记录成功与失败的业务写入、成功同事务、失败回滚后独立事务、动作覆盖现有业务写接口、前后快照必须反映真实业务状态 |
+| 操作审计 | Story | [71302833 审计日志安全查询与详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302833) | 系统日志查询仅管理员可读并稳定分页、系统日志内容包含结构化详情且保持安全 |
+| 操作审计 | Story | [71302834 审计结果业务日统计与热力图](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302834) | 系统日志提供最近52周按业务日聚合统计 |

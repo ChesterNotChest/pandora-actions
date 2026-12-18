@@ -21,7 +21,6 @@ customer_user SHALL 保存 id、customer_id、user_id、六项 bool、granted_by
 - **THEN** 收回已物理删除旧关系，组织变化不补建；再次授权通过创建生成新关系，不复用旧行、不提供重授端点
 
 #### Scenario: 普通人与管理员不能授权
-
 - **WHEN** 管理员或关联员工尝试建立授权、修改六项范围或收回时刻、收回他人授权
 - **THEN** 按矩阵拒绝且不写入或删除关系
 
@@ -106,3 +105,13 @@ customer_user SHALL 保存 id、customer_id、user_id、六项 bool、granted_by
 
 - **WHEN** 仅被授予会员权益查看的员工在授权收回后请求客户会员字段
 - **THEN** 按无授权拒绝，不返回客户会员到期日、已返金额或客户摘要；不等待清理任务
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 客户用户授权 | Epic | [71310356 客户人员授权与字段范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310356) | 显式授权与五项查看范围 |
+| 客户用户授权 | Feature | [71310357 显式授权与查看范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310357) | 显式授权与五项查看范围 |
+| 客户用户授权 | Story | [71310358 创始人授权人员与五项字段范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310358) | 显式授权与五项查看范围 |

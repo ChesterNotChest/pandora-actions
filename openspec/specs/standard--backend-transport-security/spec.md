@@ -174,7 +174,8 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 对外服务使用加密传输、明文请求不可用、证书为自签名且包含访问地址、证书不内嵌于镜像、配置默认关闭且经环境变量启用、健康检查兼容两种状态 |
-| 公共能力 | Feature | [71163420 传输安全](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163420) | 对外服务使用加密传输、明文请求不可用、证书为自签名且包含访问地址、证书不内嵌于镜像、配置默认关闭且经环境变量启用、健康检查兼容两种状态 |
-| 公共能力 | Story | [71163421 TLS 对外服务并拒绝明文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163421) | 对外服务使用加密传输、明文请求不可用、健康检查兼容两种状态 |
-| 公共能力 | Story | [71163422 自签名证书、外置与默认关闭](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163422) | 证书为自签名且包含访问地址、证书不内嵌于镜像、配置默认关闭且经环境变量启用 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 健康检查兼容两种状态、可信代理匹配只针对直接对端、可信代理配置只接受显式地址或 IPv4 CIDR、可信对端的 X-Forwarded-For 只取首段、客户端来源地址默认取直接 TCP 对端、对外服务使用加密传输、明文请求不可用、证书不内嵌于镜像、证书为自签名且包含访问地址、配置默认关闭且经环境变量启用 |
+| 公共能力 | Feature | [71163420 传输安全](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163420) | 健康检查兼容两种状态、可信代理匹配只针对直接对端、可信代理配置只接受显式地址或 IPv4 CIDR、可信对端的 X-Forwarded-For 只取首段、客户端来源地址默认取直接 TCP 对端、对外服务使用加密传输、明文请求不可用、证书不内嵌于镜像、证书为自签名且包含访问地址、配置默认关闭且经环境变量启用 |
+| 公共能力 | Story | [71163421 TLS 对外服务并拒绝明文](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163421) | 健康检查兼容两种状态、对外服务使用加密传输、明文请求不可用 |
+| 公共能力 | Story | [71163422 自签名证书、外置与默认关闭](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163422) | 证书不内嵌于镜像、证书为自签名且包含访问地址、配置默认关闭且经环境变量启用 |
+| 公共能力 | Story | [71305949 可信代理与来源地址](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305949) | 客户端来源地址默认取直接 TCP 对端、可信代理配置只接受显式地址或 IPv4 CIDR、可信代理匹配只针对直接对端、可信对端的 X-Forwarded-For 只取首段 |

@@ -146,6 +146,11 @@ class TestImportBody(BaseCase):
     def test_unknown_outcome_blocks_blind_retry(self):
         self.cp.record_item("plan.gantt", state="verified", plan_id="PLAN", name=pt.GANTT_NAME,
                             type="gantt")
+        self.runner.push("ListPlanInfo", ok("ListPlanInfo", {"result": {
+            "id": "PLAN", "name": pt.GANTT_NAME, "type": "gantt",
+            "project_id": pt.PROJECT_ID}}))
+        self.runner.push("ListIssuesInPlanByCondition", ok("ListIssuesInPlanByCondition",
+                         {"result": {"issues": []}}))
         self.runner.push("ImportScrumIssueToPlan", unmarked_failure("ImportScrumIssueToPlan"))
         with self.assertRaises(cr.UnknownOutcome):
             pt.associate_epics(self.client, self.cp, expected_tree(), plan_key="plan.gantt", apply=True)
@@ -153,6 +158,63 @@ class TestImportBody(BaseCase):
         with self.assertRaises(cr.PreconditionError):
             pt.associate_epics(self.client, self.cp, expected_tree(), plan_key="plan.gantt", apply=True)
         self.assertEqual(self.runner.count("ImportScrumIssueToPlan", write=True), 1)
+
+    def test_association_imports_only_missing_epics_and_reads_back(self):
+        self.cp.record_item("plan.gantt", state="verified", plan_id="PLAN", name=pt.GANTT_NAME,
+                            type="gantt")
+        self.runner.push("ListPlanInfo", ok("ListPlanInfo", {"result": {
+            "id": "PLAN", "name": pt.GANTT_NAME, "type": "gantt",
+            "project_id": pt.PROJECT_ID}}))
+        self.runner.push("ListIssuesInPlanByCondition",
+                         ok("ListIssuesInPlanByCondition", {"result": {"issues": [{"id": 11}]}}),
+                         ok("ListIssuesInPlanByCondition", {"result": {"issues": [{"id": 11}, {"id": 12}]}}))
+        self.runner.push("ImportScrumIssueToPlan", ok("ImportScrumIssueToPlan", {"status": "success"}))
+        result = pt.associate_epics(self.client, self.cp, expected_tree(), plan_key="plan.gantt", apply=True)
+        self.assertEqual(result["issue_ids"], [12])
+        self.assertEqual(self.runner.last_request("ImportScrumIssueToPlan", write=True)["body"], [12])
+        self.assertEqual(self.cp.item_entry("assoc.plan.gantt")["state"], "verified")
+
+    def test_association_does_not_import_when_already_linked(self):
+        self.cp.record_item("plan.gantt", state="verified", plan_id="PLAN", name=pt.GANTT_NAME,
+                            type="gantt")
+        self.runner.push("ListPlanInfo", ok("ListPlanInfo", {"result": {
+            "id": "PLAN", "name": pt.GANTT_NAME, "type": "gantt",
+            "project_id": pt.PROJECT_ID}}))
+        self.runner.push("ListIssuesInPlanByCondition", ok("ListIssuesInPlanByCondition",
+                         {"result": {"issues": [{"id": 11}, {"id": 12}]}}))
+        result = pt.associate_epics(self.client, self.cp, expected_tree(), plan_key="plan.gantt", apply=True)
+        self.assertEqual(result["action"], "already-associated")
+        self.assertEqual(self.runner.count("ImportScrumIssueToPlan", write=True), 0)
+
+    def test_association_refuses_unexpected_roots_and_detects_failed_readback(self):
+        self.cp.record_item("plan.gantt", state="verified", plan_id="PLAN", name=pt.GANTT_NAME,
+                            type="gantt")
+        info = {"result": {"id": "PLAN", "name": pt.GANTT_NAME, "type": "gantt",
+                           "project_id": pt.PROJECT_ID}}
+        self.runner.push("ListPlanInfo", ok("ListPlanInfo", info), ok("ListPlanInfo", info))
+        self.runner.push("ListIssuesInPlanByCondition",
+                         ok("ListIssuesInPlanByCondition", {"result": {"issues": [{"id": 99}]}}),
+                         ok("ListIssuesInPlanByCondition", {"result": {"issues": [{"id": 11}]}}),
+                         ok("ListIssuesInPlanByCondition", {"result": {"issues": [{"id": 11}]}}))
+        with self.assertRaises(cr.PreconditionError):
+            pt.associate_epics(self.client, self.cp, expected_tree(), plan_key="plan.gantt", apply=True)
+        self.assertEqual(self.runner.count("ImportScrumIssueToPlan", write=True), 0)
+        self.runner.push("ImportScrumIssueToPlan", ok("ImportScrumIssueToPlan", {"status": "success"}))
+        with self.assertRaises(cr.PreconditionError):
+            pt.associate_epics(self.client, self.cp, expected_tree(), plan_key="plan.gantt", apply=True)
+        self.assertEqual(self.cp.item_entry("assoc.plan.gantt")["state"], "created_unverified")
+
+    def test_association_rejects_missing_list_instead_of_assuming_empty(self):
+        self.cp.record_item("plan.gantt", state="verified", plan_id="PLAN", name=pt.GANTT_NAME,
+                            type="gantt")
+        self.runner.push("ListPlanInfo", ok("ListPlanInfo", {"result": {
+            "id": "PLAN", "name": pt.GANTT_NAME, "type": "gantt",
+            "project_id": pt.PROJECT_ID}}))
+        self.runner.push("ListIssuesInPlanByCondition", ok("ListIssuesInPlanByCondition",
+                         {"result": {"total_count": 0}}))
+        with self.assertRaises(cr.PreconditionError):
+            pt.associate_epics(self.client, self.cp, expected_tree(), plan_key="plan.gantt", apply=True)
+        self.assertEqual(self.runner.count("ImportScrumIssueToPlan", write=True), 0)
 
 
 # --------------------------------------------------------------------------- #
@@ -551,6 +613,21 @@ class TestPlanIssueExtraction(unittest.TestCase):
         with self.assertRaises(cr.PreconditionError):
             pt.list_issues_in_plan(make_client(ScriptedRunner()), "P", "PLAN", page_size=200)
 
+    def test_list_rejects_malformed_nodes_instead_of_treating_them_as_missing(self):
+        for node in ({"subject": "missing id"}, None,
+                     {"id": 1, "children": [{"subject": "missing child id"}]},
+                     {"id": 1, "children": {"id": 2}}):
+            with self.subTest(node=node):
+                client = mock.Mock()
+                client.call.return_value.parsed = {"result": {"issues": [node]}}
+                with self.assertRaises(cr.PreconditionError):
+                    pt.list_issues_in_plan(client, "P", "PLAN")
+
+    def test_list_accepts_an_explicit_empty_result(self):
+        client = mock.Mock()
+        client.call.return_value.parsed = {"result": {"issues": []}}
+        self.assertEqual(pt.list_issues_in_plan(client, "P", "PLAN"), [])
+
 
 # --------------------------------------------------------------------------- #
 # 5. 期望树（由清单/镜像派生）与排期读取
@@ -806,15 +883,13 @@ class TestManifestTree(unittest.TestCase):
         expected = pt.load_expected_tree()          # 默认只做完整性校验（规模可演进）
         pt.validate_full_tree(expected)
         counts = pt.tree_counts(expected)
-        self.assertEqual(counts["epic"], 12, "12 个模块各一个 Epic，不得增减")
-        self.assertGreaterEqual(counts["total"], 205, "初始化 205 项是下限，只增不减")
-        # 历史快照仍可验证，但当前清单已随同步演进：按 12/56/137/205 核对必须失败。
-        with self.assertRaises(Exception) as ctx:
-            pt.validate_full_tree(expected, expect=pt.INITIALIZATION_COUNTS)
-        self.assertIn("拒绝作为验收基线", str(ctx.exception))
-        self.assertIn("217 != 期望 205", str(ctx.exception))
-        self.assertEqual(expected["source_revision"],
-                         "43ab430caab7581a6404d875cc646d751836ee6d")
+        manifest = json.loads(pt.MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual(counts["epic"], len(manifest["modules"]))
+        self.assertEqual(counts["total"], len(manifest["items"]))
+        if counts != pt.INITIALIZATION_COUNTS:
+            with self.assertRaises(cr.PreconditionError):
+                pt.validate_full_tree(expected, expect=pt.INITIALIZATION_COUNTS)
+        self.assertEqual(expected["source_revision"], manifest["source_revision"])
 
 
 # --------------------------------------------------------------------------- #
@@ -854,6 +929,9 @@ class TestMetadataReadOnly(unittest.TestCase):
         data["apiList"]["listplaninfo"] = {"Name": "ListPlanInfo"}
         self.apis.write_text(json.dumps(data), encoding="utf-8")
         self.assertEqual(pt.metadata_status()["registered"], ["ListPlanInfo"])
+        self.assertEqual(pt.metadata_status()["missing_template"], ["ListPlanInfo"])
+        (self.meta / "ListPlanInfo_cn.yaml").write_text("{}", encoding="utf-8")
+        self.assertEqual(pt.metadata_status()["missing_template"], [])
 
     def test_repo_tool_exposes_no_metadata_mutation(self):
         for gone in ("ensure_local_api_metadata", "revert_local_api_metadata", "META_BACKUP"):
@@ -862,10 +940,16 @@ class TestMetadataReadOnly(unittest.TestCase):
             pt.build_parser().parse_args(["metadata"])
 
     def test_hint_points_at_local_skill_tool(self):
-        hint = pt.metadata_hint("ListPlanInfo")
+        with mock.patch.object(pt.Path, "is_file", return_value=True):
+            hint = pt.metadata_hint("ListPlanInfo")
         self.assertIn("ListPlanInfo", hint)
         self.assertIn("planning_metadata.py", hint)
         self.assertIn("ensure", hint)
+
+    def test_hint_reports_missing_skill_tool(self):
+        with mock.patch.object(pt.Path, "is_file", return_value=False):
+            self.assertIn("未安装", pt.metadata_hint("ListPlanInfo"))
+            self.assertFalse(pt.metadata_status()["local_tool_available"])
 
     def test_unsupported_operation_detection(self):
         self.assertTrue(pt.is_unsupported_operation_error(

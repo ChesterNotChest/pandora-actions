@@ -331,19 +331,20 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 任务用户关系记录两端标识、任务与用户的关联为多对多、任务用户关系键与查询、关联上级与跨部门用户不受组织同级限制、关系写入不能绕过任务审核、本人关联任务查询最多返回十条、个人十大任务候选读取分页返回全量、个人十大任务展示顺序存于任务—用户关系、个人名单写入只改本人展示顺序（任务-用户关系 段） |
-| 任务-用户关系 | Feature | [71163528 关联记录与唯一键](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163528) | 任务用户关系记录两端标识、任务与用户的关联为多对多、任务用户关系键与查询 |
-| 任务-用户关系 | Story | [71163531 关联记录两端标识与多对多持久化](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163531) | 任务用户关系记录两端标识、任务与用户的关联为多对多 |
+| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 个人十大任务候选读取分页返回全量、个人十大任务展示顺序存于任务—用户关系、个人名单写入只改本人展示顺序、任务与用户的关联为多对多、任务关联人只读且负责人顺延不写关联、任务完成与人事变化不删除关联、任务用户关系异常映射区分关联与展示偏好、任务用户关系记录两端标识、任务用户关系键与查询、关系写入不能绕过任务审核、关联上级与跨部门用户不受组织同级限制、关联人替换独立于任务内容写入、分阶段写入保留已成功阶段、归档关联保留且仅由独立只读查询访问、待验收与已完成任务仅在人工入口禁止关联替换、本人关联任务查询最多返回十条、首页公司十大任务按业务时区与截止时间读取 |
+| 任务-用户关系 | Feature | [71163528 关联记录与唯一键](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163528) | 任务与用户的关联为多对多、任务关联人只读且负责人顺延不写关联、任务完成与人事变化不删除关联、任务用户关系记录两端标识、任务用户关系键与查询、归档关联保留且仅由独立只读查询访问 |
+| 任务-用户关系 | Story | [71163531 任务关联持久化与历史保留](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163531) | 任务与用户的关联为多对多、任务用户关系记录两端标识、任务完成与人事变化不删除关联、任务关联人只读且负责人顺延不写关联、归档关联保留且仅由独立只读查询访问 |
 | 任务-用户关系 | Story | [71163534 两端唯一键、去重与双向查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163534) | 任务用户关系键与查询 |
-| 任务-用户关系 | Feature | [71163538 任务关联权限与审核衔接](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163538) | 关联上级与跨部门用户不受组织同级限制、关系写入不能绕过任务审核 |
+| 任务-用户关系 | Feature | [71163538 任务关联权限与审核衔接](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163538) | 任务用户关系异常映射区分关联与展示偏好、关系写入不能绕过任务审核、关联上级与跨部门用户不受组织同级限制、关联人替换独立于任务内容写入、分阶段写入保留已成功阶段、待验收与已完成任务仅在人工入口禁止关联替换 |
 | 任务-用户关系 | Story | [71163542 可关联上级与跨部门用户且不免除审核](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163542) | 关联上级与跨部门用户不受组织同级限制 |
-| 任务-用户关系 | Story | [71163545 关系写入核验权限并与任务变更同事务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163545) | 关系写入不能绕过任务审核 |
-| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 本人关联任务查询最多返回十条、个人十大任务候选读取分页返回全量、个人十大任务展示顺序存于任务—用户关系、个人名单写入只改本人展示顺序 |
-| 任务-用户关系 | Story | [71163548 自动展示本人关联任务前十条](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163548) | 本人关联任务查询最多返回十条 |
+| 任务-用户关系 | Story | [71163545 关联人替换、分阶段写入与审核](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163545) | 关系写入不能绕过任务审核、关联人替换独立于任务内容写入、分阶段写入保留已成功阶段、待验收与已完成任务仅在人工入口禁止关联替换 |
+| 任务-用户关系 | Feature | [71163547 本人关联任务与个人十大任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163547) | 个人十大任务候选读取分页返回全量、个人十大任务展示顺序存于任务—用户关系、个人名单写入只改本人展示顺序、本人关联任务查询最多返回十条、首页公司十大任务按业务时区与截止时间读取 |
+| 任务-用户关系 | Story | [71163548 本人关联任务与首页到期任务查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163548) | 本人关联任务查询最多返回十条、首页公司十大任务按业务时区与截止时间读取 |
 | 任务-用户关系 | Story | [71163956 手选并排序个人十大任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163956) | 个人十大任务候选读取分页返回全量、个人十大任务展示顺序存于任务—用户关系、个人名单写入只改本人展示顺序 |
-| 任务-用户关系 | Feature | [71163550 个人任务名单与详情页关联人展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 任务用户关系记录两端标识、任务与用户的关联为多对多 |
+| 任务-用户关系 | Feature | [71163550 个人任务名单与详情页关联人展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 任务与用户的关联为多对多、任务用户关系记录两端标识 |
 | 任务-用户关系 | Story | [71163551 校验个人任务名单的本人关联资格](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163551) | 任务与用户的关联为多对多 |
 | 任务-用户关系 | Story | [71163552 任务详情页可见关联人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163552) | 任务用户关系记录两端标识 |
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 任务用户关系异常映射区分关联与展示偏好（公共能力 段） |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 任务用户关系异常映射区分关联与展示偏好 |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 任务用户关系异常映射区分关联与展示偏好 |
 | 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 任务用户关系异常映射区分关联与展示偏好 |
+| 任务-用户关系 | Story | [71306251 任务关联与展示偏好错误映射](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71306251) | 任务用户关系异常映射区分关联与展示偏好 |

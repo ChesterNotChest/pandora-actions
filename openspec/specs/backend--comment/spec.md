@@ -57,3 +57,14 @@
 #### Scenario: 日志评论不触发报告
 - **WHEN** 用户在已保存日志发表评论
 - **THEN** 仅追加评论，不再次保存日志或启动报告
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 评论 | Epic | [71302923 任务与日志评论](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302923) | 评论以目标和作者持久化、评论权限继承目标查看且评论不可删除、评论接口分页且不扩大目标可见范围、评论操作与目标正文独立 |
+| 评论 | Feature | [71302924 评论保存、读取与界面](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302924) | 评论以目标和作者持久化、评论权限继承目标查看且评论不可删除、评论接口分页且不扩大目标可见范围、评论操作与目标正文独立 |
+| 评论 | Story | [71302925 评论持久化、权限与分页](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302925) | 评论以目标和作者持久化、评论权限继承目标查看且评论不可删除、评论接口分页且不扩大目标可见范围 |
+| 评论 | Story | [71302926 任务与日志评论交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302926) | 评论操作与目标正文独立 |

@@ -133,3 +133,15 @@ employee_contract SHALL 保存 contract_id、user_id、attachment_object_key、c
 #### Scenario: 历史下载命名与内容
 - **WHEN** 上传原文件名任意的PDF，提交带中文或分隔符编号后刷新并选择历史下载
 - **THEN** attachmentName和下载头使用同一安全规范名，内容与所选历史附件一致，无路径或响应头注入
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 劳动合同 | Epic | [71310363 员工劳动合同与受控附件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310363) | 合同事实日期与永久停用、统一纯函数派生状态、同员工未停用期间互斥、管理员专属受控附件、上传幂等重试与有界孤儿清理、上传凭据密钥首次生成并持久复用、历史附件命名不依赖上传临时名称、到期提醒按页面人员批量读取、全局默认合同与分页一致 |
+| 劳动合同 | Feature | [71310364 劳动合同管理与受控附件](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310364) | 合同事实日期与永久停用、统一纯函数派生状态、同员工未停用期间互斥、管理员专属受控附件、上传幂等重试与有界孤儿清理、上传凭据密钥首次生成并持久复用、历史附件命名不依赖上传临时名称、到期提醒按页面人员批量读取、全局默认合同与分页一致 |
+| 劳动合同 | Story | [71310365 劳动合同事实、状态与期间约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310365) | 合同事实日期与永久停用、统一纯函数派生状态、同员工未停用期间互斥 |
+| 劳动合同 | Story | [71310366 合同受控附件、凭据与清理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310366) | 管理员专属受控附件、上传幂等重试与有界孤儿清理、上传凭据密钥首次生成并持久复用、历史附件命名不依赖上传临时名称 |
+| 劳动合同 | Story | [71310367 合同全局默认与到期提醒](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310367) | 到期提醒按页面人员批量读取、全局默认合同与分页一致 |
