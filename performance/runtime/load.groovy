@@ -53,6 +53,8 @@ def getManifest = {
 
 def stateLock = System.getProperties()
 def stateFile = { -> new File(stateDir, "state-${uid}.json") }
+def mutationMarkerFile = { -> new File(stateDir, 'mutation-done.json') }
+def mutationTaskId = 61L
 def readState = { ->
     def file = stateFile()
     if (!file.exists()) return [:]
@@ -434,13 +436,29 @@ try {
             return
         }
         case 'edit': {
-            fields.path = '/tasks/61'
+            fields.path = "/tasks/${mutationTaskId}"
+            if (index != 1) {
+                def marker = mutationMarkerFile()
+                long deadline = System.currentTimeMillis() + 15000L
+                while (!marker.exists() && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(50L)
+                }
+                if (!marker.exists()) {
+                    finish(label, null, 'assertion', fields)
+                    return
+                }
+                SampleResult.setIgnore()
+                return
+            }
             def manifest = getManifest()
-            response = request('PUT', '/api/tasks/61', null, [:],
+            response = request('PUT', "/api/tasks/${mutationTaskId}", null, [:],
                     [name: 'changed', detail: 'fixture',
                      startTime: manifest.start_iso, endTime: manifest.end_iso])
             try {
-                okResponse(response, parseBody(response))
+                def data = okResponse(response, parseBody(response))
+                require(data.task?.status == 'PENDING_REVIEW', "status ${data.task?.status}")
+                writeStateFile(mutationMarkerFile(),
+                        [task_id: mutationTaskId, actor_uid: uid, at_ms: System.currentTimeMillis()])
             } catch (AssertionError ex) {
                 error = classify(ex)
             }
@@ -462,7 +480,7 @@ try {
                     require(data.total == 23, "changed total ${data.total}")
                     require(data.last == true, 'changed last')
                     require(data.items?.size() == 23, 'changed items')
-                    require(!data.items.any { it.id == 61L }, 'edited task still in calendar')
+                    require(!data.items.any { it.id == mutationTaskId }, 'edited task still in calendar')
                     def newEtag = response.headers.get('etag')
                     require(newEtag != null && newEtag.toString(), 'new etag missing')
                     require(newEtag != etag.toString(), 'etag not updated')

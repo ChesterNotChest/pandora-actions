@@ -515,14 +515,35 @@ try {
         }
         case 'task-calendar-stable': {
             fields.mode = 'stable'
-            def etag = vars.get('calendarEtag')
+            def acc = account()
+            def savedEtag = vars.get('calendarEtag')
+            def savedHash = vars.get('calendarBodyHash')
             response = request('GET', '/api/tasks', calendarParams(),
-                    etag ? ['If-None-Match': etag.toString()] : [:], null)
+                    savedEtag ? ['If-None-Match': savedEtag.toString()] : [:], null)
             try {
-                if (response.code != 304) fail('http-' + response.code)
-                require(etag != null, 'missing saved calendar etag')
-                require((response.headers.get('etag') ?: '') == etag.toString(), 'calendar etag changed')
-                require(!response.body, '304 calendar body not empty')
+                if (response.code == 304) {
+                    require(savedEtag != null, '304 without saved calendar etag')
+                    require((response.headers.get('etag') ?: '') == savedEtag.toString(), 'calendar etag changed')
+                    require(!response.body, '304 calendar body not empty')
+                } else if (response.code == 200) {
+                    def data = okResponse(response, parseBody(response))
+                    require(data.total == 24, "calendar total ${data.total}")
+                    require(data.last == true, 'calendar last')
+                    require(data.page == 0, 'calendar page')
+                    assertIds(data.items, acc.calendar_ids.collect { it as long } as List, 'task-calendar-stable')
+                    def newEtag = response.headers.get('etag')
+                    require(newEtag != null && newEtag.toString(), 'calendar etag missing')
+                    def newHash = sha256(response.body)
+                    if (savedEtag) {
+                        require(newEtag.toString() != savedEtag.toString(), 'calendar etag not updated after 200')
+                        require(savedHash == null || newHash != savedHash.toString(), 'calendar body unchanged after 200')
+                    }
+                    vars.put('calendarEtag', newEtag.toString())
+                    vars.put('calendarBodyHash', newHash)
+                    fields.mode = savedEtag ? 'changed' : 'initial'
+                } else {
+                    fail('http-' + response.code)
+                }
             } catch (AssertionError ex) {
                 error = classifyError(ex)
             }
