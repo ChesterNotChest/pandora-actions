@@ -101,3 +101,14 @@
 
 - **WHEN** 跨页查询含空组及 # 的目录，再查询无结果及非法页码或页大小
 - **THEN** 每个非空组给出从零开始的首条全局位置和数量，各页分组信息一致，分页总数等于组数量之和；空结果无分组；默认第 0 页每页 20，页码非负且每页 1 至 100，越界返回参数错误，原列表契约不变
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 客户 | Epic | [71310015 客户资料与访问](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310015) | 客户基础字段与类型、客户范围与字段裁剪 |
+| 客户 | Feature | [71310016 客户资料、范围与 App 交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310016) | 客户基础字段与类型、客户范围与字段裁剪 |
+| 客户 | Story | [71310017 客户基础资料与类型](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310017) | 客户基础字段与类型 |
+| 客户 | Story | [71310018 客户范围、字段裁剪与详情编辑](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310018) | 客户范围与字段裁剪 |

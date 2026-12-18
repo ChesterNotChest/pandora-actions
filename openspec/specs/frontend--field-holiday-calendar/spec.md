@@ -30,3 +30,13 @@
 #### Scenario: 跨月连续滚动
 - **WHEN** 用户连续滚动或切换月份，且旧区间请求迟于新区间返回
 - **THEN** 日期按实际日期展示对应结果，不回退到旧区间或中断已有连续滚动
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 公共能力 | Story | [71303030 公共节假日日历与月历标记](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303030) | 四处月历一致呈现放假与补班 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 四处月历一致呈现放假与补班 |
+| 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 四处月历一致呈现放假与补班 |

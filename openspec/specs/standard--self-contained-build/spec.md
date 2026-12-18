@@ -203,6 +203,7 @@ Web SHALL 只预加载不超过 4 MiB 文件大小的首屏字体，其他源字
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 构建产物不依赖运行时外部网络、渲染引擎本地化、中文字体内嵌、约束由持续集成校验 |
-| 公共能力 | Feature | [71163423 内网自包含构建](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163423) | 构建产物不依赖运行时外部网络、渲染引擎本地化、中文字体内嵌、约束由持续集成校验 |
-| 公共能力 | Story | [71163425 内网自包含构建与产物本地化](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163425) | 构建产物不依赖运行时外部网络、渲染引擎本地化、中文字体内嵌、约束由持续集成校验 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | Web 大资源在构建期预压缩并随镜像分发、Web 字体按实际字形需求加载、中文字体内嵌、原生插件注册随 Android APK 构建生成、字体优化保持既有字形覆盖与跨主题一致、干净工作区与 cherry-pick 后从锁定依赖重建、构建产物不依赖运行时外部网络、渲染引擎本地化、系统图片选择能力经真实 APK 验证、约束由持续集成校验 |
+| 公共能力 | Feature | [71163423 内网自包含构建](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163423) | Web 大资源在构建期预压缩并随镜像分发、Web 字体按实际字形需求加载、中文字体内嵌、原生插件注册随 Android APK 构建生成、字体优化保持既有字形覆盖与跨主题一致、干净工作区与 cherry-pick 后从锁定依赖重建、构建产物不依赖运行时外部网络、渲染引擎本地化、系统图片选择能力经真实 APK 验证、约束由持续集成校验 |
+| 公共能力 | Story | [71163425 内网自包含构建与产物本地化](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163425) | 中文字体内嵌、构建产物不依赖运行时外部网络、渲染引擎本地化、约束由持续集成校验 |
+| 公共能力 | Story | [71305952 自包含构建与资源验证](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305952) | 字体优化保持既有字形覆盖与跨主题一致、Web 大资源在构建期预压缩并随镜像分发、原生插件注册随 Android APK 构建生成、干净工作区与 cherry-pick 后从锁定依赖重建、系统图片选择能力经真实 APK 验证、Web 字体按实际字形需求加载 |

@@ -61,14 +61,14 @@ Spec: [spec.md](spec.md)
 #### Scenario: 列表折叠与行内展开
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::列表折叠与行内展开
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 列表折叠与行内展开
 - Assertion scope: 客户详情底部显示“对接记录”；每项模型含 `customerId`、`authorUserId`、`authorName`；每行在时间旁显示自己的作者姓名，折叠态和展开态都保持可见；默认折叠正文；点击某行在原位置展开完整正文，再点收起；其它行状态不变；无弹窗/跳转/维护动作。
 
 #### Scenario: 作者姓名与历史作者展示
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::作者姓名与历史作者展示
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::列表折叠与行内展开
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 作者姓名与历史作者展示
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 列表折叠与行内展开
 - Assertion scope: 同页多条记录由不同作者书写时，每行显示自己的 `authorName`；64 字符合法长姓名在时间旁换行显示、不横向溢出、不截断；已离职/停用作者的历史记录和姓名仍显示，不按作者状态过滤；作者姓名不改变客户访问权限，也不出现按作者维护、筛选或删除入口。
 
 #### Scenario: 左侧日期时间轴与同日合并
@@ -76,7 +76,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::本地日期分组与最近到最久远、跨 UTC 日边界
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::空日期不补节点
-  - [ ] pandora_actions/test/field/customers/customer_liaison_test.dart::同日跨页合并且失败与展开不错位
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::同日跨页合并且失败与展开不错位
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::真实中文字体下完整日期不截断
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴浅色细线与深色主题
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 左侧日期时间轴与同日合并
@@ -86,25 +86,25 @@ Spec: [spec.md](spec.md)
 #### Scenario: 对接卡片缺口固定顶部
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::对接卡片缺口固定顶部并与日期对齐
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 对接卡片缺口固定顶部
 - Assertion scope: 在 cheerful theme 下取 `liaison-card-{id}` 的 `Card.shape`；测试文件内定义 `RecordingCanvas implements Canvas`（`noSuchMethod` 兜底未用方法），覆盖 `drawPath` 捕获 `shape.paint` 真正绘制的票券 `Path`；用 `Path.computeMetrics()` 采样，在日期文字带范围内分别取左边缘最大 x、右边缘最小 x 的内凹顶点，断言左右顶点 y 均距 `cardRect.top` 约 21、且与 `liaison-date-label-{date}` 垂直中心相差不超过 1 logical px；折叠、展开或 64 字长姓名导致卡片高度变化后重复采样，左右缺口距顶仍约 21、日期中心仍对齐，且不等于卡片高度中心；默认 `CheerfulCardShape`（无 offset）以同一绘制方式采样应仍为卡片垂直中心，其他卡片/主题不被覆盖；`copyWith`/`scale(1)` 的绘制 path 缺口 y 保持不变。不得只断言 `gapOffset` 参数值，不调用 `getOuterPath`，不新增生产测试专用 API。
 
 #### Scenario: 分页、空态与失败
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::分页、空态与失败
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 分页、空态与失败
 - Assertion scope: 超过 20 条后“加载更多”追加下一页且 total 正确；空列表显示“暂无对接记录”；失败显示重试并保留已加载内容和当前客户。
 
 #### Scenario: 切换客户与失权隔离
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::切换客户与失权隔离
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 切换客户与失权隔离
 - Assertion scope: 请求在途时切换客户，旧响应不追加到新客户；失权关闭可操作内容并按既有详情失权处理，不显示旧客户记录。
 
 #### Scenario: 正文完整展示
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::正文完整展示
+  - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 正文完整展示
 - Assertion scope: 含多行或接近上限的正文在展开态完整可滚动阅读，不截断、不按 HTML 渲染；折叠态只做视觉摘要，作者姓名在两种状态都保持显示。
 
 ### Requirement: 授权维护显示收回时刻并只展示有效关系
@@ -233,5 +233,6 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_liaison_test.dart::时间轴定位 定位漂移与失效
+  - [X] pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::时间轴定位 目标客户无权时收束定位结果
 - Assertion scope: 目标页返回时目标已移出该页、位置缺失、请求失败、用户切换或权限失效；同页以 id 为准，移出时最多重新定位一次；仍找不到或缺位置时提示无法定位，可返回最新页，网络失败允许手动重试；不可见时不展示目标内容或操作，客户失权时清空详情，切换后丢弃旧响应及延时动作
 - Coverage note: 计划新增或扩展上述用例，具体断言待实现核对。

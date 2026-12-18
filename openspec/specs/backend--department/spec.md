@@ -362,14 +362,16 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 部门 | Epic | [71163523 部门管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 部门记录标识名称与负责人、创始人创立部门并任命负责人、部门老总只能修改自己负责的部门（部门 段） |
-| 部门 | Feature | [71163526 部门记录与负责人事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163526) | 部门记录标识名称与负责人 |
-| 部门 | Story | [71163529 部门记录标识名称与负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163529) | 部门记录标识名称与负责人 |
-| 部门 | Feature | [71163532 创立、任命与操作边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163532) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
-| 部门 | Story | [71163535 管理员或创始人创立部门并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163535) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
-| 部门 | Story | [71163539 部门老总仅修改自己负责的部门](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163539) | 部门老总只能修改自己负责的部门 |
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 部门集合读取与部门数计数、部门业务异常按统一错误族映射（公共能力 段） |
+| 部门 | Epic | [71163523 部门管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163523) | 创始人创立部门并任命负责人、离职清空部门负责人并保留部门、组织接口使用共享认证和零起始分页、部门业务异常按统一错误族映射、部门任命先锁用户并按用户、部门、团队取锁、部门任命基线授权与目标依赖错误不变、部门任命锁后使用最新用户与槽位事实、部门归档保留任务与历史、部门接口错误沿用统一映射、部门接口面、部门摘要与详情的字段按场景取用、部门老总只能修改自己负责的部门、部门记录与负责人任命、部门负责人命令接口、部门负责人槽与成员归属一致性、部门逻辑删除即归档并保留任务、部门集合读取与计数的分页判据、部门集合读取与部门数计数 |
+| 部门 | Feature | [71163526 部门记录与负责人事实](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163526) | 部门业务异常按统一错误族映射、部门任命先锁用户并按用户、部门、团队取锁、部门任命基线授权与目标依赖错误不变、部门任命锁后使用最新用户与槽位事实、部门记录与负责人任命、部门负责人命令接口、部门负责人槽与成员归属一致性、部门集合读取与部门数计数 |
+| 部门 | Story | [71163529 部门记录、负责人任命与并发约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163529) | 部门记录与负责人任命、部门任命先锁用户并按用户、部门、团队取锁、部门任命锁后使用最新用户与槽位事实、部门任命基线授权与目标依赖错误不变、部门负责人命令接口、部门负责人槽与成员归属一致性 |
+| 部门 | Feature | [71163532 创立、任命与操作边界](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163532) | 创始人创立部门并任命负责人、离职清空部门负责人并保留部门、组织接口使用共享认证和零起始分页、部门归档保留任务与历史、部门接口错误沿用统一映射、部门接口面、部门摘要与详情的字段按场景取用、部门老总只能修改自己负责的部门、部门逻辑删除即归档并保留任务、部门集合读取与计数的分页判据 |
+| 部门 | Story | [71163535 创始人创立部门并任命负责人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163535) | 创始人创立部门并任命负责人、部门老总只能修改自己负责的部门 |
+| 部门 | Story | [71163539 部门操作权限与接口读取](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163539) | 部门老总只能修改自己负责的部门、部门接口面、部门接口错误沿用统一映射、部门摘要与详情的字段按场景取用、部门集合读取与计数的分页判据、组织接口使用共享认证和零起始分页 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 部门业务异常按统一错误族映射、部门集合读取与部门数计数 |
 | 公共能力 | Feature | [71163320 服务端基础与公共数据约束](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163320) | 部门业务异常按统一错误族映射 |
 | 公共能力 | Story | [71163326 统一响应体与集中异常处理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163326) | 部门业务异常按统一错误族映射 |
 | 公共能力 | Feature | [71163944 管理端首页跨模块指标](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163944) | 部门集合读取与部门数计数 |
 | 公共能力 | Story | [71163947 管理端首页五项指标取自各表真实计数](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163947) | 部门集合读取与部门数计数 |
+| 部门 | Story | [71303020 部门负责人离职与部门归档](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303020) | 离职清空部门负责人并保留部门、部门逻辑删除即归档并保留任务、部门归档保留任务与历史 |
+| 部门 | Story | [71306055 部门集合计数与错误映射](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71306055) | 部门集合读取与部门数计数、部门业务异常按统一错误族映射 |

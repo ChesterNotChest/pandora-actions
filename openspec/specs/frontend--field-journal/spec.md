@@ -436,11 +436,19 @@
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 「日志」指个人日志而非运行日志、每人每天一条、日志只有单一正文、日志的新增与历史查询、月历首页与按日编辑分区、可以关联任务 |
-| 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 「日志」指个人日志而非运行日志、每人每天一条、日志只有单一正文、月历首页与按日编辑分区 |
-| 日志 | Story | [71163470 当天日志写入、改写与历史原文保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 「日志」指个人日志而非运行日志、每人每天一条、日志只有单一正文、月历首页与按日编辑分区 |
-| 日志 | Feature | [71163496 日志阅读与任务引用](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163496) | 日志的新增与历史查询、月历首页与按日编辑分区、可以关联任务 |
-| 日志 | Story | [71163498 全部历史摘要与只读全文阅读](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163498) | 日志的新增与历史查询、月历首页与按日编辑分区 |
-| 日志 | Story | [71163502 在原文中手动引用任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163502) | 可以关联任务 |
+| 日志 | Epic | [71163459 日志管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163459) | 「日志」指个人日志而非运行日志、上级查看下级日志列表、下级日志筛选控件、保存成功与报告生成状态分离、可以关联任务、已写日志阅读返回刷新月历、引用入口使用紧凑胶囊、新日志带入当天覆盖的每日事项、日志只有单一正文、日志按月查看历史、日志页眉日期与动作、日志首页使用本人月历、月历下方展示近三天日志摘要、月历首页与按日编辑分区、正文右上角文字保存仅在变动时启用、每人每天一条、编辑器内可切换今天与近两日、补写与当天编辑的跨日规则、补写确认与建后编辑窗口 |
+| 日志 | Feature | [71163462 逐日日志写入与保护](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163462) | 「日志」指个人日志而非运行日志、保存成功与报告生成状态分离、日志只有单一正文、日志页眉日期与动作、月历首页与按日编辑分区、正文右上角文字保存仅在变动时启用、每人每天一条、编辑器内可切换今天与近两日、补写与当天编辑的跨日规则、补写确认与建后编辑窗口 |
+| 日志 | Story | [71163470 日志人日唯一、创建与编辑窗口](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163470) | 「日志」指个人日志而非运行日志、每人每天一条、日志只有单一正文、月历首页与按日编辑分区、补写确认与建后编辑窗口、日志页眉日期与动作、正文右上角文字保存仅在变动时启用、保存成功与报告生成状态分离、补写与当天编辑的跨日规则、编辑器内可切换今天与近两日 |
+| 日志 | Feature | [71163496 日志阅读与任务引用](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163496) | 可以关联任务、已写日志阅读返回刷新月历、引用入口使用紧凑胶囊、新日志带入当天覆盖的每日事项、日志按月查看历史、日志首页使用本人月历、月历下方展示近三天日志摘要 |
+| 日志 | Story | [71163498 月历查看历史日志](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163498) | 日志按月查看历史、日志首页使用本人月历、月历下方展示近三天日志摘要、已写日志阅读返回刷新月历 |
+| 日志 | Story | [71163502 在原文中手动引用任务](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163502) | 可以关联任务、引用入口使用紧凑胶囊、新日志带入当天覆盖的每日事项 |
+| 评论 | Epic | [71302923 任务与日志评论](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302923) | 已保存日志提供独立评论区 |
+| 评论 | Feature | [71302924 评论保存、读取与界面](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302924) | 已保存日志提供独立评论区 |
+| 评论 | Story | [71302926 任务与日志评论交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302926) | 已保存日志提供独立评论区 |
+| 标签目标关系 | Epic | [71303353 任务和日志标签标记](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303353) | 日志支持共享多标签且不写入原文、日志创建选择初始标签 |
+| 标签目标关系 | Feature | [71303354 目标标记保存与授权](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303354) | 日志支持共享多标签且不写入原文、日志创建选择初始标签 |
+| 标签目标关系 | Story | [71303357 任务与日志标签交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303357) | 日志支持共享多标签且不写入原文、日志创建选择初始标签 |
+| 日志 | Story | [71163490 日志范围查询、下级筛选与绿墙统计](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163490) | 上级查看下级日志列表、下级日志筛选控件 |
+| 日志 | Feature | [71163484 日志访问权限与查询](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163484) | 上级查看下级日志列表、下级日志筛选控件 |
 
 本次评论、共享标签及主页展开相关新增／修改要求尚未录入或同步到 CodeArts；以上既有链接不代表这些变更已同步。

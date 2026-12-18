@@ -20,12 +20,11 @@ typedef _LiaisonLoader = Future<CustomerPage<CustomerLiaison>> Function(
   int size,
 );
 
-typedef _LocateLoader =
-    Future<CustomerLiaisonLocation> Function(
-      int customerId,
-      int liaisonId,
-      int positionSize,
-    );
+typedef _LocateLoader = Future<CustomerLiaisonLocation> Function(
+  int customerId,
+  int liaisonId,
+  int positionSize,
+);
 
 class _RecordingCanvas implements Canvas {
   final List<Path> paths = <Path>[];
@@ -1114,9 +1113,12 @@ void main() {
             target = _liaison(
               42,
               status: CustomerLiaisonStatus.approved,
-              liaisonAt: DateTime(2026, 6, 1, 12).subtract(
-                const Duration(minutes: 42),
-              ),
+              liaisonAt: DateTime(
+                2026,
+                6,
+                1,
+                12,
+              ).subtract(const Duration(minutes: 42)),
               content: '对接内容 42',
             );
             return target;
@@ -1184,6 +1186,83 @@ void main() {
     expect(locateCalls, isEmpty);
     expect(find.byKey(const ValueKey('liaison-highlight-1')), findsNothing);
     expect(tester.widget<Text>(_content(1)).maxLines, 2);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('时间轴定位 资料编辑进出不重复定位并保留审核', (tester) async {
+    _useNarrowTallViewport(tester);
+    final records = <CustomerLiaison>[
+      for (var id = 1; id <= 65; id++)
+        _liaison(
+          id,
+          status: id == 42
+              ? CustomerLiaisonStatus.pending
+              : CustomerLiaisonStatus.approved,
+          liaisonAt: DateTime(2026, 6, 1, 12).subtract(Duration(minutes: id)),
+        ),
+    ];
+    final locateCalls = <(int, int)>[];
+    final listCalls = <(int, int)>[];
+    final repository = _Repository(
+      loadLiaisons: (customerId, page, size) async {
+        listCalls.add((page, size));
+        return _page(
+          records.skip(page * size).take(size).toList(),
+          page: page,
+          size: size,
+          total: records.length,
+        );
+      },
+      locateLiaison: (customerId, liaisonId, positionSize) async {
+        locateCalls.add((liaisonId, positionSize));
+        return CustomerLiaisonLocation(
+          liaison: records[41],
+          positionPage: 2,
+          positionIndex: 1,
+        );
+      },
+      reviewLiaison:
+          (customerId, liaisonId, {required decision, reviewComment}) async =>
+              _liaison(
+                42,
+                status: CustomerLiaisonStatus.approved,
+                liaisonAt: DateTime(
+                  2026,
+                  6,
+                  1,
+                  12,
+                ).subtract(const Duration(minutes: 42)),
+              ),
+    );
+    await _pumpDetail(tester, repository, liaisonId: 42, isFounder: true);
+    expect(locateCalls, [(42, 20)]);
+    expect(listCalls, [(2, 20)]);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsOneWidget);
+    expect(tester.widget<Text>(_content(42)).maxLines, isNull);
+
+    await tester.tap(find.text('资料编辑'));
+    await tester.pumpAndSettle();
+    expect(find.text('保存'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsNothing);
+
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.text('资料编辑'), findsOneWidget);
+    expect(find.byKey(const ValueKey('liaison-timeline-42')), findsOneWidget);
+    expect(tester.widget<Text>(_content(42)).maxLines, isNull);
+    expect(locateCalls, [(42, 20)], reason: '资料编辑进出不得重复定位');
+    expect(listCalls, [(2, 20)], reason: '资料编辑进出不得重新加载目标页');
+
+    await tester.tap(find.byKey(const ValueKey('liaison-accept-42')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('liaison-review-confirm')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('liaison-status-42'))).data,
+      '已通过',
+    );
+    expect(locateCalls, [(42, 20)]);
+    expect(listCalls, [(2, 20)]);
     await tester.pump(const Duration(seconds: 3));
   });
 
@@ -1471,5 +1550,4 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     expect(tester.takeException(), isNull);
   });
-
 }

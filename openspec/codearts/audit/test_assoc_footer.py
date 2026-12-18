@@ -428,7 +428,8 @@ class AssocFooterTest(unittest.TestCase):
         self.assertEqual(plan["summary"]["writable"], 0)
         self.assertEqual(plan["summary"]["rows"], 0)
         self.assertIn("未实时核验", plan["evidence"]["live_check"])
-        self.assertEqual(len(plan["problems"]), 24, "12 个模块的 draft 与 remote 都必须报缺")
+        self.assertEqual(len(plan["problems"]), 2 * len(V.MODULES),
+                         "每个模块的 draft 与 remote 都必须报缺")
 
 
 # -- 显式迁移映射：计划/写盘都用当前规格名，绝不新建旧名字的 SPEC ------------- #

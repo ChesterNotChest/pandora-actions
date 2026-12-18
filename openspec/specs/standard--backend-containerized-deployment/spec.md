@@ -130,8 +130,9 @@ Dockerfile、Jenkins、初始化脚本和样例 SHALL 移除 AVATAR_STORAGE_ROOT
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 公共能力 | Epic | [71163317 公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 单一容器承载服务端与管理端产物、镜像不包含构建工具链、运行时配置经环境变量注入、资源受限运行、数据库不对公网暴露、数据持久化、容器健康检查 |
-| 公共能力 | Feature | [71163416 容器化部署](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163416) | 单一容器承载服务端与管理端产物、镜像不包含构建工具链、运行时配置经环境变量注入、资源受限运行、数据库不对公网暴露、数据持久化、容器健康检查 |
+| 公共能力 | Epic | [71163317 &#91;非功能性需求&#93;公共基础与工程规范](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163317) | 单一容器承载服务端与管理端产物、容器健康检查、数据库不对公网暴露、数据持久化、资源受限运行、运行时配置经环境变量注入、镜像不包含构建工具链 |
+| 公共能力 | Feature | [71163416 容器化部署](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163416) | 单一容器承载服务端与管理端产物、容器健康检查、数据库不对公网暴露、数据持久化、资源受限运行、运行时配置经环境变量注入、镜像不包含构建工具链 |
 | 公共能力 | Story | [71163417 单容器承载服务端与管理端 Web](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163417) | 单一容器承载服务端与管理端产物、镜像不包含构建工具链 |
-| 公共能力 | Story | [71163418 运行时配置注入与资源受限](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163418) | 运行时配置经环境变量注入、资源受限运行 |
-| 公共能力 | Story | [71163419 数据库不外露、数据持久化与健康检查](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163419) | 数据库不对公网暴露、数据持久化、容器健康检查 |
+| 公共能力 | Story | [71163418 运行时配置注入与资源受限](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163418) | 资源受限运行、运行时配置经环境变量注入 |
+| 公共能力 | Story | [71163419 数据库不外露、数据持久化与健康检查](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163419) | 容器健康检查、数据库不对公网暴露、数据持久化 |
+| 公共能力 | Story | [71305944 头像 OSS 存储配置与恢复](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305944) | OSS 存储配置与环境隔离、OSS 容器接入、清退与恢复说明可执行 |

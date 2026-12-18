@@ -616,17 +616,31 @@
 
 ## CodeArts 关联
 
-详情返回来源页面并保留来源上下文已在本规格「详情返回进入它的来源页面」中明确；以下既有链接不表示逐条覆盖该要求。
-
 项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
 
 | 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
 |---|---|---|---|
-| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务的可见属性、详情如实呈现状态与状态型进度（任务 段） |
-| 任务 | Feature | [71163512 个人十大任务列表与任务详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 任务的可见属性、详情如实呈现状态与状态型进度 |
+| 任务 | Epic | [71163452 任务管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163452) | 任务完成沿用验收且无独立删除入口、任务的可见属性、任务详情按变更范围选择写入端点、全天任务只选日期且保留既有时间戳、分阶段提交如实呈现结果、员工端任务文本编辑栏显示计数上限、审核资格预判失败只收窄不阻断详情、展示关闭申请与审核动作、归档任务详情只读、整合日期时间弹窗的年份浏览、整合日期时间弹窗的紧凑布局、新建任务按业务时区提交完整时分、新建任务表单以整合日期时间弹窗选择起止、新建任务选择固定所属部门、查看型来源不升级为审核入口、详情如实呈现状态与状态型进度、详情的最后一份页面不得被返回成退出应用、详情返回保留来源栈与登记来源、详情返回进入它的来源页面、通知来源详情绑定原请求轮次与处理记录 |
+| 任务 | Feature | [71163512 个人十大任务列表与任务详情](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163512) | 任务完成沿用验收且无独立删除入口、任务的可见属性、任务详情按变更范围选择写入端点、分阶段提交如实呈现结果、员工端任务文本编辑栏显示计数上限、归档任务详情只读、详情如实呈现状态与状态型进度、详情的最后一份页面不得被返回成退出应用、详情返回保留来源栈与登记来源、详情返回进入它的来源页面 |
 | 任务 | Story | [71163515 任务详情可见属性与真实状态](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163515) | 任务的可见属性、详情如实呈现状态与状态型进度 |
-| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 任务的可见属性（任务-用户关系 段） |
-| 任务-用户关系 | Feature | [71163550 个人任务名单与详情页关联人展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 任务的可见属性 |
+| 任务-用户关系 | Epic | [71163525 任务关联与个人任务名单](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163525) | 任务关联人选择复用职工树、任务的可见属性、创建任务必须至少一个关联人、当前负责人只读展示与专用交接入口、当前负责人通过专用交接入口移交责任、身份双卡与标签动作紧凑布局 |
+| 任务-用户关系 | Feature | [71163550 个人任务名单与详情页关联人展示](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163550) | 任务关联人选择复用职工树、任务的可见属性、创建任务必须至少一个关联人、当前负责人只读展示与专用交接入口、当前负责人通过专用交接入口移交责任、身份双卡与标签动作紧凑布局 |
 | 任务-用户关系 | Story | [71163552 任务详情页可见关联人](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163552) | 任务的可见属性 |
+| 评论 | Epic | [71302923 任务与日志评论](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302923) | 任务详情提供独立评论区 |
+| 评论 | Feature | [71302924 评论保存、读取与界面](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302924) | 任务详情提供独立评论区 |
+| 评论 | Story | [71302926 任务与日志评论交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71302926) | 任务详情提供独立评论区 |
+| 标签目标关系 | Epic | [71303353 任务和日志标签标记](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303353) | 任务详情支持多标签且独立保存标记、新建任务表单提供初始标签选择 |
+| 标签目标关系 | Feature | [71303354 目标标记保存与授权](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303354) | 任务详情支持多标签且独立保存标记、新建任务表单提供初始标签选择 |
+| 标签目标关系 | Story | [71303357 任务与日志标签交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303357) | 任务详情支持多标签且独立保存标记、新建任务表单提供初始标签选择 |
+| 任务 | Story | [71305929 任务详情编辑写入与结果](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305929) | 员工端任务文本编辑栏显示计数上限、任务详情按变更范围选择写入端点、分阶段提交如实呈现结果、任务完成沿用验收且无独立删除入口、归档任务详情只读 |
+| 任务 | Story | [71305930 任务详情来源与返回栈](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305930) | 详情返回进入它的来源页面、详情返回保留来源栈与登记来源、详情的最后一份页面不得被返回成退出应用 |
+| 任务 | Story | [71305931 任务创建日期时间与所属部门](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305931) | 新建任务表单以整合日期时间弹窗选择起止、整合日期时间弹窗的紧凑布局、整合日期时间弹窗的年份浏览、新建任务按业务时区提交完整时分、全天任务只选日期且保留既有时间戳、新建任务选择固定所属部门 |
+| 任务 | Story | [71305932 任务详情审核与通知来源](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305932) | 展示关闭申请与审核动作、审核资格预判失败只收窄不阻断详情、通知来源详情绑定原请求轮次与处理记录、查看型来源不升级为审核入口 |
+| 任务-用户关系 | Story | [71305933 任务详情关联人与责任交接](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71305933) | 任务关联人选择复用职工树、创建任务必须至少一个关联人、身份双卡与标签动作紧凑布局、当前负责人只读展示与专用交接入口、当前负责人通过专用交接入口移交责任 |
+| 任务 | Feature | [71163468 创建与审核状态机](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163468) | 全天任务只选日期且保留既有时间戳、审核资格预判失败只收窄不阻断详情、展示关闭申请与审核动作、整合日期时间弹窗的年份浏览、整合日期时间弹窗的紧凑布局、新建任务按业务时区提交完整时分、新建任务表单以整合日期时间弹窗选择起止、新建任务选择固定所属部门、查看型来源不升级为审核入口、通知来源详情绑定原请求轮次与处理记录 |
 
 本次评论、共享标签及主页展开相关新增／修改要求尚未录入或同步到 CodeArts；以上既有链接不代表这些变更已同步。
+| 客户任务关系 | Epic | [71310336 客户任务关联与授权](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310336) | 客户区查看与关系维护独立于审核、候选搜索静态校验 |
+| 客户任务关系 | Feature | [71310337 任务客户关系与访问](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310337) | 客户区查看与关系维护独立于审核、候选搜索静态校验 |
+| 客户任务关系 | Story | [71310338 客户任务绑定解绑与双重资格](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310338) | 客户区查看与关系维护独立于审核 |
+| 客户任务关系 | Story | [71310339 任务客户查看与授权候选分页](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71310339) | 候选搜索静态校验 |

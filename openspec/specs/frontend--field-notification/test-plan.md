@@ -307,5 +307,8 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [ ] `pandora_actions/test/field/notifications/notification_detail_test.dart::目标客户无权时收束`
+  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::时间轴定位 目标客户无权时收束`
+  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::时间轴定位 目标客户无权时收束定位结果`
+  - [X] `pandora_actions/test/field/notifications/customer_liaison_notification_test.dart::对接通知刷新失权后清除旧内容且不标读`
 - Assertion scope: 失权后打开/刷新或定位接口返回不可见，按服务端权限移除或拒绝，不展示目标内容/处理详情/本人读态，不恢复旧缓存。
 - Coverage note: 测试未创建；不得用本地缓存或旧通知关系回退。

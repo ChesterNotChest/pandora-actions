@@ -80,3 +80,14 @@
 #### Scenario: 恢复旧版本不恢复旧责任
 - **WHEN** X 已接手任务后合法恢复此前的内容版本
 - **THEN** 按原恢复范围恢复内容，负责人仍为 X，不恢复旧交接或旧审核决定
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 任务历史 | Epic | [71303389 任务版本与历史恢复](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303389) | 成功任务操作记录完整版本、任务历史仅管理员可访问、恢复生成新版本并原子审计、交接版本与审计分离 |
+| 任务历史 | Feature | [71303390 任务版本记录与恢复](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303390) | 成功任务操作记录完整版本、任务历史仅管理员可访问、恢复生成新版本并原子审计、交接版本与审计分离 |
+| 任务历史 | Story | [71303391 任务历史记录与管理员访问](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303391) | 成功任务操作记录完整版本、任务历史仅管理员可访问、交接版本与审计分离 |
+| 任务历史 | Story | [71303392 版本恢复与管理端交互](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71303392) | 恢复生成新版本并原子审计 |

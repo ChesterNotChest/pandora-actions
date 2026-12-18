@@ -113,31 +113,41 @@ class _FieldCustomerDetailPageState extends State<FieldCustomerDetailPage> {
                   controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   children: [
-                    if (editing)
-                      CustomerFormFields(
-                        key: ValueKey(view.id),
-                        initial: controller.draft!,
-                        formKey: _form,
-                        enabled: !controller.saving,
-                        onChanged: (value) => _input = value,
-                      )
-                    else
-                      CheerfulPanel(
-                        style: CheerfulPanelStyle.taskPeople,
-                        child: PaperCard(child: _CustomerFacts(view)),
-                      ),
-                    if (editing && controller.error != null)
-                      const Text('保存失败，请检查资料后重试'),
-                    if (!editing && controller.canManage)
-                      if (widget.buildManagement case final build?)
-                        build(controller),
-                    if (!editing)
-                      _LiaisonSection(
-                        key: ValueKey('liaison-section-${view.id}-${widget.liaisonId}'),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (editing)
+                          CustomerFormFields(
+                            key: ValueKey(view.id),
+                            initial: controller.draft!,
+                            formKey: _form,
+                            enabled: !controller.saving,
+                            onChanged: (value) => _input = value,
+                          )
+                        else
+                          CheerfulPanel(
+                            style: CheerfulPanelStyle.taskPeople,
+                            child: PaperCard(child: _CustomerFacts(view)),
+                          ),
+                        if (editing && controller.error != null)
+                          const Text('保存失败，请检查资料后重试'),
+                        if (!editing && controller.canManage)
+                          if (widget.buildManagement case final build?)
+                            build(controller),
+                      ],
+                    ),
+                    Visibility(
+                      visible: !editing,
+                      maintainState: true,
+                      child: _LiaisonSection(
+                        key: ValueKey(
+                          'liaison-section-${view.id}-${widget.liaisonId}',
+                        ),
                         customer: controller,
                         focusLiaisonId: widget.liaisonId,
                         scrollController: _scrollController,
                       ),
+                    ),
                   ],
                 ),
         );
@@ -443,16 +453,11 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
         _initialLoading = false;
         _initialLoaded = true;
         _targetUnavailable = false;
-            _initialError = null;
+        _initialError = null;
         _expanded.add(liaisonId);
         _highlightId = liaisonId;
       });
-      _startHighlightTimer(
-        liaisonId,
-        customerId,
-        customerGeneration,
-        local,
-      );
+      _startHighlightTimer(liaisonId, customerId, customerGeneration, local);
       _scheduleCenterTarget(liaisonId, customerId, customerGeneration, local);
     } catch (failure) {
       if (!_active(customerId, customerGeneration, local)) return;
@@ -473,7 +478,11 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
     }
   }
 
-  void _markTargetUnavailable(int customerId, int customerGeneration, int local) {
+  void _markTargetUnavailable(
+    int customerId,
+    int customerGeneration,
+    int local,
+  ) {
     if (!_active(customerId, customerGeneration, local)) return;
     _highlightTimer?.cancel();
     _highlightTimer = null;
@@ -486,7 +495,7 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
       _initialLoading = false;
       _initialLoaded = true;
       _targetUnavailable = true;
-        _initialError = null;
+      _initialError = null;
       _highlightId = null;
     });
   }
@@ -708,10 +717,7 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
       Row(
         children: [
           Expanded(
-            child: Text(
-              '对接记录',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            child: Text('对接记录', style: Theme.of(context).textTheme.titleMedium),
           ),
           PaperButton(
             key: const ValueKey('liaison-create-entry'),
@@ -741,9 +747,7 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
         Text(_targetMode ? '对接记录定位失败' : '对接记录加载失败'),
         TextButton(
           key: const ValueKey('liaison-initial-retry'),
-          onPressed: _anyBusy
-              ? null
-              : () => unawaited(_retryInitialOrTarget()),
+          onPressed: _anyBusy ? null : () => unawaited(_retryInitialOrTarget()),
           child: const Text('重试'),
         ),
       ],
@@ -868,9 +872,8 @@ class _LiaisonSectionState extends State<_LiaisonSection> {
           failure is AppFailure && failure.kind == FailureKind.conflict
           ? '该对接记录已被处理，请刷新后重试'
           : '审核失败，请重试';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

@@ -131,3 +131,14 @@
 
 - **WHEN** 用户从 `restrictedBusiness=true` 的部门进入人员层
 - **THEN** 业务探测明确 403 的人员行仍灰显且不可点，员工视图和日历仍按各自权限独立拒绝；部门灰度本身不构成访问授权，选人模式也不因该字段禁用
+
+## CodeArts 关联
+
+项目：爱与正义的火箭队（63a38a7675b34b5a8dfec42659837fe6）
+
+| 模块 | 层级 | CodeArts 链接 | 本 SPEC 覆盖范围 |
+|---|---|---|---|
+| 用户 | Story | [71304010 人员层级查找与会话范围](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71304010) | 共享人员层级查找、搜索与范围遵循来源权限、会话切换清理人员查找、人员列表复用认证头像与文字回退 |
+| 用户 | Story | [71304011 人员查找授权与选择](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71304011) | 人员业务查询权限灰显且不扩大授权、职工树选择模式与可移除已选标签、人员树路径可点击定位祖先层级 |
+| 用户 | Epic | [71163316 用户管理](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163316) | 人员业务查询权限灰显且不扩大授权、人员列表复用认证头像与文字回退、人员树路径可点击定位祖先层级、会话切换清理人员查找、共享人员层级查找、搜索与范围遵循来源权限、职工树选择模式与可移除已选标签 |
+| 用户 | Feature | [71163319 人员身份与个人信息](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/task/detail/71163319) | 人员业务查询权限灰显且不扩大授权、人员列表复用认证头像与文字回退、人员树路径可点击定位祖先层级、会话切换清理人员查找、共享人员层级查找、搜索与范围遵循来源权限、职工树选择模式与可移除已选标签 |

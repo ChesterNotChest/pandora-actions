@@ -1,0 +1,2556 @@
+{
+  "purpose": "本地 current 目录中批次 checkpoint 的索引；verified 仅是记录状态，不单独证明发生写入或复原完整失败历史。缺失表示此范围内未找到，不代表未同步。原始 checkpoint 位于不随仓库分发的缓存。",
+  "manifest_sha256": "aaa1e5c9277c1b967c7e5336d978d2bbd6f38ef8ebcce129dc939c601988d0b0",
+  "scope": ".cache/codearts/current/*checkpoint.json 中以清单 ID 为键的 items；不包括规划及其他路径",
+  "modules": [
+    {
+      "key": "user",
+      "items_with_batch_records": [
+        71163316,
+        71163319,
+        71163322,
+        71163325,
+        71163328,
+        71163331,
+        71163334,
+        71163337,
+        71163339,
+        71163342,
+        71163345,
+        71163349,
+        71163352,
+        71163354,
+        71163957
+      ],
+      "items_without_batch_records": [
+        71303646,
+        71303654,
+        71303655,
+        71303656,
+        71303657,
+        71303658,
+        71303659,
+        71303681,
+        71303918,
+        71303919,
+        71304010,
+        71304011,
+        71304012,
+        71305922,
+        71305923,
+        71305924,
+        71305925,
+        71306514,
+        71306515
+      ]
+    },
+    {
+      "key": "task",
+      "items_with_batch_records": [
+        71163452,
+        71163454,
+        71163456,
+        71163460,
+        71163464,
+        71163468,
+        71163473,
+        71163477,
+        71163481,
+        71163485,
+        71163489,
+        71163493,
+        71163497,
+        71163501,
+        71163504,
+        71163506,
+        71163508,
+        71163512,
+        71163514,
+        71163515,
+        71163516,
+        71163517,
+        71163518,
+        71163519,
+        71163520,
+        71163521,
+        71303366
+      ],
+      "items_without_batch_records": [
+        71303365,
+        71303367,
+        71303368,
+        71303369,
+        71303985,
+        71303986,
+        71303987,
+        71303988,
+        71303989,
+        71303990,
+        71304013,
+        71305929,
+        71305930,
+        71305931,
+        71305932,
+        71305936,
+        71305937,
+        71305938,
+        71309276
+      ]
+    },
+    {
+      "key": "journal",
+      "items_with_batch_records": [
+        71163459,
+        71163462,
+        71163466,
+        71163470,
+        71163475,
+        71163478,
+        71163484,
+        71163487,
+        71163490,
+        71163496,
+        71163498,
+        71163502
+      ],
+      "items_without_batch_records": [
+        71306130
+      ]
+    },
+    {
+      "key": "goal",
+      "items_with_batch_records": [
+        71163304,
+        71163305,
+        71163306,
+        71163307,
+        71163308,
+        71163309,
+        71163311,
+        71163312,
+        71163313,
+        71163314,
+        71163946,
+        71163954,
+        71163955
+      ],
+      "items_without_batch_records": [
+        71306036
+      ]
+    },
+    {
+      "key": "task-user",
+      "items_with_batch_records": [
+        71163525,
+        71163528,
+        71163531,
+        71163534,
+        71163538,
+        71163542,
+        71163545,
+        71163547,
+        71163548,
+        71163549,
+        71163550,
+        71163551,
+        71163552,
+        71163956
+      ],
+      "items_without_batch_records": [
+        71305920,
+        71305921,
+        71305933,
+        71305939,
+        71306251
+      ]
+    },
+    {
+      "key": "department",
+      "items_with_batch_records": [
+        71163523,
+        71163526,
+        71163529,
+        71163532,
+        71163535,
+        71163539,
+        71163541,
+        71163544,
+        71303020,
+        71303679
+      ],
+      "items_without_batch_records": [
+        71306055
+      ]
+    },
+    {
+      "key": "user-department",
+      "items_with_batch_records": [
+        71163556,
+        71163559,
+        71163560,
+        71163562,
+        71163564,
+        71163567,
+        71303680
+      ],
+      "items_without_batch_records": []
+    },
+    {
+      "key": "team",
+      "items_with_batch_records": [
+        71163524,
+        71163527,
+        71163530,
+        71163533,
+        71163536,
+        71163537,
+        71163540,
+        71163543,
+        71163546
+      ],
+      "items_without_batch_records": [
+        71306042
+      ]
+    },
+    {
+      "key": "user-team",
+      "items_with_batch_records": [
+        71163555,
+        71163557,
+        71163561,
+        71163563,
+        71163565,
+        71163566,
+        71163568
+      ],
+      "items_without_batch_records": []
+    },
+    {
+      "key": "role-permission",
+      "items_with_batch_records": [
+        71163315,
+        71163318,
+        71163321,
+        71163324,
+        71163327,
+        71163330,
+        71163333,
+        71163336,
+        71163340,
+        71163343,
+        71163346,
+        71163348,
+        71163351
+      ],
+      "items_without_batch_records": []
+    },
+    {
+      "key": "ai-report",
+      "items_with_batch_records": [
+        71163458,
+        71163463,
+        71163467,
+        71163471,
+        71163476,
+        71163480,
+        71163482,
+        71163486,
+        71163492,
+        71163495,
+        71163500,
+        71163503,
+        71163505,
+        71163507,
+        71163509,
+        71163511,
+        71163513,
+        71302922
+      ],
+      "items_without_batch_records": [
+        71306065
+      ]
+    },
+    {
+      "key": "audit-log",
+      "items_with_batch_records": [],
+      "items_without_batch_records": [
+        71302830,
+        71302831,
+        71302832,
+        71302833,
+        71302834
+      ]
+    },
+    {
+      "key": "comment",
+      "items_with_batch_records": [],
+      "items_without_batch_records": [
+        71302923,
+        71302924,
+        71302925,
+        71302926
+      ]
+    },
+    {
+      "key": "daily-item",
+      "items_with_batch_records": [
+        71303014
+      ],
+      "items_without_batch_records": [
+        71303010,
+        71303011,
+        71303012,
+        71303013,
+        71303015,
+        71303016,
+        71303017
+      ]
+    },
+    {
+      "key": "notification",
+      "items_with_batch_records": [
+        71303028
+      ],
+      "items_without_batch_records": [
+        71303021,
+        71303022,
+        71303023,
+        71303024,
+        71303025,
+        71303026,
+        71303027,
+        71303029
+      ]
+    },
+    {
+      "key": "tag",
+      "items_with_batch_records": [],
+      "items_without_batch_records": [
+        71303301,
+        71303302,
+        71303303,
+        71303304
+      ]
+    },
+    {
+      "key": "tag-target",
+      "items_with_batch_records": [],
+      "items_without_batch_records": [
+        71303353,
+        71303354,
+        71303355,
+        71303356,
+        71303357
+      ]
+    },
+    {
+      "key": "task-history",
+      "items_with_batch_records": [],
+      "items_without_batch_records": [
+        71303389,
+        71303390,
+        71303391,
+        71303392
+      ]
+    },
+    {
+      "key": "common",
+      "items_with_batch_records": [
+        71163317,
+        71163320,
+        71163323,
+        71163326,
+        71163329,
+        71163332,
+        71163335,
+        71163338,
+        71163341,
+        71163344,
+        71163347,
+        71163350,
+        71163353,
+        71163355,
+        71163356,
+        71163357,
+        71163408,
+        71163409,
+        71163410,
+        71163411,
+        71163412,
+        71163413,
+        71163414,
+        71163415,
+        71163416,
+        71163417,
+        71163418,
+        71163419,
+        71163420,
+        71163421,
+        71163422,
+        71163423,
+        71163425,
+        71163427,
+        71163428,
+        71163429,
+        71163430,
+        71163431,
+        71163433,
+        71163434,
+        71163435,
+        71163436,
+        71163437,
+        71163438,
+        71163439,
+        71163440,
+        71163442,
+        71163443,
+        71163444,
+        71163445,
+        71163446,
+        71163447,
+        71163448,
+        71163449,
+        71163450,
+        71163451,
+        71163453,
+        71163455,
+        71163457,
+        71163461,
+        71163465,
+        71163469,
+        71163474,
+        71163479,
+        71163483,
+        71163488,
+        71163491,
+        71163494,
+        71163499,
+        71163510,
+        71163944,
+        71163945,
+        71163947,
+        71163950,
+        71163951,
+        71163952,
+        71163953
+      ],
+      "items_without_batch_records": [
+        71303030,
+        71303958,
+        71303959,
+        71305940,
+        71305941,
+        71305942,
+        71305943,
+        71305944,
+        71305945,
+        71305946,
+        71305948,
+        71305949,
+        71305950,
+        71305951,
+        71305952,
+        71305959,
+        71305960,
+        71305961,
+        71305962,
+        71305963
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "checkpoint": "ai-owner-parent-checkpoint.json",
+      "sha256": "632d127db5d866a034b77bbde750883c292624414c47b77d70d867b7bb3f14f3",
+      "entries": [
+        {
+          "id": 71163509,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163507,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163503,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163458,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "department-owner-parent-checkpoint.json",
+      "sha256": "12a98c3c39c27000361a28a2b08058a10a3fa7da822ddbc5b0a25b2ecd1f73ee",
+      "entries": [
+        {
+          "id": 71163526,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163523,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "goal-owner-parent-checkpoint.json",
+      "sha256": "1c375edc240f061a6e9930c70254978ca0057e0c92616c36404c20362d85267d",
+      "entries": [
+        {
+          "id": 71163305,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163304,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "journal-owner-parent-checkpoint.json",
+      "sha256": "e064c2d34c1301c11e2101e4b5038f7fbf46bf89403e4f966ec621256f31b5c1",
+      "entries": [
+        {
+          "id": 71163484,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163459,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-4-write-checkpoint.json",
+      "sha256": "9e2e3bf5f6ff09d3afcf015443b2790591316d1269b6fd13ffb4247bd66876e2",
+      "entries": [
+        {
+          "id": 71163345,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163501,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163515,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163950,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-admin-special-checkpoint.json",
+      "sha256": "a69688833487bc13a11f41224fb7de945bc35b42572e794b4e41352aae1a063d",
+      "entries": [
+        {
+          "id": 71163510,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-ai-canonical-checkpoint.json",
+      "sha256": "41850b383e8c9311bc06f21ffe048d30620e4bba0cc55d12b5c4f4d1492af958",
+      "entries": [
+        {
+          "id": 71163480,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163492,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163495,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163511,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71302922,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-ai-current-checkpoint.json",
+      "sha256": "a9df9653599f88fda4b40d691e15e709208c9d19638392134e7a92fbb0a07d44",
+      "entries": [
+        {
+          "id": 71163467,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163476,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163482,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163500,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163505,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163509,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163513,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-ai-parents-checkpoint.json",
+      "sha256": "3df136f9ae755bdcc78a3c412769110943c300e0c24bf32a133d5bed0c119b8b",
+      "entries": [
+        {
+          "id": 71163458,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163486,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163507,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-common-auth-parent-checkpoint.json",
+      "sha256": "ab460cf6d0f8c01fe05c7a5795217f699d353c7d31d2c5e9abcf8d8f5b418fa4",
+      "entries": [
+        {
+          "id": 71163945,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-common-canonical-checkpoint.json",
+      "sha256": "891d8d33fe9cd7ab2488c2f9d0a62001285ae06e053fac81d78ce377aa8eb426",
+      "entries": [
+        {
+          "id": 71163332,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163353,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163433,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163434,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163436,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163439,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163440,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163442,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163444,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163445,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163951,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163952,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-common-current-checkpoint.json",
+      "sha256": "fbbf6e2eeca9432d09faa06523937910d2b61c41a524fbbe28ee751f535cf21b",
+      "entries": [
+        {
+          "id": 71163341,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163344,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163347,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163350,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163425,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163428,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163429,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163430,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163435,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163438,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163447,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163448,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163449,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163450,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163451,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163453,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163461,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163465,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163469,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163483,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163488,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163491,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163494,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163499,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163947,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163953,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-common-parents-checkpoint.json",
+      "sha256": "4c0b7bc431090c27590e3c8cb359c9cadf6f8f388e1dd2ab0087793854664a6f",
+      "entries": [
+        {
+          "id": 71163317,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163320,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163338,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163355,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163410,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163414,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163416,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163420,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163431,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163437,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163443,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-common-q62-checkpoint.json",
+      "sha256": "93752c1a7a6bbfb7808d2d569be7040b7e86edca4546203f9d0657beb26d9c20",
+      "entries": [
+        {
+          "id": 71163326,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-common-special-checkpoint.json",
+      "sha256": "92821d1aa8a299ef7eeb1aa2140ecd4ab8e45fdaa16e1f9d6070acc600010c2b",
+      "entries": [
+        {
+          "id": 71163455,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163510,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-common-special-fix-checkpoint.json",
+      "sha256": "189916e97cd4ecda5c40b8bab4bde462892ff3d72a4567f7c03f8e763813d268",
+      "entries": [
+        {
+          "id": 71163455,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163510,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-department-canonical-checkpoint.json",
+      "sha256": "bceab46ab5c31d7e2f230548818080d7f754243fcdf3cf6118dbf21134d726c3",
+      "entries": [
+        {
+          "id": 71163529,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163535,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71303020,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71303679,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-department-parents-checkpoint.json",
+      "sha256": "ee54664b3d17e46cf366538530bf52bef6d684fbdcf3502c284791eabaf7f570",
+      "entries": [
+        {
+          "id": 71163523,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163526,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-goal-canonical-checkpoint.json",
+      "sha256": "0c62e29ff35a05779b988bb2ec69e8bbe9231783baf1165cf6e6564c6ecfe2fb",
+      "entries": [
+        {
+          "id": 71163314,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163955,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-goal-checkpoint.json",
+      "sha256": "3f802ba6f3eaac0ef14cfadba65d46e2d8ed622b58aca999794f8b2a1eea1fb1",
+      "entries": [
+        {
+          "id": 71163306,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163307,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163309,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163312,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163954,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-goal-parents-checkpoint.json",
+      "sha256": "957b7eefd8d3706c23dd1590a9bdd41053b51cc80e2a1a0359067a6fcb2a421d",
+      "entries": [
+        {
+          "id": 71163305,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163308,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163311,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163313,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-journal-canonical-checkpoint.json",
+      "sha256": "cdd55b3760f3a89bb157cb898603efd5d26cc7ec1cc53685e31d488d93158c4b",
+      "entries": [
+        {
+          "id": 71163470,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163490,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163498,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163502,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-journal-parents-checkpoint.json",
+      "sha256": "351964f66e0faa795b07ad19854f186eaf47b193aaa0926d2e885de161750635",
+      "entries": [
+        {
+          "id": 71163459,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163462,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163484,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163496,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-membership-canonical-checkpoint.json",
+      "sha256": "25d15c4b5ab7b619b2be5511564d5db5d91460325fc2dfd3ab818465d20c3e87",
+      "entries": [
+        {
+          "id": 71163560,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163562,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163567,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71303680,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163561,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163565,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163568,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-membership-names-checkpoint.json",
+      "sha256": "ddc2ac59f19e354a462180e34a1ec34b26c4af0cd8486c333bb2af4f2e0f338f",
+      "entries": [
+        {
+          "id": 71163557,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163559,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163563,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-membership-parents-checkpoint.json",
+      "sha256": "7f616581605d5b7cdd8dfc85336ae5ae63176f8e999504d0d6235a5859f2a058",
+      "entries": [
+        {
+          "id": 71163556,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163559,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163564,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163555,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163557,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163563,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163566,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-migrations-checkpoint.json",
+      "sha256": "90068e8e7c4fd6e0c176b64fecdf115a1e72462445488128ebe954f6eb7fb87e",
+      "entries": [
+        {
+          "id": 71163323,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163326,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163329,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163335,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163356,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163357,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163408,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163409,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163411,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163412,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163413,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163415,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163417,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163418,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163419,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163421,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163422,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163479,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-notification-canonical-checkpoint.json",
+      "sha256": "4a6015fc159b38c15b37ef31faea1750d237c90850e1e44439acf29f5093b381",
+      "entries": [
+        {
+          "id": 71303028,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-org-journal-task-checkpoint.json",
+      "sha256": "b5533a8b6e7417db1f3cd4ea31366abfc4acbf685bd0d1b22b737522b4115354",
+      "entries": [
+        {
+          "id": 71163324,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163327,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163348,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163466,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163475,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163478,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163487,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163514,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163518,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163519,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163534,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163536,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163539,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163542,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163544,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163546,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163548,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163551,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163552,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71303014,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71303366,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-parent-safe-checkpoint.json",
+      "sha256": "8a3c187f12d110171e9efed1170c18989577746eae6ed604552268a9637ccbdc",
+      "entries": [
+        {
+          "id": 71163304,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163423,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163427,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163446,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163457,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163463,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163471,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163474,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163503,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163528,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163532,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163537,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163538,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163541,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163543,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163550,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163944,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163946,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-repo-layout-checkpoint.json",
+      "sha256": "3d8af132d338977a30dd6e242305c5654d176e71f30ed5104b8ab6a4757a6880",
+      "entries": [
+        {
+          "id": 71163455,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-role-canonical-checkpoint.json",
+      "sha256": "af4c190a9dc3d99a388e54f7da582007c907a79d60fed0e932335f7783155c98",
+      "entries": [
+        {
+          "id": 71163321,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163333,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163336,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163340,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163346,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163351,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-role-parents-checkpoint.json",
+      "sha256": "9f6bf024b1b26a42bb30a9599956cb8cba7cd1dc9fb65cf63b2ed574ec0441af",
+      "entries": [
+        {
+          "id": 71163315,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163318,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163330,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163343,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-task-canonical-checkpoint.json",
+      "sha256": "1469a3e75899beefdb2dbef2f5b5050dfdd99654f447c8ea3d11e92647453755",
+      "entries": [
+        {
+          "id": 71163456,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163460,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163473,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163477,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163481,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163489,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163493,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163506,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163508,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163517,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163521,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-task-parents-checkpoint.json",
+      "sha256": "96b8a957d247c5e808b25b76df08caddc944a8e0fc890ea1b46f2090b6d213da",
+      "entries": [
+        {
+          "id": 71163452,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163454,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163468,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163485,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163497,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163504,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163512,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163516,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163520,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-task-retired-checkpoint.json",
+      "sha256": "bd390b5e9c443a6ee894e5246e79d074e2f93d8237958ad08dc872e3161f69bf",
+      "entries": [
+        {
+          "id": 71163464,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-task-user-canonical-checkpoint.json",
+      "sha256": "be520e2940c7176772a61b2f5899a87a887322ae2541508926cf6ca34143ec4d",
+      "entries": [
+        {
+          "id": 71163531,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163545,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163549,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163956,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-task-user-parents-checkpoint.json",
+      "sha256": "0428f0dd661011261081b86f353cea4fa87a53080ff73a77298f9e6e44f63ad4",
+      "entries": [
+        {
+          "id": 71163525,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163547,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-team-canonical-checkpoint.json",
+      "sha256": "181b7023281fcf411c02bdd88cc67100965a416f93c6dc45576d05195fa5f030",
+      "entries": [
+        {
+          "id": 71163530,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163533,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163540,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-team-parents-checkpoint.json",
+      "sha256": "bc2ea1b1f78907a9ddc2cd395e5685c2eaad80a98a04e37df8968db30186fe22",
+      "entries": [
+        {
+          "id": 71163524,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163527,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-user-current-checkpoint.json",
+      "sha256": "fbb8259f1314d89148927a91725a90df1ec7de34df2317ab8846b1b2c5c0556c",
+      "entries": [
+        {
+          "id": 71163325,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163328,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163331,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163334,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163339,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163342,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163354,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163957,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-user-extra-canonical-checkpoint.json",
+      "sha256": "fa5f2785db487fe0dbc861a180c3f86a88d6c3a15f3679fbc424781b8cd7aa2e",
+      "entries": [
+        {
+          "id": 71163322,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163352,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-user-parents-checkpoint.json",
+      "sha256": "711d73ce3c1cc2cad23cc1ec1b78554a4e0bc742fe7dc1282ac4b8fbb59b55a8",
+      "entries": [
+        {
+          "id": 71163316,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163319,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163337,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163349,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "repair-user-q60-checkpoint.json",
+      "sha256": "30fdd8fc29718fd41a46ba9db057834d9b5a716590dfed37cede1ffda2484d26",
+      "entries": [
+        {
+          "id": 71163342,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "task-owner-parent-checkpoint.json",
+      "sha256": "1bc348308aa06adc103f4767393965dfb0f56ed853cecb7193167a4097c45788",
+      "entries": [
+        {
+          "id": 71163501,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163515,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163454,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163452,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "task-user-home-checkpoint.json",
+      "sha256": "bfdf2481b99a47c1db12cabd4eb09ce418bd179948226176899c9cb26bf058c2",
+      "entries": [
+        {
+          "id": 71163548,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163547,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163525,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "task-user-owner-parent-checkpoint.json",
+      "sha256": "efd791f1cd7b2a6ff2b0d52a8b6a49131bde787eef9c7fb90e4138369137805c",
+      "entries": [
+        {
+          "id": 71163538,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163525,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "team-owner-parent-checkpoint.json",
+      "sha256": "3e67d73d67ce2007a9b14222207cd1f6149922c552f3088e95514fcb3acca3f2",
+      "entries": [
+        {
+          "id": 71163527,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163524,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    },
+    {
+      "checkpoint": "user-owner-parent-checkpoint.json",
+      "sha256": "0b76d4acda0306858e9daec2e8f72a763c7fdd6e06064af7a828fc188174699c",
+      "entries": [
+        {
+          "id": 71163349,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163319,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        },
+        {
+          "id": 71163316,
+          "state": "verified",
+          "exit_code": 0,
+          "has_problems": false,
+          "has_other_changes": false
+        }
+      ]
+    }
+  ]
+}

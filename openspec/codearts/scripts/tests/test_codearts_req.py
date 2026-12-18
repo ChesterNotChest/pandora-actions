@@ -489,6 +489,17 @@ class TestNamingAndDraft(BaseCase):
         self.assertIn("&lt;script&gt;", desc)
         self.assertEqual(cr.extract_source_key(desc), "user.story.create")
 
+    def test_readback_accepts_only_quote_entity_normalization(self):
+        acceptance = ['字段 "name" 和 \'值\' 必须存在']
+        desc = cr.build_description(source_key="user.story.create", acceptance=acceptance)
+        obj = {"name": "创建", "tracker": {"id": 7}, "parent_issue": {"id": 1},
+               "module": {"id": 2}, "description": desc.replace("&quot;", '"').replace("&#x27;", "'")}
+        args = dict(name="创建", tracker_id=7, parent_issue_id=1, module_id=2,
+                    description=desc, source_key="user.story.create", acceptance=acceptance)
+        self.assertEqual(cr.compare_issue(obj, **args), [])
+        obj["description"] = obj["description"].replace("必须存在", "可以缺失")
+        self.assertTrue(cr.compare_issue(obj, **args), "实际内容漂移仍必须失败")
+
 
 # --------------------------------------------------------------------------- #
 # 8. 详情链接：无路由证据则拒绝构造

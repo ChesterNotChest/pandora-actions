@@ -880,6 +880,11 @@ def match_issue_by_name(issues: Sequence[Any], name: str,
     return hits[0] if hits else None
 
 
+def normalize_quote_entities(value: str) -> str:
+    """CodeArts may decode quote entities while preserving HTML markup."""
+    return value.replace("&quot;", '"').replace("&#x27;", "'")
+
+
 def compare_issue(obj: dict, *, name: str, tracker_id: int,
                   parent_issue_id: Optional[int], module_id: Optional[int],
                   description: Optional[str], source_key: Optional[str] = None,
@@ -897,14 +902,14 @@ def compare_issue(obj: dict, *, name: str, tracker_id: int,
         problems.append(f"module.id 不一致：远端={nested_id_of(obj, 'module')} 期望={module_id}")
     if description is None:
         problems.append("缺少期望 description（checkpoint 无 expected_description），无法判定等价")
-    elif obj.get("description") != description:
+    elif normalize_quote_entities(obj.get("description") or "") != normalize_quote_entities(description):
         problems.append("description 与期望不一致")
     if source_key is not None and extract_source_key(obj.get("description")) != source_key:
         problems.append(f"来源标识不一致：远端={extract_source_key(obj.get('description'))!r} "
                         f"期望={source_key!r}")
     remote_text = obj.get("description") or ""
     for item in acceptance:
-        if item and escape(str(item)) not in remote_text:
+        if item and normalize_quote_entities(escape(str(item))) not in normalize_quote_entities(remote_text):
             problems.append(f"验收条件未出现在远端描述中：{item!r}")
     return problems
 
