@@ -36,7 +36,7 @@
 
 3. **测试采用既有专用 HTTP 测试 + 安全测试端到端回归。**
    - 为两个上传入口分别增加 MockMvc 用例，覆盖缺失/错名字段（400 `VALIDATION_FAILED`/`fields.file`、无 OSS/数据库/审计写入及旧引用不变）与重复同名 `file`/`file`+其他文件字段（已认证 400/`fields.file`、无效令牌 401、无 OSS/数据库/审计写入、既有头像引用不变）；合同入口额外覆盖已认证无权限账号畸形请求返回 400 且不写入；合法形状由既有合法单文件上传用例对照（头像 `uploadSucceedsWithoutReviewState`/`clientLocationNeverSelectsObject`，合同 `uploadAndCreate`/`roleMatrix`/`realMultipartLimits`）。
-   - 为头像 200/304 响应增加 nosniff 与 `Cache-Control`（private/no-cache）断言；合同附件的 nosniff 由 `SecurityFileTest#file11DownloadHeadersAndDisguisedContent` 验证，Content-Disposition 安全规范化由 `EmployeeContractHttpTest#historicalDownloadNameAndBytes` 验证，内容字节一致性由 `SecurityFileTest#file06AttachmentAllowed` 验证（`EmployeeContractHttpTest` 的下载助手本身不断言 nosniff）。
+   - 为头像 200/304 响应增加 nosniff 与 `Cache-Control`（private/no-cache）断言；合同附件的 nosniff 由 `SecurityFileTest#file11DownloadHeadersAndDisguisedContent` 验证，Content-Disposition 安全规范化由 `EmployeeContractHttpTest#historicalDownloadNameAndBytes` 验证，内容字节一致性由 `SecurityFileTest#file06AttachmentAllowed` 验证（`EmployeeContractHttpTest#historicalDownloadNameAndBytes` 同时断言 nosniff）。
    - 保持 `SecurityFileTest#file09SizeAndMultipartBoundaries`、`#file11DownloadHeadersAndDisguisedContent` 原断言不变，作为端到端证据；规划新增的专用测试同时覆盖缺失 `file`、错误字段名、重复同名与额外文件部分的结构化字段断言。
 
 ## Risks / Trade-offs
