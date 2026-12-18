@@ -487,6 +487,14 @@ public class TaskClosedLifecycleSqliteTest {
                 null, null, 0, null, null, 0, 20));
         assertCode(ErrorCode.VALIDATION_FAILED, () -> service.archived(ADMIN, null, null,
                 null, null, 11, -1L, null, 0, 20));
+        var archivedOverflow = org.junit.jupiter.api.Assertions.assertThrows(
+                com.pandora.server.services.shared.ApiException.class,
+                () -> service.archived(ADMIN, null, null, null, null, 11, null, null,
+                        Integer.MAX_VALUE, 20));
+        assertEquals(ErrorCode.VALIDATION_FAILED, archivedOverflow.getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                archivedOverflow.getFields().containsKey("page"),
+                "归档列表溢出偏移须返回 fields.page");
         assertCode(ErrorCode.VALIDATION_FAILED, () -> service.archived(ADMIN, null, null,
                 null, null, 11, null, -1L, 0, 20));
         assertCode(ErrorCode.NOT_FOUND, () -> service.archivedDetail(ADMIN, active));

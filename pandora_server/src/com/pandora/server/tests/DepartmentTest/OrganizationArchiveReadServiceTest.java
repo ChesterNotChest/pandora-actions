@@ -6,6 +6,7 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.OrganizationArchiveReadService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
@@ -26,18 +27,14 @@ public class OrganizationArchiveReadServiceTest {
         var teams = mock(TeamRepository.class);
         var service = new OrganizationArchiveReadService(departments, teams);
         var actor = new UserFact(1, Role.ADMIN);
-        for (var call : java.util.List.<org.junit.jupiter.api.function.Executable>of(
-                () -> service.departments(actor, Integer.MAX_VALUE, 100),
-                () -> service.teams(actor, Integer.MAX_VALUE, 100))) {
-            com.pandora.server.services.shared.ApiException failure =
-                    assertThrows(com.pandora.server.services.shared.ApiException.class,
-                            call::execute);
-            org.junit.jupiter.api.Assertions.assertEquals(
-                    com.pandora.server.services.shared.ErrorCode.VALIDATION_FAILED,
-                    failure.getCode());
-            org.junit.jupiter.api.Assertions.assertTrue(
-                    failure.getFields().containsKey("page"));
-        }
+        var depFailure = assertThrows(com.pandora.server.services.shared.ApiException.class,
+                () -> service.departments(actor, Integer.MAX_VALUE, 100));
+        assertEquals(com.pandora.server.services.shared.ErrorCode.VALIDATION_FAILED, depFailure.getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(depFailure.getFields().containsKey("page"));
+        var teamFailure = assertThrows(com.pandora.server.services.shared.ApiException.class,
+                () -> service.teams(actor, Integer.MAX_VALUE, 100));
+        assertEquals(com.pandora.server.services.shared.ErrorCode.VALIDATION_FAILED, teamFailure.getCode());
+        org.junit.jupiter.api.Assertions.assertTrue(teamFailure.getFields().containsKey("page"));
         verifyNoInteractions(departments, teams);
     }
 
