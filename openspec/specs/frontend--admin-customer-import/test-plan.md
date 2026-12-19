@@ -137,19 +137,41 @@ Spec: [spec.md](spec.md)
 #### Scenario: 创建、更新、跳过摘要
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::创建更新跳过摘要`
-  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::混合导入摘要与两条跳过原因`
-  - [X] `pandora_actions/test/api_admin/customer/customer_api_repository_test.dart::customer import keeps omitted fields and explicit null distinct`
-  - [X] `pandora_actions/test/admin/customers/customer_import_page_test.dart::草稿只消费预览投影不读取客户`
-- Assertion scope: 核对创建、更新、跳过数量及两种跳过原因。成功后清空文件名、草稿和匹配，未请求客户列表。预览省略 notes 和 customerType，提交保留显式 notes=null 与 expectedCustomerId。
+  - [X] pandora_actions/test/admin/customers/customer_import_page_test.dart::创建、更新、跳过摘要
+- Assertion scope: 提交前检查当前预览中逐行结果、库内到期日和错误。以新客户、较新和较旧记录核对仅提交未排除客户行，提交成功显示真实创建、更新、跳过数与跳过原因，清空草稿。
 
 #### Scenario: 冲突或失败保留
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::确认失败保留草稿和行错误`
-  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::提交失败保留已排除行与X状态`
-  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::冲突失败保留与迟到隔离`
-  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::管理端会话切换清空草稿与迟到结果`
-  - [X] `pandora_actions/test/admin/customers/customer_import_page_test.dart::管理端会话切换清空草稿与迟到结果`
-- Assertion scope: `确认失败保留草稿和行错误` 断言提交失败后草稿行与行错误保留、确认按钮禁用、预览可重试；`提交失败保留已排除行与X状态` 断言已有 X 排除行在失败后仍排除；`冲突失败保留与迟到隔离` 断言页面关闭后的迟到 preview/commit 结果不显示、不抛错；管理端会话切换用例断言旧用户草稿/匹配/编辑/排除被清空，迟到结果不显示给新用户。
-- Coverage note: 「不写入任何部分客户」由 `backend--customer-import` 的单事务回滚测试覆盖，本场景仅映射页面失败保留与迟到隔离。
+  - [X] pandora_actions/test/admin/customers/customer_import_page_test.dart::冲突或失败保留
+  - [X] pandora_actions/test/admin/customers/customer_import_live_test.dart::冲突批次无部分写入
+- Assertion scope: 同名歧义、同键不同内容、预览目标变化时检查批次未部分写入。普通失败保留草稿、X 和错误，无部分成功。FORBIDDEN 清空两区；退出或换账号关闭旧页，迟到选择、预览、提交均不回显。
+- Coverage note: 通过 AdminImportLiveTest 启动隔离服务与 Flutter 联测，需比较提交前后数据，单凭页面提示无法确认原子性。
+
+### Requirement: 导入工作区展示四项实时指标
+
+#### Scenario: 真实计数与零值
+
+- Test/check:
+  - [X] pandora_actions/test/admin/customers/customer_import_metrics_test.dart::真实计数与零值
+  - [X] pandora_actions/test/admin/customers/customer_import_live_test.dart::核对来源计数与归档口径
+- Assertion scope: 未选文件即读取四个原计数接口，断言值与返回一致、真实零为 0、常规数字 ≤32、窄屏换行可读，无任务、效率、绿墙、客户查询。受控数据中同时放入离职用户、逻辑删除部门/团队/目标和未删除已归档目标，核对四项实数。
+- Coverage note: 通过 AdminImportLiveTest 启动隔离服务与 Flutter 联测。仅模拟返回值不能证明后端过滤，需联测已有数据源并核查未新增统计表或持久化快照。
+
+#### Scenario: 刷新不影响导入
+
+- Test/check:
+  - [X] pandora_actions/test/admin/customers/customer_import_metrics_test.dart::刷新不影响导入
+- Assertion scope: 预览含备注、类型和排除的草稿，记录文件、滚动和请求。刷新只重读四项，刷新中有提示，显示本轮成功时间，文件、编辑、预览和位置不变，导入请求不增加；逆序完成旧请求不能回写。
+
+#### Scenario: 指标部分失败
+
+- Test/check:
+  - [X] pandora_actions/test/admin/customers/customer_import_metrics_test.dart::指标部分失败
+- Assertion scope: 逐项模拟超时、拒绝和失败，验证无权与暂不可用分开，未改成零，其余计数可见且可选文件和预览。重试只读失败项，全失败无假时间。
+
+#### Scenario: 会话与导入拒绝
+
+- Test/check:
+  - [X] pandora_actions/test/admin/customers/customer_import_metrics_test.dart::会话与导入拒绝
+- Assertion scope: 离页、退出、换账号后旧读数和迟到结果不可见。导入预览与提交分别返回 FORBIDDEN 后仅保留无权态，两区均清空，管理端会话仍在。
