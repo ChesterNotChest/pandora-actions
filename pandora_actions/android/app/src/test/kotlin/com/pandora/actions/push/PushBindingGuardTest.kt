@@ -155,4 +155,89 @@ class PushBindingGuardTest {
         assertTrue(guard.isCurrent(second))
         assertEquals(bind.generation, second.generation)
     }
+
+    @Test
+    fun newProcessStartsWithNoInProcessRegistration() {
+        val guard = PushBindingGuard()
+
+        assertFalse(
+            "新进程不能继承持久化 deviceId 的注册成功状态，必须重新 register",
+            guard.isRegisteredInProcess(),
+        )
+        val register = guard.beginRegister("A")
+        guard.markRegisteredInProcess()
+        assertTrue(guard.isCurrentRegister(register))
+        assertTrue(guard.isRegisteredInProcess())
+        requireNotNull(guard.bindAfterRegister(register))
+    }
+
+    @Test
+    fun sameProcessAfterRegisterSuccessRepeatsBindWithoutRegister() {
+        val guard = PushBindingGuard()
+        val register = guard.beginRegister("A")
+        guard.markRegisteredInProcess()
+        val initialBind = requireNotNull(guard.bindAfterRegister(register))
+
+        val repeated = guard.beginBind("A")
+
+        assertTrue(guard.isRegisteredInProcess())
+        assertFalse("重复 start/resume 会替换旧绑定意图", guard.isCurrent(initialBind))
+        assertTrue(guard.isCurrent(repeated))
+        assertEquals("A", guard.reassertDesired()?.account)
+    }
+
+    @Test
+    fun registerFailureLeavesProcessUnregisteredForResumeRetry() {
+        val guard = PushBindingGuard()
+        val failed = guard.beginRegister("A")
+        guard.invalidate(failed)
+
+        assertFalse(
+            "register 失败/超时不得置位进程内注册成功状态",
+            guard.isRegisteredInProcess(),
+        )
+        val retry = guard.beginRegister("A")
+        guard.markRegisteredInProcess()
+        requireNotNull(guard.bindAfterRegister(retry))
+        assertTrue(guard.isRegisteredInProcess())
+    }
+
+    @Test
+    fun staleRegisterSuccessKeepsProcessRegisteredButCannotBindOldIntent() {
+        val guard = PushBindingGuard()
+        val timedOut = guard.beginRegister("A")
+        guard.invalidate(timedOut)
+
+        guard.markRegisteredInProcess()
+
+        assertTrue(guard.isRegisteredInProcess())
+        assertNull("超时后旧 register 成功仍不得绑定", guard.bindAfterRegister(timedOut))
+        assertEquals(
+            PushBindingGuard.Reconcile.UNBIND,
+            guard.reconcileAfterStaleSuccess(timedOut),
+        )
+        val nextBind = guard.beginBind("A")
+        assertTrue(guard.isCurrent(nextBind))
+    }
+
+    @Test
+    fun logoutKeepsProcessRegistrationButNextLoginOnlyBinds() {
+        val guard = PushBindingGuard()
+        guard.markRegisteredInProcess()
+        val oldBind = guard.beginBind("A")
+        guard.beginUnbind()
+
+        assertTrue(
+            "退出只解绑账号，不注销本进程已建立的推送连接",
+            guard.isRegisteredInProcess(),
+        )
+        assertNull(guard.reassertDesired())
+        assertEquals(
+            PushBindingGuard.Reconcile.UNBIND,
+            guard.reconcileAfterStaleSuccess(oldBind),
+        )
+        val nextBind = guard.beginBind("B")
+        assertTrue(guard.isCurrent(nextBind))
+        assertEquals("B", guard.reassertDesired()?.account)
+    }
 }

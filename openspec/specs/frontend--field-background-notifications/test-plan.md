@@ -17,6 +17,22 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/field/notifications/push/emas_push_settings_test.dart::仅请求标准OS通知权限`
 - Assertion scope: 登录/恢复自动触发；不渲染开关、状态说明、页内重试或设置卡片；只请求标准 OS 权限。
 
+#### Scenario: 覆盖更新或重启后恢复推送连接
+
+- Test/check:
+  - [X] pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::newProcessStartsWithNoInProcessRegistration
+  - [X] pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::sameProcessAfterRegisterSuccessRepeatsBindWithoutRegister
+  - [X] pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::registerFailureLeavesProcessUnregisteredForResumeRetry
+  - [ ] Android 设备覆盖安装修复版 APK，保留应用数据并恢复登录，退到后台后接收新建任务通知
+- Assertion scope: 新进程的注册状态独立于持久化 deviceId；同进程成功后复用注册状态；失败保留后续恢复时的注册机会。
+
+#### Scenario: 注册迟到成功保持进程事实
+
+- Test/check:
+  - [X] pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::staleRegisterSuccessKeepsProcessRegisteredButCannotBindOldIntent
+  - [X] pandora_actions/android/app/src/test/kotlin/com/pandora/actions/push/PushBindingGuardTest.kt::logoutKeepsProcessRegistrationButNextLoginOnlyBinds
+- Assertion scope: SDK 注册成功记录为进程事实，超时和换号后的旧绑定仍失效；后续绑定使用当前账号。
+
 #### Scenario: 未登录不运行
 
 - Test/check:

@@ -24,6 +24,17 @@ internal class PushBindingGuard {
 
     private var generation = 0L
     private var desiredAccount: String? = null
+    private var registeredInProcess = false
+
+    /** 当前进程收到 SDK register 成功回调后，可复用连接。 */
+    @Synchronized
+    fun isRegisteredInProcess(): Boolean = registeredInProcess
+
+    /** 连接注册事实保留至进程结束，账号切换仍沿用 generation 校验。 */
+    @Synchronized
+    fun markRegisteredInProcess() {
+        registeredInProcess = true
+    }
 
     /** 新的注册意图：旧注册/绑定立即失效。 */
     @Synchronized

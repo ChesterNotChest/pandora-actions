@@ -151,10 +151,10 @@ class EmasPushBridge private constructor(private val context: Context) {
     }
 
     /**
-     * 注册（幂等）并在成功后绑定账号；只有标准 OS 通知权限可用时才注册。
+     * 注册并在成功后绑定账号；只有标准 OS 通知权限可用时才注册。
      *
-     * register 成功回调在超时、退出或换号后不得再发起旧账号 bind；是否仍
-     * 有效由 [PushBindingGuard] 的 generation 判定。
+     * deviceId 跨进程保存，连接注册状态使用本进程的成功回调确认。
+     * 超时、退出或换号后的旧绑定由 [PushBindingGuard] 的 generation 作废。
      */
     private fun registerAndBind(account: String, reply: Reply) {
         if (account.isEmpty()) {
@@ -174,8 +174,8 @@ class EmasPushBridge private constructor(private val context: Context) {
             reply.error("not_initialized", "EMAS push service unavailable")
             return
         }
-        if (!pushService.deviceId.isNullOrEmpty()) {
-            // 已注册的设备只做绑定确认，不重复注册新设备。
+        if (bindingGuard.isRegisteredInProcess()) {
+            // 本进程已成功注册：重复 start/resume 只做绑定，避免 SDK 报 Already startReg。
             val bindToken = bindingGuard.beginBind(account)
             reply.onTimeout = { bindingGuard.invalidate(bindToken) }
             bindAccount(pushService, account, reply, bindToken)
@@ -184,6 +184,8 @@ class EmasPushBridge private constructor(private val context: Context) {
         try {
             pushService.register(context, object : CommonCallback {
                 override fun onSuccess(response: String?) {
+                    // SDK 注册事实独立于本次绑定意图的有效期。
+                    bindingGuard.markRegisteredInProcess()
                     mainHandler.post {
                         // register 成功与 timeout 都在主线程串行；先确认 register
                         // 仍有效，再切换到同一 generation 的 bind token。
