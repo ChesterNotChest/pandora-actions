@@ -739,6 +739,59 @@ def check_mixed_native(evidence, tiers=None):
     return {"ok": True, "tiers": results}
 
 
+UNIFIED_TIERS = (10, 30, 50, 100, 200)
+UNIFIED_FORMAL_DOMAINS = ("auth", "office", "runtime", "mysql", "business")
+
+
+def _unified_jtl(path):
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields = set(reader.fieldnames or [])
+        for field in ("timeStamp", "elapsed", "label", "success"):
+            _require(field in fields, f"JTL 缺少列 {field}: {path}")
+        rows = list(reader)
+    failures = [r for r in rows
+                if str(r.get("success", "")).strip().lower() not in ("true", "1")]
+    return len(rows), failures
+
+
+def check_unified_run(run_dir, tiers=None):
+    """校验统一 CLI 运行结果：档位齐全、正式 JTL 有样本、准备成功且无断言失败。"""
+    root = Path(run_dir)
+    _require(root.is_dir(), f"运行目录不存在: {run_dir}")
+    tier_list = [int(t) for t in (tiers or UNIFIED_TIERS)]
+    failed_markers = sorted(str(p.relative_to(root)) for p in root.glob("*.failed"))
+    _require(not failed_markers,
+             "准备阶段失败标记存在: " + ", ".join(failed_markers))
+    missing, empty, formal_failures = [], [], []
+    total = 0
+    for domain in UNIFIED_FORMAL_DOMAINS:
+        for tier in tier_list:
+            name = f"{domain}-{tier}-formal.jtl"
+            path = root / name
+            if not path.exists():
+                missing.append(name)
+                continue
+            count, failures = _unified_jtl(path)
+            if count == 0:
+                empty.append(name)
+            total += count
+            if failures:
+                formal_failures.append(f"{name}:{len(failures)}")
+    _require(not missing, "正式 JTL 缺失或档位未完整执行: " + ", ".join(missing))
+    _require(not empty, "正式 JTL 零样本: " + ", ".join(empty))
+    all_failures = {}
+    for path in sorted(root.glob("*.jtl")):
+        count, failures = _unified_jtl(path)
+        if failures:
+            all_failures[path.name] = len(failures)
+    _require(not formal_failures and not all_failures,
+             "JTL 存在失败样本（业务断言或传输失败）: " +
+             ", ".join(f"{k}:{v}" for k, v in sorted(all_failures.items())))
+    return {"ok": True, "tiers": tier_list, "formal_samples": total,
+            "formal_files": len(UNIFIED_FORMAL_DOMAINS) * len(tier_list)}
+
+
 def check_shared_fixture(manifest=None, baseline=None, env=None, state=None,
                          jmeter_props=None, threads=None,
                          warmup_seconds=None, sample_seconds=None,
@@ -871,6 +924,9 @@ def main():
     p = sub.add_parser("mixed-native")
     p.add_argument("--evidence", required=True)
     p.add_argument("--tiers")
+    p = sub.add_parser("unified-run")
+    p.add_argument("--run", required=True)
+    p.add_argument("--tiers")
     args = parser.parse_args()
     try:
         if args.command == "shared-fixture":
@@ -895,6 +951,10 @@ def main():
             tier_list = ([int(x) for x in args.tiers.split(",") if x.strip()]
                          if args.tiers else None)
             result = check_mixed_native(args.evidence, tiers=tier_list)
+        elif args.command == "unified-run":
+            tier_list = ([int(x) for x in args.tiers.split(",") if x.strip()]
+                         if args.tiers else None)
+            result = check_unified_run(args.run, tiers=tier_list)
         else:
             result = check_run_report(args.report)
     except ValidationError as ex:

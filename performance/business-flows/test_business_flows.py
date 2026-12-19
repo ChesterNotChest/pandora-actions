@@ -152,6 +152,54 @@ def env_for(day):
     }
 
 
+class UnifiedRunCheckTests(unittest.TestCase):
+    def make_run(self, tmp, tiers=(10, 30, 50, 100, 200), fail=None, empty=None):
+        run = Path(tmp)
+        for domain in ("auth", "office", "runtime", "mysql", "business"):
+            for tier in tiers:
+                name = f"{domain}-{tier}-formal.jtl"
+                if name == fail:
+                    body = "timeStamp,elapsed,label,success\n1,1,business-chain:x,false\n"
+                elif name == empty:
+                    body = "timeStamp,elapsed,label,success\n"
+                else:
+                    body = "timeStamp,elapsed,label,success\n1,1,sample,true\n"
+                (run / name).write_text(body, encoding="utf-8")
+        return run
+
+    def test_unified_run_requires_all_tiers_and_samples(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.make_run(tmp)
+            result = checks.check_unified_run(run)
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["formal_files"], 25)
+            self.assertEqual(result["formal_samples"], 25)
+
+    def test_unified_run_rejects_missing_zero_prepare_and_assertion_failures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.make_run(tmp)
+            (run / "business-200-formal.jtl").unlink()
+            with self.assertRaises(checks.ValidationError):
+                checks.check_unified_run(run)
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.make_run(tmp, empty="auth-200-formal.jtl")
+            with self.assertRaises(checks.ValidationError):
+                checks.check_unified_run(run)
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.make_run(tmp, fail="business-100-formal.jtl")
+            with self.assertRaises(checks.ValidationError):
+                checks.check_unified_run(run)
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.make_run(tmp)
+            (run / "prepared-business-200.failed").write_text("failed", encoding="utf-8")
+            with self.assertRaises(checks.ValidationError):
+                checks.check_unified_run(run)
+        with tempfile.TemporaryDirectory() as tmp:
+            run = self.make_run(tmp, tiers=(10, 30, 50, 100))
+            with self.assertRaises(checks.ValidationError):
+                checks.check_unified_run(run)
+
+
 class FixtureCapacityTests(unittest.TestCase):
     def test_default_tier_capacity(self):
         self.assertEqual(fixture.capacity_for(10)["total"], 110)

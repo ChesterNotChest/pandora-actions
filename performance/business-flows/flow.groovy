@@ -731,6 +731,30 @@ if (mixedMode) {
         synchronized (props) { props.put(failedKey, message) }
         throw new AssertionError(message)
     }
+    def loginGate = {
+        synchronized (props) {
+            def gate = props.get('businessMixedLoginGate')
+            if (!(gate instanceof java.util.concurrent.Semaphore)) {
+                gate = new java.util.concurrent.Semaphore(32, true)
+                props.put('businessMixedLoginGate', gate)
+            }
+            return gate
+        }
+    }
+    def gatedLogin = { String username ->
+        def gate = loginGate()
+        try {
+            gate.acquire()
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt()
+            throw new AssertionError('mixed-login-gate-interrupted')
+        }
+        try {
+            return login(username)
+        } finally {
+            gate.release()
+        }
+    }
     def mixedSessionSetup = {
         def setupStarted = nowMs()
         long primaryUid = 0L
@@ -746,13 +770,13 @@ if (mixedMode) {
             head.username = "perf${head.uid}"
             reviewer = head
             reviewerUid = toLong(reviewer.uid)
-            tokens.primary = login("perf${primary.uid}")
-            tokens.reviewer = login(reviewer.username)
+            tokens.primary = gatedLogin("perf${primary.uid}")
+            tokens.reviewer = gatedLogin(reviewer.username)
             def journalTokenMap = [:]
             ['warmup', 'sample'].each { String win ->
                 journalKeys[win].keySet().sort().each { Integer iter ->
                     def k = journalKeys[win][iter]
-                    journalTokenMap[k.key] = login(k.username)
+                    journalTokenMap[k.key] = gatedLogin(k.username)
                 }
             }
             tokens.journal = journalTokenMap

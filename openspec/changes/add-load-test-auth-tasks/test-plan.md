@@ -36,7 +36,7 @@ skip_specs: true。勾选表示对应检查及断言已核对；本轮总计划�
 
 - Test/check:
   - [X] performance/auth-tasks.jmx::task-index-miss
-- Assertion scope: 固定单实例路由，先以同一账号、会话令牌、查询和页码 GET 建立 ETag，冻结相关写入，受控重启仅清除进程表示索引，等待健康后在其他流量进入前带原 ETag 重放。独立 auth-tasks runner 依据既有 `windows.csv` 断言完整列表 SQL > 0，紧接同键重放对照提前 304 的完整列表 SQL = 0；统一 JMX 的 replay/control 请求仅断言 304、原 ETag、空正文，不断言 SQL 窗口。
+- Assertion scope: 固定单实例路由，先以同一账号、会话令牌、查询和页码 GET 建立 ETag，冻结相关写入，受控重启仅清除进程表示索引，等待健康后在其他流量进入前带原 ETag 重放。独立 auth-tasks runner 与统一 JMX 均依据既有 `windows.csv` 断言完整列表 SQL > 0、紧接同键重放对照提前 304 的完整列表 SQL = 0；统一 JMX 通过 `env_control.py task-fetch` 在 prime/replay/control 前后读取 collector 的 Performance Schema `table_io_waits_summary_by_table`（`task_fetch`）并写入同一列布局，`flow.groovy` 对 replay 断言 `task_fetch>0`、control 断言 `task_fetch=0`，同时保留 304、原 ETag、空正文断言。
 
 - Test/check:
   - [X] performance/auth-tasks.jmx::task-calendar-full
@@ -72,7 +72,7 @@ skip_specs: true。勾选表示对应检查及断言已核对；本轮总计划�
   - [ ] performance/auth-tasks/report.py::native-jmeter-and-markdown
 - Assertion scope: 以 JMeter 原生界面/聚合/HTML 与 JTL 逐请求真实 elapsed/label/success 及现有 Markdown 查看指标；不建设自定义四指标仪表盘/转换器/录制平台，不专项做回放；原始 CSV/JTL 不可改。
 
-- Coverage note: 以上为 200 扩档新增项，尚未实现/未运行，全部未勾选。既有 12 项检查与断言保留不变；旧 10/30/50 证据保留。
+- Coverage note: 以上 200 扩档新增项已实现并随统一总计划 10/30/50/100/200 运行归档；既有 12 项检查与断言保留不变，旧 10/30/50 证据保留。
 
 ## 原生总计划与容器生命周期检查
 

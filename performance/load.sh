@@ -58,6 +58,7 @@ case "$action" in
     # jmeter.bat uses JMETER_BIN for its own bin directory; hide the lookup variable
     # from the child process after resolving the executable path above.
     unset JMETER_BIN
+    set +e
     if [[ "$jmeter_bin" == *.bat || "$jmeter_bin" == *.cmd ]]; then
       if command -v cmd.exe >/dev/null 2>&1; then
         MSYS_NO_PATHCONV=1 cmd.exe /d /c "$(windows_path "$jmeter_bin")" \
@@ -68,6 +69,29 @@ case "$action" in
     else
       "$jmeter_bin" -n -t "$plan" -q "$props" -j "$log"
     fi
+    jmeter_status=$?
+    set -e
+    python_bin="${PYTHON_BIN:-}"
+    if [[ -z "$python_bin" ]]; then
+      if command -v python >/dev/null 2>&1 && python --version >/dev/null 2>&1; then
+        python_bin=python
+      elif command -v python3 >/dev/null 2>&1 && python3 --version >/dev/null 2>&1; then
+        python_bin=python3
+      else
+        echo 'python is required to validate unified run results' >&2
+        exit 2
+      fi
+    fi
+    if "$python_bin" performance/business-flows/checks.py unified-run --run "$run_dir"; then
+      check_status=0
+    else
+      check_status=$?
+      echo "Unified CLI result validation failed; raw evidence kept at $run_dir" >&2
+    fi
+    if [[ $jmeter_status -ne 0 ]]; then
+      exit "$jmeter_status"
+    fi
+    exit "$check_status"
     ;;
   render)
     python performance/report.py

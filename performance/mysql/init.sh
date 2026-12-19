@@ -27,7 +27,7 @@ mysql --protocol=socket -uroot -p"${MYSQL_ROOT_PASSWORD}" \
 for table in events_statements_summary_by_digest events_statements_history_long \
              events_transactions_history_long events_statements_current \
              events_transactions_current data_lock_waits threads \
-             setup_consumers setup_instruments; do
+             setup_consumers setup_instruments table_io_waits_summary_by_table; do
   mysql --protocol=socket -uroot -p"${MYSQL_ROOT_PASSWORD}" \
     -e "GRANT SELECT ON performance_schema.${table} TO 'collector'@'%'"
 done

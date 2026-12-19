@@ -41,5 +41,10 @@
   - [ ] python performance/business-flows/run.py run --scenario task-query --threads 1 --warmup-seconds 0 --sample-seconds 30 --iterations 1 --label path-check --evidence-dir performance/evidence/business-flows/path-check
   - [ ] performance/business-flows/test_business_flows.py::MixedNativePlanTests::test_mixed_shared_window_and_jtl_metrics
   - [ ] performance/gui/test_env_control.py::UnifiedPlanTests::test_business_mixed_groups_and_prepare_args
-- Assertion scope: 单次路径核对入口保留，用 `--scenario` 与 `--iterations 1` 验证单链；计划接线测试验证新增混合档参数传递、共享时间边界、旧测试完整保留、原生 JTL 分阶段输出与检查逻辑；真实运行结果不写入本计划。
-- Coverage note: 两个新增测试函数名为计划中的具体 locator，待实现后确认。
+- Assertion scope: 单次路径核对入口保留，用 `--scenario` 与 `--iterations 1` 验证单链；计划接线测试验证新增混合档参数传递、共享时间边界、旧测试完整保留、原生 JTL 分阶段输出与检查逻辑；准备阶段 200 并发会话登录使用共享登录并发门限（32）避免压满共享后端连接池，窗口内业务负载与 60/600 秒计时不变；真实运行结果不写入本计划。
+- Coverage note: 两个新增测试函数名为计划中的具体 locator，已实现并随真实验证确认。
+
+- Test/check:
+  - [ ] performance/business-flows/checks.py::check_unified_run
+  - [ ] performance/business-flows/test_business_flows.py::UnifiedRunCheckTests
+- Assertion scope: 统一 CLI 在 JMeter 退出后校验五个业务域 × 10/30/50/100/200 档正式 JTL 齐全且有样本、无 `prepared-*.failed` 准备失败标记、JTL 无失败样本（含业务断言失败）；异常时返回非零并保留本轮原始证据目录，不清理已产生的 JTL/日志。

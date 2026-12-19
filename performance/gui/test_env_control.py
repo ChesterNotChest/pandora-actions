@@ -1,3 +1,4 @@
+import csv
 import html
 import importlib.util
 import subprocess
@@ -93,6 +94,31 @@ class EnvControlTests(unittest.TestCase):
                     run=str(run), domain="office", tier="10"))
             self.assertFalse((tier / "push-sink.jsonl").exists())
             self.assertTrue((tier / "reconciliation.json").exists())
+
+    def test_task_fetch_window_writes_windows_csv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "state.json").write_text('{"collectorPassword": "secret"}', encoding="utf-8")
+            tier = run / "index" / "1"
+            tier.mkdir(parents=True)
+            with mock.patch.object(env_control, "task_fetch_count",
+                                   side_effect=[100, 105]), \
+                    mock.patch("builtins.print"):
+                env_control.cmd_task_fetch(SimpleNamespace(
+                    run=str(run), domain="index", tier="1",
+                    window="index-replay", edge="start"))
+                env_control.cmd_task_fetch(SimpleNamespace(
+                    run=str(run), domain="index", tier="1",
+                    window="index-replay", edge="end"))
+            with (tier / "windows.csv").open(encoding="utf-8") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["window"], "index-replay")
+            self.assertEqual(int(rows[0]["task_fetch"]), 5)
+            self.assertEqual(list(rows[0]), ["window", "phase", "vu", "start_ms", "end_ms",
+                                             "duration_s", "task_fetch", "exit"])
+            state = env_control.load_state(run)
+            self.assertEqual(state["indexTaskFetch"], {})
 
     def test_sql_sampler_early_exit_fails_without_first_data(self):
         class Exited:
@@ -193,6 +219,15 @@ class UnifiedPlanTests(unittest.TestCase):
         self.assertIn("notifyDue", self.flow)
         self.assertIn("journalDue", self.flow)
 
+    def test_index_task_fetch_sql_wired_in_unified_flow(self):
+        flow = (ROOT / "performance" / "auth-tasks" / "flow.groovy").read_text(encoding="utf-8")
+        self.assertIn("taskFetch", flow)
+        self.assertIn("task-fetch", flow)
+        self.assertIn("index-sql-replay-task-fetch", flow)
+        self.assertIn("index-sql-control-task-fetch", flow)
+        self.assertIn("table_io_waits_summary_by_table",
+                      (ROOT / "performance" / "mysql" / "init.sh").read_text(encoding="utf-8"))
+
     def test_business_mixed_groups_and_prepare_args(self):
         groups = {g.get("testname"): g for g in self.plan.iter("ThreadGroup")}
         bean = (ROOT / "performance" / "gui" / "prepare-tier.bsh").read_text(encoding="utf-8")
@@ -203,7 +238,8 @@ class UnifiedPlanTests(unittest.TestCase):
         for token in ("mixedMode", "businessMixedRunStart_", "businessMixedWarmupEnd_",
                       "businessMixedFormalEnd_", "addNativeStepResult",
                       "business-step:", "business-chain:", "usedBuckets",
-                      "ThreadLocalRandom", "mixedLastCreate"):
+                      "ThreadLocalRandom", "mixedLastCreate", "businessMixedLoginGate",
+                      "gatedLogin"):
             self.assertIn(token, flow)
         for n in (10, 30, 50, 100, 200):
             self.assertIn(f"准备 · 业务链混合 · {n}人", groups)

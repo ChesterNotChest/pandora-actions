@@ -624,6 +624,56 @@ def db_query(state, sql, params=()):
             return q.fetchall()
 
 
+def task_fetch_count(state):
+    with db_connect(state, "collector") as conn:
+        with conn.cursor() as q:
+            q.execute("""select coalesce(sum(count_fetch),0)
+                         from performance_schema.table_io_waits_summary_by_table
+                         where object_schema=%s and object_name='task'""", (DB_NAME,))
+            return int(q.fetchone()[0])
+
+
+def append_window(run: Path, state, domain: str, tier_label: str, window: str,
+                  start_count: int, start_ms: int, end_count: int, end_ms: int):
+    tier = run / domain_dir(domain) / tier_label
+    tier.mkdir(parents=True, exist_ok=True)
+    path = tier / "windows.csv"
+    row = dict(window=window, phase=window, vu=1, start_ms=start_ms, end_ms=end_ms,
+               duration_s=round(max(0, end_ms - start_ms) / 1000, 3),
+               task_fetch=end_count - start_count, exit=0)
+    existing = path.exists() and path.stat().st_size > 0
+    with path.open("a", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(row), lineterminator="\n")
+        if not existing:
+            writer.writeheader()
+        writer.writerow(row)
+    return row
+
+
+def cmd_task_fetch(args):
+    run = Path(args.run).resolve()
+    state = load_state(run)
+    window = str(args.window)
+    edge = str(args.edge)
+    count = task_fetch_count(state)
+    now_ms = int(time.time() * 1000)
+    starts = state.setdefault("indexTaskFetch", {})
+    if edge == "start":
+        starts[window] = {"count": count, "start_ms": now_ms}
+        save_state(run, state)
+        print(json.dumps({"window": window, "edge": edge, "task_fetch": count,
+                          "utc_ms": now_ms}, ensure_ascii=False))
+        return
+    require(edge == "end", "task-fetch edge must be start or end")
+    require(window in starts, f"missing task-fetch start for {window}")
+    start = starts.pop(window)
+    row = append_window(run, state, args.domain, str(args.tier), window,
+                        int(start["count"]), int(start["start_ms"]), count, now_ms)
+    save_state(run, state)
+    print(json.dumps({"window": window, "edge": edge, "task_fetch": row["task_fetch"],
+                      "utc_ms": now_ms}, ensure_ascii=False))
+
+
 def cmd_reconcile(args):
     run = Path(args.run).resolve()
     state = load_state(run)
@@ -788,6 +838,13 @@ def main():
     p.add_argument("--domain", default="mysql")
     p.add_argument("--tier", required=True)
     p.set_defaults(func=cmd_stop_mysql)
+    p = sub.add_parser("task-fetch")
+    p.add_argument("--run", required=True)
+    p.add_argument("--domain", default="index")
+    p.add_argument("--tier", default="1")
+    p.add_argument("--window", required=True)
+    p.add_argument("--edge", choices=("start", "end"), required=True)
+    p.set_defaults(func=cmd_task_fetch)
     p = sub.add_parser("reconcile")
     p.add_argument("--run", required=True)
     p.add_argument("--domain", default="office")

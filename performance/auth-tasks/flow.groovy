@@ -475,34 +475,89 @@ try {
             fields.mode = mode
             fields.page = 0
             def params = taskPageParams(0, 20)
-            if (mode == 'prime') {
-                try {
-                    def login = loginRaw(uid)
-                    response = login.response
-                    if (login.error) fail(login.error)
-                    response = request('GET', '/api/tasks', params, [:], null)
-                    def data = okResponse(response, parseBody(response))
-                    def acc = account()
-                    require(data.total == acc.default_ids.size(), 'index-prime total')
-                    require(data.items?.size() == 20, 'index-prime items')
-                    def etag = response.headers.get('etag')
-                    require(etag != null && etag.toString(), 'index-prime etag missing')
-                    writeState(indexStateFile(), [uid: uid, token: login.token, etag: etag,
-                                                 body_hash: sha256(response.body), total: data.total])
-                } catch (AssertionError ex) {
-                    error = ex.message?.startsWith('http-') || ex.message?.startsWith('business-') ? ex.message : 'assertion'
+            def sqlWindow = (props.get('guiRunDir') && (mode in ['prime', 'replay', 'control']))
+                    ? "index-${mode}".toString() : null
+            def taskFetch = { String edge, String windowName ->
+                def pythonExec = props.get('pythonExec')
+                if (!pythonExec) {
+                    def candidates = System.getProperty('os.name').toLowerCase().contains('win') ?
+                            ['python', 'py', 'python3'] : ['python3', 'python']
+                    pythonExec = candidates.find { candidate ->
+                        try {
+                            def probe = new ProcessBuilder(candidate, '--version')
+                                    .redirectErrorStream(true).start()
+                            probe.inputStream.getText('UTF-8')
+                            return probe.waitFor() == 0
+                        } catch (Throwable ignored) { return false }
+                    } ?: candidates[0]
+                    props.put('pythonExec', pythonExec)
                 }
-            } else {
-                def state = readState(indexStateFile())
-                vars.put('token', state.token?.toString() ?: '')
-                response = request('GET', '/api/tasks', params,
-                        state.etag ? ['If-None-Match': state.etag.toString()] : [:], null)
+                def repo = props.get('guiRepo', System.getProperty('user.dir'))
+                def pb = new ProcessBuilder(pythonExec.toString(), 'performance/gui/env_control.py',
+                        'task-fetch', '--run', props.get('guiRunDir').toString(),
+                        '--domain', 'index', '--tier', '1', '--window', windowName,
+                        '--edge', edge)
+                pb.directory(new File(repo.toString()))
+                pb.redirectErrorStream(true)
+                def proc = pb.start()
+                def text = proc.inputStream.getText('UTF-8')
+                int code = proc.waitFor()
+                if (code != 0) fail('index-sql-helper:' + safeError(text))
+                def lines = text.readLines().findAll { it.trim() }
+                if (!lines) fail('index-sql-helper-empty')
+                new JsonSlurper().parseText(lines[-1])
+            }
+            if (sqlWindow) {
                 try {
-                    if (response.code != 304) fail('http-' + response.code)
-                    require((response.headers.get('etag') ?: '') == state.etag?.toString(), 'index etag changed')
-                    require(!response.body, 'index 304 body not empty')
+                    taskFetch('start', sqlWindow)
                 } catch (AssertionError ex) {
-                    error = ex.message?.startsWith('http-') || ex.message?.startsWith('business-') ? ex.message : 'assertion'
+                    error = ex.message?.startsWith('index-sql-') ? ex.message : 'assertion'
+                }
+            }
+            if (!error) {
+                if (mode == 'prime') {
+                    try {
+                        def login = loginRaw(uid)
+                        response = login.response
+                        if (login.error) fail(login.error)
+                        response = request('GET', '/api/tasks', params, [:], null)
+                        def data = okResponse(response, parseBody(response))
+                        def acc = account()
+                        require(data.total == acc.default_ids.size(), 'index-prime total')
+                        require(data.items?.size() == 20, 'index-prime items')
+                        def etag = response.headers.get('etag')
+                        require(etag != null && etag.toString(), 'index-prime etag missing')
+                        writeState(indexStateFile(), [uid: uid, token: login.token, etag: etag,
+                                                     body_hash: sha256(response.body), total: data.total])
+                    } catch (AssertionError ex) {
+                        error = ex.message?.startsWith('http-') || ex.message?.startsWith('business-') ? ex.message : 'assertion'
+                    }
+                } else {
+                    def state = readState(indexStateFile())
+                    vars.put('token', state.token?.toString() ?: '')
+                    response = request('GET', '/api/tasks', params,
+                            state.etag ? ['If-None-Match': state.etag.toString()] : [:], null)
+                    try {
+                        if (response.code != 304) fail('http-' + response.code)
+                        require((response.headers.get('etag') ?: '') == state.etag?.toString(), 'index etag changed')
+                        require(!response.body, 'index 304 body not empty')
+                    } catch (AssertionError ex) {
+                        error = ex.message?.startsWith('http-') || ex.message?.startsWith('business-') ? ex.message : 'assertion'
+                    }
+                }
+            }
+            if (sqlWindow) {
+                try {
+                    def result = taskFetch('end', sqlWindow)
+                    long delta = result.task_fetch != null ? (result.task_fetch as long) : -1L
+                    fields.task_fetch = delta
+                    if (!error) {
+                        if (mode == 'replay') require(delta > 0, "index-sql-replay-task-fetch:${delta}")
+                        else if (mode == 'control') require(delta == 0, "index-sql-control-task-fetch:${delta}")
+                        else if (mode == 'prime') require(delta > 0, "index-sql-prime-task-fetch:${delta}")
+                    }
+                } catch (AssertionError ex) {
+                    if (!error) error = ex.message ?: 'assertion'
                 }
             }
             finish(label, response, error, fields)
