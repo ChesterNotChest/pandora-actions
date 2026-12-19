@@ -23,7 +23,7 @@
 
 ### Requirement: 管理员上传凭据合同的 OCR 与模型字段识别
 
-管理员 SHALL 凭本员工本次有效上传凭据调用 `POST /api/users/{userId}/employee-contract-recognitions` 取候选字段。仅管理员 `mng:edit:ectr` 可调用；识别前 MUST 校验凭据归属、时效与对象大小/摘要，不符返回 `VALIDATION_FAILED` 且不调用 OCR/模型。识别 SHALL 经 OCR 读取全部页面文本（空页跳过、不截断），再由现有语言模型按固定 JSON 契约返回六字段：`idCard`、`name`、`phone`、`startsOn`、`endsOn`、`salary`；缺失或无效字段为 `null`，日期为 `yyyy-MM-dd`，`salary` 为正两位小数字符串。OCR/模型失败、未配置、超时或输出整体不可解析 MUST 返回 HTTP 502 `AI_UPSTREAM_FAILED`；整体可解析时逐字段容错，单字段无效不整份失败。识别 MUST NOT 落库、改人员/合同、占用事务/行锁，日志 MUST NOT 记录 OCR 文本、识别字段、薪资/模型原文；权限不扩展。
+管理员 SHALL 凭本次有效上传凭据调用 `POST /api/users/{userId}/employee-contract-recognitions` 取候选。仅管理员 `mng:edit:ectr`；识别前 MUST 校验凭据与对象，不符返回 `VALIDATION_FAILED` 且不调用 OCR/模型。识别 SHALL 经阿里云 OCR `RecognizeAllText`（`Type=Advanced`，空页跳过、不截断）读取全文，再由现有模型按固定 JSON 契约返回六字段：`idCard`、`name`、`phone`、`startsOn`、`endsOn`、`salary`；无效/缺失字段为 `null`，日期 `yyyy-MM-dd`，`salary` 两位小数正金额字符串。OCR/模型失败、未配置、超时或整体不可解析 MUST 返回 502 `AI_UPSTREAM_FAILED`；可解析时单字段无效为 `null`，不整份失败。识别 MUST NOT 落库/改人员合同/占事务行锁，日志 MUST NOT 记录 OCR 原文、字段、薪资或模型输出；权限不扩展。
 
 #### Scenario: 成功识别六字段与空值
 

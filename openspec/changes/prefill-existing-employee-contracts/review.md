@@ -17,7 +17,7 @@ None.
 
 ### Non-blocking
 
-- 上游仅剩 Q14（OCR 供应商/收费服务）待用户答复（`QUESTIONS.md:45-49`）；`proposal.md:14`、`:29` 与 `design.md:9`、`:93` 已对齐为仅 Q14 OCR 待确认，薪资采用旧测试合同清退后的统一模型，本变更自身设计未把 Q14 写成已选。
+None.
 
 ## Verdict
 

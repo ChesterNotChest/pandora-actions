@@ -6,7 +6,7 @@
 
 **共享预览依赖。** 已有员工合同窗格的已保存合同、上传成功未提交草稿的同页预览与独立下载由 `preview-employee-contract-inline` 提供共享入口 `showEmployeeContractAttachmentPreview(context, attachmentName, {bytes, loadBytes, closeSignal, isCurrent})`（`pandora_actions/lib/admin/features/personnel/widgets/employee_contract_attachment_preview.dart`）及其 `EmployeeContractController.loadSelectedAttachmentForPreview()`/`closeSignal` + `isCurrent` 外部关闭契约；本变更只扩展该窗格的识别状态、预填/警告与提交清理，不重复实现/修改已有草稿/已保存附件预览接线、Blob/iframe 生命周期或独立下载，也不重复其既有测试。识别状态更新不得改变已上传附件预览与下载的可用性；共享入口的关闭由 preview 变更契约负责。
 
-**基础依赖。** 薪资迁移按既有授权清退旧测试合同后单向升级；OCR 供应商与收费方案待确认。本变更复用基础识别契约与统一薪资模型。
+**基础依赖。** 薪资按旧测试合同清退后单向升级；OCR 采用阿里云 `RecognizeAllText` 的 `Advanced` 高精版，后续字段提取复用现有 `AI_MODEL`。本变更复用基础识别契约与统一薪资模型。
 
 ## Goals / Non-Goals
 
@@ -86,11 +86,11 @@
     - `无 employee 快照或识别未成功时不显示警告`；
     - `切换员工或替换文件后旧警告消失`。
   - 更新 `pandora_actions/test/admin/personnel/support/fake_employee_contract_repository.dart`，为 `recognizeContract` 提供默认成功（六字段 null）与可编排 Completer/异常；`employee_contract_pane_test.dart` 构造窗格时传入测试 `Personnel`（含 idCard/name/phone）；`admin_personnel_page_test.dart` 补充合同窗格打开时员工快照传递验证；不新增测试文件/测试类、不新增 SPEC 检查器或 CI 门禁；不修改/重复 `preview-employee-contract-inline` 的草稿/已保存附件预览与独立下载测试。
-- 依赖：依赖 `add-contract-recognition-and-salary` 提供的后端识别端点、`EmployeeContractRecognition`、`recognizeContract` 适配器、新合同月薪字段与 `EmployeeContractRules`，并保留其上游 OCR 供应商与收费待确认点；依赖 `preview-employee-contract-inline` 共享预览入口与独立下载契约，不重复实现或修改其测试；不改 OpenAPI、后端代码或权限矩阵。
+- 依赖：依赖 `add-contract-recognition-and-salary` 提供的后端识别端点、`EmployeeContractRecognition`、`recognizeContract` 适配器、新合同月薪字段与 `EmployeeContractRules`，并保留其已确定的阿里云 OCR 方案；依赖 `preview-employee-contract-inline` 共享预览入口与独立下载契约，不重复实现或修改其测试；不改 OpenAPI、后端代码或权限矩阵。
 
 ## Risks / Trade-offs
 
-- **OCR 服务待确认**：供应商与费用由基础变更确认；薪资迁移已按旧测试合同清退确定。
+- **识别依赖**：复用基础变更已确定的阿里云 `RecognizeAllText`/`Advanced` 与现有模型通道。
 - **预览归属**：共享预览入口/外部关闭契约与独立下载由 `preview-employee-contract-inline` 负责；本变更不复制实现/测试，只保证识别状态变化（识别中/失败/成功/提交清理）不关闭或禁用已上传附件预览、不改变下载契约。
 - **提交后状态残留**：提交成功必须清除识别/错误/警告/手改集合并递增代数，否则下一份草稿可能残留警告或阻止预填；通过专门既有测试覆盖。
 - **按员工手改隔离**：`_manualContractEditsByUserId` 随员工草稿/文件/receipt/识别状态同生命周期保存恢复，避免单集合导致的跨员工覆盖或丢失；切换员工/替换/放弃/失权/提交后按规则清理。

@@ -17,13 +17,13 @@
 - 新合同增加人民币月薪 `salary` 必填、大于 0、精确十进制口径，贯通后端 DTO/实体/服务、前端模型/表单/展示与既有测试构造器/夹具更新。
 - 为既有合同上传凭据提供管理员专属 OCR + 语言模型识别端点，返回固定六字段候选 JSON；整次识别统一截止时间并在每页/模型前检查剩余预算，不设业务页数上限/截断；整体可解析时逐字段容错，无效字段为 `null`。
 - 使浏览器识别调用通过实际 `requestTimeout` 参数覆盖后端总预算，复用现有超时配置，少新增配置。
-- 从 `ExternalModelClient` 抽出最小共享模型 HTTP 技术层，隔离报告与合同各自的 schema/提示词/解析；OCR 仅定义最小端口，供应商/收费选择待用户确认后再实现，不引入通用 agent 框架、同类多接口或无必要 `OCR_*` 配置。
+- 从 `ExternalModelClient` 抽出最小共享模型 HTTP 技术层，隔离报告与合同各自的 schema/提示词/解析；OCR 使用阿里云独立 OCR 文字识别 `RecognizeAllText`（`Type=Advanced`，非百炼视觉模型）的最小 `ContractOcrClient` 端口 + `AliyunContractOcrClient` 单适配器，不引入通用 agent 框架、同类多接口或无必要 `OCR_*` 配置；模型继续复用现有 `AI_MODEL`，不擅改模型或增加模型覆盖配置。
 - 为 `require-contract-on-employee-create` 与 `prefill-existing-employee-contracts` 提供后端接口、前端适配器与薪资基础。
 
 **Non-Goals:**
 
 - 旧测试合同采用清退后单向升级，人员及其他业务数据保留。
-- 不决定 OCR 供应商/收费服务；在用户确认前不固定供应商、SDK 依赖、ECS RAM 策略或付费调用实现。
+- 不引入其它 OCR 供应商或百炼视觉模型、不新增 `OcrProperties`/多层 Caller/业务页数阈值/备份表；不修改模型名（继续使用现有 `AI_MODEL`），不增加模型覆盖配置。
 - 不实现已有员工上传后的自动预填/差异警告 UI（`prefill-existing-employee-contracts`）。
 - 不实现新员工无 `userId` 上传凭据、新员工表单与原子创建（`require-contract-on-employee-create`）。
 - 不新增/修改附件同页预览、PDF 渲染器、下载按钮或相关路由；不新增或扩展合同权限；不开放员工、创始人；不新增合同编辑接口。
@@ -50,13 +50,22 @@ ALTER TABLE employee_contract
 
 **前端。** `employee_contract_models.dart` 的 `EmployeeContract` 增加必填 `String salary`（`fromJson` 严格读取字符串，`copyWith`/`==`/`hashCode` 保留），`EmployeeContractDraft` 增加 `String salary`（默认 `''`），`EmployeeContractField.salary`；把可复用的合同草稿/PDF/月薪校验静置于模型文件中的 `EmployeeContractRules` 供后续首合同表单复用。`backend_employee_contract_repository.dart` 创建提交 `salary` 规范两位小数字符串并读取返回；`employee_contract_controller.dart` 增加 `updateSalary` 与提交前规范化；`employee_contract_pane.dart` 详情增加 `_FactRow(label: '月薪（人民币元）', value: contract.salary)`，新建表单增加 `PaperTextField`（key `employee-contract-salary`，标签“月薪（人民币元）”，不填默认月薪），字段错误映射 `salary`。已提交合同保持只读无编辑入口。契约通过实现阶段现有导出/刷新流程更新 `pandora_server/openapi.json`、`pandora_actions/openapi/openapi.json`、`pandora_actions/lib/core/api/generated/`，禁止手改生成文件。
 
-### D2 OCR 供应商候选调研（待用户确认，最小端口设计）
+### D2 阿里云独立 OCR（RecognizeAllText Type=Advanced）最小实现
 
-**状态：供应商与收费服务未决，以下仅为候选调研资料，不作为已定实现或部署依赖。** 候选调研基于阿里云官方文档（未调用付费 API）：
-- 候选 A（同步逐页 OCR）：[RecognizeAllText - OCR统一识别](https://help.aliyun.com/zh/ocr/developer-reference/api-ocr-api-2021-07-07-recognizealltext) 支持 PNG/JPG/JPEG/BMP/GIF/TIFF/WebP/PDF；图片二进制最大 10MB、尺寸 15–8192 像素、长宽比小于 50；`Url` 与 `body` 二选一，`Type` 必选（`General`/`Advanced`）；返回 JSON `Data.Content`/`Data.SubImages[].BlockInfo.BlockDetails` 等；`PageNo` 仅对混贴票证/发票等部分 `Type` 支持，`General`/`Advanced` 未列 `PageNo`，不能假设一次 PDF 请求自动识别多页；授权动作为 `ocr:RecognizeAllText`，系统策略 `AliyunOCRFullAccess` 更宽。[RecognizeGeneral](https://help.aliyun.com/zh/ocr/developer-reference/api-ocr-api-2021-07-07-recognizegeneral) 明确暂不支持 PDF。若采用此候选，需配合既有 PDFBox 逐页渲染图片并把页图片发送 OCR；会产生按页计费，收费/配额需用户确认。
-- 候选 B（异步文档解析）：[RecognizeDocumentStructure](https://help.aliyun.com/zh/ocr/developer-reference/api-ocr-api-2021-07-07-recognizedocumentstructure) 将 PDF 指向 [文档智能解析 DocStructure](https://help.aliyun.com/zh/document-mind/developer-reference/docstructure)；该异步接口支持 PDF/Word（单文档 1000 页/100MB，建议 10 秒轮询、最长 120 分钟、结果保留 24 小时），会引入额外产品/SDK 与异步任务状态，需用户确认是否选择。
-- 凭证候选：[RAM 身份与权限管理](https://help.aliyun.com/zh/ocr/security-and-compliance/use-ram-for-access-control/) 与 [为 ECS 实例授予实例 RAM 角色](https://help.aliyun.com/zh/ecs/user-guide/attach-an-instance-ram-role-to-an-ecs-instance) 说明 ECS 元数据获取 STS 临时凭证及 `credentials-java`（≥0.3.10，项目为 1.0.8）；仅当用户确认选择阿里云 OCR 后才补相应角色策略/依赖，不在当前计划固定具体实现类名、SDK 版本、RAM policy 或部署变更。已停止维护的视觉智能 `RecognizePdf`（≤5 页/10MB）不作为候选。
-- 无论最终供应商为何，识别业务只依赖 `services/EmployeeContractModule/ContractOcrClient.java` 单端口：`String extractText(byte[] pdfBytes, Instant deadline)`；供应商适配器在确认后单独实现并注入，测试使用 fake `ContractOcrClient`，不触达真实付费服务。不增加 `OcrProperties`、`*Caller`/`*Recognizer` 等同类多接口或 `OCR_*` 环境变量。
+**已定方案。** 使用阿里云独立 OCR 文字识别 `RecognizeAllText` 接口，`Type=Advanced`，不使用百炼视觉模型；官方文档 [RecognizeAllText - OCR统一识别](https://help.aliyun.com/zh/ocr/developer-reference/api-ocr-api-2021-07-07-recognizealltext) 明确支持 PNG/JPG/JPEG/BMP/GIF/TIFF/WebP/PDF、图片二进制最大 10MB、尺寸 15–8192 像素、长宽比小于 50，返回 `Data.Content`/`Data.SubImages[].BlockInfo.BlockDetails[].BlockContent` 等；`General`/`Advanced` 未列 `PageNo`，因此不直接把多页 PDF 交给单次请求，而是复用既有 PDFBox 逐页渲染后逐页调用 `RecognizeAllText`（`Type=Advanced`）。授权动作为 `ocr:RecognizeAllText`。
+
+**最小文件与依赖。**
+- 新增 `services/EmployeeContractModule/ContractOcrClient.java` 单端口：`String extractText(byte[] pdfBytes, Instant deadline)`。
+- 新增同包 `AliyunContractOcrClient.java` 单适配器实现该端口；不增加 `OcrProperties`、`*Caller`/`*Recognizer` 等同类多接口或 `OCR_*` 环境变量。
+- `pandora_server/pom.xml` 新增固定依赖 `com.aliyun:ocr_api20210707:3.1.3`。已查询 Maven Central 元数据确认 3.1.3 为当前 latest/release（POM 声明 `tea` 1.3.1、`tea-openapi` 0.3.8、`tea-util` 0.2.23、`openapiutil` 0.2.2、`endpoint-util` 0.0.7）；项目已有直接依赖 `com.aliyun:tea:1.4.3`（满足 `credentials-java:1.0.8` 的 `[1.2.0,2.0.0)` 约束并覆盖 OCR SDK 传递的 1.3.1）与 `push20160801:2.1.10`（传递 `tea-openapi` 0.3.20、`tea-util` 0.2.28、`endpoint-util` 0.0.8，均不低于 OCR SDK 声明版本），无需额外版本锁定或降级；SDK 以 Java 7 目标编译，兼容项目 Java 17。实现后以既有 Maven 编译/测试验证解析结果。
+- 凭证复用现有 ECS 实例 RAM 角色路径（同 `EmasNotificationPushAdapter`）：`EcsRamRoleCredentialProvider.builder()`（角色名复用既有 `pandora.oss.role-name` 配置值，为空则由 ECS 元数据自动发现；不新增 `OCR_*` 或 AccessKey 配置）→ `new com.aliyun.credentials.Client(provider)` → `new com.aliyun.ocr_api20210707.Client(new com.aliyun.teaopenapi.models.Config().setCredential(credentials).setEndpoint("ocr-api.cn-hangzhou.aliyuncs.com").setRegionId("cn-hangzhou").setConnectTimeout(...).setReadTimeout(...))`；客户端构造不发起网络，运行时凭证/权限不可用映射 `AI_UPSTREAM_FAILED`，无静态 AccessKey 回退。SDK 连接/读取超时复用现有 `pandora.ai.connect-timeout-seconds`/`read-timeout-seconds` 作为上限，凭证元数据请求使用必要短超时常量，不新增识别专用配置。
+- 部署：沿用现有 ECS 实例 RAM 角色（`PandoraEcs`）并新增最小权限策略 `{"Version":"1","Statement":[{"Effect":"Allow","Action":"ocr:RecognizeAllText","Resource":"*"}]}`；容器需访问 ECS 元数据服务与 `ocr-api.cn-hangzhou.aliyuncs.com`；不新增长期 AK 或 `OCR_*` 环境变量。
+
+**逐页渲染与预算。**
+- `extractText(byte[] pdfBytes, Instant deadline)` 使用 `Loader.loadPDF(pdfBytes)` 与 `new PDFRenderer(doc)` 遍历**所有**页面（不设业务页数上限）：每页渲染前检查 `deadline` 剩余预算，不足即抛 `ApiErrors.upstreamFailed` 并停止；渲染为 JPEG（RGB），按官方约束保证单页文件 ≤10MB、宽高 15–8192、长宽比 <50，超限时降低 DPI/JPEG 质量（仍不满足则该页上游失败，不伪造文字）；不截断文本。
+- 每页请求构造 `new RecognizeAllTextRequest().setType("Advanced").setBody(new ByteArrayInputStream(jpegBytes))`，通过 `client.recognizeAllTextWithOptions(request, runtimeOptions)` 调用；`RuntimeOptions` 设置 `autoretry=false`、`maxAttempts=1`，`connectTimeout`/`readTimeout` 取 `min(客户端既有超时上限, 当前剩余预算毫秒)`，避免超时后继续付费调用。
+- 响应解析：校验 `response != null`、`statusCode == 200`、`body != null` 且无错误 `code`/`message`；取 `RecognizeAllTextResponseBody.RecognizeAllTextResponseBodyData data = body.getData()`。优先取 `data.getContent()` 作为本页文本；为空时按顺序遍历 `data.getSubImages()` → `sub.getBlockInfo().getBlockDetails()` → `block.getBlockContent()` 以换行拼接；仍为空视为空白页跳过并继续下一页。所有页均无文字时抛 `ApiErrors.upstreamFailed("合同识别未取得文字内容")`；跨页文本按页序以换行拼接返回，不截断。
+- 失败映射：凭证/元数据/权限失败、`TeaException`（提取只读 `requestId`/错误码/HTTP 状态）、超时、响应非 200、图片约束不可满足、SDK 异常统一映射 `ApiErrors.upstreamFailed("合同 OCR 识别失败")`（HTTP 502 `AI_UPSTREAM_FAILED`）；日志仅记录页序号/总页数/耗时/requestId/错误码/HTTP 状态元数据，不记录图片、OCR 文本、识别字段或凭据。既有测试通过测试配置注入 fake `ContractOcrClient`，不调用真实付费 OCR，不新增测试类。
 
 ### D3 最小共享模型 HTTP 技术层、统一截止时间与逐字段容错
 
@@ -66,7 +75,7 @@ ALTER TABLE employee_contract
 - `ExternalModelClient` 保留公开方法 `complete`/`revise`/`missingConfiguration`/`configured`/`buildRequestBody`/`extractRevisionArguments` 行为，委托共享层并继续使用 `AiSchemas.JSON_SCHEMA`/`pandora_ai_report` 与 `revise_report` 工具；`AiConfigurationHealthIndicator` 与既有 `ExternalModelClientTest`/`ExternalModelClientTraceTest` 回归，`backend--ai-report` 规格行为不变。
 
 **合同识别编排与统一截止时间。** `services/EmployeeContractModule/EmployeeContractRecognition.java` 单类承担提示词、六键 `JSON_SCHEMA`、解析与编排：
-- 注入 `ContractOcrClient`、`OpenAiCompatibleModelClient`、`Clock` 与现有 `@Value("${pandora.ai.read-timeout-seconds:180}") long aiReadTimeoutSeconds`（复用当前超时配置，不新增识别专用超时/页数/截断配置）。
+- 注入 `ContractOcrClient`、`OpenAiCompatibleModelClient`、`Clock` 与现有 `@Value("${pandora.ai.read-timeout-seconds:180}") long aiReadTimeoutSeconds`（复用当前超时配置，不新增识别专用超时/页数/截断配置）。模型继续使用现有 `pandora.ai.*` 配置（含 `AI_MODEL`），本变更不修改模型名、不改为其它模型/DeepSeek 版本或增加模型覆盖配置。
 - `recognize(byte[] pdfBytes)`：`Instant deadline = clock.instant().plusSeconds(Math.min(aiReadTimeoutSeconds, 180))` 作为整次唯一截止时间；调用 `ocr.extractText(pdfBytes, deadline)`。OCR 适配器必须在每页渲染/调用前检查剩余预算，将单页调用 timeout 限制在剩余预算内；空白页/无文字页跳过继续其它页，不截断文本、不设页数上限；剩余预算不足或单页超时/失败立即抛 `AI_UPSTREAM_FAILED`，不再发起后续 OCR 页。OCR 返回后、调用模型前再次检查 `remaining = Duration.between(clock.instant(), deadline)`；`remaining` 非正或不足则不调用模型直接失败；否则 `model.completeJson(..., "employee_contract_recognition", EmployeeContractRecognition.JSON_SCHEMA, remaining)`，模型请求超时取 `min(现有模型请求超时, remaining)`；任何超时/异常均不再发起后续调用。
 - 六键固定 `idCard`、`name`、`phone`、`startsOn`、`endsOn`、`salary`；提示词要求只输出这个 JSON 对象、缺失/不确定给 `null`、不得猜测，不附加字段长度限制。解析步骤：先整体解析 raw（重复键检测）；仅当 raw 非 JSON、整体不可解析或顶层不是对象时抛 `AI_UPSTREAM_FAILED`。整体可解析后逐字段独立取值：缺失、`null`、非字符串、空串/空白 → `null`；`startsOn`/`endsOn` 仅严格 `yyyy-MM-dd` 有效否则该字段 `null`；`salary` 仅符合正金额十进制规则（最多 16 位整数与 2 位小数、>0）有效并规范两位小数否则该字段 `null`；`idCard`/`name`/`phone` 仅 trim 后非空即返回，不校验格式、不新增长度上限；未知键忽略。任一字段无效不得使整份识别失败，其余合法字段照常返回；六字段全为 null 时也返回 200 全 null 供管理员手填。整个解析/识别无数据库写入、无锁、无审计，不记录敏感内容。
 
@@ -79,14 +88,14 @@ ALTER TABLE employee_contract
 
 ### D5 测试落点（仅既有测试文件扩展与场景映射）
 
-- 后端既有文件：`pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java`（`salaryPersistedAndReturned`、`salaryValidationRejects`）；`EmployeeContractHttpTest.java`（`salaryValidationAndProjection`、`salaryValidationRejects`、`recognitionReturnsSixFieldsAndNulls`、`recognitionEndpointRequiresAdminAndValidReceipt`、`recognitionOcrFailureDoesNotCallModel`、`recognitionUpstreamFailureKeepsReceipt`、`recognitionModelFailureReturnsUpstreamError`、`recognitionDeadlineStopsBeforeNextPageOrModel`、`recognitionExternalCallsHoldNoTransactionOrLock`（方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`，用 `@TestConfiguration`/fake `ContractOcrClient` 与模型替身注入、独立连接观测，不置于类事务内）、`recognitionLogsExcludeSensitiveContent`）；`EmployeeContractOssTest.java`（`readVerifiedChecksObjectSizeAndDigest`）；既有 `EmployeeContractBusinessDateTest.java::businessMidnightControlsPageAndReminders`、`SecurityFileTest.java` helper（被 `file06AttachmentAllowed`/`file10UploadReceiptAndAttachmentBoundaries`/`file11DownloadHeadersAndDisguisedContent` 使用）、`EmployeeContractHttpTest`/`EmployeeContractMysqlTest` 既有构造器与夹具同步补 `salary`；既有 `ExternalModelClientTest`/`ExternalModelClientTraceTest` 作为共享层回归。识别业务全部通过替身，不新增测试类或付费调用；逐字段无效归 `null` 规则通过 `recognitionReturnsSixFieldsAndNulls`/`recognitionModelFailureReturnsUpstreamError` 扩展覆盖，不增加字段长度测试。
+- 后端既有文件：`pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java`（`salaryPersistedAndReturned`、`salaryValidationRejects`、`salaryMigrationClearsLegacyContracts`）；`EmployeeContractHttpTest.java`（`salaryValidationAndProjection`、`salaryValidationRejects`、`recognitionReturnsSixFieldsAndNulls`、`recognitionEndpointRequiresAdminAndValidReceipt`、`recognitionOcrFailureDoesNotCallModel`、`recognitionUpstreamFailureKeepsReceipt`、`recognitionModelFailureReturnsUpstreamError`、`recognitionDeadlineStopsBeforeNextPageOrModel`、`recognitionExternalCallsHoldNoTransactionOrLock`（方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`，用 `@TestConfiguration`/fake `ContractOcrClient` 与模型替身注入、独立连接观测，不置于类事务内）、`recognitionLogsExcludeSensitiveContent`）；`EmployeeContractOssTest.java`（`readVerifiedChecksObjectSizeAndDigest`）；既有 `EmployeeContractBusinessDateTest.java::businessMidnightControlsPageAndReminders`、`SecurityFileTest.java` helper（被 `file06AttachmentAllowed`/`file10UploadReceiptAndAttachmentBoundaries`/`file11DownloadHeadersAndDisguisedContent` 使用）、`EmployeeContractHttpTest`/`EmployeeContractMysqlTest` 既有构造器与夹具同步补 `salary`；既有 `ExternalModelClientTest`/`ExternalModelClientTraceTest` 作为共享层回归。阿里云 OCR 适配器不新增独立测试类/真实调用，识别业务全部通过既有测试文件内的 fake `ContractOcrClient` 与模型替身覆盖；`recognitionReturnsSixFieldsAndNulls`/`recognitionModelFailureReturnsUpstreamError` 覆盖逐字段无效归 `null`，不增加字段长度测试。
 - 前端既有文件：`pandora_actions/test/admin/personnel/employee_contract_controller_test.dart`（`月薪校验与两位小数规范化提交`、`非法月薪阻断创建且保留草稿`）、`employee_contract_pane_test.dart`（`合同详情展示月薪且无编辑控件`、`非法月薪就近提示不请求`）、`pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart`（`创建合同提交 salary 两位小数`、`识别请求发送 receipt 并解析六字段空值`、`识别调用显式传递requestTimeout预算`）；`pandora_actions/test/api_admin/support/test_admin_api.dart` 扩展记录 `requestTimeout`。
 - 契约：实现阶段沿用现有 `python scripts/ci/check_contract.py --refresh` 刷新生成物并评审，不新增 SPEC 检查器或 CI 门禁。
 
 ## Risks / Trade-offs
 
-- **OCR 服务待确认**：供应商及收费方案确定后固定 SDK、RAM 权限及适配器；合同薪资迁移已按旧测试合同清退确定。
-- **预算与收费调用边界**：整次识别共享唯一截止时间（后端总预算为 `min(pandora.ai.read-timeout-seconds, 180秒)`），每页/模型前检查剩余并按剩余设调用超时；预算耗尽立即失败且不再发起后续 OCR/模型调用，避免客户端 30 秒默认超时后服务端继续逐页计费；不设业务页数上限/截断，空页跳过；浏览器识别调用显式传 `requestTimeout` 与后端预算一致，不新增识别专用配置。
+- **OCR 供应商与权限**：固定使用阿里云独立 OCR `RecognizeAllText`（`Type=Advanced`），部署需给现有 ECS RAM 角色增加 `ocr:RecognizeAllText` 并开放元数据/OCR 端点网络；SDK 版本 3.1.3 与现有 Alibaba 依赖栈兼容，识别失败统一 `AI_UPSTREAM_FAILED`，测试用 fake 端口不触达付费 API。
+- **预算与收费调用边界**：整次识别共享唯一截止时间（后端总预算为 `min(pandora.ai.read-timeout-seconds, 180秒)`，前端上限 180 秒），每页/模型前检查剩余并按剩余设调用超时（SDK `RuntimeOptions` 不重试/仅单次尝试）；预算耗尽立即失败且不再发起后续 OCR/模型调用，避免客户端默认超时后服务端继续逐页计费；不设业务页数上限/截断，空页跳过；浏览器识别调用显式传 `requestTimeout` 与后端预算一致，不新增识别专用配置。模型继续复用现有 `AI_MODEL`，不擅改模型。
 - **逐字段容错**：整体 JSON 不可解析才整单失败，单字段无效置 `null` 保留其余正确字段，管理员手填；不增加不必要字段长度/格式校验，避免为了坏字段整份失败。
 - **共享模型层回归**：抽取 `ExternalModelClient` 必须保持既有报告请求体、schema、工具、日志白名单和错误码，以现有 `AIReportTest` 回归；共享层只做一次 HTTP 请求，无 agent 框架。
 - **隐私与外部传输**：OCR/模型调用会把合同文本与个人信息发送到用户确认的外部服务；仅管理员 `mng:edit:ectr` 可调用、日志脱敏、不落库、不自动写入；管理员确认后手工提交合同。

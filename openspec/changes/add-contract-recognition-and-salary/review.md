@@ -13,7 +13,7 @@
 
 ### Blocking
 
-- Q14（OCR 供应商/收费服务）仍待用户回答：`proposal.md:11`、`design.md:53-59`、`QUESTIONS.md:45-49` 已保留候选调研和最小端口，未固定供应商/收费；供应商适配器、SDK/RAM/部署相关 tasks 必须等用户选择后再定，不能先按某一候选实现或假定已选。
+None.
 
 ### Non-blocking
 
@@ -21,4 +21,4 @@ None.
 
 ## Verdict
 
-VERDICT: REVISE
+VERDICT: APPROVE

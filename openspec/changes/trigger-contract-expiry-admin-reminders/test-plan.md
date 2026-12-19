@@ -4,20 +4,34 @@
 
 ### Requirement: 合同到期管理员每日提醒触发
 
-#### Scenario: 三档到期日与批量读取
+#### Scenario: 三档到期日与在职范围
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractStatusTest.java::adminReminderTargetDatesCoverToday30And60
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderBatchesTargetDatesAndFiltersIneligibleContracts
-- Assertion scope: 拟断言业务今天 T 精确匹配 T、T+30、T+60，邻近的 T-1、T+29、T+31、T+59、T+61 不匹配；仓储按三个日期集合一次 `findByEndsOnIn` 批量读取，不逐人查询；已停用与无固定期限记录被排除，不写入状态或剩余天数。
-- Coverage note: 计划扩展现有 `EmployeeContractTest` 文件并新增上述方法，尚未创建或确认，保持未勾选；不新增 SPEC 检查器或 CI。候选合同的员工在职/当前/未续签筛选属于 `QUESTIONS.md` `feat-better-for-eyes-11` 待决项，本场景不预先断言，测试夹具避免依赖该选择。
+- Assertion scope: 拟断言业务今天 T 精确匹配 T、T+30、T+60，对应剩余天数 0、30、60，邻近的 T-1、T+29、T+31、T+59、T+61 不匹配；仓储按三个日期集合一次 `findByEndsOnIn` 批量读取，不逐人查询；已停用与无固定期限记录被排除，不写入状态或剩余天数。
+- Coverage note: 计划扩展现有 `EmployeeContractTest` 文件并新增上述方法，尚未创建或确认，保持未勾选；不新增 SPEC 检查器或 CI。
+
+#### Scenario: 离职员工与已停用合同排除
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderExcludesDepartedEmployeeAndDisabledContract
+- Assertion scope: 拟断言候选合同属于已离职（`User.status=DISABLED`）员工或合同自身 `disabled_at` 非空时均不生成提醒；在职员工的未停用固定合同不受影响。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+
+#### Scenario: 未来合同与已续签合同不抑制
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderDoesNotSuppressFutureOrRenewedContracts
+- Assertion scope: 拟断言在职员工的未停用固定合同即使 `starts_on` 晚于业务今天（尚未生效），或员工另有后续已续签合同，只要 `ends_on` 命中 T/T+30/T+60 仍生成提醒；不额外按生效状态或已续签抑制。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选。
 
 #### Scenario: 员工姓名批量读取
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::employeeNamesBatchReadWithoutStatusPrefilter
-- Assertion scope: 拟断言候选合同 userId 去重集合只调用一次 `UserRepository.findByIdIn` 批量读取，返回的启用与停用用户姓名均被使用，不调用 `UserNamesAdapter`、不按在职状态裁剪传入集合、不逐合同查询；缺失用户时 `reminder.employeeName` 为空。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；Q11 候选合同范围仍待用户回复，本场景只断言姓名批量读取不提前按在职状态裁决，不选定候选范围。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::employeeNamesBatchReadFromCandidateUserIds
+- Assertion scope: 拟断言候选合同 userId 去重集合只调用一次 `UserRepository.findByIdIn` 批量读取当前用户；使用当前 `User.getRealName()` 填入 `reminder.employeeName`，在职用户进入提醒，非在职或缺失用户不进入提醒；不调用 `UserNamesAdapter`、不逐合同查询。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选。
 
 #### Scenario: 北京时间09:00与业务日一致
 
@@ -42,7 +56,7 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminRecipientsUseCurrentPositionAndContacts
 - Assertion scope: 拟断言收件人通过 `UserRepository.findByPosition(Position.ADMIN)` 读取，只含 `Position.ADMIN` 而不含创始人或其他职位；读取当前 `User.getPhone()`、`User.getEmail()` 值，不读取配置快照、不使用逐人附加查询。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；双渠道编排属于 `QUESTIONS.md` `feat-better-for-eyes-12` 待决项，本场景不断言双渠道优先级或独立发送次数，仅验证收件人读取范围与当前值。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选。
 
 ### Requirement: 空白短信与邮件发送桩
 
@@ -50,6 +64,28 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::unconfiguredSenderReturnsUnconfiguredForSmsAndEmail
+- Assertion scope: 拟断言直接调用 `sendSms(Reminder, phone)` 与 `sendEmail(Reminder, email)` 均只返回 `SendResult.UNCONFIGURED`；`Reminder` 与 `SendResult` 为 `EmployeeContractExpiryReminderSender` 内部类型，`Reminder` 仅含合同 id、员工 id、员工姓名、合同编号、到期日及剩余天数 0/30/60，不新增接口类层次或额外字段；不发起实际短信、邮件或外部网络调用，不写入 outbox、队列、持久去重账本、补偿记录或合同数据。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选；无真实发送提供方，测试不使用 schema 检查。
+
+### Requirement: 管理员短信与邮件分别触发
+
+#### Scenario: 两渠道均有联系方式
+
+- Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::reminderPassesMinimalFieldsAndChannelTargets
-- Assertion scope: 拟断言直接调用 `sendSms(Reminder, phone)` 与 `sendEmail(Reminder, email)` 均只返回 `SendResult.UNCONFIGURED`；短信/邮件调用分别收到当前手机号/邮箱参数，`Reminder` 仅含合同 id、员工 id、员工姓名、合同编号、到期日及剩余天数 0/30/60；`Reminder` 与 `SendResult` 为 `EmployeeContractExpiryReminderSender` 内部类型，不新增接口类层次或额外字段；不发起实际短信、邮件或外部网络调用，不写入 outbox、队列、持久去重账本、补偿记录或合同数据。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；`feat-better-for-eyes-12` 未确认前不断言两个方法是否都调用、调用先后或手机号优先；无真实发送提供方，测试不使用 schema 检查。
+- Assertion scope: 拟断言管理员同时有手机号与邮箱时，同一 `Reminder` 分别调用 `sendSms(reminder, phone)` 与 `sendEmail(reminder, email)`，分别传入当前手机号与邮箱；`Reminder` 的合同 id、员工 id 与姓名、合同编号、到期日、剩余天数 0/30/60 正确；两个方法均返回 `UNCONFIGURED`，无实际发送。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+
+#### Scenario: 缺少任一联系方式跳过对应渠道
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderSkipsMissingChannelContact
+- Assertion scope: 拟断言管理员只有手机号时只调用 `sendSms(reminder, phone)` 且不调用 `sendEmail`；只有邮箱时只调用 `sendEmail(reminder, email)` 且不调用 `sendSms`；空白联系方式按缺失跳过对应渠道。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+
+#### Scenario: 两渠道均无联系方式
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderNoContactsCallsNoSender
+- Assertion scope: 拟断言管理员手机号与邮箱均为空或空白时不调用 `sendSms` 也不调用 `sendEmail`，不产生实际发送或错误。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选。

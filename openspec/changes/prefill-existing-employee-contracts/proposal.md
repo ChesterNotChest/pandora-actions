@@ -11,7 +11,7 @@
 - 识别结果中的身份证号、姓名、手机号分别与当前员工对应值比较；不一致时在附件后按字段分别显示差异文字警告，同时给出识别值与员工值（员工空值显示未填写）。识别值为 `null` 不产生警告；身份信息只用于提示，不自动修改员工资料，不改变提交校验或阻止提交。
 - 提交成功后 MUST 清空识别结果、识别错误、差异警告与人工修改集合并递增识别代数，避免残留到下一份草稿；放弃/清除/失权/切换员工时按员工隔离清理，不把一名员工的手改状态带入另一员工。
 - 附件同页弹窗预览与独立下载由同计划树 `preview-employee-contract-inline` 提供：共享入口 `showEmployeeContractAttachmentPreview(context, attachmentName, {bytes, loadBytes, closeSignal, isCurrent})` 已负责现有合同窗格的已保存合同、上传成功未提交草稿预览及独立下载接线。本变更不另造 PDF 渲染器/弹窗/Blob 管理、不重复实现或改动其窗格预览/下载测试；只确保识别状态更新（识别中/失败/成功/提交清理）不改变既有附件预览与下载契约，依赖其共享入口及 `closeSignal` + `isCurrent` 外部关闭契约。
-- 复用 `add-contract-recognition-and-salary` 的后端识别契约、月薪字段与前端识别适配器；上游待确认项为 Q14 OCR 供应商与收费服务。薪资采用旧测试合同清退后的统一模型。测试使用识别替身并扩展既有文件。
+- 复用 `add-contract-recognition-and-salary` 的后端识别契约、月薪字段与前端识别适配器；OCR 方案采用阿里云 RecognizeAllText/Advanced。薪资采用旧测试合同清退后的统一模型。测试使用识别替身并扩展既有文件。
 
 ## Capabilities
 
@@ -26,5 +26,5 @@
 ## Impact
 
 - 前端：`pandora_actions/lib/admin/features/personnel/employee_contract_controller.dart`、`employee_contract_models.dart`、`employee_contract_repository.dart`、`api/backend_employee_contract_repository.dart`、`widgets/employee_contract_pane.dart`；既有 `pandora_actions/test/admin/personnel/employee_contract_controller_test.dart`、`employee_contract_pane_test.dart` 与 `support/fake_employee_contract_repository.dart` 扩展。
-- 依赖：`add-contract-recognition-and-salary`（新合同 `salary` 口径、六字段识别端点/前端适配器；上游待确认：OCR 供应商与收费选择，本变更不假设其已决内容）；`preview-employee-contract-inline`（已有员工合同窗格同一共享预览入口与独立下载，本变更不重复实现/不改其文件与测试）。本变更不改后端实现、数据库、权限矩阵或 OpenAPI 契约。
+- 依赖：`add-contract-recognition-and-salary`（新合同 `salary` 口径、六字段识别端点/前端适配器；OCR 采用阿里云 RecognizeAllText/Advanced，本变更不假设其已决内容）；`preview-employee-contract-inline`（已有员工合同窗格同一共享预览入口与独立下载，本变更不重复实现/不改其文件与测试）。本变更不改后端实现、数据库、权限矩阵或 OpenAPI 契约。
 - 交互：警告位于新建合同表单附件区之后，仅管理员 mng 合同窗格可见；不新增路由、弹窗框架、草稿平台或提交门禁。

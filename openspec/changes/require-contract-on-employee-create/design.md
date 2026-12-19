@@ -12,7 +12,7 @@
 
 **共享预览依赖。** 附件同页弹窗预览由 `preview-employee-contract-inline` 的共享入口 `showEmployeeContractAttachmentPreview(context, attachmentName, {bytes, loadBytes, closeSignal, isCurrent})`（`pandora_actions/lib/admin/features/personnel/widgets/employee_contract_attachment_preview.dart`）提供；该共享入口与既有多组件接入/关闭契约由其负责。新员工表单上传成功后直接调用同一入口并传 `bytes: selectedContractFile!.bytes` 与 `closeSignal: controller`，不另造 PDF 渲染器、预览弹窗或 Blob/iframe 生命周期，不修改 `preview-employee-contract-inline` 文件。
 
-**基础依赖。** 薪资迁移按既有授权清退旧测试合同后单向升级；OCR 供应商与收费方案待确认。本变更复用基础识别契约与统一薪资模型。
+**基础依赖。** 薪资按旧测试合同清退后单向升级；OCR 采用阿里云 `RecognizeAllText` 的 `Advanced` 高精版，后续字段提取复用现有 `AI_MODEL`。本变更复用基础识别契约与统一薪资模型。
 
 ## Goals / Non-Goals
 
@@ -47,7 +47,7 @@
   - `Uploaded verifyPending(String token, long actorId)`：校验版本 `v2`、字段数量、作用域 `NEW_EMPLOYEE`、`objectKey` 必须是待入职 Key 形态、签名、actor 绑定与到期时刻（过期/篡改/跨操作者沿用错误字段 `uploadReceipt` 语义）；返回 `Uploaded`。
   - 现有 `verify` 只接受 v1；`verifyPending` 只接受 v2，两者互不通用。
   - `byte[] readVerified(Uploaded uploaded)`：读取 OSS 对象并校验长度/SHA-256，返回字节；现有 `requireObjectMatches` 委托它并丢弃字节，识别与创建预检共用（`ApiErrors.upstreamFailed` 用于读取/IO，`BusinessException.invalid("uploadReceipt", ...)` 用于大小/摘要不符）。
-- 不在 `employee_contract` 保存凭据或草稿状态；首份合同成功时直接保存待入职对象 Key 到 `attachment_object_key`。不新增表、不加迁移（除基础变更确认后的新合同 `salary` 口径）。
+- 不在 `employee_contract` 保存凭据或草稿状态；首份合同成功时直接保存待入职对象 Key 到 `attachment_object_key`。不新增表、不加迁移（除基础变更统一的新合同 `salary` 口径）。
 
 ### D2 待入职 API、识别复用与事务边界
 
@@ -56,7 +56,7 @@
   - `POST /api/employee-contract-recognitions`，operationId `employeeContractOnboardingRecognition`，`@RequestBody EmployeeContractDtos.RecognitionRequest`，返回 `ApiResponse<EmployeeContractDtos.Recognition>`。
 - `EmployeeContractService` 新增无事务方法：
   - `uploadForNewEmployee(UserFact actor, MultipartFile file)`：先 `permissions.require(actor, edit, ectr, ownedBy(actor))`（仅管理员 `mng:edit:ectr`）；调用 `attachments.uploadPending(actor.id(), file)`；返回回执。不校验/不创建 `userId`、不写数据库/审计、不占用事务。
-  - `recognizeForNewEmployee(UserFact actor, String uploadReceipt)`：权限同上；`attachments.verifyPending(uploadReceipt, actor.id())`；`byte[] bytes = attachments.readVerified(uploaded)`；`recognition.recognize(bytes)`；无数据库事务/行锁/落库。直接复用基础变更的 `EmployeeContractRecognition` 与最小 `ContractOcrClient` 端口/共享模型层：不固定 OCR 供应商或 SDK、不新增 OCR 配置/业务页数上限/文本截断；空白页跳过、整次统一截止时间在每页/模型前检查剩余预算，整体可解析时单字段无效为 `null`，失败/超时返回后管理员可手填/重试。
+  - `recognizeForNewEmployee(UserFact actor, String uploadReceipt)`：权限同上；`attachments.verifyPending(uploadReceipt, actor.id())`；`byte[] bytes = attachments.readVerified(uploaded)`；`recognition.recognize(bytes)`；无数据库事务/行锁/落库。直接复用基础变更的 `EmployeeContractRecognition` 与 `ContractOcrClient` 端口/共享模型层，阿里云 OCR 适配与 SDK 由基础模块统一提供；空白页跳过、整次统一截止时间在每页/模型前检查剩余预算，整体可解析时单字段无效为 `null`，失败/超时返回后管理员可手填/重试。
   - 单文件部分与 PDF 校验复用现有 `MultipartFileParts.requireSingleFilePart` 与 `Attachments` 校验，缺失/错误字段名/重复文件部分保持 HTTP 400 `VALIDATION_FAILED` `error.fields.file` 且不写 OSS、不签发凭据、不记录成功审计。
 - 已有端点 `POST /api/users/{userId}/employee-contract-recognitions` 继续只接受 v1；`POST /api/users/{userId}/employee-contracts` 的创建继续只接受 v1；跨作用域凭据均被拒绝且不访问 OCR/模型、不写数据。待入职上传成功不写 user-targeted 成功审计（没有用户目标）；原子创建成功时由既有 `USER_CREATE` 与 `EMPLOYEE_CONTRACT_CREATE` 审计记录事实，避免伪造用户/目标。
 
@@ -139,7 +139,7 @@ UserDtos.InitialPasswordDelivered createEmployeeWithFirstContract(
 
 ## Risks / Trade-offs
 
-- **OCR 服务待确认**：供应商与费用由基础变更确认；薪资迁移已按旧测试合同清退确定。
+- **识别依赖**：复用基础变更已确定的阿里云 `RecognizeAllText`/`Advanced` 与现有模型通道。
 - **预览接口衔接**：共享入口签名/关闭信号由 `preview-employee-contract-inline` 提供；本变更只在新员工表单以本地字节 + `closeSignal: controller` 调用同一入口，不复制渲染/弹窗/Blob 生命周期，不重复修改其既有窗格测试。
 - **待入职 Key 清理竞态**：无既有用户行可锁；以“宽限期（24h）严格大于凭据有效期（1h）+ OSS 预算”保证过期后无法再有效提交，并在清理事务内检查合同引用；已提交合同/停用历史保护对象。若部署调大回执 TTL，必须继续满足 `GRACE > TTL + OSS_BUDGET` 的既有校验。
 - **外部网络与事务**：人员+合同创建在事务外完成 OSS 对象校验，事务内只做 DB/JPA/审计以及 `invalidateAuthorization()` 的 revision 标记；识别端点独立无事务，沿用基础变更统一截止时间/逐字段容错/最小 OCR 契约。
