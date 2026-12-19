@@ -26,7 +26,7 @@
 - `frontend--client-entrypoints` 允许同一登录实现按端适配品牌布局。
 - `standard--frontend-visual-style` 限定管理端浅色例外，保留员工端及深色基线。
 - `frontend--admin-organization` 更新组织分区底色，保留层级和操作。
-- `frontend--admin-operation-audit` 对齐独立统计区位置与汇总卡外观，保留统计口径。
+- `frontend--admin-operation-audit` 对齐独立统计区位置与汇总卡外观，保留统计口径。同页右侧显示所选操作的安全详情与快照字段中文释义。
 
 ## Impact
 
