@@ -236,3 +236,9 @@ VERDICT: APPROVE
 - Jenkins #158 在 `SecuritySqlInjectionTest#sql10StoredFieldSecondOrder` 第 390 行 `tagFound` 失败：共享测试库已有超过 100 个标签时，新创建标签不保证位于 `GET /api/tags?page=0&size=100` 第一页。同一用例对全局 `/api/departments`、`/api/teams` 列表也存在同样的第一页假设。
 - 修正仅调整测试的读取方式：按既有端点正常分页逐页查找新创建标签、含载荷部门和团队，保持 SQL 注入文本完整回读、`assertNoSqlDetails` 与既有业务排序不变，不清理共享测试库、不改排序、不减少原断言。
 - 本次在独立隔离库定向复测 `sql10StoredFieldSecondOrder` 通过；其余未受影响的 SQL 用例与 AUTH/ACL/FILE 类复用 Jenkins #158 结果。
+
+## 2026-12-20 归档核对
+
+- 安全测试资产及 PR #149、#150 的修复均已合入 `dev`，15 项任务已完成；本 change 声明 `skip_specs: true`。
+- `security/security-report.md` 保留 12 月 18 日报告时的 54 通过、2 失败快照。后续文件边界修复的实现复审及任务记录位于 `../2026-12-18-fix-security-file-boundaries/`：隔离 MySQL 回归 32 项通过，含 SecurityFileTest 全部 11 项与原失败 FILE-09、FILE-11。
+- 核对现行两个上传入口的单文件部分校验、头像与合同附件的 nosniff 响应头，以及 SQL-10 分页修正，已有失败项均已闭合。本轮归档并修正运行工具、报告与方案的文件引用。

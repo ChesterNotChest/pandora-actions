@@ -5,7 +5,11 @@
 - 汇总：56 条用例中 **54 条通过、2 条失败、0 条阻塞**；详见 `security/security-report.md`。
 - 说明：本清单记录当前仍存在的生产基线差异与已解决事项，不修改生产代码；完整逐项结果与证据来源见 `security/security-report.md`。
 
-## 一、仍存在的测试失败/基线差异
+## 2026-12-20 归档补记
+
+FILE-09、FILE-11 已由 PR #149 修复并合入 dev，后续隔离 MySQL 回归 32 项全部通过，包含 SecurityFileTest 11 项。记录见 `openspec/changes/archive/2026-12-18-fix-security-file-boundaries/tasks.md` 和 `review.md`。以下保留原报告的问题与修复前证据。
+
+## 一、原报告发现的测试失败/基线差异（已闭合）
 
 ### 1. FILE-11 文件下载响应缺少 `X-Content-Type-Options: nosniff`
 
