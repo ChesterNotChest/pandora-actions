@@ -86,6 +86,31 @@ void main() {
     return controller;
   }
 
+  testWidgets('管理端共享登录布局', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = controllerWith(endpoint: ClientEndpoint.admin);
+    for (final theme in [
+      AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+      AppTheme.dark(),
+    ]) {
+      await tester.pumpWidget(
+        host(variant: LoginVariant.admin, controller: controller, theme: theme),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('PANDORA\nACTIONS'), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(LoginKeys.brandWhitespace)).right,
+        lessThan(tester.getRect(find.byKey(LoginKeys.card)).left),
+      );
+      expect(
+        tester.getSize(find.byKey(LoginKeys.usernameField)).height,
+        tester.getSize(find.byKey(LoginKeys.passwordField)).height,
+      );
+      expect(find.byType(Form), findsOneWidget);
+    }
+  });
   testWidgets('管理端登录正文不超过现有标题字号', (tester) async {
     await setSurface(tester, const Size(1280, 800));
     final controller = controllerWith(endpoint: ClientEndpoint.admin);
@@ -125,7 +150,7 @@ void main() {
   });
 
   group('员工端登录布局（品牌留白）', () {
-    testWidgets('卡片整体下移，上方为连续留白且无占位素材或文字', (tester) async {
+    testWidgets('常规竖屏上方留白，卡片整体下移，上方为连续留白且无占位素材或文字', (tester) async {
       await setSurface(tester, const Size(400, 800));
       final controller = controllerWith();
 
@@ -270,8 +295,11 @@ void main() {
       await tester.pumpAndSettle();
 
       final card = tester.getRect(find.byKey(LoginKeys.card));
-      expect(card.top, lessThan(200));
-      expect(card.width, lessThanOrEqualTo(420));
+      expect(
+        tester.getRect(find.byKey(LoginKeys.brandWhitespace)).right,
+        lessThan(card.left),
+      );
+      expect(card.width, lessThanOrEqualTo(LoginLayoutSpec.admin.maxCardWidth));
       expect(find.text('管理端登录'), findsOneWidget);
     });
   });
@@ -503,7 +531,7 @@ void main() {
     expect(find.text('Logo'), findsNothing);
     expect(tester.getTopLeft(find.byKey(LoginKeys.card)).dy, greaterThan(200));
   });
-  testWidgets('双风格小屏大字键盘下字段错误和提交均可达', (tester) async {
+  testWidgets('键盘与小屏适配，双风格小屏大字键盘下字段错误和提交均可达', (tester) async {
     await setSurface(tester, const Size(320, 640));
     for (final style in FieldVisualStyle.values) {
       for (final scale in [1.5, 2.0]) {
@@ -538,7 +566,7 @@ void main() {
       }
     }
   });
-  testWidgets('cheerful员工登录装饰与管理端隔离且失败关闭', (tester) async {
+  testWidgets('新风格登录装饰与共享逻辑，cheerful员工登录装饰与管理端隔离且失败关闭', (tester) async {
     await setSurface(tester, const Size(390, 844));
     var successes = 0;
     final repo = FakeAuthRepository(loginFailure: AppFailure.network());

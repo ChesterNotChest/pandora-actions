@@ -58,21 +58,39 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   );
 
   /// 管理端预览图的独立色板，不改变员工端主题。
-  bool get isAdminLight => paper == const Color(0xFFEAF4FA);
+  bool get isAdminLight => paper == const Color(0xFFF4F4F4);
 
   static final AppColors adminLight = light.copyWith(
-    paper: const Color(0xFFEAF4FA),
-    surface: const Color(0xFFFEFEFE),
-    ink: const Color(0xFF121416),
-    inkMuted: const Color(0xFF5A6678),
-    butter: const Color(0xFFFBF4E2),
-    coral: const Color(0xFFFBEFF3),
-    mint: const Color(0xFFECF6E8),
-    sky: const Color(0xFFE8F3FF),
-    lilac: const Color(0xFFF2F7FC),
+    paper: const Color(0xFFF4F4F4),
+    surface: Colors.white,
+    ink: const Color(0xFF111111),
+    inkMuted: const Color(0xFF545856),
+    butter: const Color(0xFFF6F0E4),
+    coral: const Color(0xFFF7EDED),
+    mint: const Color(0xFFECF3ED),
+    sky: const Color(0xFFEAF1F5),
+    lilac: const Color(0xFFF1EEF6),
+    coralAccent: const Color(0xFFA64934),
+    danger: const Color(0xFF9C3829),
+    hairlineColor: const Color(0xFFDEDEDE),
   );
 
-  /// 纸面底色：页面框架、导航背景、柔和底层。
+  // Reference inks are for decorative markers. Interactive marks use the
+  // stronger shades so they stay legible on white and the pale selection tint.
+  Color get blueMark => isAdminLight ? const Color(0xff6f8fa8) : sky;
+  Color get greenMark => isAdminLight ? const Color(0xff7a9a84) : mint;
+  Color get ochreMark => isAdminLight ? const Color(0xffb8955e) : butter;
+  Color get violetMark => isAdminLight ? const Color(0xff9486b0) : lilac;
+  Color get redMark => isAdminLight ? const Color(0xffb77b7b) : coral;
+  Color get blueIcon => isAdminLight ? const Color(0xff547994) : ink;
+  Color get greenIcon => isAdminLight ? const Color(0xff557d62) : ink;
+  Color get ochreIcon => isAdminLight ? const Color(0xff957039) : ink;
+  Color get violetIcon => isAdminLight ? const Color(0xff796a99) : ink;
+  Color get redIcon => isAdminLight ? const Color(0xffa65d5d) : ink;
+  Color get rule => isAdminLight ? ink.withValues(alpha: .32) : hairline;
+  BorderRadius panelRadius(BorderRadius fallback) =>
+      isAdminLight ? BorderRadius.zero : fallback;
+
   final Color paper;
 
   /// 内容表面：正文、表单与信息承载区域。
@@ -173,10 +191,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
 
   /// 普通列表分隔、表格网格与日历辅助线的轻视觉重量。
   Color get hairline =>
-      hairlineColor ??
-      (isAdminLight
-          ? const Color(0xFFE5EDF6)
-          : ink.withValues(alpha: isFieldLight ? 0.42 : 0.18));
+      hairlineColor ?? ink.withValues(alpha: isFieldLight ? 0.42 : 0.18);
 
   /// 键盘焦点轮廓（`2` 像素重点轮廓）。
   Color get focus =>
