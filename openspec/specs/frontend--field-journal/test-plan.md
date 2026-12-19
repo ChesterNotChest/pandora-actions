@@ -537,3 +537,14 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/journal/journal_daily_page_integration_test.dart::日志页面通过运行时依赖读取覆盖当天的事项
 - Assertion scope: 日志页面按运行时依赖读取覆盖当天的事项。
 - Coverage note: 未直接断言「新建日志正文自动包含该事项的一行」，现有用例只证明当天覆盖事项被读取。
+
+### Requirement: 日志标签支持独立排序
+
+#### Scenario: 新建与编辑拖动日志标签
+
+- Test/check:
+  - [X] pandora_actions/test/field/annotations/tag_reorder_test.dart::日志标签拖动
+  - [X] pandora_actions/test/field/journal/journal_initial_tags_test.dart::createFormSendsSelectedExistingTagsWithJournal
+  - [X] pandora_server/src/com/pandora/server/tests/integration/AnnotationMysqlTest.java::manualOrderPersistsForTasksAndJournalsWithoutChangingTheirBusinessState
+- Assertion scope: 新建选择器上报拖动后的列表，创建表单断言保存一次且携带按选择顺序排列的初始标签；已有日志独立写重排顺序，MySQL 再读得到该顺序且正文不变。
+- Coverage note: 拖动及实际日志创建请求分开验证，未将两步合为一个端到端测试，也未直接断言创建后没有另发标签接口。

@@ -63,6 +63,14 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 组件用例断言创建失败后已选标签、任务名称和 `initialTagIds` 字段错误仍在、没有错误提示为成功；重复创建用例进一步断言失败后 `create` 调用次数仍为一次、没有进入详情，等待后也不自动重试。
 - Coverage note: “不触发第二次创建”由新用例显式断言。
 
+#### Scenario: 新建与编辑拖动任务标签
+
+- Test/check:
+  - [X] pandora_actions/test/field/annotations/tag_reorder_test.dart::任务标签拖动
+  - [X] pandora_actions/test/field/task_detail/task_create_tags_test.dart::newTask_createSendsSelectedInitialTagsOnce
+- Assertion scope: 拖动时新建组件上报重排后的初始序列且不请求重排接口；独立标签区发送新顺序并渲染服务端回应。新建表单用例另验证请求携带选定顺序且只发送一次。
+- Coverage note: 首标签颜色另由后端读回测试与既有标签着色测试覆盖，未在同一拖动截图流程验证整张任务卡换色；拖动及表单创建请求分别验证。
+
 ### Requirement: 任务的可见属性
 
 #### Scenario: 查看一个任务
@@ -802,6 +810,13 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::审核资格变化后提交被拒并收束交接入口
 - Assertion scope: 在既有任务详情展示 A、X 及绑定申请的交接审核区域，经确认后调用专用接受/驳回动作；不与任务内容审核/验收按钮混用，不因审核身份取得普通编辑权，失去当前资格时收束入口
 - Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
+
+#### Scenario: 待审核时只关闭新申请
+
+- Test/check:
+  - [X] pandora_actions/test/field/task_detail/task_detail_handover_test.dart::待审核时只关闭新申请
+- Assertion scope: 待审核时负责人看不到申请入口且未发起写入；有权审核的用户仍可看到已有交接的同意和驳回动作。
+- Coverage note: 前端用例仅核对待审核场景的按钮，未在该页面点击完成审核；后端已独立覆盖待审核期间接受既有交接。
 
 ### Requirement: 客户区查看与关系维护独立于审核
 
