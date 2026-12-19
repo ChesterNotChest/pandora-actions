@@ -4,7 +4,7 @@
 
 ### Requirement: 新员工无 userId 的待入职上传与识别凭据
 
-新员工尚无 `userId` 时，管理员 SHALL 经 `POST /api/employee-contract-uploads` 以单个 `file` 上传真实 PDF（沿用 20 MiB 与单文件部分规则），服务端 SHALL 将对象写入待入职作用域 Key 并返回绑定当前管理员、待入职范围、对象 Key、大小、摘要、签发与到期时刻的 HMAC 凭据；复用现有签名密钥、有效期与对象校验，不新增草稿表、不要求 `userId`。管理员 SHALL 可用该凭据调用 `POST /api/employee-contract-recognitions` 获取与已有员工端点相同的六字段结果（复用基础变更 OCR/模型契约与统一截止时间，空页跳过、单字段无效为 `null`、失败后允许人工填写）。待入职凭据 MUST NOT 用于已有员工创建或识别，已有凭据 MUST NOT 用于新员工流程；两端点仅管理员 `mng:edit:ectr`，非管理员、跨操作者、篡改、过期或对象不符均拒绝且不访问 OCR/模型。上传与识别 MUST NOT 占用数据库事务或行锁，不记录敏感识别内容。
+新员工尚无 `userId` 时，管理员 SHALL 经 `POST /api/employee-contract-uploads` 以单个 `file` 上传真实 PDF（沿用 20 MiB/单文件规则），服务端写入待入职 Key 并返回绑定管理员、待入职范围、对象 Key、大小、摘要与时效的 HMAC 凭据；不新增草稿表、不要求 `userId`。管理员 SHALL 用该凭据调用 `POST /api/employee-contract-recognitions` 取六字段结果（复用基础本地 WeChatOCR/模型契约与统一截止时间，服务入口在 OSS 读取前创建绝对 deadline，覆盖 OSS 读取、锁等待、逐页 OCR 与模型；空页跳过、单字段无效为 `null`、失败可人工填写）。待入职凭据 MUST NOT 用于已有员工创建/识别，已有凭据 MUST NOT 用于新员工流程；两端点仅管理员 `mng:edit:ectr`，非管理员、跨操作者、篡改、过期或对象不符均拒绝且不访问 OCR/模型。上传与识别 MUST NOT 占用数据库事务或行锁，不记录敏感识别内容。
 
 #### Scenario: 新员工上传与识别无需 userId
 

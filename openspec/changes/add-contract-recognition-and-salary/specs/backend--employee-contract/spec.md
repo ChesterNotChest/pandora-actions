@@ -23,12 +23,17 @@
 
 ### Requirement: 管理员上传凭据合同的 OCR 与模型字段识别
 
-管理员 SHALL 凭本次有效上传凭据调用 `POST /api/users/{userId}/employee-contract-recognitions` 取候选。仅管理员 `mng:edit:ectr`；识别前 MUST 校验凭据与对象，不符返回 `VALIDATION_FAILED` 且不调用 OCR/模型。识别 SHALL 经阿里云 OCR `RecognizeAllText`（`Type=Advanced`，空页跳过、不截断）读取全文，再由现有模型按固定 JSON 契约返回六字段：`idCard`、`name`、`phone`、`startsOn`、`endsOn`、`salary`；无效/缺失字段为 `null`，日期 `yyyy-MM-dd`，`salary` 两位小数正金额字符串。OCR/模型失败、未配置、超时或整体不可解析 MUST 返回 502 `AI_UPSTREAM_FAILED`；可解析时单字段无效为 `null`，不整份失败。识别 MUST NOT 落库/改人员合同/占事务行锁，日志 MUST NOT 记录 OCR 原文、字段、薪资或模型输出；权限不扩展。
+管理员 SHALL 凭上传凭据调用 `POST /api/users/{userId}/employee-contract-recognitions` 取 `idCard`、`name`、`phone`、`startsOn`、`endsOn`、`salary` 六字段候选。仅管理员 `mng:edit:ectr`；凭据/对象不符返回 `VALIDATION_FAILED` 且不调用后续。OCR SHALL 本机经 JNA 直调 WeChatOCR-SDK v0.2.1 与官方 Linux 微信 4.1.13.29；worker/引擎/`ocr_model` 权重 MUST 随既有 CD 进最终镜像、可由官方包解出（不入 Git、ECS 不下载）。模型仍用 `AI_MODEL`，缺失/无效为 `null`，日期 `yyyy-MM-dd`，`salary` 两位小数正金额。OCR/模型失败/超时/整体不可解析 MUST 返回 502 `AI_UPSTREAM_FAILED`。识别 MUST NOT 落库/改合同/占事务行锁，日志不记原文/字段/薪资/模型输出；权限不扩展。
 
 #### Scenario: 成功识别六字段与空值
 
 - **WHEN** 管理员上传有效合同 PDF 并以凭据请求识别，OCR 得到含空白页的多页文本，模型返回可解析 JSON 对象，其中部分字段缺失或单字段类型/日期/月薪格式无效
 - **THEN** 返回 HTTP 200 与六字段候选：合法字段原样保留，缺失、空白或无效单字段置为 `null`，日期为 `yyyy-MM-dd`、`salary` 为两位小数正金额字符串；空白页不导致整份失败、文本不截断，不新增或修改人员/合同、不保存识别结果
+
+#### Scenario: 真实本地 OCR 读取中文 PDF
+
+- **WHEN** 使用交付的 SDK v0.2.1、官方 Linux 微信 4.1.13.29 runtime 与 `ocr_model` 权重，通过 `WechatContractOcrClient` 识别含中文关键字段的一页/多页合同 PDF
+- **THEN** 返回文本包含预期中文关键字，多页按页序完整、空白页跳过且不截断；识别返回后 result/engine 已销毁、临时文件已清理，无 `wxocr`/`wechatocr-worker` 子进程残留
 
 #### Scenario: 凭据、权限与角色隔离
 
@@ -47,12 +52,12 @@
 
 ### Requirement: 合同识别统一截止时间与请求超时一致
 
-整次合同识别 SHALL 使用统一截止时间（采用 `min(pandora.ai.read-timeout-seconds, 180秒)` 总预算，不新增业务页数上限或文本截断配置），在每页 OCR 与模型调用前检查剩余预算；剩余不足或调用超时 MUST 立即返回 `AI_UPSTREAM_FAILED` 且不再发起后续 OCR 页或模型调用。浏览器识别请求 SHALL 通过实际 API 调用的 `requestTimeout` 参数显式传递覆盖后端总预算的超时，复用当前超时配置、不新增识别专用配置项，不得沿用普通请求默认超时导致提前断开。
+整次合同识别 SHALL 在服务入口读取 OSS 前创建统一绝对截止时间（采用 `min(pandora.ai.read-timeout-seconds, 180秒)` 总预算，不新增业务页数上限或文本截断配置），覆盖 OSS 完整 body 读取/校验（超时中止并关闭流）、串行锁等待、每页 OCR 与模型调用；获取串行锁 MUST 使用 `tryLock(remaining)`，锁等待耗尽或剩余预算不足 MUST 立即返回 `AI_UPSTREAM_FAILED`、不再发起后续 OCR 页/模型调用且不创建 engine/临时目录。浏览器识别请求 SHALL 通过实际 API 调用的 `requestTimeout` 参数显式传递覆盖后端总预算的超时，复用当前超时配置、不新增识别专用配置项，不得沿用普通请求默认超时导致提前断开。
 
 #### Scenario: 剩余预算不足停止后续识别
 
-- **WHEN** 多页 PDF 在识别过程中耗尽统一截止时间，或某页 OCR/模型调用耗尽剩余预算
-- **THEN** 立即返回 `AI_UPSTREAM_FAILED`，不再渲染/调用后续 OCR 页，也不在预算不足时继续调用模型；不设业务页数上限、不截断文本、不返回伪造字段
+- **WHEN** 多页 PDF 在识别过程中耗尽统一截止时间，或 OSS 读取、串行锁等待、某页 OCR/模型调用耗尽剩余预算
+- **THEN** 立即返回 `AI_UPSTREAM_FAILED`，不再渲染/调用后续 OCR 页，也不在预算不足时继续调用模型；锁等待耗尽不创建 engine/临时目录；不设业务页数上限、不截断文本、不返回伪造字段
 
 #### Scenario: 浏览器调用显式使用统一超时
 

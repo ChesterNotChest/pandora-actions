@@ -12,7 +12,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
   - [ ] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
   - [ ] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadRevisionMysqlTest.java::userCreateAdvancesAuthorizationRevisionAtCommit
-- Assertion scope: 管理员通过 `POST /api/users` 提交合法人员字段、合法首份合同字段与本人有效待入职凭据，断言 HTTP 200 返回既有 `InitialPasswordDelivered` 形状且初始密码非空、后续详情/列表不出现密码；真实 MySQL 用例以方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)` 执行，断言恰好新增一名默认员工与一份引用上传对象 Key 的首份合同（编号/期限/起止/规范 `salary` 一致），同事务写入 `USER_CREATE` 与 `EMPLOYEE_CONTRACT_CREATE` 成功审计，合同详情与附件下载可正常读取；既有审计用例同步补合同 fixture、按新增合同审计更新断言并保持脱敏/单事件语义；生产入口的 `invalidateAuthorization()` 由 `UserService.create` 在可写事务内触发，提交时递增 authorization revision（既有 revision 测试扩展断言）。
+- Assertion scope: 管理员通过 `POST /api/users` 提交合法人员字段、合法首份合同字段与本人有效待入职凭据，断言 HTTP 200 返回既有 `InitialPasswordDelivered` 形状且初始密码非空、后续详情/列表不出现密码、上传凭据（`uploadReceipt`/签名载荷）与对象信息（对象 Key/摘要/大小）不出现在后续用户详情、列表响应或合同投影；真实 MySQL 用例以方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)` 执行，断言恰好新增一名默认员工与一份引用上传对象 Key 的首份合同（编号/期限/起止/规范 `salary` 一致），同事务写入 `USER_CREATE` 与 `EMPLOYEE_CONTRACT_CREATE` 成功审计，合同详情与附件下载可正常读取；既有审计用例同步补合同 fixture、按新增合同审计更新断言并保持脱敏/单事件语义；生产入口的 `invalidateAuthorization()` 由 `UserService.create` 在可写事务内触发，提交时递增 authorization revision（既有 `NotificationTest/ConditionalReadRevisionMysqlTest.java::userCreateAdvancesAuthorizationRevisionAtCommit` 扩展并运行断言）。
 
 #### Scenario: 缺合同或合同非法整单拒绝
 
@@ -66,7 +66,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingReceiptBindsActorScopeAndExpiry
   - [ ] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职上传走 multipart 单 file
   - [ ] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职识别发送凭据并解析六字段空值
-- Assertion scope: 管理员向 `POST /api/employee-contract-uploads` 上传合法单个 PDF，断言返回既有 `UploadReceipt` 字段且响应不含对象 Key、数据库无用户/合同/草稿行；使用该凭据请求 `POST /api/employee-contract-recognitions` 断言返回六字段候选（缺失/单字段无效为 `null`，空白页跳过），不写任何表、不要求 `userId`；替身 OCR/模型被正确调用且不访问真实付费 API；前端适配器断言待入职上传走 multipart 单 `file`、识别发送 receipt 并解析六字段及空值。
+- Assertion scope: 管理员向 `POST /api/employee-contract-uploads` 上传合法单个 PDF，断言返回既有 `UploadReceipt` 字段且响应不含对象 Key、数据库无用户/合同/草稿行；使用该凭据请求 `POST /api/employee-contract-recognitions` 断言返回六字段候选（缺失/单字段无效为 `null`，空白页跳过），不写任何表、不要求 `userId`；待入职识别入口在 OSS 读取前创建绝对 deadline，通过可推进时钟/fake 存储断言 OSS 读取或适配器 `tryLock(remaining)` 锁等待耗尽剩余预算时返回 `AI_UPSTREAM_FAILED`、不发起后续 OCR/模型调用且不创建 engine；替身 OCR/模型被正确调用且不调用外部模型 API，真实 native/runtime 中文 PDF 由基础变更既有测试类扩展覆盖；前端适配器断言待入职上传走 multipart 单 `file`、识别发送 receipt 并解析六字段及空值。
 
 #### Scenario: 凭据作用域、角色与单文件约束
 
@@ -111,7 +111,7 @@
 - Test/check:
   - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::识别失败保留附件凭据与表单并可重试或手填提交
   - [ ] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::选择/替换 PDF 上传失败与识别失败状态可见
-- Assertion scope: 识别失败/超时/全 null 或部分 null（单字段无效已由服务端归一 `null`）时，断言已选 PDF、有效 receipt、已填人员与合同字段不变，错误原因与重试入口可见；`null` 字段不被填值；重试识别使用同一 receipt 不重新上传；失败后人工补齐必填项并具备有效 PDF 时可提交成功。
+- Assertion scope: 识别失败/超时/服务不可用时断言已选 PDF、有效 receipt、已填人员与合同字段不变，失败原因与重试入口可见；合法响应六字段全 `null`（无可识别字段）时断言显示无可识别字段提示并提供同凭据重试与人工手填入口、不预填、不显示失败原因；部分 `null` 且存在可识别字段时为成功态、仅将非 `null` 字段预填、其余保持可手填且不显示失败提示；`null` 字段不被填值；重试识别使用同一 receipt 不重新上传；重试或人工补齐必填项并具备有效 PDF 时可提交成功，失败/全空本身不阻断提交。
 
 #### Scenario: 未上传或非法 PDF 阻断提交
 

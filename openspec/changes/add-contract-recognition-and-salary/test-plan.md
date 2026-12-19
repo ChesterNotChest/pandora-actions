@@ -34,7 +34,14 @@
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionReturnsSixFieldsAndNulls
   - [ ] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::识别请求发送 receipt 并解析六字段空值
-- Assertion scope: 替身 OCR 返回含空白页的多页文本、替身模型返回可解析 JSON 对象（含缺失、`null` 及单字段日期/月薪/类型无效），断言 HTTP 200 返回六字段：合法字段保留、各无效单字段为 `null`、日期 `yyyy-MM-dd`、`salary` 两位小数正金额字符串；空白页不导致整份失败、文本未截断；断言不新增/修改 `employee_contract` 与 `app_user` 行、不保存识别结果；前端适配器断言发送 `uploadReceipt` 并解析六字段（含 `null`）。
+- Assertion scope: 替身 OCR 返回含空白页的多页文本、替身模型返回可解析 JSON 对象（含缺失、`null` 及单字段日期/月薪/类型无效），断言 HTTP 200 返回六字段：合法字段保留、各无效单字段为 `null`、日期 `yyyy-MM-dd`、`salary` 两位小数正金额字符串；空白页不导致整份失败、文本未截断；断言不新增/修改 `employee_contract` 与 `app_user` 行、不保存识别结果；前端适配器断言发送 `uploadReceipt` 并解析六字段（含 `null`），`startsOn`/`endsOn` 严格 `yyyy-MM-dd` 解析为本地 `DateTime` 且无时区漂移。
+
+#### Scenario: 真实本地 OCR 读取中文 PDF
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::wechatOcrRecognizesChinesePdfWithPackagedRuntime
+- Assertion scope: 在 Jenkins 既有后端测试阶段临时启动的 Ubuntu 24.04（glibc 2.39 且安装 `libglib2.0-0t64`）JDK 21 测试容器内，复用准备好的 `/opt/wechat`、`/opt/wechat-ocr-sdk` 运行包与既有 MySQL 测试隧道，真实 `WechatContractOcrClient` 对含固定中文合同关键字段的一页/多页 PDF 逐页识别，断言返回文本包含预期中文关键字、页序正确、空白页跳过且未截断；断言调用返回后无 `wxocr`/`wechatocr-worker` 子进程残留、临时文件清理，作为 result/engine 释放的间接观测（不直接探测 native 句柄）；该用例为既有 `EmployeeContractHttpTest` 扩展，由既有后端测试流程在既有 Jenkins 测试阶段运行该既有测试类（不新增测试类、CI 门禁、预检或模拟部署，不改宿主机 agent 镜像/不新增常驻服务）。
+- Coverage note: 真实 native/runtime 功能与交付权重/worker/引擎加载由本行覆盖，执行环境与最终镜像一致（Ubuntu 24.04/glibc 2.39/`libglib2.0-0t64`/JDK21），result/engine 销毁通过无子进程/无临时文件间接验证（不新增 native 探测框架）；六字段解析、单字段 `null`、失败/超时/截止时间/非事务/日志场景继续由 fake `ContractOcrClient` 与模型替身覆盖，不调用外部模型 API。
 
 #### Scenario: 凭据、权限与角色隔离
 
@@ -64,7 +71,11 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionDeadlineStopsBeforeNextPageOrModel
-- Assertion scope: 用可推进时钟与多页 fake OCR/模型替身，在首/中间页 OCR 耗尽统一截止时间或模型调用前剩余预算不足时，断言立即返回 `AI_UPSTREAM_FAILED`、没有发起后续 OCR 页或模型调用且不返回伪造字段；合法多页 PDF 无业务页数上限、空白页跳过且文本不截断（与成功场景共用 fake 夹具）。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::wechatOcrSerialLockWaitExhaustedFailsWithoutEngine
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::readVerifiedChecksObjectSizeAndDigest
+  - [ ] pandora_server/src/com/pandora/server/tests/shared/oss/OssStorageTest.java::readDeadlineCoversFullBodyAndClosesSlowStream
+- Assertion scope: 用可推进时钟与多页 fake OCR/模型替身，断言服务入口在读取 OSS 前创建绝对 deadline，OSS 读取/校验、串行锁等待、首/中间页 OCR 或模型调用前剩余预算不足（含剩余 <1ms）时立即返回 `AI_UPSTREAM_FAILED`、没有发起后续 OCR 页或模型调用且不返回伪造字段；既有 `OssStorage.read(key, deadline)` 在既有 `execute` 有界任务内完整读取并关闭慢 body，读取超时/预算不足失败且原 `get` 惰性流语义保持；真实适配器 `tryLock(remaining)` 等待耗尽时立即失败且不创建 engine/临时目录/子进程；`startup_timeout_ms`/`timeout_ms` 不传 0，渲染完成调用 `wco_recognize` 前重算剩余并夹取正值；合法多页 PDF 无业务页数上限、空白页跳过且文本不截断（与成功场景共用 fake 夹具）。
+- Coverage note: 锁等待耗尽、慢 body 完整读取与 OSS 预算行为由既有 `EmployeeContractHttpTest`/`EmployeeContractOssTest`/`OssStorageTest` 方法扩展覆盖；不新增测试类或并发框架。
 
 #### Scenario: 浏览器调用显式使用统一超时
 
