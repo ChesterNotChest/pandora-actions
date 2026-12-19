@@ -15,5 +15,12 @@
 
 ## 3. 默认完整压测
 
-- [ ] 3.1 按默认 60 秒预热 + 600 秒正式采样执行 10/30/50/100/200 完整混合档并保存脱敏证据；本轮未执行完整 660 秒/五档压测，保持未完成。
-- [ ] 3.2 待用户/父代理选择补测：修复后在目标环境选择性补测 `完整性能测试.jmx` 中 `业务链混合 · 10/30/50/100/200人`（预热与正式 JTL `business-{10,30,50,100,200}-{warmup,formal}.jtl`）；本轮按指示未启动容器、未发起任何正式或短窗业务补测。
+- [x] 3.1 按默认 60 秒预热 + 600 秒正式采样执行 10/30/50/100/200 完整混合档并保存脱敏证据：10/30/50/100 由补测运行 `20261218t044833Z` 完成，200 档由补测运行 `20261219t165226Z` 完成并合并归档到 `performance/archive/20261218t044833Z/`、`performance/archive/20261219t165226Z/`；最终正式样本 310568、失败 387，其中 200 档业务链混合正式失败 386 条（HTTP 500/timeout，共享 dev 池 10 高并发实测），预热失败 120 条，全部按原始证据记录，未改指标。
+- [x] 3.2 已对目标环境选择性补测 `完整性能测试.jmx` 中 `业务链混合 · 10/30/50/100/200人`（预热与正式 JTL `business-{10,30,50,100,200}-{warmup,formal}.jtl`），没有重复其它已成功档位；200 档补测仅修复准备阶段会话登录并发门限 32，保留 60/600 秒窗口与业务负载，不降级。
+
+## 4. 2026-12-19 审查闭环修正
+
+- [x] 4.1 定位 20261218 补测 200 档会话准备 HTTP 500：200 线程同时以 2600 次初始登录压满共享 dev 连接池/Tomcat，observer 记录 37 次 5xx、active=10/pending≈185；在 `performance/business-flows/flow.groovy` 准备阶段增加共享登录并发门限 32（`businessMixedLoginGate`/`gatedLogin`），不新增重试、备份、前置 seed 或预跑；运行 `20261219t165226Z` 验证 200/200 就绪并保留 60+600 秒采样，原始证据归档 `performance/archive/20261219t165226Z/`。
+- [x] 4.2 接通统一计划索引 SQL 对照：`performance/gui/env_control.py` 新增 `task-fetch` 前后快照，复用 collector 只读的 `performance_schema.table_io_waits_summary_by_table`（`performance/mysql/init.sh` 增加授权），写入既有列布局 `index/1/windows.csv`；`performance/auth-tasks/flow.groovy` 断言 replay `task_fetch>0`、control `task_fetch=0`；`20261219t165226Z` 实测 prime=1200/replay=1200/control=0。
+- [x] 4.3 补齐补测归档与合并来源：`performance/archive/20261218t044833Z/`（正式 68594 增量、合并到 286663）、`performance/archive/20261219t165226Z/`（200 档正式 23905/预热 2972、最终合并 310568/375501）；新增 `performance/archive/recompute_merge.py` 从脱敏 `raw.zip` 独立重算样本数、失败数与整体指标，`merge.json` 记录来源哈希与替换关系。
+- [x] 4.4 统一 CLI 完整性检查：`performance/load.sh run` 在 JMeter 退出后调用 `performance/business-flows/checks.py unified-run`，校验五域×五档正式 JTL 存在且非零、无 `prepared-*.failed` 准备失败标记、JTL 无失败样本；异常返回非零并保留原始运行目录，已用 JMeter 退出 0 但无 JTL 的模拟验证失败退出且保留证据。

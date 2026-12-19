@@ -121,3 +121,42 @@ VERDICT: APPROVE
 - 本机原生 JMeter 接线验证使用占位 HTTP 服务：10 线程在 2 秒预热和 4 秒正式窗口产生 455/2302 轮及对应步骤子结果，十个用户 CSV 均写出。占位响应的业务断言失败按原样保留；该次验证范围为窗口、循环和采样接线。
 - 现有业务链与统一入口 22 项测试通过；真实业务选择性补测列入 tasks.md 3.2，按用户要求留待触发。
 - 修复结论：LGTM，原始运行与归档记录保持原样。
+
+## PR #148 最新 Request Changes 修正进度（2026-12-19）
+
+### 1. 200 档混合业务会话准备 HTTP 500 与补测
+
+- 定位：20261218 补测中 200 档 prepare 正常，但 200 个线程以 ramp_up=0 同时发起每线程 13 次初始登录（主/审核会话 + 11 个日志键账号，共 2600 次），共享 dev 连接池上限 10 与 Tomcat 在准备阶段排队，observer 记录 37 次 HTTP 5xx、active=10/pending 最高约 185，触发 `mixed-session-setup-failed:http-500`，导致预热/正式 0 样本。
+- 修正：`performance/business-flows/flow.groovy` 仅在混合准备阶段增加共享登录并发门限 32（`businessMixedLoginGate` / `gatedLogin`），不新增重试、备份、前置 seed、预跑或降级；正式窗口业务需求与 60/600 秒保持不变，setup 仍只准备共享两容器、各档自行准备数据。
+- 补测：运行 `20261219t165226Z` 仅选择性执行索引组、200 档混合准备/采样与清理；200/200 线程就绪并进入共享窗口，预热整链 565 样本/失败 60、步骤 2407/失败 60（HTTP 500）；正式整链 4533/失败 193、步骤 19372/失败 193（HTTP 500 与 timeout，共享 dev 池 10 高并发实测），无业务断言失败；失败按原始 JTL 保留、未改指标。归档：`performance/archive/20261219t165226Z/`（raw.zip、manifest.json、samples-summary.csv、merge.json、README.md）。
+
+### 2. auth 索引 replay/control SQL 采样与断言
+
+- `performance/mysql/init.sh` 给既有 collector 只读账号增加 `performance_schema.table_io_waits_summary_by_table` SELECT 权限。
+- `performance/gui/env_control.py` 新增 `task-fetch --edge start|end`，复用 `task_fetch` 查询（`coalesce(sum(count_fetch),0) where object_schema='runtime_test' and object_name='task'`）并将开始/结束快照写入既有列布局 `index/1/windows.csv`。
+- `performance/auth-tasks/flow.groovy` 在统一计划（存在 `guiRunDir` 时）对 prime/replay/control 采集 window，并断言 replay `task_fetch>0`、control `task_fetch=0`，同时保留 304/ETag/空正文断言；独立 runner 行为保持。
+- 实测证据：`20261219t165226Z/index/1/windows.csv` 为 prime 1200、replay 1200、control 0；`index-restart.jtl` 与 `index/1/capture/samples-2.csv` 记录 200/304/304 与 SQL 窗口，随新归档 raw.zip 保存。
+
+### 3. 补测归档、合并来源与可重算
+
+- 新增 `performance/archive/20261218t044833Z/`：脱敏 raw.zip（735 文件，4,299,374 字节，口令/令牌字段已脱敏）、manifest.json、samples-summary.csv、README.md、merge.json；记录正式增量 68594，合并主归档正式 218069 -> 286663、完整 348624、失败 1，121 个来源文件样本数与 SHA-256。
+- 新增 `performance/archive/20261219t165226Z/` 与最终 merge.json：正式 310568、完整 375501、正式失败 387、正式平均 1783.53 ms/P95 7529.10 ms/P99 20001.00 ms，合并来源覆盖 3 个运行归档。
+- 新增 `performance/archive/recompute_merge.py`：从各归档 `raw.zip` 按合并记录替换规则重算样本数、失败数、失败标签与整体指标；`python performance/archive/recompute_merge.py --merge performance/archive/20261218t044833Z/merge.json` 与 `.../20261219t165226Z/merge.json` 均返回 `ok: true`，分别复核 286663/348624/1 与 310568/375501/387。
+- `openspec/changes/add-load-test-business-flows/performance-report.md` 已同步最终合并口径、200 档补测事实、失败样本与预热/正式表；统计图明确标注仍基于 20261218 快照。
+
+### 4. 统一 CLI 结果完整性
+
+- `performance/business-flows/checks.py` 新增 `check_unified_run` / `unified-run`：校验 5 个业务域 × 10/30/50/100/200 档 formal JTL 存在、有样本、无 `prepared-*.failed`、无失败样本；`performance/load.sh run` 在 JMeter 退出后调用该检查，异常返回非零并保留 run 目录原始证据。
+- 验证：`test_env_control.py` 15 项、`test_business_flows.py` 11 项（含 `UnifiedRunCheckTests` 缺失/零样本/缺档/准备失败/断言失败）、`test_auth_tasks.py` 8 项全部通过；模拟 JMeter 退出 0 但不生成 JTL 运行 `bash performance/load.sh run` 返回非零且保留 `outputs/load-test/cli/<run>/session.properties`。
+
+### 同步任务与 PR 描述
+
+- 已同步 `add-load-test-business-flows/tasks.md`（3.1/3.2 与新增第 4 节）、`add-load-test-auth-tasks/tasks.md` 与 test-plan（索引 SQL 已接入统一 JMX）、notifications/http-jvm/mysql 的 tasks 进度；PR 描述草稿已更新至 `outputs/reviews/pr148/body.zh.md`。未提交、未 push、未发 GitHub review、未 merge。
+
+## 父代理交付复核（2026-12-20）
+
+- 对照 #148 四项审查意见核对实现、运行记录与归档：200/200 线程进入 60 秒预热和 600 秒正式窗口；正式整链 4533 次、失败 193 次，六条链均有样本；索引重算 task_fetch=1200、命中后 task_fetch=0。
+- 独立执行 GUI 接线 15 项及业务链 11 项定向测试，通过。直接验证 CLI 在执行程序退出 0 且无 JTL 时返回 1，并保留运行目录；修正 Windows Python 商店占位程序被误选的问题。
+- 从两份补测归档的 merge.json 重算原快照与最终结果，分别得到正式 286663/失败 1、正式 310568/失败 387；最终完整阶段 375501 条。原始数据保留。
+- 从三份归档导出最终 formal-results.jtl、complete-results.jtl，并实际调用 JMeter 生成最新 HTML。核对 HTML Total：样本 310568、失败 387、平均 1783.53 ms、P95 7529.10 ms、P99 20001 ms。入口已补入 performance-report.md；旧截图保留快照日期。
+- 本轮测试容器已清理。正式窗口中的连接池拥塞与失败请求作为实测结果保留，后续性能优化据此另行推进。
