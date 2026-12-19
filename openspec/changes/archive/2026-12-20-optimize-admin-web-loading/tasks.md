@@ -38,3 +38,13 @@
 - 本次仅修订计划；用户要求实施后进入apply，不提前勾选任务。
 - 计划语义已变更，原review不再适用，须对本次完整计划重新独立审查后实施。
 - 实施后按既有要求提供交互截图供用户审核，通过后提交；完成官方verify、主规格同步、测试映射维护和归档。
+
+## 归档收尾（历史任务处置）
+
+本 change 按“部分满足、已被后续实现替代”归档。当前仍成立的行为选择性同步至主规格及 test-plan 映射，未执行的验收保持未勾选：
+
+- 1.3：后续已合入 dev 的实现补齐了 `AppTheme.text(context)` 的 fallback 传递及 `admin_app_font_theme_test.dart::businessWidgetsKeepManifestFallbackThroughAppThemeText`；保留未勾选作为历史任务记录，本轮不声称已重新执行其验收。
+- 4.2：内容哈希引擎/代码/字体 immutable、稳定入口/清单重校验、缺失 404 不长期缓存已由后续托管实现与主规格“内容版本静态资源直接复用浏览器缓存”等条款承载；原任务列出的完整暖缓存/私有策略/回滚回归未在本轮重跑，不补勾。
+- 5.1：浏览器工具已接入 `loginEntryResources`、`backgroundStartsAfterReady`、`preparationDownloadConcurrency`、`preparationReusesInFlight`、`preparationFailureAndResume`、`workspacePreparationGate`、`deferredLoginResources`、`allStaticImagesPrepared`、`privateImageAuthorization`、`adminFontBusinessCoverage`、`deepLinkRetry`、`warmContentCache`、`privateAndMissingCache` 等具名 case，但 `compareBaseline` 与 `versionSwitchAndRollback` 未实现，真实业务字体参考构建对照与最终镜像切换未执行；保留未完成记录，不把工具接入冒充验收执行。
+- 5.2：最终镜像旧新同条件冷暖各至少 5 次、分阶段字节与 16 MiB 关口对照未执行；design/proposal 中的预算与测量数据仅为当时规划/历史依据，不作为本轮实测结论。现有主规格中的预算与浏览器验收条款保留原样，不追加未验证的新承诺。
+- 本 change delta 中“首屏优化使用同条件前后对照”要求及对应 `compareBaseline`/`versionSwitchAndRollback` 验收承诺随部分满足归档跳过，未写入主规格；其余实际成立行为已按当前代码基线选择性合入三个主规格。
