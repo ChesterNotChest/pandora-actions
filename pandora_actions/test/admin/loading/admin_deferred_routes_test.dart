@@ -20,10 +20,6 @@ AdminPageBindings _deferredBindings({
   codePreparation,
   required void Function(String path) onBuild,
 }) => AdminPageBindings(
-  home: (context, state) {
-    onBuild('home');
-    return const Text('page-home');
-  },
   personnel: (context, state) {
     onBuild('personnel');
     return const Text('page-personnel');
@@ -117,8 +113,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(controller.isReady, isTrue);
-    expect(builds, ['home']);
-    expect(find.text('page-home'), findsOneWidget);
+    expect(builds, ['goals']);
+    expect(find.text('page-goals'), findsOneWidget);
     expect(find.byKey(AdminWorkspacePreparationGate.loadingKey), findsNothing);
   });
 

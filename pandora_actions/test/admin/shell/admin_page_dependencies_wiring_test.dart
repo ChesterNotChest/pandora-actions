@@ -90,12 +90,12 @@ void main() {
       AdminApp(
         session: admittedSession(),
         dependencies: dependencies,
-        initialLocation: '/',
+        initialLocation: '/customer-import',
       ),
     );
     await tester.pumpAndSettle();
 
-    // 只有页面真的拿到注入的首页端口，才会显示 42 而不是「暂不可用」。
+    // 只有页面真的拿到注入的计数端口，才会显示 42 而不是「暂不可用」。
     expect(find.text('42'), findsOneWidget);
     expect(find.textContaining('后端数据接口尚未接入'), findsNothing);
   });

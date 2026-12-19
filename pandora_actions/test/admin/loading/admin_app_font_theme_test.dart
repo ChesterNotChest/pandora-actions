@@ -260,7 +260,7 @@ void main() {
       FontWeight.w900,
     ];
     final bindings = AdminPageBindings(
-      home: (context, state) => Column(
+      goals: (context, state) => Column(
         children: [
           for (final weight in weights)
             Text(

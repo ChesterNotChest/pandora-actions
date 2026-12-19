@@ -1,3 +1,5 @@
+import 'package:pandora_actions/core/ui/paper_button.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -220,7 +222,7 @@ void main() {
       _draftRow(5, '同名客户', '2027-01-01', '10'),
       _draftRow(6, '其他客户', '2028-01-01', '30'),
     ]);
-    final preview = find.widgetWithText(OutlinedButton, '预览');
+    final preview = find.widgetWithText(PaperButton, '预览');
     await tester.tap(find.byTooltip('排除第 4 行'));
     await tester.pumpAndSettle();
     await tester.tap(preview);
@@ -231,7 +233,7 @@ void main() {
     await tester.tap(preview);
     await tester.pumpAndSettle();
     expect(gateway.previewed!.map((row) => row['row']), [4, 6]);
-    await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
+    await tester.tap(find.widgetWithText(PaperButton, '确认导入'));
     await tester.pumpAndSettle();
     expect(gateway.committed!.map((row) => row['row']), [4, 6]);
   });
@@ -242,8 +244,8 @@ void main() {
       _draftRow(4, '同名客户', '2028-01-01', '20'),
       _draftRow(5, '同名客户', '2028-01-01', '30'),
     ]);
-    final preview = find.widgetWithText(OutlinedButton, '预览');
-    expect(tester.widget<OutlinedButton>(preview).onPressed, isNull);
+    final preview = find.widgetWithText(PaperButton, '预览');
+    expect(tester.widget<PaperButton>(preview).onPressed, isNull);
     await tester.tap(find.byTooltip('排除第 4 行'));
     await tester.pumpAndSettle();
     await tester.tap(preview);
@@ -261,7 +263,7 @@ void main() {
     await _openDraft(tester, gateway, [
       _draftRow(4, '既有客户', '2028-01-01', '20'),
     ]);
-    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pumpAndSettle();
     expect(find.text('企业'), findsOneWidget);
     expect(find.text('原备注'), findsOneWidget);
@@ -274,7 +276,7 @@ void main() {
     expect(find.text('原备注'), findsOneWidget);
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '确认导入'))
+          .widget<PaperButton>(find.widgetWithText(PaperButton, '确认导入'))
           .onPressed,
       isNull,
     );
@@ -286,9 +288,9 @@ void main() {
       for (var number = 4; number <= 7; number++)
         _draftRow(number, '客户$number', '2028-01-01', '20'),
     ]);
-    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
+    await tester.tap(find.widgetWithText(PaperButton, '确认导入'));
     await tester.pumpAndSettle();
     expect(find.textContaining('已创建 1，已更新 1，已跳过 2'), findsOneWidget);
     expect(find.text('第 6 行 · 客户6 · 早于现有资料'), findsOneWidget);
@@ -576,9 +578,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('选择 Excel'));
     await tester.pumpAndSettle();
-    final confirm = find.widgetWithText(FilledButton, '确认导入');
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    final confirm = find.widgetWithText(PaperButton, '确认导入');
+    expect(tester.widget<PaperButton>(confirm).onPressed, isNull);
+    await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pumpAndSettle();
     expect(find.textContaining('更新 1'), findsOneWidget);
     await tester.tap(confirm);
@@ -618,7 +620,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('选择 Excel'));
     await tester.pumpAndSettle();
-    final preview = find.widgetWithText(OutlinedButton, '预览');
+    final preview = find.widgetWithText(PaperButton, '预览');
     final exclude = find.byTooltip('排除第 4 行');
     expect(find.text('排除第 4 行'), findsNothing);
     final excludeButton = tester.widget<IconButton>(
@@ -626,14 +628,14 @@ void main() {
     );
     expect(excludeButton.padding, const EdgeInsets.all(4));
     expect((excludeButton.icon as Icon).icon, Icons.close);
-    expect(tester.widget<OutlinedButton>(preview).onPressed, isNotNull);
+    expect(tester.widget<PaperButton>(preview).onPressed, isNotNull);
     await tester.tap(exclude);
     await tester.pumpAndSettle();
     expect(find.textContaining('已排除'), findsOneWidget);
-    expect(tester.widget<OutlinedButton>(preview).onPressed, isNull);
+    expect(tester.widget<PaperButton>(preview).onPressed, isNull);
     await tester.tap(find.byTooltip('恢复第 4 行'));
     await tester.pumpAndSettle();
-    expect(tester.widget<OutlinedButton>(preview).onPressed, isNotNull);
+    expect(tester.widget<PaperButton>(preview).onPressed, isNotNull);
   });
 
   testWidgets('确认失败保留草稿和行错误', (tester) async {
@@ -660,8 +662,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('选择 Excel'));
     await tester.pumpAndSettle();
-    final preview = find.widgetWithText(OutlinedButton, '预览');
-    final confirm = find.widgetWithText(FilledButton, '确认导入');
+    final preview = find.widgetWithText(PaperButton, '预览');
+    final confirm = find.widgetWithText(PaperButton, '确认导入');
     await tester.tap(preview);
     await tester.pumpAndSettle();
     await tester.tap(confirm);
@@ -669,8 +671,8 @@ void main() {
     expect(find.text('测试客户'), findsOneWidget);
     expect(find.text('预览目标已变化'), findsOneWidget);
     expect(find.byTooltip('排除第 4 行'), findsOneWidget);
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-    expect(tester.widget<OutlinedButton>(preview).onPressed, isNotNull);
+    expect(tester.widget<PaperButton>(confirm).onPressed, isNull);
+    expect(tester.widget<PaperButton>(preview).onPressed, isNotNull);
   });
 
   test('六必需列忽略无关列', () {
@@ -856,13 +858,13 @@ void main() {
     expect(find.text('1.234'), findsOneWidget);
     expect(
       tester
-          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, '预览'))
+          .widget<PaperButton>(find.widgetWithText(PaperButton, '预览'))
           .onPressed,
       isNull,
     );
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '确认导入'))
+          .widget<PaperButton>(find.widgetWithText(PaperButton, '确认导入'))
           .onPressed,
       isNull,
     );
@@ -879,7 +881,7 @@ void main() {
       _draftRow(4, '新客户', '2028-01-01', '20'),
       _draftRow(5, '既有客户', '2028-01-01', '30'),
     ]);
-    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pumpAndSettle();
     // 新客户默认普通类型、备注为空；既有客户类型/备注回填
     expect(find.text('普通'), findsOneWidget);
@@ -897,7 +899,7 @@ void main() {
       _draftRow(4, '新客户', '2028-01-01', '20'),
       _draftRow(5, '既有客户', '2028-01-01', '30'),
     ]);
-    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pumpAndSettle();
     // 唯一匹配行浅绿
     final matched = tester.widget<Container>(
@@ -1007,7 +1009,7 @@ void main() {
     await _openDraft(tester, previewGateway, [
       _draftRow(4, '客户', '2028-01-01', '20'),
     ]);
-    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
@@ -1029,7 +1031,7 @@ void main() {
     await _openDraft(tester, commitGateway, [
       _draftRow(4, '客户', '2028-01-01', '20'),
     ]);
-    await tester.tap(find.widgetWithText(OutlinedButton, '预览'));
+    await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pump();
     commitGateway.previewCompleter!.complete({
       'rows': [
@@ -1043,7 +1045,7 @@ void main() {
       ],
     });
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
+    await tester.tap(find.widgetWithText(PaperButton, '确认导入'));
     await tester.pump();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

@@ -32,14 +32,8 @@ class MetricDenied implements Exception {
   String toString() => 'MetricDenied: $message';
 }
 
-/// 管理端首页的应用层读取端口。
-///
-/// 边界（与 `AGENT-INSTRUCTIONS` / `frontend--admin-home` 规格一致）：
-/// - **不是** API DTO：不定义端点、不做 JSON 序列化，只表达页面需要的视图数据；
-/// - 五项计数分别由对应来源模块负责（`backend--user` 在岗人数、
-///   `backend--department` 部门数、`backend--team` 团队数、`backend--goal` 目标数、
-///   `backend--journal` 绿墙按日聚合），首页只在读取时跨来源聚合；
-/// - 不建立统计表、汇总实体或缓存快照：实现方每次调用都向来源模块要真实计数。
+/// 客户导入从用户、部门、团队、目标模块分别读取计数。
+/// 日志聚合接口独立保留，不参与导入页查询。
 ///
 /// 契约要求（适配器实现方必须满足）：
 /// - 计数为真实计数；真实零返回 0，读取失败抛异常（**不返回 0**）；

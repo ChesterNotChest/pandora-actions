@@ -28,7 +28,64 @@ import 'package:pandora_actions/core/ui/paper_ui.dart';
 /// - 深色导航、选中项、账户区与工作区不再串入浅色硬编码；
 /// - 不同窗口宽度下仍保留左导航、工作区和账户区。
 void main() {
-  testWidgets('切换明暗保留人员查询和合同草稿且不重读', (tester) async {
+  testWidgets('已准入用户可见并可用 · 管理端没有风格切换', (tester) async {
+    for (final position in AdminPosition.values) {
+      final session = admittedSession(position: position);
+      final before = session.snapshot.value;
+      await pumpAdminApp(tester, session: session);
+      final toggle = find.byKey(AdminSessionFooter.brightnessButtonKey);
+      final ctx = tester.element(find.byType(ShellTestPage));
+      final brightness = Theme.of(ctx).brightness;
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(Theme.of(ctx).brightness, isNot(brightness));
+      expect(Theme.of(ctx).extension<CheerfulSkin>(), isNull);
+      expect(find.textContaining('风格'), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) => w is PaperButton && w.cartoon),
+        findsNothing,
+      );
+      expect(session.snapshot.value, same(before));
+      expect(find.text('职位：${position.label}'), findsOneWidget);
+    }
+  });
+  testWidgets('加载、登录、准备和工作区主题连贯', (tester) async {
+    final brightness = VisualBrightnessController(VisualBrightness.dark);
+    addTearDown(brightness.dispose);
+    final session = FakeAdminSessionPort(
+      initial: AdminSessionSnapshot.signedOut,
+    );
+    final preparation = FakeAdminWorkspacePreparation(ready: false);
+    await tester.pumpWidget(
+      AdminApp(
+        session: session,
+        preparation: preparation,
+        bindings: shellTestBindings(),
+        visualBrightness: brightness,
+        loginBuilder: (_) => const Text('共享登录'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('共享登录'))).brightness,
+      Brightness.dark,
+    );
+    session.emit(admittedSession().snapshot.value);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      Theme.of(tester.element(find.text('正在准备工作区'))).brightness,
+      Brightness.dark,
+    );
+    brightness.value = VisualBrightness.light;
+    preparation.setReady(true);
+    await tester.pumpAndSettle();
+    expect(
+      AppTheme.colors(tester.element(find.byType(ShellTestPage))),
+      AppColors.adminLight,
+    );
+  });
+  testWidgets('切换明暗保留页面状态 · 切换明暗保留人员查询和合同草稿且不重读', (tester) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -121,7 +178,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('窄侧栏已准入管理员可切换明暗且保留页面', (tester) async {
+  testWidgets('登出与明暗切换同行常驻', (tester) async {
     tester.view.physicalSize = const Size(720, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -164,7 +221,7 @@ void main() {
     expect(find.byType(Switch), findsNothing);
     expect(find.text('卡通'), findsNothing);
     expect(find.text('办公'), findsNothing);
-    expect(find.text('测试页面：首页'), findsOneWidget);
+    expect(find.text('测试页面：目标'), findsOneWidget);
     expect(
       tester.getRect(logout).right,
       lessThanOrEqualTo(tester.getRect(switcher).left),
@@ -174,10 +231,10 @@ void main() {
     expect(brightness.value, VisualBrightness.dark);
     expect(tester.widget<PaperButton>(switcher).label, '白天');
     expect(
-      Theme.of(tester.element(find.text('测试页面：首页'))).brightness,
+      Theme.of(tester.element(find.text('测试页面：目标'))).brightness,
       Brightness.dark,
     );
-    expect(find.text('测试页面：首页'), findsOneWidget);
+    expect(find.text('测试页面：目标'), findsOneWidget);
     expect(session.logoutCalls, 0);
     expect(tester.takeException(), isNull);
   });
@@ -218,26 +275,24 @@ void main() {
     final Container surface = tester.widget<Container>(
       find.byKey(AdminNavRail.surfaceKey),
     );
-    expect(surface.color, AdminNavRail.lightSurface);
+    expect(surface.color, const Color(0xFFF4F4F4));
 
     final Material selected = _selectedTileMaterial(tester);
-    expect(selected.color, AdminNavRail.lightSelectedSurface);
-    expect(_selectedLabelColor(tester), scheme.onPrimaryContainer);
-    expect(_selectedMarkerColor(tester), AdminNavRail.lightSelectedMarker);
+    expect(selected.color, const Color(0xFF111111));
+    expect(_selectedLabelColor(tester), scheme.onPrimary);
+    expect(_selectedMarkerColor(tester), Colors.transparent);
 
     final Text logoSubtitle = tester.widget<Text>(find.text('ACTIONS / ADMIN'));
-    expect(logoSubtitle.style?.color, AdminNavRail.lightLogoMuted);
+    expect(logoSubtitle.style?.color, scheme.onSurfaceVariant);
 
     final Container account = tester.widget<Container>(
       find.byKey(AdminSessionFooter.accountCardKey),
     );
     final BoxDecoration accountDecoration =
         account.decoration! as BoxDecoration;
-    expect(accountDecoration.color, Colors.white);
-    expect(
-      (accountDecoration.border! as Border).top.color,
-      const Color(0xFFE5EDF6),
-    );
+    expect(accountDecoration.color, surface.color);
+    expect(accountDecoration.border, isNull);
+    expect(accountDecoration.borderRadius, BorderRadius.zero);
     final AdminOverflowText accountText = _accountText(tester);
     expect(accountText.style?.color, scheme.onSurfaceVariant);
   });
@@ -255,7 +310,7 @@ void main() {
     expect(surfaceColor, scheme.surfaceContainerLowest);
     expect(
       surfaceColor,
-      isNot(AdminNavRail.lightSurface),
+      isNot(const Color(0xFFF4F4F4)),
       reason: '深色导航不得复用浅色底色',
     );
     expect(surfaceColor.computeLuminance(), lessThan(0.05));
@@ -265,7 +320,7 @@ void main() {
     expect(selectedBackground, scheme.primaryContainer);
     expect(
       selectedBackground,
-      isNot(AdminNavRail.lightSelectedSurface),
+      isNot(const Color(0xFF111111)),
       reason: '深色选中项不得复用浅色选中底',
     );
     _expectReadable(
@@ -337,7 +392,7 @@ void main() {
 
   testWidgets('浅色工作区使用平实中性色背景', (tester) async {
     await _pumpWorkArea(tester, Brightness.light);
-    expect(_workAreaColor(tester), const Color(0xFFF4F6F9));
+    expect(_workAreaColor(tester), const Color(0xFFFFFFFF));
   });
 
   testWidgets('窄屏、常规与宽屏下浅深色均不溢出且账户区可见', (WidgetTester tester) async {
@@ -440,7 +495,7 @@ Material _selectedTileMaterial(WidgetTester tester) {
   return tester.widget<Material>(
     find
         .descendant(
-          of: find.byKey(const ValueKey<String>('admin-nav-home')),
+          of: find.byKey(const ValueKey<String>('admin-nav-goals')),
           matching: find.byType(Material),
         )
         .first,
@@ -451,8 +506,8 @@ Color _selectedLabelColor(WidgetTester tester) {
   return tester
       .widget<Text>(
         find.descendant(
-          of: find.byKey(const ValueKey<String>('admin-nav-home')),
-          matching: find.text('首页'),
+          of: find.byKey(const ValueKey<String>('admin-nav-goals')),
+          matching: find.text('目标管理'),
         ),
       )
       .style!
@@ -463,7 +518,7 @@ Color _selectedMarkerColor(WidgetTester tester) {
   final Container marker = tester.widget<Container>(
     find
         .descendant(
-          of: find.byKey(const ValueKey<String>('admin-nav-home')),
+          of: find.byKey(const ValueKey<String>('admin-nav-goals')),
           matching: find.byType(Container),
         )
         .first,
@@ -504,7 +559,7 @@ Future<void> _pumpRail(WidgetTester tester, Brightness brightness) async {
           child: SizedBox(
             width: AdminNavRail.expandedWidth,
             height: 800,
-            child: AdminNavRail(location: AdminRoutes.home, onSelect: (_) {}),
+            child: AdminNavRail(location: AdminRoutes.goals, onSelect: (_) {}),
           ),
         ),
       ),
@@ -542,7 +597,7 @@ Future<void> _pumpShell(
       session: _FakeSession(),
       textScale: textScale,
       child: AdminShell(
-        location: AdminRoutes.home,
+        location: AdminRoutes.goals,
         onNavigate: onNavigate ?? (_) {},
         child: const SizedBox.expand(),
       ),

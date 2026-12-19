@@ -271,7 +271,7 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
     if (runtime == null) return null;
     return (BuildContext context) => SharedLoginPage(
       variant: LoginVariant.admin,
-      onAuthenticated: (_) => GoRouter.of(context).go(AdminRoutes.home),
+      onAuthenticated: (_) => GoRouter.of(context).go(AdminRoutes.goals),
     );
   }
 
@@ -309,9 +309,11 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
-        darkTheme: AppTheme.dark(),
+        darkTheme: AppTheme.dark(admin: true),
         themeMode: _brightness.themeMode,
-        home: AdminFontManifestBootstrap(
+        // A temporary Navigator would switch Web to single-entry history
+        // and push a duplicate /admins/ before the router takes over.
+        builder: (context, _) => AdminFontManifestBootstrap(
           error: _fontManifestError,
           onRetry: _loadFontManifest,
         ),
@@ -323,9 +325,12 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
-        darkTheme: AppTheme.dark(),
+        darkTheme: AppTheme.dark(admin: true),
         themeMode: _brightness.themeMode,
-        home: AdminFontManifestBootstrap(onRetry: _loadFontManifest),
+        // A temporary Navigator would switch Web to single-entry history
+        // and push a duplicate /admins/ before the router takes over.
+        builder: (context, _) =>
+            AdminFontManifestBootstrap(onRetry: _loadFontManifest),
       );
     }
     final app = MaterialApp.router(
@@ -336,7 +341,10 @@ class _AdminAppState extends State<AdminApp> with WidgetsBindingObserver {
         palette: AppColors.adminLight,
         fontFamilyFallback: manifest.fallbackFamilies,
       ),
-      darkTheme: AppTheme.dark(fontFamilyFallback: manifest.fallbackFamilies),
+      darkTheme: AppTheme.dark(
+        admin: true,
+        fontFamilyFallback: manifest.fallbackFamilies,
+      ),
       themeMode: _brightness.themeMode,
       routerConfig: router,
       builder: (context, child) {

@@ -1,3 +1,5 @@
+import 'package:pandora_actions/admin/features/home/admin_home_repository.dart';
+
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -35,6 +37,8 @@ Future<void> pumpImport(
   WidgetTester tester,
   FakeAdminSessionPort session,
   MockBackend backend, {
+  int rowCount = 2,
+  AdminHomeRepository? metrics,
   Future<XFile?> Function()? picker,
 }) async {
   addTearDown(backend.api.close);
@@ -44,10 +48,11 @@ Future<void> pumpImport(
     initialLocation: AdminRoutes.customerImport,
     bindings: AdminPageBindings(
       customerImport: (_, state) => CustomerImportPage(
+        metrics: metrics,
         gateway: AdminCustomerImportRepository(backend.api),
         pickFile: picker ?? () async => importFixture(),
         parseFile: (_) async => [
-          for (final i in [4, 5])
+          for (var i = 4; i < 4 + rowCount; i++)
             CustomerImportRow(
               number: i,
               source: [

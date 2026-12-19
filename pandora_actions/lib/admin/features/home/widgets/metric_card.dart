@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/ui/paper_ui.dart';
 import '../admin_home_models.dart';
 
 /// 单个计数指标卡：指标名称与数值。
-///
-/// 状态由 [AsyncRegion] 统一呈现：读取中、真实数值（含真实 0）、失败、无权限。
-/// **失败与无权限不显示 0**，只说「暂不可用」并给出重试入口。
 class MetricCard extends StatelessWidget {
   const MetricCard({
     super.key,
@@ -32,49 +30,39 @@ class MetricCard extends StatelessWidget {
     final colors = AppTheme.colors(context);
     final bool refreshing = isRefreshing && state.isReady;
 
+    final (symbol, accent) = switch (metric) {
+      HomeMetricId.activeHeadcount => (EditorialGlyph.people, colors.blueMark),
+      HomeMetricId.departmentCount => (
+        EditorialGlyph.organization,
+        colors.violetMark,
+      ),
+      HomeMetricId.teamCount => (EditorialGlyph.people, colors.ochreMark),
+      HomeMetricId.goalCount => (EditorialGlyph.target, colors.greenMark),
+      HomeMetricId.journalWall => (EditorialGlyph.document, colors.ink),
+    };
     return PaperCard(
       outerBorder: true,
-      color: <Color>[
-        AppTheme.colors(context).sky,
-        AppTheme.colors(context).butter,
-        AppTheme.colors(context).coral,
-        AppTheme.colors(context).mint,
-      ][HomeMetricId.countMetrics.indexOf(metric)],
+      color: colors.surface,
       padding: const EdgeInsets.all(12),
       semanticLabel: '${metric.label}指标卡',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(
-              <IconData>[
-                Icons.people_outline,
-                Icons.account_tree_outlined,
-                Icons.groups_outlined,
-                Icons.track_changes,
-              ][HomeMetricId.countMetrics.indexOf(metric)],
-              size: 16,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            metric.label,
-            style: text.nav,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
+          Row(
+            children: [
+              if (colors.isAdminLight) ...[
+                EditorialIcon(symbol, color: accent, size: 17),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  metric.label,
+                  style: text.nav.copyWith(color: colors.inkMuted),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpace.xs),
-          // 刷新反馈放在 AsyncRegion 之外：AsyncRegion 的刷新分支使用
-          // LayoutBuilder，放进首页用于等高的 IntrinsicHeight 会因不支持
-          // intrinsic 尺寸而在刷新时崩溃。这里的进度条同样不遮挡旧值、
-          // 保留 liveRegion 语义，并明确说明正在重新读取。
           if (refreshing) ...<Widget>[
             Semantics(
               liveRegion: true,
@@ -102,40 +90,29 @@ class MetricCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.xxs),
           ],
-          AsyncRegion(
-            phase: _phaseOf(state.phase),
-            minHeight: 32,
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-            loadingLabel: '正在读取${metric.label}',
-            errorTitle: '暂不可用',
-            errorMessage: state.failure?.message,
-            onRetry: () => onRetry(),
-            deniedTitle: '没有查看权限',
-            deniedMessage: state.failure?.message,
-            isRefreshing: false,
-            refreshSemanticsLabel: '重新读取',
-            child: state.isReady
-                ? Text(
-                    '${state.requireValue}',
-                    style: text.pageTitle.copyWith(fontSize: 32, height: 1.1),
-                  )
-                : null,
-          ),
+          if (state.isReady)
+            Text(
+              '${state.requireValue}',
+              style: text.pageTitle.copyWith(fontSize: 32, height: 1.1),
+            )
+          else if (state.isLoading)
+            const LinearProgressIndicator()
+          else
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(state.isDenied ? '没有查看权限' : '暂不可用'),
+                PaperButton(
+                  label: '重试',
+                  semanticHint: '重新读取${metric.label}',
+                  variant: PaperButtonVariant.secondary,
+                  onPressed: onRetry,
+                ),
+              ],
+            ),
         ],
       ),
     );
-  }
-
-  static AsyncPhase _phaseOf(MetricPhase phase) {
-    switch (phase) {
-      case MetricPhase.loading:
-        return AsyncPhase.loading;
-      case MetricPhase.ready:
-        return AsyncPhase.ready;
-      case MetricPhase.failed:
-        return AsyncPhase.failed;
-      case MetricPhase.denied:
-        return AsyncPhase.denied;
-    }
   }
 }

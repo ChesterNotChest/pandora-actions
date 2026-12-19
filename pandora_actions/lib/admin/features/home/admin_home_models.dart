@@ -1,10 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// 管理端首页的指标标识。
-///
-/// 五项与 `openspec/specs/frontend--admin-home/spec.md` 一致：在岗人数、部门数、
-/// 团队数、目标数、绿墙。这里**刻意不定义任务统计与效率指标** —— 首页不展示
-/// 任务总数、进行中任务数、已完成任务数，也不引入完成率、效率一类未确认的度量。
+/// 客户导入仅使用 [HomeMetricId.countMetrics]。保留日志聚合的接口标识。
 enum HomeMetricId {
   activeHeadcount(label: '在岗人数'),
   departmentCount(label: '部门数'),
@@ -17,7 +13,7 @@ enum HomeMetricId {
   /// 指标名称（页面标题文字）。
   final String label;
 
-  /// 以计数卡呈现的四项；绿墙是按日聚合，单独呈现，不套用计数卡。
+  /// 客户导入只读四个计数，禁止额外读取日志聚合。
   static const List<HomeMetricId> countMetrics = <HomeMetricId>[
     activeHeadcount,
     departmentCount,

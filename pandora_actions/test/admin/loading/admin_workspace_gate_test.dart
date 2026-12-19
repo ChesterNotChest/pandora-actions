@@ -16,10 +16,6 @@ import '../shell/support/admin_shell_test_support.dart';
 
 AdminPageBindings _bindings(void Function(String path) onBuild) =>
     AdminPageBindings(
-      home: (context, state) {
-        onBuild('home');
-        return const Text('business-home');
-      },
       personnel: (context, state) {
         onBuild('personnel');
         return const Text('business-personnel');
@@ -159,8 +155,8 @@ void main() {
     await tester.pump();
     expect(preparation.retryCalls, 1);
     expect(find.byType(AdminNavRail), findsOneWidget);
-    expect(find.text('business-home'), findsOneWidget);
-    expect(builds, ['home']);
+    expect(find.text('business-goals'), findsOneWidget);
+    expect(builds, ['goals']);
   });
 
   testWidgets('unknownRouteHidesNavigationUntilReady', (tester) async {
@@ -195,8 +191,8 @@ void main() {
       preparation: preparation,
       bindings: _bindings(builds.add),
     );
-    expect(builds, ['home']);
-    expect(find.text('business-home'), findsOneWidget);
+    expect(builds, ['goals']);
+    expect(find.text('business-goals'), findsOneWidget);
     expect(find.byKey(AdminWorkspacePreparationGate.loadingKey), findsNothing);
   });
 

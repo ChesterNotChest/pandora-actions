@@ -42,7 +42,6 @@ class AdminRoutes {
   /// 归档目标页使用扁平路径（而非嵌套 `GoRoute`），避免父页面被压栈渲染出
   /// 两个外壳；它仍然只由目标管理页的入口进入。
   static const List<String> businessPaths = <String>[
-    home,
     customerImport,
     personnel,
     organization,
@@ -62,7 +61,6 @@ class AdminRoutes {
 
   /// 每条业务路径对应的交付 capability（未接入视图与覆盖记录使用）。
   static const Map<String, String> capabilities = <String, String>{
-    home: 'frontend--admin-home',
     customerImport: 'frontend--admin-customer-import',
     personnel: 'frontend--admin-personnel',
     organization: 'frontend--admin-organization',
@@ -79,7 +77,7 @@ class AdminRoutes {
   ///
   /// - 未准入（未登录、认证失败、服务端拒绝准入或后端不可用）时一律回到
   ///   [login]，不展示受保护的工作区；
-  /// - 已准入时访问 [login] 回到 [home]；
+  /// - 已准入时访问 [login] 回到 [goals]；
   /// - 未匹配路径：未准入显示登录页，已准入在工作区内显示未找到页面。
   static GoRouter router({
     required AdminSessionPort session,
@@ -118,10 +116,11 @@ class AdminRoutes {
         if (!guard.allowsWorkspace) {
           return location == login ? null : login;
         }
-        if (location == login) return home;
+        if (location == login || location == home) return goals;
         return null;
       },
       routes: <RouteBase>[
+        GoRoute(path: home, builder: (_, _) => const SizedBox.shrink()),
         GoRoute(path: login, builder: (context, state) => buildLogin(context)),
         ShellRoute(
           observers: [personnelLeaveGuard.routeObserver],
