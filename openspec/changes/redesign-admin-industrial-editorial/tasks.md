@@ -29,7 +29,7 @@
 - [x] 4.1 「目标与归档」实现等高双栏、只读归档和带草稿返回。运行 `flutter test test/admin/goal test/admin/goal_archive test/admin/shell/admin_goal_archive_navigation_test.dart`，复测 1600×900 十槽与底部操作同屏，采集 01、05。
 - [x] 4.2 「人员及合同」实现列表、详情和合同原位切换。运行 `flutter test test/admin/personnel`，检查搜索、状态筛选、编辑、离职、重置他人密码、历史及 PDF 附件，采集 03、03b。
 - [x] 4.3 「组织及部门归档」及 `frontend--admin-organization`「组织分区底色标识 / 组织各分区可辨识」调整层次，运行 `flutter test test/admin/organization`，验证拖入移回、任命清空、权限及归档历史只读，采集 04、04b。
-- [x] 4.4 「展开日志」「系统日志及任务历史」的日志部分对齐 `frontend--admin-operation-audit`「系统日志筛选与分页使用服务端结果 / 切换每页条数」「系统日志页面提供最近52周操作结果热力图 / 汇总与列表总数分开」「放大操作统计汇总卡 / 汇总卡扩大并对齐」及其余映射。运行 `flutter test test/admin/audit`，实测六条件和自动容量提示同排、调整窗口保留位置、独立统计、同页右侧详情、窄屏返回、快照字段释义和脱敏复制，采集 06。
+- [ ] 4.4 「展开日志」「系统日志及任务历史」的日志部分对齐 `frontend--admin-operation-audit`「系统日志筛选与分页使用服务端结果 / 切换每页条数」「系统日志页面提供最近52周操作结果热力图 / 汇总与列表总数分开」「放大操作统计汇总卡 / 汇总卡扩大并对齐」及其余映射。运行 `flutter test test/admin/audit`，实测六条件和自动容量提示同排、调整窗口保留位置、独立统计、同页右侧详情、窄屏返回、快照字段释义和脱敏复制，采集 06。
 - [x] 4.5 「系统日志及任务历史」的历史部分按等宽三列和窄屏分步实现。运行 `flutter test test/admin/ui_audit/task_history_behavior_test.dart`，验证选择、恢复确认、取消、默认选项、失败重试与成功刷新来源，采集 07。
 - [x] 4.6 「浏览管理端」「查看运行环境」逐页验证品牌、面包屑、权限与业务数据，执行 `flutter test test/admin/shell/admin_routes_test.dart` 核对 /system 未找到和 /audit 可达。
 
@@ -37,7 +37,7 @@
 
 - [x] 5.1 重跑 1.2 全矩阵和已有 1600×900、800×600 响应式用例。运行管理端、共享登录及员工端隔离回归，单独执行 1.3 浏览器历史检查与 3.4 数据联测。浏览器 100% 和 125% 缩放检查重排、表格滚动、错误提示和末行动作。记录结果与未测项。
 - [x] 5.2 对照十张 SVG 提交实现截图及关键深色、窄屏和大字变体供用户审核。核对首页已撤下、四指标只在客户导入、日志统计独立；反馈修正后复测。
-- [x] 5.3 审核通过后执行官方 verify、`openspec validate redesign-admin-industrial-editorial --strict` 与 `git diff --check`，解决发现的问题后提交实现。
+- [ ] 5.3 审核通过后执行官方 verify、`openspec validate redesign-admin-industrial-editorial --strict` 与 `git diff --check`，解决发现的问题后提交实现。
 
 ## Workflow follow-up
 
@@ -49,3 +49,7 @@
 - 管理端、共享登录、员工风格隔离与相关共享组件合计 1123 项通过。另有两项隔离环境用例由 AdminImportLiveTest 启动真实 HTTP 服务并调用 Flutter 测试，核对来源计数和冲突批次写入。Dart 静态分析通过。
 - 从 pandora_actions 执行 tool/admin_legacy_root.py 文件头所列构建与浏览器命令。Chrome 100% 与 125% 均通过旧地址替换、返回、归档深链、文件错误、横纵滚动与末行排除。未更改宿主系统的显示缩放设置。
 - 浅深色与字号矩阵覆盖 44 个组合，每组检查十个画面。常规桌面并列显示，窄屏按工作区局部滚动或原位切换。第二版浅色桌面、深色桌面与窄屏大字截图对照已获用户审核通过。测试使用夹具，截图不发布到应用资源。
+
+## 2026-12-20 走审修正
+
+- PR #156 走审发现浅色管理端独立日志统计卡圆角丢失，按 review.md 修复后重新完成 4.4、5.3，再归档。
