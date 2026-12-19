@@ -140,7 +140,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
       return;
     }
     if (GoRouter.maybeOf(context) != null) {
-      context.go('/');
+      context.go('/goals');
       return;
     }
     final NavigatorState? navigator = Navigator.maybeOf(context);
@@ -370,7 +370,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
         variant: PaperButtonVariant.secondary,
         icon: PaperGlyph.back,
         onPressed: _handleBack,
-        semanticHint: '返回管理端首页',
+        semanticHint: '返回目标管理',
       ),
     );
   }

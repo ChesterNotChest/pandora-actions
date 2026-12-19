@@ -6,7 +6,7 @@ import 'package:pandora_actions/admin/features/audit/audit_models.dart';
 import 'package:pandora_actions/admin/pages/admin_audit_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_archive_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
-import 'package:pandora_actions/admin/pages/admin_home_page.dart';
+import 'package:pandora_actions/admin/features/customer_import/customer_import_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
@@ -62,15 +62,12 @@ void main() {
     auditNote('admin page screenshot $name -> $path');
   }
 
-  testWidgets('首页截图', (WidgetTester tester) async {
+  testWidgets('客户导入截图', (WidgetTester tester) async {
     await shot(
       tester,
-      'admin-home-1366x768-light',
-      AdminHomePage(
-        repository: auditHomeRepository(),
-        clock: () => DateTime.utc(2026, 9, 1, 3),
-      ),
-      AdminRoutes.home,
+      'admin-import-1366x768-light',
+      CustomerImportPage(metrics: auditHomeRepository()),
+      AdminRoutes.customerImport,
     );
   });
 

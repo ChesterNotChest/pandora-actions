@@ -84,7 +84,9 @@ class GoalDisplayConfigColumn extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       color: colors.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.field),
+                      borderRadius: colors.panelRadius(
+                        BorderRadius.circular(AppRadius.field),
+                      ),
                       border: Border.all(
                         color: colors.ink,
                         width: AppStroke.strong,
@@ -179,7 +181,10 @@ class _ConfigRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(12),
+          border: colors.isAdminLight
+              ? Border(bottom: BorderSide(color: colors.hairline))
+              : null,
+          borderRadius: colors.isAdminLight ? null : BorderRadius.circular(12),
         ),
         child: Row(
           children: <Widget>[

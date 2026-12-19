@@ -97,8 +97,11 @@ void main() {
     expect(repository.taskReads, 1);
     expect(find.text('历史正文'), findsOneWidget);
     expect(find.text('历史记录'), findsOneWidget);
-    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
-    expect(dialog.actions, hasLength(1));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('旧研发部'), findsOneWidget);
+    expect(find.widgetWithText(PaperButton, '关闭'), findsOneWidget);
+    expect(find.text('恢复到此版本'), findsNothing);
+    expect(find.text('编辑任务'), findsNothing);
     expect(repository.moves, isEmpty);
     expect(repository.createdTeams, isEmpty);
     expect(repository.memberAdditions, isEmpty);

@@ -111,7 +111,7 @@ final class GoalArchiveReadSuccess extends GoalArchiveReadResult {
   /// 末页判据由服务端显式给出（`standard--api-read-pattern`），不以条数猜。
   final bool hasMore;
 
-  /// 可选的已归档目标总数（首页计数口径由服务端给出）。
+  /// 可选的已归档目标总数（目标计数口径由服务端给出）。
   final int? total;
 
   @override

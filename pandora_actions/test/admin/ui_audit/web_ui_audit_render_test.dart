@@ -3,11 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/goal/widgets/goal_column_frame.dart';
-import 'package:pandora_actions/admin/features/home/widgets/journal_wall_card.dart';
 import 'package:pandora_actions/admin/features/home/widgets/metric_card.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
-import 'package:pandora_actions/admin/pages/admin_home_page.dart';
+import 'package:pandora_actions/admin/features/customer_import/customer_import_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/shell/admin_nav_rail.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
@@ -28,21 +27,22 @@ void main() {
       final String viewportName = viewportToken(viewport);
       final String scaleName = scaleToken(scale);
 
-      testWidgets('首页 $viewportName $scaleName：保存生产渲染并记录指标卡几何', (
+      testWidgets('客户导入 $viewportName $scaleName：保存生产渲染并记录指标卡几何', (
         WidgetTester tester,
       ) async {
         await pumpAuditPage(
           tester,
           viewport: viewport,
-          location: AdminRoutes.home,
+          location: AdminRoutes.customerImport,
           textScale: scale,
-          page: AdminHomePage(
-            repository: auditHomeRepository(),
-            clock: () => DateTime.utc(2026, 9, 1, 3),
-          ),
+          page: CustomerImportPage(metrics: auditHomeRepository()),
         );
         final List<String> errors = drainLayoutExceptions(tester);
-        expect(errors, isEmpty, reason: '首页 $viewportName $scaleName 不应有布局异常');
+        expect(
+          errors,
+          isEmpty,
+          reason: '客户导入 $viewportName $scaleName 不应有布局异常',
+        );
         final Rect rail = tester.getRect(find.byType(AdminNavRail));
         final Rect work = tester.getRect(find.byType(AdminWorkArea));
         auditMeasure('home.rail', rail);
@@ -80,28 +80,10 @@ void main() {
             reason: '同一行指标卡高度应一致',
           );
         }
-        final Finder wall = find.byType(JournalWallCard);
-        expect(wall, findsOneWidget);
-        final Rect wallRect = tester.getRect(wall);
-        auditMeasure('home.wall', wallRect);
-        expect(
-          wallRect.width,
-          moreOrLessEquals(work.width - 84, epsilon: 0.1),
-          reason: '绿墙卡应占满工作区内宽（工作区左右各 24 边距）',
-        );
-        expect(
-          wallRect.left,
-          moreOrLessEquals(work.left + 48, epsilon: 0.1),
-          reason: '首页内容与工作区 24 边距对齐，不再叠加页内 padding',
-        );
-        // 月份标签按月份周跨度铺开：不得再被压进 20 宽的单列截成「202…」。
-        expect(find.text('6月'), findsOneWidget);
-        expect(find.text('7月'), findsOneWidget);
-        expect(find.text('8月'), findsOneWidget);
-        expect(find.textContaining('2026年'), findsNothing);
+        expect(find.text('选择 Excel'), findsOneWidget);
         final File? file = await _capture(
           tester,
-          'home-$viewportName-$scaleName',
+          'import-$viewportName-$scaleName',
         );
         auditNote('home captured=${file?.path}');
       });

@@ -4,6 +4,8 @@ import '../organization_archive.dart';
 import 'organization_archive_panel.dart';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_controller.dart';
@@ -60,13 +62,17 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
         child: Material(
           color: Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: AppTheme.colors(context)
+                .panelRadius(BorderRadius.circular(5)),
             side: BorderSide(
-              color: Theme.of(context).dividerColor.withValues(alpha: .25),
+              color: AppTheme.colors(context).isAdminLight
+                  ? AppTheme.colors(context).hairline
+                  : Theme.of(context).dividerColor.withValues(alpha: .25),
             ),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: AppTheme.colors(context)
+                .panelRadius(BorderRadius.circular(5)),
             onTap: widget.onOpenPersonnel == null
                 ? null
                 : () => widget.onOpenPersonnel!(p.id),
@@ -74,13 +80,20 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Row(
                 children: [
-                  Icon(
-                    readOnly
-                        ? Icons.verified_user_outlined
-                        : Icons.drag_indicator,
-                    size: 14,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                  if (AppTheme.colors(context).isAdminLight)
+                    EditorialIcon(
+                      readOnly ? EditorialGlyph.lock : EditorialGlyph.handle,
+                      color: AppTheme.colors(context).inkMuted,
+                      size: 14,
+                    )
+                  else
+                    Icon(
+                      readOnly
+                          ? Icons.verified_user_outlined
+                          : Icons.drag_indicator,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Column(
@@ -120,7 +133,8 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
       data: p,
       feedback: Material(
         elevation: 4,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: AppTheme.colors(context)
+            .panelRadius(BorderRadius.circular(5)),
         child: tile,
       ),
       childWhenDragging: Opacity(opacity: .3, child: tile),
@@ -175,7 +189,8 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
             color: active
                 ? Theme.of(context).colorScheme.primaryContainer
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: AppTheme.colors(context)
+                .panelRadius(BorderRadius.circular(6)),
           ),
           child: Text(
             name,
@@ -227,7 +242,13 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
     children: [
       Row(
         children: [
-          const Icon(Icons.people_outline, size: 18),
+          AppTheme.colors(context).isAdminLight
+              ? EditorialIcon(
+                  EditorialGlyph.people,
+                  color: AppTheme.colors(context).violetMark,
+                  size: 18,
+                )
+              : const Icon(Icons.people_outline, size: 18),
           const SizedBox(width: 6),
           Text('用户池', style: Theme.of(context).textTheme.titleSmall),
         ],
@@ -294,20 +315,32 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
           border: Border.all(
             color: active
                 ? Theme.of(context).colorScheme.primary
+                : AppTheme.colors(context).isAdminLight
+                ? AppTheme.colors(context).hairline
                 : Theme.of(context).dividerColor.withValues(alpha: .3),
             width: active ? 2 : 1,
           ),
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: AppTheme.colors(context)
+              .panelRadius(BorderRadius.circular(7)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(
-                  leader ? Icons.person_outline : Icons.people_outline,
-                  size: 14,
-                ),
+                if (AppTheme.colors(context).isAdminLight)
+                  EditorialIcon(
+                    leader ? EditorialGlyph.person : EditorialGlyph.people,
+                    color: leader
+                        ? AppTheme.colors(context).ochreIcon
+                        : AppTheme.colors(context).blueIcon,
+                    size: 14,
+                  )
+                else
+                  Icon(
+                    leader ? Icons.person_outline : Icons.people_outline,
+                    size: 14,
+                  ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
@@ -461,7 +494,8 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
     margin: const EdgeInsets.only(bottom: 2),
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: AppTheme.colors(context)
+          .panelRadius(BorderRadius.circular(4)),
     ),
     child: Row(
       children: [
@@ -473,13 +507,24 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
           size: 18,
           onPressed: toggle,
         ),
-        Icon(
-          kind == 'department'
-              ? Icons.business_outlined
-              : Icons.groups_outlined,
-          size: 17,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+        if (AppTheme.colors(context).isAdminLight)
+          EditorialIcon(
+            kind == 'department'
+                ? EditorialGlyph.organization
+                : EditorialGlyph.people,
+            color: kind == 'department'
+                ? AppTheme.colors(context).ochreIcon
+                : AppTheme.colors(context).greenIcon,
+            size: 17,
+          )
+        else
+          Icon(
+            kind == 'department'
+                ? Icons.business_outlined
+                : Icons.groups_outlined,
+            size: 17,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         const SizedBox(width: 4),
         Expanded(
           child: InkWell(
@@ -691,7 +736,8 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppTheme.colors(context)
+                .panelRadius(BorderRadius.circular(10)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -736,10 +782,13 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
       (active) => Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: AppTheme.colors(context)
+              .panelRadius(BorderRadius.circular(10)),
           border: Border.all(
             color: active
                 ? Theme.of(context).colorScheme.primary
+                : AppTheme.colors(context).isAdminLight
+                ? AppTheme.colors(context).hairline
                 : Theme.of(context).dividerColor.withValues(alpha: .35),
             width: active ? 2 : 1,
           ),
@@ -747,7 +796,7 @@ class _BoardState extends State<OrganizationAssignmentBoard> {
               ? Theme.of(context).colorScheme.primaryContainer
                     .withValues(alpha: .3)
               : Theme.of(context).brightness == Brightness.light
-              ? const Color(0xFFD6E9F8)
+              ? AppTheme.colors(context).lilac
               : Color.alphaBlend(
                   Theme.of(context).colorScheme.primary.withValues(alpha: .12),
                   Theme.of(context).colorScheme.surfaceContainerLow,
@@ -818,14 +867,19 @@ Widget organizationArchiveButton(
     return const SizedBox.shrink();
   }
   return TextButton.icon(
-    icon: const Icon(Icons.inventory_2_outlined),
+    icon: AppTheme.colors(context).isAdminLight
+        ? EditorialIcon(
+            EditorialGlyph.archive,
+            color: AppTheme.colors(context).ochreIcon,
+          )
+        : const Icon(Icons.inventory_2_outlined),
     label: const Text('部门归档'),
     onPressed: () => showDialog<void>(
       context: context,
       builder: (context) => Dialog(
         child: SizedBox(
-          width: 800,
-          height: 600,
+          width: 960,
+          height: 640,
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(

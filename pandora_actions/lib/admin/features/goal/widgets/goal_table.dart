@@ -71,6 +71,28 @@ class GoalStatusLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppTheme.colors(context);
     final text = AppTheme.text(context);
+    if (colors.isAdminLight) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 6,
+            child: ColoredBox(
+              color: status.isOngoing ? colors.greenMark : colors.ochreMark,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              status.label,
+              style: text.dense,
+              maxLines: 1,
+              softWrap: false,
+            ),
+          ),
+        ],
+      );
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/editorial_icon.dart';
+
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization_archive.dart';
@@ -18,6 +22,9 @@ class OrganizationArchivePanel extends StatefulWidget {
 
 class _ArchiveState extends State<OrganizationArchivePanel> {
   Future<List<ArchivedDepartment>>? departments;
+  ArchivedOrganizationTask? selected;
+  Future<ArchivedOrganizationTask>? detail;
+
   @override
   void initState() {
     super.initState();
@@ -25,6 +32,8 @@ class _ArchiveState extends State<OrganizationArchivePanel> {
   }
 
   void _reload() {
+    selected = null;
+    detail = null;
     if (!canReadOrganizationArchive(widget.viewer)) {
       departments = null;
       return;
@@ -40,59 +49,71 @@ class _ArchiveState extends State<OrganizationArchivePanel> {
     }
   }
 
-  Future<void> _open(ArchivedOrganizationTask task) async {
-    final detail = widget.repository.loadArchivedTask(task.id);
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('归档任务'),
-        content: SizedBox(
-          width: 560,
-          child: FutureBuilder<ArchivedOrganizationTask>(
-            future: detail,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) return const Text('读取失败，请关闭后重试。');
-              if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final value = snapshot.data!;
-              if (value.departmentId != task.departmentId) {
-                return const Text('任务所属部门不一致，请刷新后重试。');
-              }
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(value.name),
-                    Text(value.statusLabel),
-                    Text('负责人：${value.responsibleName}'),
-                    SelectableText(value.content),
-                    if (widget.repository
-                        is OrganizationArchiveHistoryRepository)
-                      _ArchiveHistory(
-                        repository:
-                            widget.repository
-                                as OrganizationArchiveHistoryRepository,
-                        taskId: value.id,
-                      )
-                    else
-                      for (final entry in value.history) Text(entry),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          PaperButton(
-            label: '关闭',
-            variant: PaperButtonVariant.secondary,
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
-      ),
-    );
+  void _open(ArchivedOrganizationTask task) {
+    setState(() {
+      selected = task;
+      detail = widget.repository.loadArchivedTask(task.id);
+    });
   }
+
+  Widget _detail(ArchivedOrganizationTask task) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Expanded(
+        child: FutureBuilder<ArchivedOrganizationTask>(
+          key: ObjectKey(detail),
+          future: detail,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const Text('读取失败，请关闭后重试。');
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final value = snapshot.data!;
+            if (value.departmentId != task.departmentId) {
+              return const Text('任务所属部门不一致，请刷新后重试。');
+            }
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value.name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const Divider(),
+                  Text(value.statusLabel),
+                  Text('负责人：${value.responsibleName}'),
+                  const SizedBox(height: 16),
+                  SelectableText(value.content),
+                  const Divider(height: 32),
+                  if (widget.repository is OrganizationArchiveHistoryRepository)
+                    _ArchiveHistory(
+                      repository:
+                          widget.repository
+                              as OrganizationArchiveHistoryRepository,
+                      taskId: value.id,
+                    )
+                  else
+                    for (final entry in value.history) Text(entry),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: PaperButton(
+          label: '关闭',
+          variant: PaperButtonVariant.secondary,
+          onPressed: () => setState(() {
+            selected = null;
+            detail = null;
+          }),
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -119,19 +140,47 @@ class _ArchiveState extends State<OrganizationArchivePanel> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.data!.isEmpty) return const Center(child: Text('暂无归档部门'));
-        return ListView(
+        final colors = AppTheme.colors(context);
+        final tree = ListView(
+          key: const PageStorageKey("archive-tree"),
           children: [
             for (final department in snapshot.data!)
               ExpansionTile(
+                key: PageStorageKey(department.id),
+                leading: colors.isAdminLight
+                    ? EditorialIcon(
+                        EditorialGlyph.organization,
+                        color: colors.ochreIcon,
+                        size: 18,
+                      )
+                    : null,
                 title: Text(department.name),
                 children: [
                   for (final team in department.teams)
                     ListTile(
-                      leading: const Icon(Icons.account_tree_outlined),
+                      leading: colors.isAdminLight
+                          ? EditorialIcon(
+                              EditorialGlyph.people,
+                              color: colors.greenIcon,
+                              size: 18,
+                            )
+                          : const Icon(Icons.account_tree_outlined),
                       title: Text(team),
                     ),
                   for (final task in department.tasks)
                     ListTile(
+                      selectedTileColor: colors.isAdminLight
+                          ? colors.sky
+                          : null,
+                      selectedColor: colors.ink,
+                      leading: colors.isAdminLight
+                          ? EditorialIcon(
+                              EditorialGlyph.document,
+                              color: colors.blueIcon,
+                              size: 18,
+                            )
+                          : null,
+                      selected: selected?.id == task.id,
                       title: Text(task.name),
                       subtitle: Text(
                         '${task.statusLabel} · ${task.responsibleName}',
@@ -141,6 +190,28 @@ class _ArchiveState extends State<OrganizationArchivePanel> {
                 ],
               ),
           ],
+        );
+        final task = selected;
+        return LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth <
+                760 * MediaQuery.textScalerOf(context).scale(1)) {
+              return task == null ? tree : _detail(task);
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 2, child: tree),
+                const VerticalDivider(width: 32),
+                Expanded(
+                  flex: 3,
+                  child: task == null
+                      ? const Center(child: Text('选择归档任务查看详情与历史'))
+                      : _detail(task),
+                ),
+              ],
+            );
+          },
         );
       },
     );

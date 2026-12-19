@@ -504,12 +504,12 @@ class AuditStatsSummary extends StatelessWidget {
             value: stats.total,
             emphasize: true,
           ),
-          const SizedBox(height: AppSpace.xs),
+          Divider(height: AppSpace.xs, color: colors.hairline),
           _SummaryLine(
             label: AuditTexts.statsSuccessLabel,
             value: stats.succeeded,
           ),
-          const SizedBox(height: AppSpace.xs),
+          Divider(height: AppSpace.xs, color: colors.hairline),
           _SummaryLine(
             label: AuditTexts.statsFailureLabel,
             value: stats.failed,

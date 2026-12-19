@@ -4,7 +4,7 @@ import 'package:pandora_actions/admin/features/goal_archive/goal_archive_reposit
 import 'package:pandora_actions/admin/pages/admin_audit_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_archive_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
-import 'package:pandora_actions/admin/pages/admin_home_page.dart';
+import 'package:pandora_actions/admin/features/customer_import/customer_import_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
 import 'package:pandora_actions/admin/pages/admin_task_history_page.dart';
@@ -25,9 +25,9 @@ import 'web_ui_audit_support.dart';
 void main() {
   for (final (route, label, page) in <(String, String, Widget Function())>[
     (
-      AdminRoutes.home,
-      '首页',
-      () => AdminHomePage(repository: auditHomeRepository()),
+      AdminRoutes.customerImport,
+      '客户导入',
+      () => CustomerImportPage(metrics: auditHomeRepository()),
     ),
     (
       AdminRoutes.goals,
@@ -122,27 +122,30 @@ void main() {
     expect(drainLayoutExceptions(tester), isEmpty);
   });
 
-  testWidgets('800×600 两倍字号下首页与外壳保持可滚动', (tester) async {
+  testWidgets('800×600 两倍字号下客户导入与外壳保持可滚动', (tester) async {
     await pumpAuditPage(
       tester,
       viewport: const Size(800, 600),
       textScale: 2,
       adminDensity: true,
-      location: AdminRoutes.home,
-      page: AdminHomePage(repository: auditHomeRepository()),
+      location: AdminRoutes.customerImport,
+      page: CustomerImportPage(metrics: auditHomeRepository()),
     );
-    expect(find.text('首页'), findsWidgets);
+    expect(find.text('客户导入'), findsWidgets);
     expect(find.byType(AdminWorkArea), findsOneWidget);
-    await tester.ensureVisible(find.text('条数多'));
+    await tester.ensureVisible(find.text('选择 Excel'));
     await tester.pumpAndSettle();
-    final legend = tester.getRect(find.text('条数多'));
+    final legend = tester.getRect(find.text('选择 Excel'));
     expect(legend.bottom, lessThanOrEqualTo(600));
     expect(legend.top, greaterThanOrEqualTo(0));
     expect(drainLayoutExceptions(tester), isEmpty);
   });
 
   final pages = <(String, Widget Function())>[
-    (AdminRoutes.home, () => AdminHomePage(repository: auditHomeRepository())),
+    (
+      AdminRoutes.customerImport,
+      () => CustomerImportPage(metrics: auditHomeRepository()),
+    ),
     (
       AdminRoutes.personnel,
       () => AdminPersonnelPage(

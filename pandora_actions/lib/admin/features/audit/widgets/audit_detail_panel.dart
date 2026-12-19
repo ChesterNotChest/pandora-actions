@@ -96,7 +96,7 @@ class AuditDetailPanel extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         SizedBox(
-                          width: 128,
+                          width: 88,
                           child: Text(
                             AuditTexts.detailResult,
                             style: styles.dense.copyWith(
@@ -124,7 +124,9 @@ class AuditDetailPanel extends StatelessWidget {
                                       colors.butter.withValues(alpha: 0.65),
                                       colors.surface,
                                     ),
-                                    borderRadius: AppRadius.chipBorder,
+                                    borderRadius: colors.panelRadius(
+                                      AppRadius.chipBorder,
+                                    ),
                                     border: Border.all(
                                       color: colors.hairline,
                                       width: AppStroke.hair,
@@ -285,12 +287,16 @@ class _SnapshotSection extends StatelessWidget {
         const SizedBox(height: AppSpace.xxs),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colors.lilac,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: colors.hairline),
-          ),
+          padding: colors.isAdminLight
+              ? EdgeInsets.zero
+              : const EdgeInsets.all(16),
+          decoration: colors.isAdminLight
+              ? null
+              : BoxDecoration(
+                  color: colors.lilac,
+                  borderRadius: colors.panelRadius(BorderRadius.circular(16)),
+                  border: Border.all(color: colors.hairline),
+                ),
           child: child,
         ),
         if (truncated) ...<Widget>[
@@ -321,7 +327,7 @@ class _DetailLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SizedBox(
-            width: 128,
+            width: 88,
             child: Text(
               label,
               style: styles.dense.copyWith(color: colors.inkMuted),
