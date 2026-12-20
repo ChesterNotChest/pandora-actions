@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
+import 'package:pandora_actions/admin/features/audit/audit_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/audit/audit_models.dart';
 import 'package:pandora_actions/admin/features/audit/audit_texts.dart';
@@ -73,6 +75,123 @@ void main() {
       ),
     );
   }
+
+  group('日志筛选与自动容量', () {
+    late AuditController model;
+    late FakeAdminAuditRepository repo;
+    setUp(() {
+      repo = FakeAdminAuditRepository(
+        handler: (q) async => auditPageOf(
+          [taskUpdateEntry()],
+          page: q.page,
+          size: q.size,
+          total: 150,
+          last: (q.page + 1) * q.size >= 150,
+        ),
+      );
+      model = AuditController(
+        repository: repo,
+        clock: auditClock,
+        businessTime: auditBusinessTime,
+      );
+      addTearDown(model.dispose);
+    });
+    test('切换每页条数', () async {
+      model.setKeyword('操作人');
+      await model.applyFilters();
+      await model.goToPage(4);
+      expect(repo.lastQuery.page, 3);
+      await model.fitPageSize(50);
+      expect(repo.lastQuery.page, 1);
+      expect(repo.lastQuery.filters.keyword, '操作人');
+      await model.nextPage();
+      expect((repo.lastQuery.page, repo.lastQuery.size), (2, 50));
+      final count = repo.callCount;
+      await model.nextPage();
+      expect(repo.callCount, count);
+      await model.fitPageSize(0);
+      expect(repo.lastQuery.size, 1);
+      await model.fitPageSize(200);
+      expect(repo.lastQuery.size, 100);
+    });
+    test('应用筛选与翻页', () async {
+      model.setKeyword('  张三 ');
+      expect(repo.callCount, 0);
+      await model.applyFilters();
+      expect(repo.lastQuery.page, 0);
+      model.setKeyword('未应用');
+      await model.nextPage();
+      expect(repo.lastQuery.page, 1);
+      expect(repo.lastQuery.filters.normalizedKeyword, '张三');
+      await model.applyFilters();
+      expect(repo.lastQuery.page, 0);
+      expect(repo.lastQuery.filters.keyword, '未应用');
+    });
+    test('非法日期区间', () async {
+      model.setStartDate(DateTime(2026, 10, 20));
+      model.setEndDate(DateTime(2026, 10, 19));
+      expect(await model.applyFilters(), isFalse);
+      expect(model.startDateError ?? model.endDateError, isNotEmpty);
+      model.setStartDate(DateTime(2026, 9, 1));
+      expect(await model.applyFilters(), isFalse);
+      expect(repo.callCount, 0);
+    });
+    test('重置筛选', () async {
+      await model.fitPageSize(31);
+      model.setKeyword('保留草稿');
+      model.setResult(AuditResultFilter.failure);
+      await model.applyFilters();
+      await model.nextPage();
+      await model.resetFilters();
+      expect(model.applied, model.defaultFilters);
+      expect(model.applied.end!.difference(model.applied.start!).inDays, 6);
+      expect(model.draftKeyword, isEmpty);
+      expect((repo.lastQuery.page, repo.lastQuery.size), (0, 31));
+    });
+    test('按结果筛选', () async {
+      model.setKeyword('甲');
+      for (final filter in AuditResultFilter.values) {
+        model.setResult(filter);
+        await model.applyFilters();
+        expect(repo.lastQuery.page, 0);
+        expect(repo.lastQuery.filters.keyword, '甲');
+      }
+      expect(repo.queries.map((q) => q.filters.result.successValue), [
+        null,
+        true,
+        false,
+      ]);
+    });
+  });
+  testWidgets('紧凑筛选保留应用语义', (tester) async {
+    final repo = repositoryWithEntries();
+    await pumpWithTextScale(
+      tester,
+      width: 640,
+      textScale: 1.3,
+      repository: repo,
+    );
+    final count = repo.callCount;
+    final field = find.descendant(
+      of: find.byKey(AuditFilterBar.keywordKey),
+      matching: find.byType(EditableText),
+    );
+    await tester.ensureVisible(field);
+    await tester.enterText(field, '关键字');
+    await tester.pumpAndSettle();
+    expect(repo.callCount, count);
+    for (final key in [AuditFilterBar.applyKey, AuditFilterBar.resetKey]) {
+      final action = find.byKey(key);
+      await tester.ensureVisible(action);
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(
+        repo.lastQuery.filters.keyword,
+        key == AuditFilterBar.applyKey ? '关键字' : '',
+      );
+    }
+  });
 
   testWidgets('审计筛选有值时仍保留字段标签', (tester) async {
     await pumpWithTextScale(
@@ -437,8 +556,21 @@ void main() {
     expect(find.text(AuditTexts.successLabel), findsWidgets);
     expect(find.text(AuditTexts.failureLabel), findsWidgets);
     expect(find.text('重置人员密码'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is EditorialIcon && w.glyph == EditorialGlyph.check,
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('audit-result-failure')),
+        matching: find.byWidgetPredicate(
+          (w) => w is EditorialIcon && w.glyph == EditorialGlyph.close,
+        ),
+      ),
+      findsOneWidget,
+    );
     expectDateTextFullyVisible(tester);
   });
 
@@ -616,54 +748,66 @@ void main() {
     expectNoLayoutException(tester, '详情底部复制入口应可滚动到达');
   });
 
-  testWidgets('detailUsesThreeColumnsAtReferenceAndStacksAtLargeText', (
-    WidgetTester tester,
-  ) async {
-    Future<void> openDetail(WidgetTester tester) async {
-      final Finder toggle = find.byKey(
-        const ValueKey<String>('audit-detail-toggle-6'),
-      );
-      await scrollListTo(tester, toggle);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
-      expectNoLayoutException(tester, '展开详情不应溢出');
-    }
-
+  testWidgets('同页查看与切换日志', (tester) async {
+    final repo = repositoryWithEntries(total: 60, last: false);
     await pumpWithTextScale(
       tester,
       width: auditReferencePageWidth,
-      textScale: 1.0,
-      repository: repositoryWithEntries(),
+      height: 700,
+      textScale: 1,
+      repository: repo,
     );
-    await openDetail(tester);
-    final Finder before = find.byKey(const ValueKey<String>('audit-before-6'));
-    final Finder after = find.byKey(const ValueKey<String>('audit-after-6'));
-    expect(
-      tester.getTopLeft(before).dy,
-      closeTo(tester.getTopLeft(after).dy, 0.5),
-      reason: '参考宽度下 before/after 快照并排',
-    );
-    expect(tester.getTopLeft(before).dx, lessThan(tester.getTopLeft(after).dx));
+    Future<void> tap(Finder target) async {
+      if (target.hitTestable().evaluate().isEmpty) {
+        await tester.ensureVisible(target);
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.byTooltip('关闭详情'));
+    final toggle = find.byKey(const Key('audit-detail-toggle-6'));
+    final panel = find.byKey(const Key('audit-detail-panel-6'));
+    final calls = repo.callCount;
+    final top = tester.getTopLeft(toggle).dy;
+    await tap(toggle);
+    expect(find.byType(Dialog), findsNothing);
+    expect(
+      tester.getTopRight(toggle).dx,
+      lessThan(tester.getTopLeft(panel).dx),
+    );
+    final before = find.byKey(const Key('audit-before-6'));
+    final after = find.byKey(const Key('audit-after-6'));
+    expect(tester.getTopLeft(before).dy, lessThan(tester.getTopLeft(after).dy));
+    final oldDetailY = tester.getTopLeft(panel).dy;
+    await tester.drag(
+      find.byKey(const Key('audit-detail-scroll-6')),
+      const Offset(0, -220),
+    );
     await tester.pumpAndSettle();
-
-    await pumpWithTextScale(
-      tester,
-      width: 1024,
-      textScale: 1.3,
-      repository: repositoryWithEntries(),
-    );
-    await openDetail(tester);
-    expect(
-      tester.getTopLeft(after).dy,
-      greaterThan(tester.getTopLeft(before).dy),
-      reason: '放大字号后快照改为纵向堆叠',
-    );
-    expect(
-      tester.getTopLeft(after).dx,
-      closeTo(tester.getTopLeft(before).dx, 0.5),
-    );
+    expect(tester.getTopLeft(panel).dy, lessThan(oldDetailY));
+    expect(tester.getTopLeft(toggle).dy, top);
+    await tap(find.byKey(const Key('audit-detail-toggle-1')));
+    expect(panel, findsNothing);
+    expect(find.byKey(const Key('audit-detail-panel-1')), findsOneWidget);
+    await tap(find.byTooltip('关闭详情'));
+    expect(find.text('操作详情'), findsNothing);
+    expect(tester.getTopLeft(toggle).dy, top);
+    expect(repo.callCount, calls);
+    await tap(toggle);
+    await tap(find.byKey(AdminAuditPage.nextPageKey));
+    expect(panel, findsNothing);
+    await tap(toggle);
+    await tester.enterText(find.byKey(AuditFilterBar.keywordKey), '甲');
+    await tap(find.byKey(AuditFilterBar.applyKey));
+    expect(panel, findsNothing);
+    await tap(toggle);
+    repo.handler = (_) async =>
+        throw const AuditFailure(AuditFailureKind.forbidden);
+    await tap(find.byKey(AdminAuditPage.nextPageKey));
+    expect(panel, findsNothing);
+    expect(toggle, findsNothing);
+    expectNoLayoutException(tester, '详情随查询结果清理');
   });
 
   testWidgets('emptyStateGrowsInsteadOfClippingAtNarrowLargeText', (
@@ -734,6 +878,8 @@ void main() {
           .height,
       lessThanOrEqualTo(28),
     );
+    await tester.ensureVisible(close);
+    await tester.pumpAndSettle();
     await tester.tap(close);
     await tester.pumpAndSettle();
   });

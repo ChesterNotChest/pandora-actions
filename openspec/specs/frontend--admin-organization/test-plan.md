@@ -642,6 +642,5 @@ Spec: [spec.md](spec.md)
 #### Scenario: 组织各分区可辨识
 
 - Test/check:
-  - [X] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::收起的部门目录接收普通成员并刷新真实快照
-- Assertion scope: 收起组织仍可拖入成员并刷新，底色修改不改变该交互。
-- Coverage note: 根人员、收起组织与用户池底色层次等待用户本机审核。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_regression_test.dart::组织各分区可辨识
+- Assertion scope: 浅色根区域和收起头部为浅中性底，用户池更深，深色仍分层。展开、收起、授权拖入后刷新，越权无成功写入。

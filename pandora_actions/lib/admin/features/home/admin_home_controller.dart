@@ -1,62 +1,37 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:pandora_actions/core/time/business_time.dart';
 
 import 'admin_home_models.dart';
 import 'admin_home_repository.dart';
-import 'journal_wall.dart';
 
 /// 业务日期时钟（默认取设备当前时刻）。
 typedef HomeClock = DateTime Function();
 
-/// 管理端首页指标控制器。
-///
-/// 规格依据 `frontend--admin-home`：
-/// - 五项指标各自读取、各自计数、**单项失败不使整页失败**：失败项按「暂不可用」呈现，
-///   其余项照常显示真实数值，绝不用 0 或推测值替代；
-/// - 真实零显示 0，与「读取失败」严格区分；
-/// - 只在读取时跨来源聚合，不建立统计表、汇总实体或缓存快照；
-/// - 刷新保留旧值并作废旧世代响应；单项可重试；读取有超时；`dispose` 后不再通知。
+/// 客户导入的四项计数。刷新保留旧值并作废旧世代响应。
 class AdminHomeController extends ChangeNotifier {
   AdminHomeController({
     AdminHomeRepository? repository,
     HomeClock? clock,
-    BusinessTime? businessTime,
-    int greenWallMonths = defaultGreenWallMonths,
     Duration readTimeout = const Duration(seconds: 10),
   }) : _repository = repository ?? const UnconnectedAdminHomeRepository(),
        _clock = clock ?? DateTime.now,
-       _businessTime = businessTime ?? BusinessTime.fromEnvironment(),
-       _greenWallMonths = greenWallMonths < minGreenWallMonths
-           ? minGreenWallMonths
-           : (greenWallMonths > maxGreenWallMonths
-                 ? maxGreenWallMonths
-                 : greenWallMonths),
        _timeout = readTimeout {
     for (final HomeMetricId id in HomeMetricId.countMetrics) {
       _counts[id] = const MetricState<int>.loading();
     }
   }
 
-  /// 默认绿墙窗口：包含当前月的八个自然月。
-  static const int defaultGreenWallMonths = 8;
-
-  static const int minGreenWallMonths = 1;
-  static const int maxGreenWallMonths = 12;
-
   final AdminHomeRepository _repository;
   final HomeClock _clock;
-  final BusinessTime _businessTime;
-  final int _greenWallMonths;
+  DateTime? _lastSuccess;
+  DateTime? get lastSuccess => _lastSuccess;
 
   /// 单项读取的超时时间（构造参数名为 `readTimeout`）。
   final Duration _timeout;
 
   final Map<HomeMetricId, MetricState<int>> _counts =
       <HomeMetricId, MetricState<int>>{};
-  MetricState<JournalWallData> _journalWall =
-      const MetricState<JournalWallData>.loading();
 
   /// 在途读取：指标 → 该次读取所属世代（刷新后世代变化，旧读取会被作废）。
   final Map<HomeMetricId, int> _inFlight = <HomeMetricId, int>{};
@@ -76,12 +51,7 @@ class AdminHomeController extends ChangeNotifier {
 
   MetricState<int> get goalCount => _counts[HomeMetricId.goalCount]!;
 
-  MetricState<JournalWallData> get journalWall => _journalWall;
-
-  /// 按标识取状态（供页面统一布局使用）。
-  MetricState<Object?> stateOf(HomeMetricId id) =>
-      id == HomeMetricId.journalWall ? _journalWall : _counts[id]!;
-
+  MetricState<int> stateOf(HomeMetricId id) => countState(id);
   MetricState<int> countState(HomeMetricId id) => _counts[id]!;
 
   bool get isRefreshing => _isRefreshing;
@@ -90,18 +60,17 @@ class AdminHomeController extends ChangeNotifier {
 
   bool get isDisposed => _disposed;
 
-  int get greenWallMonths => _greenWallMonths;
-
   Duration get readTimeout => _timeout;
 
   bool get isAnyLoading =>
-      HomeMetricId.values.any((HomeMetricId id) => stateOf(id).isLoading);
+      HomeMetricId.countMetrics.any((HomeMetricId id) => stateOf(id).isLoading);
 
   /// 是否存在暂不可用（失败或无权限）的指标；页面据此说明「单项不影响其余」。
-  bool get hasUnavailableMetrics => HomeMetricId.values.any((HomeMetricId id) {
-    final MetricState<Object?> state = stateOf(id);
-    return state.isFailed || state.isDenied;
-  });
+  bool get hasUnavailableMetrics =>
+      HomeMetricId.countMetrics.any((HomeMetricId id) {
+        final MetricState<Object?> state = stateOf(id);
+        return state.isFailed || state.isDenied;
+      });
 
   /// 首屏读取：只读取尚未就绪、且当前世代没有在途请求的指标。
   ///
@@ -110,10 +79,10 @@ class AdminHomeController extends ChangeNotifier {
     if (_disposed || !_isVisible) {
       return;
     }
-    await _startMetrics(HomeMetricId.values, force: false);
+    await _startMetrics(HomeMetricId.countMetrics, force: false);
   }
 
-  /// 显式重新读取五项：保留已就绪的旧值（刷新中只做轻量提示），作废旧世代响应。
+  /// 显式重新读取四项：保留已就绪的旧值（刷新中只做轻量提示），作废旧世代响应。
   Future<void> refresh() async {
     if (_disposed || !_isVisible) {
       return;
@@ -124,12 +93,10 @@ class AdminHomeController extends ChangeNotifier {
         _counts[id] = const MetricState<int>.loading();
       }
     }
-    if (!_journalWall.isReady) {
-      _journalWall = const MetricState<JournalWallData>.loading();
-    }
+    _lastSuccess = null;
     _isRefreshing = true;
     _notify();
-    await _startMetrics(HomeMetricId.values, force: true);
+    await _startMetrics(HomeMetricId.countMetrics, force: true);
     if (_disposed || epoch != _epoch) {
       return;
     }
@@ -141,6 +108,7 @@ class AdminHomeController extends ChangeNotifier {
   ///
   /// 页面不可见时不发请求，也不丢弃已就绪的真实值。
   Future<void> retry(HomeMetricId id) async {
+    if (!HomeMetricId.countMetrics.contains(id)) return;
     if (_disposed) {
       return;
     }
@@ -176,11 +144,6 @@ class AdminHomeController extends ChangeNotifier {
           _counts[id] = MetricState<int>.failed(MetricFailure.cancelled());
         }
       }
-      if (!_journalWall.isReady) {
-        _journalWall = MetricState<JournalWallData>.failed(
-          MetricFailure.cancelled(),
-        );
-      }
       _inFlight.clear();
       _notify();
       return;
@@ -196,18 +159,6 @@ class AdminHomeController extends ChangeNotifier {
     _inFlight.clear();
     super.dispose();
   }
-
-  /// 服务端业务日期（配置时区，只取年月日）。
-  ///
-  /// 只用于计算读取窗口；写入判据一律由服务端按业务时区判定。
-  DateTime businessToday() => _businessTime.dateOfInstant(_clock());
-
-  /// 绿墙请求窗口的起始业务日期（含）。
-  DateTime greenWallWindowStart() => DateTime.utc(
-    businessToday().year,
-    businessToday().month - _greenWallMonths + 1,
-    1,
-  );
 
   Future<void> _startMetrics(
     List<HomeMetricId> ids, {
@@ -236,11 +187,7 @@ class AdminHomeController extends ChangeNotifier {
 
   Future<void> _readMetric(HomeMetricId id, int epoch) async {
     try {
-      if (id == HomeMetricId.journalWall) {
-        await _readJournalWall(epoch);
-      } else {
-        await _readCount(id, epoch);
-      }
+      await _readCount(id, epoch);
     } on Object catch (error) {
       // 兜底：未预期的错误只让该指标失败，不抛给调用方、不牵连其余指标。
       _applyFailureIfCurrent(id, epoch, MetricFailure.unexpected(error));
@@ -257,6 +204,7 @@ class AdminHomeController extends ChangeNotifier {
       if (!_accept(epoch)) {
         return;
       }
+      if (value >= 0) _lastSuccess = _clock();
       _counts[id] = value < 0
           ? MetricState<int>.failed(MetricFailure.invalidRead(cause: value))
           : MetricState<int>.ready(value);
@@ -276,63 +224,6 @@ class AdminHomeController extends ChangeNotifier {
     }
   }
 
-  Future<void> _readJournalWall(int epoch) async {
-    final DateTime end = businessToday();
-    final DateTime start = DateTime.utc(
-      end.year,
-      end.month - _greenWallMonths + 1,
-      1,
-    );
-    try {
-      final JournalWallRead read = await _repository
-          .readJournalDailyCounts(from: start, to: end)
-          .timeout(_timeout);
-      if (!_accept(epoch)) {
-        return;
-      }
-      _journalWall = MetricState<JournalWallData>.ready(
-        JournalWallData.fromRead(
-          requestedStart: start,
-          requestedEnd: end,
-          read: read,
-        ),
-      );
-      _notify();
-    } on JournalWallReadException catch (error) {
-      _applyFailureIfCurrent(
-        HomeMetricId.journalWall,
-        epoch,
-        MetricFailure.invalidRead(cause: error),
-      );
-    } on TimeoutException {
-      _applyFailureIfCurrent(
-        HomeMetricId.journalWall,
-        epoch,
-        MetricFailure.timeout(),
-      );
-    } on MetricDenied catch (error) {
-      _applyFailureIfCurrent(
-        HomeMetricId.journalWall,
-        epoch,
-        MetricFailure.denied(error.message),
-      );
-    } on BackendUnavailable catch (error) {
-      _applyFailureIfCurrent(
-        HomeMetricId.journalWall,
-        epoch,
-        MetricFailure.unavailable(
-          '${HomeMetricId.journalWall.label}：${error.message}',
-        ),
-      );
-    } on Object catch (error) {
-      _applyFailureIfCurrent(
-        HomeMetricId.journalWall,
-        epoch,
-        MetricFailure.unexpected(error),
-      );
-    }
-  }
-
   Future<int> _readCountValue(HomeMetricId id) {
     switch (id) {
       case HomeMetricId.activeHeadcount:
@@ -349,10 +240,6 @@ class AdminHomeController extends ChangeNotifier {
   }
 
   void _setLoading(HomeMetricId id) {
-    if (id == HomeMetricId.journalWall) {
-      _journalWall = const MetricState<JournalWallData>.loading();
-      return;
-    }
     _counts[id] = const MetricState<int>.loading();
   }
 
@@ -369,15 +256,9 @@ class AdminHomeController extends ChangeNotifier {
 
   void _applyFailure(HomeMetricId id, MetricFailure failure) {
     final bool denied = failure.kind == MetricFailureKind.denied;
-    if (id == HomeMetricId.journalWall) {
-      _journalWall = denied
-          ? MetricState<JournalWallData>.denied(failure)
-          : MetricState<JournalWallData>.failed(failure);
-    } else {
-      _counts[id] = denied
-          ? MetricState<int>.denied(failure)
-          : MetricState<int>.failed(failure);
-    }
+    _counts[id] = denied
+        ? MetricState<int>.denied(failure)
+        : MetricState<int>.failed(failure);
     _notify();
   }
 

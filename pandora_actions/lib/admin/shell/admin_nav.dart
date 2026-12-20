@@ -6,14 +6,12 @@ import 'admin_routes.dart';
 ///
 /// 需求方对分组的措辞是「按闭环来组织即可」，此处为实现取值：
 /// 概览（登录后总览）→ 组织与人事（组织 → 人 → 岗位）→
-/// 目标（目标设定与归档）→ 系统与运行时（运行时信息）。
 ///
 /// 分组名与条目名不重复：分组是闭环名，条目才是页面名
 /// 分组名称描述导航条目的业务领域。
 enum AdminNavGroup {
   overview('概览'),
   organization('组织与人事'),
-  operation('目标'),
   system('系统与运行时');
 
   const AdminNavGroup(this.label);
@@ -102,22 +100,12 @@ class AdminRouteContext {
 
 /// 管理端导航注册表。
 ///
-/// 条目为首页 / 人员管理 / 组织架构 / 目标管理 / 系统日志：
 /// - 「目标管理」是目标管理页入口（含公司十大目标展示配置与目标池）；
 /// - Web 不提供任务管理，导航与分组文案不得继续暗示任务闭环；
 /// - 归档目标页**不是**导航项，只由目标管理页进入；
 /// - “系统日志”只在管理员会话下展示；导航可见性不承担授权，业务动作仍由服务端判定。
 class AdminNav {
   const AdminNav._();
-
-  static const AdminNavItem home = AdminNavItem(
-    id: 'home',
-    path: AdminRoutes.home,
-    label: '首页',
-    description: '管理端首页与统计信息',
-    group: AdminNavGroup.overview,
-    icon: Icons.dashboard_outlined,
-  );
 
   static const AdminNavItem customerImport = AdminNavItem(
     id: 'customer-import',
@@ -153,7 +141,7 @@ class AdminNav {
     path: AdminRoutes.goals,
     label: '目标管理',
     description: '公司十大目标展示配置、目标池与归档目标',
-    group: AdminNavGroup.operation,
+    group: AdminNavGroup.overview,
     icon: Icons.flag_outlined,
     matchesSubPaths: true,
   );
@@ -183,11 +171,10 @@ class AdminNav {
 
   /// 导航条目全集，顺序即展示顺序。
   static const List<AdminNavItem> items = <AdminNavItem>[
-    home,
+    goals,
     customerImport,
     personnel,
     organization,
-    goals,
     audit,
     taskHistory,
   ];
@@ -196,16 +183,14 @@ class AdminNav {
   static const List<AdminNavGroup> groups = <AdminNavGroup>[
     AdminNavGroup.overview,
     AdminNavGroup.organization,
-    AdminNavGroup.operation,
     AdminNavGroup.system,
   ];
 
   /// 分组到条目的映射（与 [items] 一致）。
   static const Map<AdminNavGroup, List<AdminNavItem>> groupedItems =
       <AdminNavGroup, List<AdminNavItem>>{
-        AdminNavGroup.overview: <AdminNavItem>[home, customerImport],
+        AdminNavGroup.overview: <AdminNavItem>[goals, customerImport],
         AdminNavGroup.organization: <AdminNavItem>[personnel, organization],
-        AdminNavGroup.operation: <AdminNavItem>[goals],
         AdminNavGroup.system: <AdminNavItem>[audit, taskHistory],
       };
 

@@ -32,8 +32,11 @@ class AppTheme {
     List<String> fontFamilyFallback = const <String>[],
   }) => of(Brightness.light, fontFamilyFallback: fontFamilyFallback);
 
-  static ThemeData dark({List<String> fontFamilyFallback = const <String>[]}) =>
-      of(Brightness.dark, fontFamilyFallback: fontFamilyFallback);
+  static ThemeData dark({
+    List<String> fontFamilyFallback = const <String>[],
+    bool admin = false,
+  }) =>
+      of(Brightness.dark, fontFamilyFallback: fontFamilyFallback, admin: admin);
 
   static ThemeData fieldLight() =>
       of(Brightness.light, palette: AppColors.fieldLight);
@@ -41,23 +44,37 @@ class AppTheme {
   static ThemeData of(
     Brightness brightness, {
     AppColors? palette,
+    bool admin = false,
     List<String> fontFamilyFallback = const <String>[],
   }) {
-    final AppColors colors = palette ?? AppColors.of(brightness);
+    final base = palette ?? AppColors.of(brightness);
+    final colors = admin ? base.copyWith(isAdmin: true) : base;
     final AppTextStyles text = AppTextStyles.of(
       colors,
       fontFamilyFallback: fontFamilyFallback,
     );
     final ColorScheme scheme = _scheme(colors);
+    final compact = colors.isAdmin;
 
-    final OutlineInputBorder focusedBorder = OutlineInputBorder(
-      borderRadius: AppRadius.fieldBorder,
-      borderSide: BorderSide(color: colors.ink, width: AppStroke.strong),
+    InputBorder inputBorder(Color color, double width) {
+      final side = BorderSide(color: color, width: width);
+      return colors.isAdmin
+          ? UnderlineInputBorder(
+              borderRadius: BorderRadius.zero,
+              borderSide: side,
+            )
+          : OutlineInputBorder(
+              borderRadius: AppRadius.fieldBorder,
+              borderSide: side,
+            );
+    }
+
+    final focusedBorder = inputBorder(colors.ink, AppStroke.strong);
+    final idleBorder = inputBorder(
+      colors.isAdminLight ? colors.rule : colors.inkMuted,
+      AppStroke.hair,
     );
-    final OutlineInputBorder idleBorder = OutlineInputBorder(
-      borderRadius: AppRadius.fieldBorder,
-      borderSide: BorderSide(color: colors.inkMuted, width: AppStroke.hair),
-    );
+    final errorBorder = inputBorder(colors.danger, AppStroke.strong);
 
     return ThemeData(
       useMaterial3: true,
@@ -98,7 +115,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardBorder,
+          borderRadius: colors.panelRadius(AppRadius.cardBorder),
           side: BorderSide(color: colors.hairline, width: AppStroke.hair),
         ),
       ),
@@ -111,15 +128,15 @@ class AppTheme {
         ),
         textStyle: text.dense.copyWith(color: colors.paper),
       ),
-      // 文字动作按钮统一胶囊外形；页面按语义选用主要/次要/危险，不互换视觉角色。
+      // 管理端文字动作按钮使用直角，员工端沿用胶囊外形。
       filledButtonTheme: FilledButtonThemeData(
-        style: _primaryStyle(colors, text),
+        style: _primaryStyle(colors, text, compact),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: _primaryStyle(colors, text),
+        style: _primaryStyle(colors, text, compact),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: _secondaryStyle(colors, text),
+        style: _secondaryStyle(colors, text, compact),
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
@@ -131,7 +148,9 @@ class AppTheme {
           }),
           textStyle: WidgetStatePropertyAll(text.nav),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: AppRadius.pillOf(48)),
+            RoundedRectangleBorder(
+              borderRadius: colors.panelRadius(AppRadius.pillOf(48)),
+            ),
           ),
         ),
       ),
@@ -151,14 +170,8 @@ class AppTheme {
           ),
         ),
         focusedBorder: focusedBorder,
-        errorBorder: OutlineInputBorder(
-          borderRadius: AppRadius.fieldBorder,
-          borderSide: BorderSide(color: colors.danger, width: AppStroke.strong),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: AppRadius.fieldBorder,
-          borderSide: BorderSide(color: colors.danger, width: AppStroke.strong),
-        ),
+        errorBorder: errorBorder,
+        focusedErrorBorder: errorBorder,
         labelStyle: text.dense,
         hintStyle: text.dense.copyWith(color: colors.inkMuted),
         helperStyle: text.dense,
@@ -166,7 +179,9 @@ class AppTheme {
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.chip / 2),
+          borderRadius: colors.panelRadius(
+            BorderRadius.circular(AppRadius.chip / 2),
+          ),
         ),
         side: BorderSide(color: colors.inkMuted, width: AppStroke.hair),
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -199,7 +214,9 @@ class AppTheme {
         menuStyle: MenuStyle(
           backgroundColor: WidgetStatePropertyAll(colors.surface),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: AppRadius.fieldBorder),
+            RoundedRectangleBorder(
+              borderRadius: colors.panelRadius(AppRadius.fieldBorder),
+            ),
           ),
         ),
         // DropdownMenuThemeData.textStyle 要的是 TextStyle，不是状态属性包装。
@@ -210,7 +227,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.fieldBorder,
+          borderRadius: colors.panelRadius(AppRadius.fieldBorder),
           side: BorderSide(color: colors.hairline, width: AppStroke.hair),
         ),
         textStyle: text.body,
@@ -219,7 +236,9 @@ class AppTheme {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+        shape: RoundedRectangleBorder(
+          borderRadius: colors.panelRadius(AppRadius.cardBorder),
+        ),
         titleTextStyle: text.section,
         contentTextStyle: text.body,
       ),
@@ -311,7 +330,7 @@ class AppTheme {
     return ColorScheme(
       brightness: colors.brightness,
       primary: colors.ink,
-      onPrimary: colors.paper,
+      onPrimary: colors.isAdminLight ? colors.surface : colors.paper,
       primaryContainer: colors.butter,
       onPrimaryContainer: colors.ink,
       secondary: colors.coral,
@@ -345,26 +364,35 @@ class AppTheme {
     );
   }
 
-  static ButtonStyle _primaryStyle(AppColors colors, AppTextStyles text) =>
-      _pillStyle(
-        colors,
-        text,
-        background: colors.ink,
-        foreground: colors.paper,
-      );
+  static ButtonStyle _primaryStyle(
+    AppColors colors,
+    AppTextStyles text,
+    bool compact,
+  ) => _pillStyle(
+    colors,
+    text,
+    compact: compact,
+    background: colors.ink,
+    foreground: colors.isAdminLight ? colors.surface : colors.paper,
+  );
 
-  static ButtonStyle _secondaryStyle(AppColors colors, AppTextStyles text) =>
-      _pillStyle(
-        colors,
-        text,
-        background: colors.paper,
-        foreground: colors.ink,
-        side: BorderSide(color: colors.ink, width: AppStroke.hair),
-      );
+  static ButtonStyle _secondaryStyle(
+    AppColors colors,
+    AppTextStyles text,
+    bool compact,
+  ) => _pillStyle(
+    colors,
+    text,
+    compact: compact,
+    background: colors.isAdminLight ? colors.surface : colors.paper,
+    foreground: colors.ink,
+    side: BorderSide(color: colors.ink, width: AppStroke.hair),
+  );
 
   static ButtonStyle _pillStyle(
     AppColors colors,
     AppTextStyles text, {
+    required bool compact,
     required Color background,
     required Color foreground,
     BorderSide? side,
@@ -395,11 +423,12 @@ class AppTheme {
       padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: AppSpace.md),
       ),
-      minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+      minimumSize: WidgetStatePropertyAll(Size(0, compact ? 28 : 48)),
       side: WidgetStatePropertyAll(side),
-      // 胶囊：圆角半径固定为按钮高度的一半。
       shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: AppRadius.pillOf(48)),
+        RoundedRectangleBorder(
+          borderRadius: colors.panelRadius(AppRadius.pillOf(48)),
+        ),
       ),
     );
   }

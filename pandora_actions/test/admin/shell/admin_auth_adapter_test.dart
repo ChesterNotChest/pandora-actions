@@ -325,7 +325,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AdminWorkArea), findsOneWidget);
-      expect(find.text('测试页面：首页'), findsOneWidget);
+      expect(find.text('测试页面：目标'), findsOneWidget);
       expect(find.text('管理员甲 · 管理员'), findsOneWidget);
     });
   });

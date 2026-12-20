@@ -176,9 +176,7 @@ class _OrganizationWorkspaceState extends State<OrganizationWorkspace> {
             Expanded(
               child: PaperCard(
                 outerBorder: true,
-                color: AppTheme.colors(context).isAdminLight
-                    ? const Color(0xFFFEFEFE)
-                    : AppTheme.colors(context).surface,
+                color: AppTheme.colors(context).surface,
                 padding: const EdgeInsets.all(AppSpace.sm),
                 clip: true,
                 child: _WorkspaceBody(

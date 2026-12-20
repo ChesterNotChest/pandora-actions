@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/ui/editorial_icon.dart';
+import '../audit_snapshot_labels.dart';
 
 /// 系统日志 before_json / after_json 的统一 JSON 树。
 ///
@@ -48,7 +50,7 @@ class AuditJsonTree extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: AppRadius.chipBorder,
+        borderRadius: colors.panelRadius(AppRadius.chipBorder),
         border: Border.all(color: colors.hairline, width: AppStroke.hair),
       ),
       child: _JsonObject(
@@ -101,19 +103,26 @@ class _JsonObjectState extends State<_JsonObject> {
             'audit-json-toggle-${widget.side}-${widget.path}',
           ),
           onTap: () => setState(() => _expanded = !_expanded),
-          borderRadius: AppRadius.chipBorder,
+          borderRadius: colors.panelRadius(AppRadius.chipBorder),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Icon(
-                  _expanded
-                      ? Icons.keyboard_arrow_down
-                      : Icons.keyboard_arrow_right,
-                  size: 16,
-                  color: colors.inkMuted,
-                ),
+                if (colors.isAdminLight)
+                  EditorialIcon(
+                    _expanded ? EditorialGlyph.down : EditorialGlyph.right,
+                    size: 16,
+                    color: colors.inkMuted,
+                  )
+                else
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_down
+                        : Icons.keyboard_arrow_right,
+                    size: 16,
+                    color: colors.inkMuted,
+                  ),
                 const SizedBox(width: 2),
                 Flexible(
                   child: Text(
@@ -173,12 +182,10 @@ class _JsonValueRow extends StatelessWidget {
     final AppColors colors = AppTheme.colors(context);
     final Widget content;
     if (value is Map) {
-      final List<MapEntry<String, dynamic>> entries = value.entries
-          .map(
-            (MapEntry<dynamic, dynamic> e) =>
-                MapEntry<String, dynamic>(e.key.toString(), e.value),
-          )
-          .toList();
+      final entries = [
+        for (final entry in (value as Map).entries)
+          MapEntry<String, dynamic>(entry.key.toString(), entry.value),
+      ];
       content = _JsonObject(
         side: side,
         path: path,
@@ -232,6 +239,11 @@ class _JsonValueRow extends StatelessWidget {
         children: <Widget>[
           if (highlight)
             Text(side == 'before' ? '− ' : '+ ', style: styles.dense),
+          if (auditSnapshotLabels[name] case final label?)
+            Text(
+              '$label · ',
+              style: styles.dense.copyWith(fontWeight: FontWeight.w600),
+            ),
           Text(
             '$name: ',
             key: ValueKey<String>('audit-json-key-$side-$path'),
@@ -249,6 +261,11 @@ class _JsonValueRow extends StatelessWidget {
             ),
           ),
           content,
+          if (auditValueLabel(name, value) case final label?)
+            Text(
+              '（$label）',
+              style: styles.dense.copyWith(color: colors.inkMuted),
+            ),
         ],
       ),
     );

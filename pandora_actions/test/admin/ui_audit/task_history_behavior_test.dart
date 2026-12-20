@@ -17,6 +17,7 @@ class ControlledHistory extends PreviewHistory {
   Object? restoreError;
   Object? taskError;
   int taskReads = 0;
+  int versionReads = 0;
   @override
   Future<HistoryPage<HistoryTask>> tasks(String keyword, int page) {
     taskReads++;
@@ -39,8 +40,11 @@ class ControlledHistory extends PreviewHistory {
   }
 
   @override
-  Future<HistoryPage<HistoryVersion>> versions(String taskId, int page) =>
-      pendingVersions[taskId]?.future ?? super.versions(taskId, page);
+  Future<HistoryPage<HistoryVersion>> versions(String taskId, int page) {
+    versionReads++;
+    return pendingVersions[taskId]?.future ?? super.versions(taskId, page);
+  }
+
   @override
   Future<HistoryDetail> restore(
     String taskId,
@@ -198,6 +202,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.restores.last, (true, false));
   });
+  testWidgets('恢复后时间线及来源刷新', (tester) async {
+    final repo = ControlledHistory()
+      ..pendingRestore = Completer<HistoryDetail>();
+    await pump(tester, repo);
+    await choose(tester);
+    final reads = repo.versionReads;
+    await dialog(tester);
+    await tester.tap(find.text('确认恢复'));
+    await tester.pump();
+    final previous = await repo.sampleDetail('128', '503');
+    final restored = HistoryVersion({
+      ...previous.version.data,
+      'id': 504,
+      'version': 4,
+      'sourceVersionId': 502,
+    });
+    repo.history.insert(0, restored);
+    repo.pendingRestore!.complete(
+      HistoryDetail(restored, previous.snapshot, previous.currentToken, false),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.versionReads, greaterThan(reads));
+    expect(repo.restores, [(false, false)]);
+    expect(find.textContaining('V4 ·'), findsWidgets);
+    expect(find.text('恢复自历史记录 #502'), findsOneWidget);
+  });
+
   testWidgets('恢复失败保留上下文，不显示成功，允许刷新重试', (tester) async {
     final repo = ControlledHistory()
       ..restoreError = const AppFailure(

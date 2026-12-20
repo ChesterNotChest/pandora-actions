@@ -1,3 +1,8 @@
+import 'package:pandora_actions/core/theme/app_theme.dart';
+
+import 'dart:io';
+
+import 'package:pandora_actions/admin/features/audit/audit_snapshot_labels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,6 +180,8 @@ void main() {
     expect(find.text(AuditTexts.beforeTruncatedNotice), findsOneWidget);
     expect(find.text(AuditTexts.afterTruncatedNotice), findsOneWidget);
     expect(find.textContaining('已截断'), findsWidgets);
+    expect(find.text('+ '), findsNothing);
+    expect(find.text('− '), findsNothing);
   });
 
   testWidgets('triggerOperationShowsBadgeAndEmptyAfterState', (
@@ -193,9 +200,112 @@ void main() {
 
     expect(find.text(AuditTexts.triggerLabel), findsWidgets);
     expect(find.text(AuditTexts.detailAfterEmpty), findsOneWidget);
+    expect(find.text('+ '), findsNothing);
+    expect(find.text('− '), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('audit-trigger-1')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('字段新增、删除和修改', (tester) async {
+    const before = {
+      'status': 'IN_PROGRESS',
+      'old': 1,
+      'stable': true,
+      'nested': {'id': 2},
+      'empty': {},
+      'list': [],
+    };
+    const after = {
+      'status': 'PENDING_REVIEW',
+      'new': 2,
+      'stable': true,
+      'nested': {'id': 3},
+      'empty': [],
+      'list': {},
+    };
+    for (final side in ['before', 'after']) {
+      final old = side == 'before';
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+          home: Scaffold(
+            body: AuditJsonTree(
+              side: side,
+              data: old ? before : after,
+              compareData: old ? after : before,
+              showDiff: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final changed = old ? const Color(0xffb42318) : const Color(0xff1a7f37);
+      expect(find.text(old ? '− ' : '+ '), findsNWidgets(5));
+      for (final key in [
+        'status',
+        old ? 'old' : 'new',
+        'nested',
+        'empty',
+        'list',
+      ]) {
+        expect(tester.widget<Text>(find.text('$key: ')).style!.color, changed);
+      }
+      expect(
+        tester.widget<Text>(find.text('stable: ')).style!.color,
+        isNot(changed),
+      );
+    }
+  });
+
+  testWidgets('安全快照字段中文释义', (tester) async {
+    final java = File(
+      '../pandora_server/src/com/pandora/server/services/AdminAuditLogModule/AuditSnapshots.java',
+    ).readAsStringSync();
+    final keys = RegExp(r'[.]put\("(\w+)"')
+        .allMatches(java)
+        .map((m) => m[1]!)
+        .toSet();
+    expect(keys, contains('username'));
+    for (final key in keys) {
+      expect(auditSnapshotLabels[key], matches(RegExp('[一-龥]')), reason: key);
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.of(Brightness.light, palette: AppColors.adminLight),
+        home: const Scaffold(
+          body: AuditJsonTree(
+            side: 'after',
+            showDiff: true,
+            data: {
+              'futureKey': {'realName': null},
+              'status': 'IN_PROGRESS',
+            },
+            compareData: {
+              'futureKey': {'realName': null},
+              'status': 'PENDING_REVIEW',
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(
+      find.byKey(const Key(r'audit-json-toggle-after-$.futureKey')),
+    );
+    await tester.pumpAndSettle();
+    for (final label in [
+      'futureKey: ',
+      '真实姓名 · ',
+      'realName: ',
+      'null',
+      '状态 · ',
+      'status: ',
+      '"IN_PROGRESS"',
+      '（进行中）',
+      '+ ',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
   });
 }

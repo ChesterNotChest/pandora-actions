@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/time/business_time.dart';
@@ -7,129 +8,139 @@ import '../audit_models.dart';
 import '../audit_texts.dart';
 import 'audit_detail_panel.dart';
 
-/// 系统日志列表：宽屏为列布局，窄屏为字段不隐藏的堆叠卡片。
-///
-/// 每行可展开安全详情；动作图标/语义色与结果标签都始终带文字，颜色不是唯一
-/// 语义。没有编辑、删除、清空或导出入口。
+/// 列表与只读详情共用当前查询结果。空间不足时保留原表的滚动位置。
 class AuditTable extends StatefulWidget {
   const AuditTable({
     super.key,
     required this.items,
     required this.businessTime,
-    this.rowHeight,
+    required this.rowHeight,
   });
 
   final List<AuditEntry> items;
   final BusinessTime businessTime;
-  final double? rowHeight;
+  final double rowHeight;
 
   @override
   State<AuditTable> createState() => _AuditTableState();
 }
 
 class _AuditTableState extends State<AuditTable> {
-  final Set<String> _expanded = <String>{};
-
-  static const double _wideBreakpoint = 980;
+  String? _selectedId;
 
   @override
   void didUpdateWidget(covariant AuditTable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final Set<String> current = <String>{
-      for (final AuditEntry entry in widget.items) entry.id,
-    };
-    _expanded.removeWhere((String id) => !current.contains(id));
+    // 翻页和应用筛选会替换结果集，即使新结果也含原记录仍需取消选择。
+    if (!identical(oldWidget.items, widget.items)) {
+      _selectedId = null;
+    }
   }
 
   void _toggle(String id) {
-    if (widget.rowHeight != null) {
-      final entry = widget.items.firstWhere((item) => item.id == id);
-      showDialog<void>(
-        context: context,
-        builder: (context) => Dialog(
-          insetPadding: const EdgeInsets.all(20),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 1000,
-              maxHeight: MediaQuery.sizeOf(context).height * .8,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    const SizedBox(width: 20),
-                    const Expanded(child: Text('操作详情')),
-                    PaperIconButton(
-                      glyph: PaperGlyph.close,
-                      semanticLabel: '关闭详情',
-                      tooltip: '关闭详情',
-                      size: 18,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: AuditDetailPanel(
-                      entry: entry,
-                      businessTime: widget.businessTime,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      return;
-    }
-    setState(() {
-      if (!_expanded.add(id)) _expanded.remove(id);
-    });
+    setState(() => _selectedId = _selectedId == id ? null : id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final double textScale = _textScaleOf(context);
-    // 固定列等比例放大后，仍需给“目标”列留出可读宽度；不足时改用堆叠
-    // 卡片，而不是把目标压成一条窄缝。基准 980 在 100% 字号下保持不变。
-    final double scaledFixedWidth =
-        (_timeWidth +
-            _actorWidth +
-            _actionWidth +
-            _resultWidth +
-            _detailWidth) *
-        textScale;
-    final double requiredForColumns =
-        scaledFixedWidth + AppSpace.md * 2 + 254 * textScale + 10;
-    final double breakpoint = requiredForColumns > _wideBreakpoint
-        ? requiredForColumns
-        : _wideBreakpoint;
+    final scale = _textScaleOf(context);
+    final entry = widget.items
+        .where((item) => item.id == _selectedId)
+        .firstOrNull;
+    final colors = AppTheme.colors(context);
     return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        if (widget.rowHeight != null) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: constraints.maxWidth < breakpoint
-                  ? breakpoint
-                  : constraints.maxWidth,
-              child: _wideTable(context, textScale),
+      builder: (context, space) {
+        final split = entry != null && space.maxWidth >= 1200 * scale;
+        final onlyDetail = entry != null && !split;
+        final paneWidth = split ? space.maxWidth * .31 : space.maxWidth;
+        final available = split
+            ? space.maxWidth - paneWidth - 1
+            : space.maxWidth;
+        final tableWidth = available.clamp(
+          (split ? 845 : 982) * scale,
+          double.infinity,
+        );
+        return Stack(
+          children: [
+            Positioned.fill(
+              right: space.maxWidth - available,
+              child: Offstage(
+                offstage: onlyDetail,
+                child: ExcludeFocus(
+                  excluding: onlyDetail,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SizedBox(
+                      width: tableWidth,
+                      child: _wideTable(context, scale, compact: split),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          );
-        }
-        if (constraints.maxWidth >= breakpoint) {
-          return _wideTable(context, textScale);
-        }
-        return _stackedList(context);
+            if (split)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: paneWidth,
+                width: 1,
+                child: ColoredBox(color: colors.hairline),
+              ),
+            if (entry != null)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: paneWidth,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const SizedBox(width: AppSpace.md),
+                        if (colors.isAdminLight) ...[
+                          EditorialIcon(
+                            EditorialGlyph.document,
+                            color: colors.blueIcon,
+                            size: 18,
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                        ],
+                        Expanded(
+                          child: Text(
+                            '操作详情',
+                            style: AppTheme.text(context).body
+                                .copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        PaperIconButton(
+                          glyph: PaperGlyph.close,
+                          semanticLabel: '关闭详情',
+                          tooltip: '关闭详情',
+                          size: 18,
+                          onPressed: () => _toggle(entry.id),
+                        ),
+                      ],
+                    ),
+                    Divider(height: 1, color: colors.hairline),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        key: ValueKey('audit-detail-scroll-${entry.id}'),
+                        primary: false,
+                        child: AuditDetailPanel(
+                          entry: entry,
+                          businessTime: widget.businessTime,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
       },
     );
   }
 
-  /// 列宽随文字放大同步增长：固定列里的结果标签、时间与动作标签不会因
-  /// 浏览器字号或缩放变大而互相挤压；窄到放不下时整体改用堆叠卡片。
   static double _textScaleOf(BuildContext context) {
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     return (scaler.scale(AppDims.denseSize) / AppDims.denseSize).clamp(
@@ -138,7 +149,11 @@ class _AuditTableState extends State<AuditTable> {
     );
   }
 
-  Widget _wideTable(BuildContext context, double textScale) {
+  Widget _wideTable(
+    BuildContext context,
+    double textScale, {
+    required bool compact,
+  }) {
     final AppColors colors = AppTheme.colors(context);
     final ({
       double time,
@@ -148,11 +163,11 @@ class _AuditTableState extends State<AuditTable> {
       double detail,
     })
     columns = (
-      time: _timeWidth * textScale,
-      actor: _actorWidth * textScale,
-      action: _actionWidth * textScale,
-      result: _resultWidth * textScale,
-      detail: _detailWidth * textScale,
+      time: (compact ? 158 : _timeWidth) * textScale,
+      actor: (compact ? 145 : _actorWidth) * textScale,
+      action: (compact ? 140 : _actionWidth) * textScale,
+      result: (compact ? 76 : _resultWidth) * textScale,
+      detail: (compact ? 60 : _detailWidth) * textScale,
     );
     return PaperCard(
       hairline: false,
@@ -162,7 +177,7 @@ class _AuditTableState extends State<AuditTable> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Container(
-            height: widget.rowHeight == null ? null : 44 * textScale,
+            height: 44 * textScale,
             color: colors.surface,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.md,
@@ -187,7 +202,10 @@ class _AuditTableState extends State<AuditTable> {
                   child: const _HeaderText(AuditTexts.resultColumn),
                 ),
                 const Expanded(child: _HeaderText(AuditTexts.targetColumn)),
-                SizedBox(width: columns.detail),
+                SizedBox(
+                  width: columns.detail,
+                  child: const Center(child: _HeaderText('详情')),
+                ),
               ],
             ),
           ),
@@ -200,17 +218,12 @@ class _AuditTableState extends State<AuditTable> {
                   key: ValueKey<String>('audit-row-${widget.items[index].id}'),
                   entry: widget.items[index],
                   businessTime: widget.businessTime,
-                  expanded: _expanded.contains(widget.items[index].id),
+                  expanded: _selectedId == widget.items[index].id,
                   onToggle: () => _toggle(widget.items[index].id),
                   columns: columns,
                 ),
               ),
             ),
-            if (_expanded.contains(widget.items[index].id))
-              AuditDetailPanel(
-                entry: widget.items[index],
-                businessTime: widget.businessTime,
-              ),
             if (index != widget.items.length - 1)
               Divider(
                 height: 1,
@@ -221,25 +234,6 @@ class _AuditTableState extends State<AuditTable> {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _stackedList(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        for (int index = 0; index < widget.items.length; index++) ...<Widget>[
-          _StackedAuditRow(
-            key: ValueKey<String>('audit-row-${widget.items[index].id}'),
-            entry: widget.items[index],
-            businessTime: widget.businessTime,
-            expanded: _expanded.contains(widget.items[index].id),
-            onToggle: () => _toggle(widget.items[index].id),
-          ),
-          if (index != widget.items.length - 1)
-            const SizedBox(height: AppSpace.sm),
-        ],
-      ],
     );
   }
 
@@ -294,7 +288,16 @@ class _WideAuditRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppTextStyles styles = AppTheme.text(context);
-    return Padding(
+    final colors = AppTheme.colors(context);
+    return Container(
+      foregroundDecoration: expanded
+          ? BoxDecoration(
+              border: Border(
+                left: BorderSide(color: colors.blueIcon, width: 3),
+              ),
+            )
+          : null,
+      color: expanded ? colors.sky : null,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -347,67 +350,6 @@ class _WideAuditRow extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StackedAuditRow extends StatelessWidget {
-  const _StackedAuditRow({
-    super.key,
-    required this.entry,
-    required this.businessTime,
-    required this.expanded,
-    required this.onToggle,
-  });
-
-  final AuditEntry entry;
-  final BusinessTime businessTime;
-  final bool expanded;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppTextStyles styles = AppTheme.text(context);
-    final AppColors colors = AppTheme.colors(context);
-    return PaperCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Wrap(
-            spacing: AppSpace.xs,
-            runSpacing: AppSpace.xxs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                AppDate.dateTime(businessTime.parseInstant(entry.occurredAt)),
-                style: styles.dense.copyWith(color: colors.inkMuted),
-              ),
-              _ResultTag(success: entry.success),
-            ],
-          ),
-          const SizedBox(height: AppSpace.xs),
-          _ActionTag(entry: entry),
-          const SizedBox(height: AppSpace.xs),
-          _ActorBlock(entry: entry),
-          const SizedBox(height: AppSpace.xs),
-          _TargetBlock(entry: entry, styles: styles),
-          const SizedBox(height: AppSpace.sm),
-          Row(
-            children: <Widget>[
-              const Spacer(),
-              _DetailToggle(
-                id: entry.id,
-                expanded: expanded,
-                onToggle: onToggle,
-              ),
-            ],
-          ),
-          if (expanded) ...<Widget>[
-            Divider(height: AppSpace.lg, color: colors.hairline),
-            AuditDetailPanel(entry: entry, businessTime: businessTime),
-          ],
         ],
       ),
     );
@@ -510,9 +452,29 @@ class _ActionTag extends StatelessWidget {
     if (colors.isAdminLight) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Text(
-          entry.actionLabel,
-          style: styles.dense.copyWith(color: colors.ink),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            EditorialIcon(
+              switch (_actionIcon(entry.actionCode)) {
+                Icons.person_outline => EditorialGlyph.person,
+                Icons.account_tree_outlined => EditorialGlyph.organization,
+                Icons.groups_outlined => EditorialGlyph.people,
+                Icons.flag_outlined => EditorialGlyph.target,
+                Icons.task_alt => EditorialGlyph.check,
+                _ => EditorialGlyph.document,
+              },
+              color: colors.blueIcon,
+              size: 14,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                entry.actionLabel,
+                style: styles.dense.copyWith(color: colors.ink),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -521,7 +483,7 @@ class _ActionTag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 2),
       decoration: BoxDecoration(
         color: Color.alphaBlend(tint.withValues(alpha: 0.55), colors.surface),
-        borderRadius: AppRadius.chipBorder,
+        borderRadius: colors.panelRadius(AppRadius.chipBorder),
         border: Border.all(color: colors.hairline, width: AppStroke.hair),
       ),
       child: Row(
@@ -559,17 +521,24 @@ class _ResultTag extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: 2),
       decoration: BoxDecoration(
         color: Color.alphaBlend(tint.withValues(alpha: 0.65), colors.surface),
-        borderRadius: AppRadius.chipBorder,
+        borderRadius: colors.panelRadius(AppRadius.chipBorder),
         border: Border.all(color: colors.hairline, width: AppStroke.hair),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(
-            success ? Icons.check_circle_outline : Icons.error_outline,
-            size: 14,
-            color: colors.ink,
-          ),
+          if (colors.isAdminLight)
+            EditorialIcon(
+              success ? EditorialGlyph.check : EditorialGlyph.close,
+              size: 14,
+              color: success ? colors.greenIcon : colors.redIcon,
+            )
+          else
+            Icon(
+              success ? Icons.check_circle_outline : Icons.error_outline,
+              size: 14,
+              color: colors.ink,
+            ),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -603,13 +572,20 @@ class _TriggerTag extends StatelessWidget {
           colors.butter.withValues(alpha: 0.55),
           colors.surface,
         ),
-        borderRadius: AppRadius.chipBorder,
+        borderRadius: colors.panelRadius(AppRadius.chipBorder),
         border: Border.all(color: colors.hairline, width: AppStroke.hair),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.bolt_outlined, size: 14, color: colors.ink),
+          if (colors.isAdminLight)
+            EditorialIcon(
+              EditorialGlyph.spark,
+              size: 14,
+              color: colors.ochreIcon,
+            )
+          else
+            Icon(Icons.bolt_outlined, size: 14, color: colors.ink),
           const SizedBox(width: 3),
           Flexible(
             child: Text(
@@ -639,9 +615,12 @@ class _DetailToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
     return OutlinedButton(
       key: ValueKey<String>('audit-detail-toggle-$id'),
       style: OutlinedButton.styleFrom(
+        foregroundColor: colors.blueIcon,
+        side: colors.isAdminLight ? BorderSide(color: colors.rule) : null,
         minimumSize: const Size(52, 28),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

@@ -401,11 +401,9 @@ class _AdminFullTextOverlayState extends State<AdminFullTextOverlay> {
         child: Material(
           color: scheme.surface,
           elevation: 2,
-          borderRadius: BorderRadius.circular(12),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(12),
             ),
             child: MouseRegion(
               onEnter: (_) {

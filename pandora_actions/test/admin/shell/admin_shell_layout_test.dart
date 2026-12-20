@@ -37,7 +37,7 @@ void main() {
 
     testWidgets('八条业务路由都渲染在同一个外壳里', (tester) async {
       const expected = <String, String>{
-        AdminRoutes.home: '测试页面：首页',
+        AdminRoutes.home: '测试页面：目标',
         AdminRoutes.customerImport: '测试页面：客户导入',
         AdminRoutes.taskHistory: '测试页面：任务历史',
         AdminRoutes.personnel: '测试页面：人员',
@@ -181,23 +181,30 @@ void main() {
 
       expect(find.byType(AdminNavRail), findsOneWidget);
       expect(find.byType(AdminWorkArea), findsOneWidget);
-      expect(find.text('测试页面：首页'), findsOneWidget);
+      expect(find.text('测试页面：目标'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('工作区按视觉基线保留 24 边距并公布自身矩形', (tester) async {
-      await pumpAdminApp(tester, session: admittedSession());
+    testWidgets('工作区按视觉基线保留 44 横向边距并公布自身矩形', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (width, left) in [(800.0, 244.0), (1600.0, 276.0)]) {
+        tester.view.physicalSize = Size(width, 900);
+        await pumpAdminApp(tester, session: admittedSession());
 
-      final work = rectOf(tester, find.byType(AdminWorkArea));
-      final page = rectOf(tester, find.text('测试页面：首页'));
-      expect(page.left - work.left, moreOrLessEquals(48, epsilon: 0.01));
-      expect(page.top - work.top, moreOrLessEquals(52, epsilon: 0.01));
+        final work = rectOf(tester, find.byType(AdminWorkArea));
+        final page = rectOf(tester, find.text('测试页面：目标'));
+        expect(page.left - work.left, moreOrLessEquals(44, epsilon: 0.01));
+        // 面包屑、10 像素标题间距和分隔线共同决定工作区起点。
+        expect(page.top - work.top, moreOrLessEquals(108, epsilon: 0.01));
+        expect(page.left, moreOrLessEquals(left, epsilon: 0.01));
 
-      final context = tester.element(find.text('测试页面：首页'));
-      final bounds = AdminWorkAreaScope.boundsOf(context);
-      expect(bounds, isNotNull);
-      expect(bounds!.left, moreOrLessEquals(work.left, epsilon: 0.01));
-      expect(bounds.top, moreOrLessEquals(work.top, epsilon: 0.01));
+        final context = tester.element(find.text('测试页面：目标'));
+        final bounds = AdminWorkAreaScope.boundsOf(context);
+        expect(bounds, isNotNull);
+        expect(bounds!.left, moreOrLessEquals(work.left, epsilon: 0.01));
+        expect(bounds.top, moreOrLessEquals(work.top, epsilon: 0.01));
+      }
     });
   });
 }

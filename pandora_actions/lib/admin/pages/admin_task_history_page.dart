@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/time/business_time.dart';
@@ -319,20 +320,27 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
   );
   Widget _panel(String title, Widget content, {Widget? footer}) => PaperCard(
     outerBorder: true,
-    color: AppTheme.colors(context).isAdminLight
-        ? (title == '版本时间线'
-              ? const Color(0xFFFBF4E2)
-              : title == '版本详情'
-              ? const Color(0xFFFBEFF3)
-              : null)
-        : null,
     padding: const EdgeInsets.all(12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.all(8),
-          child: Text(title, style: AppTheme.text(context).section),
+          child: Row(
+            children: [
+              if (AppTheme.colors(context).isAdminLight) ...[
+                EditorialIcon(switch (title) {
+                  '任务' => EditorialGlyph.list,
+                  '版本时间线' => EditorialGlyph.history,
+                  _ => EditorialGlyph.document,
+                }, color: AppTheme.colors(context).violetMark),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(title, style: AppTheme.text(context).section),
+              ),
+            ],
+          ),
         ),
         const Divider(),
         Expanded(
@@ -350,7 +358,7 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
           controller: _search,
           enabled: !_saving,
           label: '任务名称或编号',
-          prefixIcon: const Icon(Icons.search),
+          prefixIcon: const PaperIcon(PaperGlyph.search),
           onFieldSubmitted: (_) {
             _keyword = _search.text;
             unawaited(_loadTasks());
@@ -383,8 +391,20 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
                   children: [
                     for (final task in _tasks!.items) ...[
                       ListTile(
-                        selectedTileColor: AppTheme.colors(context).sky
-                            .withValues(alpha: 0.18),
+                        selectedTileColor: AppTheme.colors(context).isAdminLight
+                            ? AppTheme.colors(context).sky
+                            : AppTheme.colors(context).sky
+                                  .withValues(alpha: .18),
+                        shape:
+                            AppTheme.colors(context).isAdminLight &&
+                                task.id == _task?.id
+                            ? Border(
+                                left: BorderSide(
+                                  color: AppTheme.colors(context).blueMark,
+                                  width: 3,
+                                ),
+                              )
+                            : null,
                         selected: task.id == _task?.id,
                         title: Text(task.name),
                         subtitle: Text(
@@ -420,9 +440,25 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
             children: [
               for (final version in _versions!.items) ...[
                 ListTile(
-                  selectedTileColor: AppTheme.colors(context).sky
-                      .withValues(alpha: 0.18),
-                  leading: const Icon(Icons.history),
+                  selectedTileColor: AppTheme.colors(context).isAdminLight
+                      ? AppTheme.colors(context).lilac
+                      : AppTheme.colors(context).sky.withValues(alpha: .18),
+                  shape:
+                      AppTheme.colors(context).isAdminLight &&
+                          version.id == _detail?.version.id
+                      ? Border(
+                          left: BorderSide(
+                            color: AppTheme.colors(context).violetMark,
+                            width: 3,
+                          ),
+                        )
+                      : null,
+                  leading: AppTheme.colors(context).isAdminLight
+                      ? EditorialIcon(
+                          EditorialGlyph.history,
+                          color: AppTheme.colors(context).violetIcon,
+                        )
+                      : const Icon(Icons.history),
                   selected: version.id == _detail?.version.id,
                   title: Text('V${version.number} · ${version.actor}'),
                   subtitle: Text(
@@ -599,9 +635,9 @@ class _HistoryState extends State<AdminTaskHistoryPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: panels[0]),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.adminWork),
             Expanded(child: panels[1]),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.adminWork),
             Expanded(child: panels[2]),
           ],
         );

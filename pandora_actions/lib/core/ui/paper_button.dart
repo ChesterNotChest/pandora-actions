@@ -163,7 +163,8 @@ class PaperButtonState extends State<PaperButton> {
     if (action == null || _controller.busy) return;
 
     // 提交中：显示进度并忽略重复触发。
-    _controller.begin();
+    final controller = _controller;
+    controller.begin();
     final Completer<void> completer = Completer<void>();
     _pending = completer;
     if (mounted) setState(() {});
@@ -173,7 +174,7 @@ class PaperButtonState extends State<PaperButton> {
     } catch (_) {
       // 失败提示由调用方给出文字；这里只保证不产生未处理异常、不卡在提交中。
     } finally {
-      _controller.end();
+      if (mounted || controller != _ownedController) controller.end();
       if (mounted) setState(() {});
       if (!completer.isCompleted) completer.complete();
       if (identical(_pending, completer)) _pending = null;
@@ -211,15 +212,20 @@ class PaperButtonState extends State<PaperButton> {
       switch (widget.variant) {
         case PaperButtonVariant.primary:
           background = skin?.primary ?? colors.ink;
-          foreground = skin?.onPrimary ?? colors.paper;
+          foreground =
+              skin?.onPrimary ??
+              (colors.isAdminLight ? colors.surface : colors.paper);
         case PaperButtonVariant.secondary:
           background = colors.isAdminLight ? colors.surface : colors.paper;
           foreground = colors.ink;
-          side = BorderSide(
-            color: colors.isAdminLight ? colors.hairline : colors.ink,
-            width: AppStroke.hair,
-          );
+          side = BorderSide(color: colors.ink, width: AppStroke.hair);
         case PaperButtonVariant.danger:
+          if (colors.isAdminLight) {
+            background = colors.surface;
+            foreground = colors.danger;
+            side = BorderSide(color: colors.redMark, width: AppStroke.hair);
+            break;
+          }
           background = colors.danger;
           // 危险按钮上的纸面色文字：浅色取白、深色取暖炭，保证实心底上可读。
           foreground = colors.brightness == Brightness.dark
@@ -237,9 +243,7 @@ class PaperButtonState extends State<PaperButton> {
 
     final BorderRadius radius = cartoon
         ? BorderRadius.circular(_cartoonRadius)
-        : colors.isAdminLight
-        ? BorderRadius.circular(12)
-        : AppRadius.pillOf(widget.height);
+        : colors.panelRadius(AppRadius.pillOf(widget.height));
 
     final density = PaperDensityScope.maybeOf(context);
     final double visualHeight =
@@ -337,7 +341,12 @@ class PaperButtonState extends State<PaperButton> {
           : null,
       transformAlignment: Alignment.center,
       decoration: BoxDecoration(
-        color: effectiveBackground,
+        color: colors.isAdminLight && _pressed && !disabled
+            ? Color.alphaBlend(
+                effectiveForeground.withValues(alpha: .14),
+                effectiveBackground,
+              )
+            : effectiveBackground,
         borderRadius: radius,
         border: side == null
             ? null
@@ -359,7 +368,10 @@ class PaperButtonState extends State<PaperButton> {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: radius,
-          border: Border.all(color: colors.focus, width: AppStroke.strong),
+          border: Border.all(
+            color: colors.isAdminLight ? effectiveForeground : colors.focus,
+            width: AppStroke.strong,
+          ),
         ),
         child: surface,
       );
@@ -412,9 +424,15 @@ class PaperButtonState extends State<PaperButton> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: disabled || !cartoon ? null : (_) => _setPressed(true),
-          onTapUp: disabled || !cartoon ? null : (_) => _setPressed(false),
-          onTapCancel: disabled || !cartoon ? null : () => _setPressed(false),
+          onTapDown: disabled || (!cartoon && !colors.isAdminLight)
+              ? null
+              : (_) => _setPressed(true),
+          onTapUp: disabled || (!cartoon && !colors.isAdminLight)
+              ? null
+              : (_) => _setPressed(false),
+          onTapCancel: disabled || (!cartoon && !colors.isAdminLight)
+              ? null
+              : () => _setPressed(false),
           onTap: disabled ? null : () => unawaited(_handlePressed()),
           onLongPress: disabled ? null : widget.onLongPress,
           child: target,

@@ -10,22 +10,20 @@ import 'support/admin_shell_test_support.dart';
 /// 主规格「导航按业务闭环组织」与「管理端导航提供目标管理入口」的行为验证。
 void main() {
   group('导航按业务闭环分组', () {
-    test('七个条目包含客户导入与任务历史入口，顺序与路径固定', () {
+    test('六个条目包含客户导入与任务历史入口，顺序与路径固定', () {
       expect(AdminNav.items.map((item) => item.id).toList(), <String>[
-        'home',
+        'goals',
         'customer-import',
         'personnel',
         'organization',
-        'goals',
         'audit',
         'task-history',
       ]);
       expect(AdminNav.items.map((item) => item.path).toList(), <String>[
-        '/',
+        '/goals',
         '/customer-import',
         '/personnel',
         '/org',
-        '/goals',
         '/audit',
         '/task-history',
       ]);
@@ -44,14 +42,9 @@ void main() {
         isEmpty,
       );
       // 原「目标与任务」闭环收缩为「目标」，不得继续暗示 Web 仍有任务管理。
-      expect(AdminNavGroup.operation.label, '目标');
       expect(
         AdminNav.groups.map((group) => group.label),
         isNot(contains('目标与任务')),
-      );
-      expect(
-        AdminNav.groupedItems[AdminNavGroup.operation]!.map((item) => item.id),
-        <String>['goals'],
       );
     });
 
@@ -71,22 +64,17 @@ void main() {
       expect(AdminNav.groups.map((group) => group.label).toList(), <String>[
         '概览',
         '组织与人事',
-        '目标',
         '系统与运行时',
       ]);
       expect(
         AdminNav.groupedItems[AdminNavGroup.overview]!.map((item) => item.id),
-        <String>['home', 'customer-import'],
+        <String>['goals', 'customer-import'],
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.organization]!.map(
           (item) => item.id,
         ),
         <String>['personnel', 'organization'],
-      );
-      expect(
-        AdminNav.groupedItems[AdminNavGroup.operation]!.map((item) => item.id),
-        <String>['goals'],
       );
       expect(
         AdminNav.groupedItems[AdminNavGroup.system]!.map((item) => item.id),
@@ -103,15 +91,15 @@ void main() {
     });
 
     test('导航高亮只命中当前地址', () {
-      expect(AdminNav.selectedFor('/')!.id, 'home');
+      expect(AdminNav.selectedFor('/'), isNull);
       expect(AdminNav.selectedFor('/personnel')!.id, 'personnel');
       expect(AdminNav.selectedFor('/goals')!.id, 'goals');
       expect(AdminNav.selectedFor(AdminRoutes.audit)!.id, 'audit');
       // 归档目标页不是导航项，高亮仍落在目标管理。
       expect(AdminNav.selectedFor(AdminRoutes.goalArchive)!.id, 'goals');
       expect(AdminNav.selectedFor('/unknown'), isNull);
-      // 首页只精确匹配根路径。
-      expect(AdminNav.home.matches('/personnel'), isFalse);
+
+      expect(AdminNav.goals.matches('/personnel'), isFalse);
     });
 
     test('归档目标不是导航条目', () {
@@ -151,7 +139,7 @@ void main() {
   });
 
   group('管理端导航提供目标管理入口', () {
-    testWidgets('导航中可进入目标管理页', (tester) async {
+    testWidgets('目标管理入口可达', (tester) async {
       await pumpAdminApp(tester, session: admittedSession());
 
       final goalsTile = find.byKey(const ValueKey<String>('admin-nav-goals'));
@@ -164,12 +152,8 @@ void main() {
       expect(find.text('测试页面：目标'), findsOneWidget);
       expect(tester.widget<AdminNavTile>(goalsTile).selected, isTrue);
       expect(
-        tester
-            .widget<AdminNavTile>(
-              find.byKey(const ValueKey<String>('admin-nav-home')),
-            )
-            .selected,
-        isFalse,
+        find.byKey(const ValueKey<String>('admin-nav-home')),
+        findsNothing,
       );
     });
 
@@ -199,7 +183,7 @@ void main() {
           of: find.byType(AdminNavRail),
           matching: find.text('目标'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
 
@@ -270,7 +254,7 @@ void main() {
       expect(tester.widget<AdminNavTile>(auditTile).selected, isTrue);
     });
 
-    testWidgets('五个基础项对四类非管理员职位恰为五条，管理员另含系统日志与任务历史共七项', (tester) async {
+    testWidgets('非管理员四项，管理员另含系统日志与任务历史共六项', (tester) async {
       const positions = <AdminPosition>[
         AdminPosition.administrator,
         AdminPosition.founder,
@@ -286,11 +270,10 @@ void main() {
         final bool isAdmin = position == AdminPosition.administrator;
         final visible = AdminNav.visibleItems(isAdministrator: isAdmin);
         expect(visible.map((item) => item.id), [
-          'home',
+          'goals',
           'customer-import',
           'personnel',
           'organization',
-          'goals',
           if (isAdmin) ...['audit', 'task-history'],
         ]);
         for (final item in visible) {
@@ -343,7 +326,11 @@ void main() {
     });
 
     testWidgets('导航项有无障碍名称与说明', (tester) async {
-      await pumpAdminApp(tester, session: admittedSession());
+      await pumpAdminApp(
+        tester,
+        initialLocation: AdminRoutes.personnel,
+        session: admittedSession(),
+      );
 
       // 条目自身声明的无障碍信息（引擎据此生成语义节点）：
       // 名称、说明、按钮与选中态、可点击动作。

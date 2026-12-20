@@ -587,7 +587,7 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
         border: Border.all(color: colors.hairline),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: colors.panelRadius(BorderRadius.circular(12)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -669,6 +669,14 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                   final selected =
                       controller.selectedContractId == contract.contractId;
                   return Material(
+                    shape: selected && AppTheme.colors(context).isAdminLight
+                        ? Border(
+                            left: BorderSide(
+                              width: 3,
+                              color: AppTheme.colors(context).blueMark,
+                            ),
+                          )
+                        : null,
                     color: selected
                         ? AppTheme.colors(context).sky
                         : Colors.transparent,
@@ -813,7 +821,7 @@ class _StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 2),
       decoration: BoxDecoration(
         color: Color.alphaBlend(tint.withValues(alpha: 0.6), colors.surface),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: colors.panelRadius(BorderRadius.circular(999)),
         border: Border.all(color: colors.hairline, width: AppStroke.hair),
       ),
       child: Text(status.label, style: text.dense),

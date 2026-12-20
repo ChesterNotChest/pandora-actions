@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -625,6 +626,17 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           child: Column(
             children: [
+              if (AppTheme.colors(context).isAdminLight)
+                Row(
+                  children: [
+                    EditorialIcon(
+                      EditorialGlyph.people,
+                      color: AppTheme.colors(context).violetMark,
+                    ),
+                    const SizedBox(width: 8),
+                    Text('人员列表', style: AppTheme.text(context).section),
+                  ],
+                ),
               PersonnelRootSection(
                 controller: _controller,
                 onOpenDetail: _openDetail,
@@ -654,11 +666,17 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                 ),
               Expanded(
                 child: PullToRefresh(
+                  backgroundColor: AppTheme.colors(context).isAdminLight
+                      ? AppTheme.colors(context).surface
+                      : null,
                   onRefresh: _controller.refresh,
                   child: Column(
                     children: [
-                      PersonnelTableHeader(controller: _controller),
-                      const SizedBox(height: 8),
+                      PersonnelTableHeader(
+                        controller: _controller,
+                        showContractStatus: _access.canManageOthers,
+                      ),
+                      Divider(height: 8, color: AppTheme.colors(context).rule),
                       Expanded(child: _buildContent(context)),
                     ],
                   ),
@@ -725,12 +743,12 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
         final leftMinimum = 480.0 * scale;
         final rightMinimum = 360.0 * scale.clamp(1.0, 1.3);
         final width = math.max(
-          leftMinimum + rightMinimum + 12,
+          leftMinimum + rightMinimum + AppSpace.adminWork,
           constraints.maxWidth,
         );
-        final leftWidth = ((width - 12) * .58).clamp(
+        final leftWidth = ((width - AppSpace.adminWork) * .58).clamp(
           leftMinimum,
-          width - rightMinimum - 12,
+          width - rightMinimum - AppSpace.adminWork,
         );
         return SingleChildScrollView(
           key: const Key('personnel-workspace-horizontal'),
@@ -742,7 +760,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(width: leftWidth, child: list),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpace.adminWork),
                 Expanded(child: detail),
               ],
             ),

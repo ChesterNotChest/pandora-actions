@@ -13,7 +13,7 @@ class AdminWorkArea extends StatefulWidget {
   });
 
   /// 管理端工作区边距基线。
-  static const EdgeInsets defaultPadding = EdgeInsets.fromLTRB(48, 24, 36, 24);
+  static const EdgeInsets defaultPadding = EdgeInsets.fromLTRB(44, 24, 44, 24);
 
   final Widget child;
 
@@ -39,7 +39,7 @@ class _AdminWorkAreaState extends State<AdminWorkArea> {
         key: _boundsKey,
         color: scheme.brightness == Brightness.dark
             ? scheme.surfaceContainerLowest
-            : const Color(0xFFF4F6F9),
+            : scheme.surface,
         padding: widget.padding,
         alignment: Alignment.topLeft,
         child: widget.child,

@@ -27,66 +27,63 @@ Spec: [spec.md](spec.md)
 #### Scenario: 同一操作跨页面出现
 
 - Test/check:
-  - [X] pandora_actions/test/field/style/cheerful_style_render_test.dart::同类组件在员工端各页面使用统一风格
   - [X] pandora_actions/test/field/style/field_style_isolation_test.dart::管理端跨页同类组件保持统一基线
-- Assertion scope: 员工端两种风格下十类实际页面内的按钮/输入/Chip继承预期 AppColors 和内嵌字体；管理端登录、人员和组织页继承既有主题的按钮/输入/Chip/卡片定义及正文字号、字重、字体。
-- Coverage note: 未逐控件核验所有状态下实际绘制出的圆角、轮廓和字重；不能以 Theme 相同代替每个自绘组件的逐项验收。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::同一操作跨页面出现
+- Assertion scope: 在同一端和同一风格下，不同页面呈现同类按钮、输入框、标签或提示，核对其颜色角色、字重、轮廓、圆角和状态表现一致，不由页面各自选择一套外观，比较同一端同风格下两个页面的实际组件样式及焦点状态。
 
 #### Scenario: 管理端呈现业务表格
 
 - Test/check:
   - [X] pandora_actions/test/field/style/field_style_isolation_test.dart::员工风格配置不改变管理端主题和布局
-- Assertion scope: 切换员工风格控制器后，已准入 AdminApp 的 State、主题与根尺寸保持，且没有新装饰和移动端 NavigationBar；人员/组织页另由跨页基线用例渲染。
-- Coverage note: 非法值仅验证员工解析器拒绝且不影响已挂载管理端；未以带非法 dart-define 的独立管理端构建执行集成启动。
+  - [X] pandora_actions/test/field/style/field_style_isolation_test.dart::管理端跨页同类组件保持统一基线
+- Assertion scope: 员工端启用 cheerful 后在桌面管理端展示人员列表或组织关系，核对管理端保持自身主题、桌面布局与操作密度，不出现员工端插画或导航。
 
 ### Requirement: 浅色与深色主题使用同一组语义角色
 
 #### Scenario: 系统切换深色
 
 - Test/check:
-  - [X] pandora_actions/test/core/ui/gesture_and_frame_test.dart:255-288：`主题切换只更新视觉，不重置页面状态与滚动位置`，断言滚动偏移保持、上下文文本仍在、色板切到 `AppColors.dark`
-  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart:53-133：深色导航/选中项/账户区必须使用深色角色且不得复用浅色底，文字对比度 ≥4.5
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:709-725：`深色主题下同一状态名称与含义不变`
-- Assertion scope: 切深色只换视觉、状态不丢，且深色页面不混入浅色块；未断言“暖炭底色”这一具体纸面色值的页面级渲染（色值本身由 app_theme_test 断言）。
+  - [X] pandora_actions/test/core/ui/gesture_and_frame_test.dart::主题切换只更新视觉，不重置页面状态与滚动位置
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::系统切换深色
+- Assertion scope: 无显式明暗偏好时，在未保存编辑和滚动后切换系统深色，核对页面采用暖炭底色、暖浅文字与深色粉彩角色，当前页面和编辑状态保留，不混入浅色背景块。
 
 #### Scenario: 两主题显示同一任务
 
 - Test/check:
-  - [X] pandora_actions/test/field/annotations/tag_color_test.dart:6-27：浅/深两套色板下 `taskTint` 一致语义、`tagTint` 可区分、极端 HEX 文字对比 ≥4.5
-  - [X] pandora_actions/test/core/theme/app_theme_test.dart:335-345：`深色主题按当前色板计算，文字仍取主文字色`
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:255-266：`深色主题使用当前主题色板`，状态名仍是「已驳回」
-- Assertion scope: 同一任务在两主题下映射角色与业务含义相同、文字可读；未在同一真实任务上做双主题截图对照。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::两主题显示同一任务
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::两主题显示同一任务
+- Assertion scope: 同一任务分别在浅色和深色主题显示，核对状态名称、映射角色与业务含义相同，采用各自主题的色值且文字均可读。
 
 ### Requirement: 以温暖中性色和柔和粉彩建立色彩层级
 
 #### Scenario: 页面整体观感
 
 - Test/check:
-  - [ ] 覆盖缺口：无“首页、列表与表单并排检查”的整体观感断言，也没有粉彩色块不压过正文的视觉权重检查。
-- Assertion scope: 无可执行断言——没有并排检查首页/列表/表单的整体观感用例，也没有断言粉彩色块的视觉权重不压过正文。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::页面整体观感
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::员工端不受影响
+- Assertion scope: 将员工端首页、列表与表单以及管理端目标、导入与登录并排检查，核对员工端浅色各自风格底色、管理端浅色白色工作面与工作区浅灰侧栏、两端深色原色板和文字清晰度，辅助色只区分信息，不压过正文。
 
 #### Scenario: 颜色不被推断成业务规则
 
 - Test/check:
-  - [ ] 覆盖缺口：无断言粉彩/浅绿/珊瑚粉不被赋予“已完成”“紧急”等新语义；现有用例只断言任务状态不再决定主体底色（app_theme_test.dart:320-333），不覆盖“不新增语义”。
-- Assertion scope: 现有唯一相关断言是任务状态不改变主体底色、无标签取中性色，因此只核对“色相不驱动状态”的正向行为，不含“粉彩/浅绿/珊瑚粉未被赋予已完成/紧急等新语义”的反向检查。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::颜色不被推断成业务规则
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::颜色不被推断成业务规则
+- Assertion scope: 将参考图中的浅绿或珊瑚粉用于项目页面，核对不据此新增“已完成”“紧急”等语义；业务状态仍以已有规格和明确文字为准。
 
 ### Requirement: 轮廓层级用于建立重点而不围住全部数据
 
 #### Scenario: 重点与普通信息并存
 
 - Test/check:
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:170-193：`内容表面、圆角 20；重点容器用 2 像素主文字色轮廓`，普通卡 1 像素轻线、重点卡 2 像素主文字色
-  - [X] pandora_actions/test/core/theme/app_theme_test.dart:200-228：轮廓档位只有 `1 / 2`，图标笔画按 24 栅格校准为 2
-- Assertion scope: 主要操作/重点容器与普通数据区在轮廓重量上有明确区分；未在真实页面中同时渲染主要操作、普通列表与辅助分隔线做视觉重量比较。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::重点与普通信息并存
+- Assertion scope: 同一页面同时有主要操作、普通列表和辅助分隔线，核对主要操作的轮廓明确，普通数据区更轻，视觉重量能够区分层级。
 
 #### Scenario: 手绘图标位于列表中
 
 - Test/check:
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:528-550：`图标动作有准确无障碍名称与命中范围`，命中尺寸固定为 `AppIconSize.headerHit`，不随装饰轮廓变化
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:502-516：`全部图形可绘制且尺寸一致`，同一尺寸 24 下无异常
-  - [ ] 覆盖缺口：未断言图标与文本同一行时的文本基线/各行对齐（手绘感不外溢到排版）。
-- Assertion scope: 断言图标动作的点击范围固定为 `AppIconSize.headerHit` 且不随装饰轮廓变化、无障碍名称准确，全部图形在同一 24 尺寸下可正常绘制；不核对图标与文本同行时的基线对齐。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::手绘图标位于列表中
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::手绘图标位于列表中
+- Assertion scope: 一行同时包含手绘图标与文本，核对图标保持手绘形态，文本及各行对齐规整，点击区域不随装饰轮廓变化。
 
 ### Requirement: 员工端页眉与纸面自然衔接并以操作图标为主
 
@@ -155,34 +152,31 @@ Spec: [spec.md](spec.md)
 #### Scenario: 导航图标并排展示
 
 - Test/check:
-  - [X] pandora_actions/test/field/navigation/field_tabs_test.dart:47-59：`五个入口使用同一系列的手绘轮廓图形，不复用同一个图标`，glyph 必须来自 `PaperGlyph` 系列且五个不同
-  - [X] pandora_actions/test/field/navigation/field_tabs_test.dart:31-45：`每个入口都有图标、短文字与无障碍名称`，视觉尺寸基线 28
-  - [X] pandora_actions/test/field/navigation/field_tabs_test.dart:176：`导航外观取自共用主题：纸面底、柔和黄指示底、28 图标`
-- Assertion scope: 同栏图标同系列、入口名来自本项目导航规格；未断言轮廓/填色细节程度的逐图标一致性（只断言系列与尺寸）。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::导航图标并排展示
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::导航图标并排展示
+- Assertion scope: 检查同一导航栏内的全部图标，核对其轮廓、填色和细节程度属于同一系列，且入口名称来自本项目导航规格。
 
 #### Scenario: 复用参考图风格
 
 - Test/check:
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:518-526：`粉彩填色为同一系列角色，珊瑚强调色不承担操作识别`，pastel 取自 butter/lilac/mint，笔画统一 24 栅格 2 单位
-  - [ ] 覆盖缺口：无断言“不把参考图角色/图标裁切成项目素材”（图标由代码绘制，但没有禁止引入位图素材的检查）。
-- Assertion scope: 断言粉彩填色只取 butter/lilac/mint 同一系列角色、笔画统一 24 栅格 2 单位、珊瑚粉只作强调不承担操作识别；不含“不引入参考图位图素材”的检查。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::复用参考图风格
+- Assertion scope: 核对应用素材清单与打包资源不包含参考 SVG 及已知裁片。
+- Coverage note: 组件测试不能证明绘制来源。人工比对源文件、图标轮廓和配色，排查直接裁切的角色、广告或图标。
 
 ### Requirement: 组件状态在轻松外观下仍清晰且一致
 
 #### Scenario: 输入失败
 
 - Test/check:
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:570-592：`校验失败给出错误文字，不只表现为边框变色`，提交失败后出现字段错误文字且 `summaryError` 非空
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:594-607：输入框聚焦轮廓来自统一主题（2 像素主文字色）
-- Assertion scope: 错误以文字+字段定位表达；未断言错误区不被装饰插画覆盖（组件层无插画）。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::输入失败
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::双风格小屏大字键盘下字段错误和提交均可达
+- Assertion scope: 表单校验失败，核对有明确错误文字及字段定位，错误不只表现为边框变色，也不被装饰插画覆盖。
 
 #### Scenario: 管理端键盘操作
 
 - Test/check:
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:138-166：`键盘焦点有清晰轮廓`，断言 `FocusNode` 可获焦、`FocusableActionDetector.enabled` 为真、焦点态存在 `DecoratedBox`
-  - [X] pandora_actions/test/admin/shell/admin_long_text_test.dart:129：`键盘 Tab 焦点到达时显示完整原文`，管理端键盘可达且不改动业务状态
-  - [ ] 覆盖缺口：焦点轮廓的颜色与粗细未被断言（只断言存在装饰盒）；也未覆盖表格内逐控件 Tab 顺序。
-- Assertion scope: 断言控件 `FocusNode` 可获焦、`FocusableActionDetector.enabled` 为真、焦点态存在焦点装饰盒，管理端 Tab 到达时显示完整原文且不改业务状态；未断言焦点轮廓的颜色/粗细与表格内 Tab 顺序。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::管理端键盘操作
+- Assertion scope: 用户用键盘切换焦点至可操作控件，核对焦点位置清晰可见，自定义外观不取消焦点提示。
 
 ### Requirement: 任务着色沿用既有低饱和半透明约定
 
@@ -208,29 +202,23 @@ Spec: [spec.md](spec.md)
 #### Scenario: 两端文字动作按钮采用胶囊外形
 
 - Test/check:
-  - [X] pandora_actions/test/core/theme/app_theme_test.dart:114-134：三种 ButtonStyle 圆角均为 `24`，等于 `AppRadius.pillOf(48)`
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:36-43：主要按钮圆角为胶囊、高 48、主文字色实心
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:45-58：次要按钮纸面底色 + 1 像素主文字色轮廓
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:60-73：危险按钮失败色实心、动作文字「退出登录」、圆角同为胶囊
-- Assertion scope: 三种按钮角色同一几何规则；未分别渲染员工端/管理端页面实例，也未断言按下反馈。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::文字动作按钮按端使用统一轮廓
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::普通主题与显式详情按钮边界保持
+- Assertion scope: 核对管理端两主题各类文字按钮为直角、无阴影、视觉高度 28、命中高度 44，员工端保留独立的办公与卡通外观。
+- Coverage note: 员工端样例不能穷举全部交互与颜色角色，需结合员工端风格回归。
 
 #### Scenario: 多个页面并排检查
 
 - Test/check:
-  - [X] pandora_actions/test/core/theme/app_theme_test.dart:200-228：`间距 / 圆角 / 轮廓 / 图标`，档位 `4/8/12/16/24/32`、圆角 `8/12/20`、轮廓 `1/2`、图标 `24/28`
-  - [X] pandora_actions/test/core/theme/app_theme_test.dart:136-152：输入框圆角 `12`，聚焦 2 像素主文字色
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:170-193：卡片圆角 20
-  - [X] pandora_actions/test/core/ui/paper_components_test.dart:218-245：状态胶囊圆角 `AppRadius.chipBorder`（8）
-  - [ ] 覆盖缺口：未并排渲染多个真实页面，也未断言页面间差异能由组件用途或信息密度解释。
-- Assertion scope: 断言间距 4/8/12/16/24/32、圆角 8/12/20、轮廓 1/2、图标 24/28 档位封闭，输入框圆角 12、卡片 20、状态胶囊 8 全部落在这些档位内；未并排渲染多个真实页面。
+  - [X] pandora_actions/test/field/style/field_style_isolation_test.dart::管理端跨页同类组件保持统一基线
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::多个页面并排检查
+- Assertion scope: 对比多个页面的卡片、按钮与信息间距，核对同类组件采用相同档位，差异可由组件用途或信息密度解释。
 
 #### Scenario: 任务表格标签使用有界紧凑尺寸
 
 - Test/check:
-  - [X] pandora_actions/test/field/task_overview/task_table_test.dart:119：`空标签不占位，负责人空值与详情失败保留，已有标签收紧`
-  - [X] pandora_actions/test/field/annotations/tag_labels_test.dart:14：`默认标签保持原字号、内边距和间距`，其他页面共享标签默认值不变
-  - [ ] 覆盖缺口：未断言紧凑档的标签间距 `4 / 2` 与紧凑圆角仍为 `8`；也未断言该例外不外溢到首页/日历/详情。
-- Assertion scope: 断言任务表格里空标签不占位、已有标签收紧而负责人空值与详情失败仍保留，同时其他页面共享标签的默认字号/内边距/间距不变；未断言紧凑档间距 `4 / 2` 与紧凑圆角仍为 8。
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::任务表格标签使用有界紧凑尺寸
+- Assertion scope: 任务总表的任务名称单元格显示已有标签，核对标签胶囊字号为 `12sp`、行高为 `1.3`、水平内边距为 `6`、垂直内边距为 `1`、标签间距为 `4 / 2`，圆角仍为 `8`；该例外仅限本表标签，共享标签默认值、其他页面（含既有首页、日历局部例外）及非标签组件继续遵循原有档位。
 
 ### Requirement: 名单编辑区使用统一三横线把手与圆形叉号
 
@@ -296,10 +284,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 无标签与已有标签
 
 - Test/check:
-  - [X] pandora_actions/test/field/home/home_svg2_test.dart:10：`App 配色保留首标签原色，无标签灰色，管理端不变`
-  - [X] pandora_actions/test/field/home/home_reference_geometry_test.dart:227：`真实标签优先且无标签首页#E6EAE6全局#E5E8E5`
-  - [X] pandora_actions/test/core/theme/app_theme_test.dart:309-318：无标签为中性色，标签背景统一 `0.60` 不透明度
-- Assertion scope: 员工端浅色保留首标签准确原色、无有效标签走中性色；未断言 `#C8E9BC`/`#FFDAA1` 两个具名示例色本身（用函数级 tint 断言代替）。
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::无标签与已有标签
+- Assertion scope: 员工端浅色页面显示任务，核对首标签 #C8E9BC 与 #FFDAA1 分别保持其准确原色，无有效标签显示浅灰，不按状态或序号猜测标签颜色。
 
 ### Requirement: 首页参考图局部视觉例外
 
@@ -727,34 +713,47 @@ Spec: [spec.md](spec.md)
 ### Requirement: 共享紧凑卡通动作按钮
 
 #### Scenario: 卡通主题自动覆盖全部文字动作按钮
+
 - Test/check:
   - [X] pandora_actions/test/core/ui/cheerful_button_coverage_test.dart::卡通主题自动覆盖共享及全部原生文字按钮并保留图标按钮
-- Assertion scope: 浅深色默认 PaperButton、四类原生按钮、带图标文字按钮及日志局部按钮的填色、轮廓、硬阴影、紧凑高度和点击；图标按钮不套用该外观。
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::卡通主题自动覆盖全部文字动作按钮
+- Assertion scope: 在卡通主题浅深色下查看共享按钮、各类原生文字按钮、日志局部动作及带图标和文字的按钮，核对无须显式启用即采用统一卡通主次外观与紧凑尺寸，文字清晰且可点击；纯图标按钮外观不变。
 
 #### Scenario: 弹窗按钮继承主题且保持交互
+
 - Test/check:
   - [X] pandora_actions/test/core/ui/cheerful_button_coverage_test.dart::弹窗原生按钮保留按压焦点禁用及既有危险底色
-- Assertion scope: 真实弹窗继承主题，危险底色保留，按压位移与阴影反馈、取消按压、键盘焦点与激活、禁用不执行。
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::弹窗按钮继承主题且保持交互
+- Assertion scope: 在卡通主题中打开含确认、取消及禁用动作的弹窗，并按压、取消按压或使用键盘激活动作，核对弹窗文字按钮采用同一外观，按下位移、焦点和禁用正确，取消按压不执行动作，危险或状态底色保留。
 
 #### Scenario: 普通主题与显式详情按钮边界保持
+
 - Test/check:
-  - [X] pandora_actions/test/core/ui/cheerful_button_coverage_test.dart::办公管理主题默认按钮保持旧外观且显式卡通仍生效
-- Assertion scope: 办公浅深色及管理端默认按钮保持旧样式，显式卡通按钮继续生效。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::普通主题与显式详情按钮边界保持
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::普通主题与显式详情按钮边界保持
+- Assertion scope: 核对管理端两主题各类文字按钮为直角、无阴影、视觉高度 28、命中高度 44，员工端保留独立的办公与卡通外观。
+- Coverage note: 员工端样例不能穷举全部交互与颜色角色，需结合员工端风格回归。
 
 #### Scenario: 两种员工主题共用紧凑外观
+
 - Test/check:
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::两种员工主题共用紧凑外观
   - [X] pandora_actions/test/core/ui/paper_button_cartoon_test.dart::compact cartoon buttons share both employee themes
-- Assertion scope: 两主题浅深色、主次外观、44视觉高度、48触点、可读前景及内部反馈。
+- Assertion scope: 分别在办公、卡通及其浅深色主题查看编辑与申请验收按钮，核对按钮均采用相同卡通轮廓和主次角色，常规尺寸紧凑，文字可读；按钮内部反馈不遮挡详情。
 
 #### Scenario: 按下焦点与提交状态保持真实交互
+
 - Test/check:
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::按下焦点与提交状态保持真实交互
   - [X] pandora_actions/test/core/ui/paper_button_cartoon_test.dart::cartoon button preserves press focus and async exclusion
-- Assertion scope: 按压/取消/释放、键盘焦点激活、异步重复触发及成功/失败恢复、禁用不执行。
+- Assertion scope: 用户按下、取消按压、键盘激活或在异步提交期间重复点击动作，核对按下与释放有即时反馈、焦点可见，原动作只执行一次；提交结束或失败后正确恢复，禁用动作不执行。
 
 #### Scenario: 窄屏大字下按钮可操作
+
 - Test/check:
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::窄屏大字下按钮可操作
   - [X] pandora_actions/test/core/ui/paper_button_cartoon_test.dart::long cartoon actions fit narrow large text
-- Assertion scope: 320宽、1.5倍文字、长名称、无溢出且完整显示动作，保留点击区域。
+- Assertion scope: 在320逻辑像素宽度及1.5倍文字下查看长动作名称，核对按钮能够换行排列或增高，不横向溢出、不裁掉操作文字，保留至少48的点击区域。
 
 ### Requirement: 两端明暗偏好可显式覆盖系统并独立保存
 
@@ -798,3 +797,26 @@ Spec: [spec.md](spec.md)
   - [x] `pandora_actions/test/admin/customers/customer_import_test.dart::首列X无小字但语义完整`
 - Assertion scope: 草稿首列 X 无底部小字，但 tooltip/读屏名称和命中≥28；页眉/其它操作图标仍显示既定小字。
 - Coverage note: 已实现；例外不外溢。
+
+### Requirement: 管理员 Web 工业编辑视觉例外
+
+#### Scenario: 管理端浅色外观
+
+- Test/check:
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::管理端浅色外观
+- Assertion scope: 管理员 Web 以浅色主题打开登录或业务页面，核对使用白底与墨色的工业编辑层级，选中导航为黑底，主按钮为矩形，普通数据以细线分隔，常规操作控件视觉高度不超过 28，PaperIconButton 视觉 28、命中 44 或 48。正文和说明文字对比度至少 4.5:1，操作图形与焦点至少 3:1，禁用与加载状态明确且不接受重复操作。核对工作区直角外框和独立统计卡圆角、顶线、内部分隔、线性图标和重点标注。分别采样登录及各工作区最终合成颜色、测量普通字号几何及图标命中区，检查灰绿、灰蓝、陶红点缀与深色原色板，按 Tab 检验焦点并尝试重复提交。
+
+#### Scenario: 管理端明暗轮廓一致
+
+- Test/check:
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::管理端明暗轮廓一致
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_regression_test.dart::操作统计独立卡在加载、失败和重试成功时保留圆角
+- Assertion scope: 两主题对照工作区卡、输入框、标签与按钮的直角，核对深色底色。管理端真实外壳下检查统计卡加载、失败及重试成功三态外框圆角和边线。
+- Coverage note: 通过十画面明暗截图补查导航和业务局部轮廓、汇总卡圆角、图标与深色配色。
+
+#### Scenario: 员工端不受影响
+
+- Test/check:
+  - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::员工端不受影响
+  - [X] pandora_actions/test/field/style/field_style_isolation_test.dart::员工风格配置不改变管理端主题和布局
+- Assertion scope: 员工端显示相同类别的导航与按钮，核对继续遵循员工端既有视觉规范，不继承管理端例外，分别比较 classic、cheerful 两种亮度下导航、按钮和色板。

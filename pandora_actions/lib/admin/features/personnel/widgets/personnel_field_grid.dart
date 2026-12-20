@@ -17,7 +17,13 @@ class PersonnelFieldGridRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-    return Padding(
+    final colors = AppTheme.colors(context);
+    return Container(
+      foregroundDecoration: readOnly && colors.isAdminLight
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: colors.hairline)),
+            )
+          : null,
       padding: const EdgeInsets.only(bottom: 4),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 28),

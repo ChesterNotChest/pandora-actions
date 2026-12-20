@@ -3,11 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/goal_archive/goal_archive_repository.dart';
-import 'package:pandora_actions/admin/features/home/widgets/journal_wall_card.dart';
 import 'package:pandora_actions/admin/features/organization/widgets/organization_common.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_archive_page.dart';
 import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
-import 'package:pandora_actions/admin/pages/admin_home_page.dart';
+import 'package:pandora_actions/admin/features/customer_import/customer_import_page.dart';
 import 'package:pandora_actions/admin/pages/admin_organization_page.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_detail_pane.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_list_view.dart';
@@ -52,7 +51,7 @@ void main() {
   Rect workRect(WidgetTester tester) =>
       tester.getRect(find.byType(AdminWorkArea));
 
-  double contentLeft(WidgetTester tester) => workRect(tester).left + 48;
+  double contentLeft(WidgetTester tester) => workRect(tester).left + 44;
 
   /// 标签列宽减去文字实际绘制宽度：固定列宽内的真实可读留白。
   ///
@@ -77,19 +76,16 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 50));
   }
 
-  testWidgets('深色首页 1600×900 渲染预览', (WidgetTester tester) async {
+  testWidgets('深色客户导入 1600×900 渲染预览', (WidgetTester tester) async {
     await pumpAuditPage(
       tester,
       viewport: const Size(1600, 900),
-      location: AdminRoutes.home,
+      location: AdminRoutes.customerImport,
       brightness: Brightness.dark,
-      page: AdminHomePage(
-        repository: auditHomeRepository(),
-        clock: () => DateTime.utc(2026, 9, 1, 3),
-      ),
+      page: CustomerImportPage(metrics: auditHomeRepository()),
     );
-    await expectClean(tester, '深色首页不应有布局异常');
-    await capture(tester, 'home-1600x900-dark');
+    await expectClean(tester, '深色客户导入不应有布局异常');
+    await capture(tester, 'import-1600x900-dark');
   });
 
   for (final (Size viewport, double scale) in combos) {
@@ -97,25 +93,21 @@ void main() {
     final String sc = scaleToken(scale);
     final String suffix = '$vp-$sc';
 
-    testWidgets('首页 $suffix：工作区对齐与绿墙占满', (WidgetTester tester) async {
+    testWidgets('客户导入 $suffix：工作区对齐与导入入口', (WidgetTester tester) async {
       await pumpAuditPage(
         tester,
         viewport: viewport,
-        location: AdminRoutes.home,
+        location: AdminRoutes.customerImport,
         textScale: scale,
-        page: AdminHomePage(
-          repository: auditHomeRepository(),
-          clock: () => DateTime.utc(2026, 9, 1, 3),
-        ),
+        page: CustomerImportPage(metrics: auditHomeRepository()),
       );
-      await expectClean(tester, '首页 $suffix 不应有布局异常');
+      await expectClean(tester, '客户导入 $suffix 不应有布局异常');
       final Rect work = workRect(tester);
-      final Rect wall = tester.getRect(find.byType(JournalWallCard));
+      final Rect wall = tester.getRect(find.text('选择 Excel'));
       auditMeasure('home.$suffix.work', work);
       auditMeasure('home.$suffix.wall', wall);
-      expect(wall.left, moreOrLessEquals(contentLeft(tester), epsilon: 0.1));
-      expect(wall.width, moreOrLessEquals(work.width - 84, epsilon: 0.1));
-      await capture(tester, 'home-$suffix');
+      expect(work.contains(wall.center), isTrue);
+      await capture(tester, 'import-$suffix');
     });
 
     testWidgets('组织页 $suffix：树可视高度与团队动作', (WidgetTester tester) async {

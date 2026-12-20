@@ -27,7 +27,7 @@ class AuditTexts {
   static const String actionColumn = '动作';
   static const String resultColumn = '结果';
   static const String targetColumn = '目标';
-  static const String detailToggle = '详情';
+  static const String detailToggle = '查看';
   static const String detailCollapse = '收起';
 
   static const String successLabel = '成功';
@@ -46,7 +46,7 @@ class AuditTexts {
   static const String admissionDeniedMessage = '当前账号暂时无法使用管理端，请重新登录或联系管理员。';
   static const String unauthenticatedTitle = '登录状态已失效';
   static const String unauthenticatedMessage = '请重新登录管理端后再查看系统日志。';
-  static const String returnHomeLabel = '返回首页';
+  static const String returnHomeLabel = '返回目标管理';
   static const String retryLabel = '重新读取';
 
   static const String previousPageLabel = '上一页';
