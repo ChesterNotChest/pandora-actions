@@ -14,13 +14,13 @@
 
 ### 图表来源与关键说明
 
-最新完整原生 HTML 报告：[打开报告首页](/E:/AI/pandora-actions/outputs/load-test/analysis/merged-20261219t165226Z/report-full/index.html)。配套 [正式采样 JTL](/E:/AI/pandora-actions/outputs/load-test/analysis/merged-20261219t165226Z/formal-results.jtl) 共 310568 条、[完整阶段 JTL](/E:/AI/pandora-actions/outputs/load-test/analysis/merged-20261219t165226Z/complete-results.jtl) 共 375501 条，均从三份归档按合并记录生成，保留原始时间戳。HTML 的统计窗口设为 400000，覆盖全部正式样本。
+最新完整原生 HTML 报告：[打开报告首页](/E:/AI/pandora-actions/outputs/load-test/analysis/merged-20261219t165226Z/report-current/index.html)。配套 [正式采样 JTL](/E:/AI/pandora-actions/outputs/load-test/analysis/merged-20261219t165226Z/formal-results.jtl) 共 310568 条、[完整阶段 JTL](/E:/AI/pandora-actions/outputs/load-test/analysis/merged-20261219t165226Z/complete-results.jtl) 共 375501 条，均从三份归档按合并记录生成，保留原始时间戳。HTML 的统计窗口设为 400000，覆盖全部正式样本。
 
-本节既有截图保留 20261218 合并快照（286663 条正式样本、1 条失败），图源为 outputs/load-test/gui/20261217t172453Z/report/index.html 及其菜单页面 content/pages/OverTime.html、ResponseTimes.html、Throughput.html；下文截图图源中的 report/ 均指该历史目录。补测后的完整交互图表在上方最新 HTML 入口。
+本节全部截图已按最终合并的 310568 条正式样本、387 条失败重绘。原生图源为 outputs/load-test/analysis/merged-20261219t165226Z/report-current/index.html 及其菜单页面 content/pages/OverTime.html、ResponseTimes.html、Throughput.html；下文图源中的 report/ 均指此最终目录。用于原生图表的 formal-chart-results.jtl 在样本标签中保留模块和档位，原始耗时、时间戳、状态与正式样本数量保持一致。
 
-JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位做滑动样本窗口评估：首页 Statistics 表 Total 行的 median 3523.0 ms、P90 9453.9 ms、P95 14585.9 ms、P99 55789.49 ms 取自 JTL 末尾 20000 条业务链混合 100 人档样本；全量 286663 条的精确值为 median 197.0 ms、P90 2450.0 ms、P95 4211.80 ms、P99 11093.08 ms，本报告正文采用全量值。228 个标签各自最大 15533 条样本，按分钟聚合最大 4740 条，均小于 20000，按标签与按分钟的原生曲线未受该窗口截断。原生 Bytes Throughput Over Time 按 JTL bytes 字段绘制：230600 行为 2 字节、56062 行业务链步骤行为 0 字节、1 行为 9 字节，sentBytes 全部为 0，并非完整响应字节统计；Latency 在 230601 行为 0，Connect 在全部 286663 行为 0，筛选出的 task-default 样本 Latency 与 Connect 全为 0。
+本次原生报告将 jmeter.reportgenerator.statistic_window 设为 400000，覆盖全部 310568 条正式样本；Total 行 median 243.0 ms、P90 3762.0 ms、P95 7529.10 ms、P99 20001.0 ms 与全量统计一致。Bytes 图沿用原始 JTL bytes 字段：234940 行为 2 字节、75434 行为 0 字节、96 行为 20 字节、97 行为 19 字节、1 行为 9 字节，sentBytes 全为 0。Latency 为 0 的样本有 235134 条，Connect 全部 310568 条为 0；图中这些字段按原始采集值展示。
 
-原生页面提供勾选式标签图例：含 228、229、456 个序列的原生图筛选登录与任务模块 10、30、50、100、200 人档 task-default（Transactions Per Second 为 task-default-success），因为原生图例页脚仍列出全部标签，这些图截取标题与绘图区，所选序列颜色见解读；其余原生图保留全部原生序列。Customs Graphs 页面在该报告中无自定义图。
+原生页面提供勾选式标签图例：含 255 个模块×档位×操作标签，相关图筛选登录与任务 10、30、50、100、200 人档 task-default（Transactions Per Second 为 task-default-success），截图保留标题与实际绘图区；其他原生图使用各自的全量序列。全部五档业务链混合均已进入图源。
 
 可独立浏览的自绘 HTML：[打开可独立浏览的 HTML 图表](report-assets/performance-charts.html)。
 
@@ -48,7 +48,7 @@ JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位�
 
 ![混合日历业务链响应时间对比](report-assets/custom-04-mixed-chain-response.png)
 
-图源：report-assets/performance-charts.html，混合日历业务链：响应时间卡片。解读：混合日历业务链整链 10、30、50、100 人档平均响应时间为 935.29、16075.88、24234.35、51115.11 ms，P95 为 1351.15、26792.50、32141.25、63195.25 ms，P99 为 1951.96、31955.68、35191.31、67301.85 ms，30 人档起陡升、100 人档最高。200 人档会话准备 HTTP 500 未进入采样，图中 200 位置无数据点，曲线截至 100 人。
+图源：report-assets/performance-charts.html，混合日历业务链：响应时间卡片。解读：task-calendar-browse 整链在 10、30、50、100、200 人档平均响应时间为 935.29、16075.88、24234.35、51115.11、80503.76 ms，P95 为 1351.15、26792.50、32141.25、63195.25、115069.30 ms，P99 为 1951.96、31955.68、35191.31、67301.85、143913.26 ms。200 档已完成正式采样，该链 788 次中失败 102 次（12.9442%），尾延迟为五档最高；全部六链 200 档整链合计 4533 次、失败 193 次。
 
 #### 任务默认列表：吞吐量
 
@@ -60,7 +60,7 @@ JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位�
 
 ![MySQL 深分页错误率对比](report-assets/custom-06-mysql-deep-error-rate.png)
 
-图源：report-assets/performance-charts.html，MySQL 深分页：错误率卡片。解读：MySQL/Hikari 的 task-deep 在 10、50、100、200 人档错误率为 0%，30 人档为 0.5000%（200 条中 1 条失败，响应码 0、响应消息 transport、耗时 25 ms）。该样本是正式采样及全部阶段的唯一失败，其余标签与档位失败数均为 0。
+图源：report-assets/performance-charts.html，MySQL 深分页：错误率卡片。解读：MySQL/Hikari 的 task-deep 在 10、50、100、200 人档错误率为 0%，30 人档为 0.5000%（200 条中 1 条失败，响应码 0、响应消息 transport、耗时 25 ms）。这是一条 MySQL/Hikari 标签内的传输失败；最终正式采样另含 200 人混合业务的 386 条失败，合计 387 条；计入预热后全部阶段失败为 507 条。
 
 ### 原生 JMeter 图表（逐图）
 
@@ -70,7 +70,7 @@ JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位�
 
 ![原生 JMeter Requests Summary](report-assets/native-dashboard-requests-summary.png)
 
-图源：report/index.html，Requests Summary（flot-requests-summary）。解读：原生饼图按 286663 条正式样本绘制，PASS 286662 条、FAIL 1 条（0.0003%），标签四舍五入显示 PASS 100%、FAIL 0%。唯一失败为 MySQL/Hikari 30 人档 task-deep 的响应码 0、transport 样本。
+图源：report/index.html，Requests Summary（flot-requests-summary）。解读：原生饼图按最终 310568 条正式样本绘制，PASS 310181 条、FAIL 387 条，错误率 0.1246%。失败包含 MySQL/Hikari 30 人档的一条 transport，以及 200 人混合业务的 193 条整链和 193 条步骤子结果；整链与步骤按 JTL 各自记录计数。
 
 #### OverTime 页面
 
@@ -78,37 +78,37 @@ JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位�
 
 ![原生 JMeter Response Times Over Time](report-assets/native-overtime-response-times.png)
 
-图源：report/content/pages/OverTime.html，Response Times Over Time（flotResponseTimesOverTime）。解读：筛选登录与任务 task-default 的 10、30、50、100、200 人档，颜色依次为紫、金黄、红、近白、深灰蓝；10/30/50 人档平均响应时间约 100 至 200 ms，100 人档约 200 ms 并有一分钟尖峰接近 760 ms，200 人档约 1500 至 1750 ms。该分布与 2.2 节 task-default 平均 134.62、112.17、115.56、263.62、1597.82 ms 的档位趋势一致。
+图源：report/content/pages/OverTime.html，Response Times Over Time（flotResponseTimesOverTime）。解读：筛选 task-default 的 10、30、50、100、200 人档；平均响应时间依次为 134.62、112.17、115.56、263.62、1597.82 ms，200 人档明显抬升。原生时间轴保留各次执行与补测的真实时间间隔。
 
 ##### Response Time Percentiles Over Time (successful responses)
 
 ![原生 JMeter Response Time Percentiles Over Time](report-assets/native-overtime-response-time-percentiles.png)
 
-图源：report/content/pages/OverTime.html，Response Time Percentiles Over Time (successful responses)（flotResponseTimePercentilesOverTime）。解读：原生图展示成功响应的 Min、Median、90th、95th、99th、Max 六条序列，早期窗口较低，约 02:00 附近抬升，后段高负载尾部急升，Max 约 69465 ms、99th 约 61622 ms。该形态与正式采样全量 P95 4211.80 ms、P99 11093.08 ms 及业务链混合 100 人档整链 P99 62769.11 ms 的长尾事实对应。
+图源：report/content/pages/OverTime.html，Response Time Percentiles Over Time（flotResponseTimePercentilesOverTime）。解读：按时间桶展示成功响应的 Min、Median、90th、95th、99th、Max 六条序列。新增 200 人混合业务窗口纳入图中，后段长尾扩大；最终全部正式样本 P95 为 7529.10 ms、P99 为 20001.00 ms，成功响应曲线与含失败的全量汇总分别按各自范围阅读。
 
 ##### Active Threads Over Time
 
 ![原生 JMeter Active Threads Over Time](report-assets/native-overtime-active-threads.png)
 
-图源：report/content/pages/OverTime.html，Active Threads Over Time（flotActiveThreadsOverTime）。解读：筛选登录与任务 10、30、50、100、200 人档，选中标签为黑色、未选为灰色，图中依次出现 10、30、50、100、200 五段活跃线程平台，对应五档串行执行。图例中业务链混合只有 10、30、50、100 四档，无 200 档，与 2.6.4 节 200 档未进入业务链采样一致。
+图源：report/content/pages/OverTime.html，Active Threads Over Time（flotActiveThreadsOverTime）。解读：筛选登录与任务的 10、30、50、100、200 人档，五段平台对应串行执行的并发档位。完整图例同时包含业务链混合五档，200 人档已进入预热和正式采样；执行状态见 2.6.4 节。
 
 ##### Bytes Throughput Over Time
 
 ![原生 JMeter Bytes Throughput Over Time](report-assets/native-overtime-bytes-throughput.png)
 
-图源：report/content/pages/OverTime.html，Bytes Throughput Over Time（flotBytesThroughputOverTime）。解读：原生图展示 Bytes received per second 与 Bytes sent per second 两条序列，接收方向在早期窗口达到峰值 158.5 Bytes/sec 后回落，发送方向全为 0。该图按 JTL bytes 字段以 60 秒桶汇总绘制（230600 行 2 字节、56062 行 0 字节、1 行 9 字节），单位为 Bytes/sec，并非完整响应字节统计。
+图源：report/content/pages/OverTime.html，Bytes Throughput Over Time（flotBytesThroughputOverTime）。解读：按最终正式 JTL 的 bytes/sentBytes 字段绘制接收和发送速率，含 200 人混合补测。sentBytes 全为 0，bytes 的原始分布见本节来源说明；该指标反映测试器实际记录的字节字段。
 
 ##### Latencies Over Time
 
 ![原生 JMeter Latencies Over Time](report-assets/native-overtime-latencies.png)
 
-图源：report/content/pages/OverTime.html，Latencies Over Time（flotLatenciesOverTime）。解读：筛选登录与任务 task-default 的 10、30、50、100、200 人档（颜色同 Response Times Over Time），五档曲线均贴在 0 ms，原生纵轴范围 -1 至 1 ms。JTL 中这 46716 条 task-default 样本的 Latency 字段实际采集为 0，图中没有档位间延迟差异。
+图源：report/content/pages/OverTime.html，Latencies Over Time（flotLatenciesOverTime）。解读：筛选 task-default 五档；这 46716 条样本的 Latency 原始值全部为 0，因此五条曲线均在 0 ms。请求总响应时间另由 elapsed 及响应时间图展示。
 
 ##### Connect Time Over Time
 
 ![原生 JMeter Connect Time Over Time](report-assets/native-overtime-connect-time.png)
 
-图源：report/content/pages/OverTime.html，Connect Time Over Time（flotConnectTimeOverTime）。解读：筛选登录与任务 task-default 的 10、30、50、100、200 人档（颜色同上），五档曲线均贴在 0 ms，原生纵轴范围 -1 至 1 ms。JTL 全部 286663 条样本的 Connect 字段实际采集为 0，这 46716 条 task-default 样本同样为 0。
+图源：report/content/pages/OverTime.html，Connect Time Over Time（flotConnectTimeOverTime）。解读：筛选 task-default 五档；最终 JTL 全部 310568 条样本的 Connect 原始值均为 0，曲线保持在 0 ms。
 
 #### ResponseTimes 页面
 
@@ -116,25 +116,25 @@ JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位�
 
 ![原生 JMeter Response Time Percentiles](report-assets/native-responsetimes-percentiles.png)
 
-图源：report/content/pages/ResponseTimes.html，Response Time Percentiles（flotResponseTimesPercentiles）。解读：筛选登录与任务 task-default 的 10、30、50、100、200 人档（颜色同 Response Times Over Time），10/30/50 人档曲线靠近底部，100 人档中高百分位抬升并在尾部上翘，200 人档整体最高、P90 之后明显变陡。该排序与 2.2 节 200 人档平均 1597.82 ms、P95 2557.00 ms、P99 3153.40 ms 和 100 人档平均 263.62 ms、P95 521.00 ms、P99 756.98 ms 一致。
+图源：report/content/pages/ResponseTimes.html，Response Time Percentiles（flotResponseTimesPercentiles）。解读：筛选 task-default 五档；200 人档平均 1597.82 ms、P95 2557.00 ms、P99 3153.40 ms，100 人档平均 263.62 ms、P95 521.00 ms、P99 756.98 ms。200 人档整条百分位曲线更高，尾部放大明显。
 
 ##### Response Time Overview
 
 ![原生 JMeter Response Time Overview](report-assets/native-responsetimes-overview.png)
 
-图源：report/content/pages/ResponseTimes.html，Response Time Overview（flotSyntheticResponseTimeDistribution）。解读：不超过 500 ms 的请求约 18 万条，500 至 1500 ms 约 4.2 万条，大于 1500 ms 约 6 万条，错误请求 1 条。大于 1500 ms 的柱体明显，对应正式采样平均 1129.96 ms、P95 4211.80 ms、P99 11093.08 ms 的长尾分布。
+图源：report/content/pages/ResponseTimes.html，Response Time Overview（flotSyntheticResponseTimeDistribution）。解读：最终 310568 条样本按 500 ms、1500 ms 边界分箱，错误柱包含全部 387 条失败。包含错误的原始耗时分布为 ≤500 ms 共 182653 条、500–1500 ms 共 43855 条、>1500 ms 共 84060 条；错误请求在原生图中单独分类。
 
 ##### Time Vs Threads
 
 ![原生 JMeter Time Vs Threads](report-assets/native-responsetimes-time-vs-threads.png)
 
-图源：report/content/pages/ResponseTimes.html，Time Vs Threads（flotTimesVsThreads）。解读：筛选登录与任务 task-default 的 10、30、50、100、200 人档原始标签，10/30/50 人档数据点集中在约 400 ms 以下，100 人档落在约 80 至 100 活跃线程、响应时间约 200 至 1400 ms，200 人档落在约 180 至 200 活跃线程、响应时间约 1600 至 3400 ms。同一任务响应时间随活跃线程数升高而抬升，与 2.2 节 task-default 各档数据一致。
+图源：report/content/pages/ResponseTimes.html，Time Vs Threads（flotTimesVsThreads）。解读：筛选 task-default 五档，按实际活跃线程数展示响应时间；10/30/50 人档较低，100 人档抬升，200 人档最高，趋势与 2.2 节各档平均响应时间一致。
 
 ##### Response Time Distribution
 
 ![原生 JMeter Response Time Distribution](report-assets/native-responsetimes-distribution.png)
 
-图源：report/content/pages/ResponseTimes.html，Response Time Distribution（flotResponseTimeDistribution）。解读：筛选登录与任务 task-default 的 10、30、50、100、200 人档（颜色同 Response Times Over Time），10/30/50 人档集中在 300 ms 以下，100 人档尾部延伸至约 900 ms，200 人档形成约 600 至 3000 ms 以上宽分布、峰值约 1300 至 1500 ms。该分布与 2.2 节 200 人档平均 1597.82 ms、P95 2557.00 ms、P99 3153.40 ms 一致。
+图源：report/content/pages/ResponseTimes.html，Response Time Distribution（flotResponseTimeDistribution）。解读：筛选 task-default 五档；10/30/50 人档集中在较低耗时，100 人档尾部延长，200 人档分布明显右移，P95 为 2557.00 ms、P99 为 3153.40 ms。
 
 #### Throughput 页面
 
@@ -142,37 +142,37 @@ JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位�
 
 ![原生 JMeter Hits Per Second](report-assets/native-throughput-hits-per-second.png)
 
-图源：report/content/pages/Throughput.html，Hits Per Second（flotHitsPerSecond）。解读：原生图只有 hitsPerSecond 一条全标签汇总序列，峰值约 77 至 78 hits/s（约 02:10 至 02:25），后段约 14:00 附近约 30 至 38 hits/s，其余时段较低，阶段之间由原生折线连接。按 1.3 节口径，报告吞吐仍按模块×档位×操作同期样本列示。
+图源：report/content/pages/Throughput.html，Hits Per Second（flotHitsPerSecond）。解读：使用最终 310568 条正式样本绘制各执行时段的全标签请求速率，末段包含 200 人混合补测。各运行之间的空档保留原始时间间隔；同期吞吐按模块×档位×操作阅读正文表格。
 
 ##### Codes Per Second
 
 ![原生 JMeter Codes Per Second](report-assets/native-throughput-codes-per-second.png)
 
-图源：report/content/pages/Throughput.html，Codes Per Second（flotCodesPerSecond）。解读：原生图展示响应码 0、200、304 三条序列，200 序列占主体并在集中窗口达到约 77 至 78 responses/s，304 序列在若干读取窗口约 10 至 14 responses/s，0 序列贴近底部。0 对应 5.1 节唯一 1 条响应码 0 的 transport 失败，正式采样没有其他 4xx 或 5xx 序列。
+图源：report/content/pages/Throughput.html，Codes Per Second（flotCodesPerSecond）。解读：最终图包含 200、304、500、0 四条响应码序列，分别对应 263381、46800、289、98 条样本。响应码 0 中包括 97 条业务步骤 timeout 和一条 MySQL/Hikari transport；部分整链以 500 记录下游超时，失败分类结合响应消息及第 5 节阅读。
 
 ##### Transactions Per Second
 
 ![原生 JMeter Transactions Per Second](report-assets/native-throughput-transactions-per-second.png)
 
-图源：report/content/pages/Throughput.html，Transactions Per Second（flotTransactionsPerSecond）。解读：筛选登录与任务 task-default-success 的 10、30、50、100、200 人档（颜色依次为蓝灰、黄、紫、深灰蓝、红），五段阶梯平台吞吐约 2.89、8.84、14.64、25.75、25.13 transactions/s，与 2.2 节 2.891、8.837、14.642、25.746、25.132 样本/s 一致。每段末尾降至 0 是档位窗口结束后的阶段间隔。
+图源：report/content/pages/Throughput.html，Transactions Per Second（flotTransactionsPerSecond）。解读：筛选 task-default-success 的五档；同期样本吞吐依次为 2.891、8.837、14.642、25.746、25.132 transactions/s，100 至 200 人档形成平台，与任务读取响应时间上升对应。
 
 ##### Total Transactions Per Second
 
 ![原生 JMeter Total Transactions Per Second](report-assets/native-throughput-total-tps.png)
 
-图源：report/content/pages/Throughput.html，Total Transactions Per Second（flotTotalTPS）。解读：原生图展示 Transaction-success 与 Transaction-failure 两条全标签汇总序列，成功序列与 Hits Per Second 形态一致，集中窗口峰值约 78 transactions/s；失败序列只有基线附近的极小点，对应唯一 1 条失败。该图为全部标签的全局汇总视图，没有按模块×档位×操作拆分。
+图源：report/content/pages/Throughput.html，Total Transactions Per Second（flotTotalTPS）。解读：全标签成功与失败序列均来自最终正式样本；失败序列包含主运行的一条 transport，以及后续 200 人混合业务的 386 条失败，合计 387 条。各模块档位的同期吞吐见对应分表。
 
 ##### Response Time Vs Request
 
 ![原生 JMeter Response Time Vs Request](report-assets/native-throughput-response-time-vs-request.png)
 
-图源：report/content/pages/Throughput.html，Response Time Vs Request（flotResponseTimeVsRequest）。解读：全局请求约 1 至 50 requests/s 时响应时间中位数多在 500 ms 以下，约 50 至 105 requests/s 时中位数分散并出现约 1000 至 1750 ms 的高值；失败序列只有约 25 requests/s、25 ms 处的 1 个红点。全局请求数混合所有标签，高值对应高负载时段的长尾。
+图源：report/content/pages/Throughput.html，Response Time Vs Request（flotResponseTimeVsRequest）。解读：展示最终正式样本在不同同期请求速率下的成功与失败响应时间。失败点同时包含 transport、混合业务 HTTP 500 与 timeout，200 人混合窗口中的连接等待和读超时已纳入；不能再把失败序列归为单个传输错误。
 
 ##### Latency Vs Request
 
 ![原生 JMeter Latency Vs Request](report-assets/native-throughput-latency-vs-request.png)
 
-图源：report/content/pages/Throughput.html，Latency Vs Request（flotLatenciesVsRequest）。解读：成功点绝大多数贴近 0 ms，仅有约 75 ms 和 100 ms 两个孤立点，失败点接近 0 ms。JTL 中 230601 条样本 Latency 为 0（非零的 56062 条全部是业务链步骤），该图反映实际采集字段。
+图源：report/content/pages/Throughput.html，Latency Vs Request（flotLatenciesVsRequest）。解读：按最终正式 JTL 的 Latency 原始字段展示成功和失败点，235134 条为 0，75434 条非零样本来自业务链步骤。该图与 elapsed 响应时间采用不同采集字段。
 
 ## 1. 数据来源、环境与口径
 
@@ -180,7 +180,7 @@ JMeter 5.6.3 默认 jmeter.reportgenerator.statistic_window=20000 对百分位�
 
 - 归档来源：主运行 performance/archive/20261217t172453Z/、补测运行 performance/archive/20261218t044833Z/、200 档业务链混合补测 performance/archive/20261219t165226Z/；最终合并记录见 performance/archive/20261219t165226Z/merge.json，各归档含脱敏 raw.zip、manifest.json、samples-summary.csv。
 - 合并记录：主运行正式 218069，20261218 补测新增 business 10/30/50/100 四档 formal 68594 后正式 286663；本轮 20261219t165226Z 补测仅替换 200 档预热/正式（正式 23905、预热 2972）及索引重启记录后，完整样本 375501，正式样本 310568，正式失败 387。python performance/archive/recompute_merge.py --merge performance/archive/20261219t165226Z/merge.json 可从归档 raw 独立重算计数、失败数及正式平均/P95/P99。
-- 核算文件：outputs/load-test/analysis/merged-20261219t165226Z/ 下的 formal-results.jtl、complete-results.jtl、report-full/statistics.json、merge.json，以及三份归档 raw 与合并记录。
+- 核算文件：outputs/load-test/analysis/merged-20261219t165226Z/ 下的 formal-results.jtl、complete-results.jtl、report-current/statistics.json、merge.json，以及三份归档 raw 与合并记录。
 
 | 文件 | 样本数 | 失败数 | 错误率 | 覆盖范围 |
 | --- | --- | --- | --- | --- |
