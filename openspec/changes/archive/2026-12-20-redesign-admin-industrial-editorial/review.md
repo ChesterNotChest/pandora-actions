@@ -50,3 +50,29 @@ VERDICT: APPROVE
 - PR 应提交 Request changes，修正后复审。
 
 当时的实现走审结论为要求修改。
+
+---
+
+# 最新实现复审记录（2026-12-20）
+
+## 复审范围
+
+- 复审提交 `365d5b49217905a24c14e3c3bf7002e536d9848d`，对比 `origin/dev` 的 `f8c1a19ab628a1f57121f6cd5f88f11c170da464`；PR 相对 dev 共 123 个文件。
+- 覆盖本 change 的 proposal、design、tasks、test-plan、8 项规格及实际实现，重点核对上次阻塞、明暗轮廓统一及新引入回归；同时确认员工端主题、共享登录和业务工作区未受影响。
+
+## 原阻塞复核
+
+- `pandora_actions/lib/admin/features/audit/widgets/audit_stats_panel.dart` 的加载、失败、成功三态 `PaperCard` 均显式传入 `borderRadius: AppRadius.cardBorder`，不再被管理端 `panelRadius` 归零。
+- `paper_card.dart` 仅在显式直角的外框卡绘制浅色顶线，独立统计卡圆角外框保持完整细边框；内部汇总卡继续保留业务圆角。
+- 明暗两主题下三态外框圆角均为 `20`，已由 `industrial_editorial_regression_test.dart` 具名用例和本轮真实渲染核对；管理端其余工作区、导航、表单、标签及按钮按规格统一为直角，员工端仍沿用原 `panelRadius` 回退策略。
+
+## 验证结果
+
+- 定向 Flutter 测试：`test/admin/ui_audit/industrial_editorial_style_test.dart`、`industrial_editorial_regression_test.dart`、`test/field/style/industrial_editorial_isolation_test.dart`、`field_style_isolation_test.dart`、`test/admin/audit`、`test/admin/shell/admin_shell_theme_test.dart`、`test/core/auth/shared_login_page_test.dart` 共 210 项通过。
+- `flutter analyze --no-pub lib/admin lib/core test/admin/ui_audit test/field/style` 无问题。
+- 真实 Flutter 渲染（真实页面与外壳、内嵌中文字体、`RenderRepaintBoundary.toImage`）生成桌面主主题、关键深色及统计卡三态 PNG；统计卡三态渲染用例 2 项通过。日志与截图位于 ignored 的 `outputs/reviews/pr156-20261220/`。
+
+## 结论
+
+- 未发现新的阻塞差异；8 项规格与实现、交互及定向测试匹配。
+- 本轮实现复审结论：LGTM。
