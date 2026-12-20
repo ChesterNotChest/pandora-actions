@@ -58,14 +58,21 @@
 - Assertion scope: 拟断言收件人通过 `UserRepository.findByPosition(Position.ADMIN)` 读取，只含 `Position.ADMIN` 而不含创始人或其他职位；读取当前 `User.getPhone()`、`User.getEmail()` 值，不读取配置快照、不使用逐人附加查询。
 - Coverage note: 计划方法尚未创建或确认，保持未勾选。
 
-### Requirement: 空白短信与邮件发送桩
+### Requirement: 短信与邮件发送对接公共能力
 
-#### Scenario: 未配置发送不冒充已发送
+#### Scenario: 短信模板与结果转交
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::unconfiguredSenderReturnsUnconfiguredForSmsAndEmail
-- Assertion scope: 拟断言直接调用 `sendSms(Reminder, phone)` 与 `sendEmail(Reminder, email)` 均只返回 `SendResult.UNCONFIGURED`；`Reminder` 与 `SendResult` 为 `EmployeeContractExpiryReminderSender` 内部类型，`Reminder` 仅含合同 id、员工 id、员工姓名、合同编号、到期日及剩余天数 0/30/60，不新增接口类层次或额外字段；不发起实际短信、邮件或外部网络调用，不写入 outbox、队列、持久去重账本、补偿记录或合同数据。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；无真实发送提供方，测试不使用 schema 检查。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::smsSenderBuildsReminderTextAndForwardsPublicResult
+- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，直接调用 `EmployeeContractExpiryReminderSender.sendSms(Reminder, phone)` 或经批次触发，断言 `sendSms(phone, text)` 被调用一次；正文含 Pandora、员工姓名、合同编号、到期日、剩余天数；公共 bean 分别返回 `UNCONFIGURED`/`ACCEPTED`/`FAILED` 时方法原样转交同一公共 `MessageDelivery.SendResult`；`Reminder` 仅含合同 id、员工 id、姓名、合同编号、到期日、剩余天数 0/30/60，不新增本地同名结果 enum 或接口类层次；不写 outbox、队列、去重、补偿或合同数据。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选；Mockito 只 mock 公共发送 bean，不 mock 发送器；公共能力真实 HTTP/SMTP 协议由新 change `add-textbelt-smtp-delivery` 测试覆盖。
+
+#### Scenario: 邮件主题与 UTF-8 纯文本模板
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::emailSenderBuildsSubjectAndPlainTextAndForwardsPublicResult
+- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，调用 `EmployeeContractExpiryReminderSender.sendEmail(Reminder, email)` 或经批次触发，断言 `sendEmail(email, subject, text)` 被调用一次；主题精确为 `Pandora 劳动合同到期提醒`，纯文本正文含 Pandora、员工姓名、合同编号、到期日、剩余天数（UTF-8 语义）；公共 bean 返回的 `MessageDelivery.SendResult` 原样转交；不新增本地同名结果 enum 或外部协议实现。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选；真实 MIME 编码与 SMTP 协议由新 change `add-textbelt-smtp-delivery` 测试覆盖。
 
 ### Requirement: 管理员短信与邮件分别触发
 
@@ -73,19 +80,26 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::reminderPassesMinimalFieldsAndChannelTargets
-- Assertion scope: 拟断言管理员同时有手机号与邮箱时，同一 `Reminder` 分别调用 `sendSms(reminder, phone)` 与 `sendEmail(reminder, email)`，分别传入当前手机号与邮箱；`Reminder` 的合同 id、员工 id 与姓名、合同编号、到期日、剩余天数 0/30/60 正确；两个方法均返回 `UNCONFIGURED`，无实际发送。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，断言管理员同时有手机号与邮箱时，同一 `Reminder` 经发送器分别以 `sendSms(phone, text)` 与 `sendEmail(email, subject, text)` 委托公共 bean，当前手机号/邮箱及 `Reminder` 字段（合同 id、员工 id 与姓名、合同编号、到期日、剩余天数 0/30/60）正确；公共返回结果被转交，不写 outbox、队列、去重或补偿。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选；Mockito 只 mock 公共发送 bean，模板与结果转交细节由本需求前两项及新 change 协议测试覆盖。
 
 #### Scenario: 缺少任一联系方式跳过对应渠道
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderSkipsMissingChannelContact
-- Assertion scope: 拟断言管理员只有手机号时只调用 `sendSms(reminder, phone)` 且不调用 `sendEmail`；只有邮箱时只调用 `sendEmail(reminder, email)` 且不调用 `sendSms`；空白联系方式按缺失跳过对应渠道。
+- Assertion scope: 拟断言管理员只有手机号时只调用 `sendSms(reminder, phone)` 且不调用 `sendEmail`；只有邮箱时只调用 `sendEmail(reminder, email)` 且不调用 `sendSms`；空白联系方式按缺失跳过对应渠道；公共 bean 只 mock 发送能力。
 - Coverage note: 计划方法尚未创建或确认，保持未勾选。
 
 #### Scenario: 两渠道均无联系方式
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderNoContactsCallsNoSender
-- Assertion scope: 拟断言管理员手机号与邮箱均为空或空白时不调用 `sendSms` 也不调用 `sendEmail`，不产生实际发送或错误。
+- Assertion scope: 拟断言管理员手机号与邮箱均为空或空白时不调用 `sendSms` 也不调用 `sendEmail`，公共发送 bean 无交互，不产生实际发送或错误。
 - Coverage note: 计划方法尚未创建或确认，保持未勾选。
+
+#### Scenario: 单渠道失败仍继续其他渠道与收件人
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::failedChannelDoesNotBlockOtherChannelOrNextRecipient
+- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，令一个渠道返回 `FAILED`，断言另一渠道（同一管理员或同一合同的另一联系方式）仍被调用，下一管理员/下一合同的渠道也仍被调用；不自动重试、不入队、不写去重或补偿记录。
+- Coverage note: 计划方法尚未创建或确认，保持未勾选；公开能力真实失败路径由新 change `add-textbelt-smtp-delivery` 覆盖。

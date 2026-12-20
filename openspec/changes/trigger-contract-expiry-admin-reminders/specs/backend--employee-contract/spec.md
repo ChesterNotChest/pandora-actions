@@ -45,23 +45,28 @@
 - **WHEN** 提醒轮次读取收件人及联系方式
 - **THEN** 仅按 `Position.ADMIN` 读取当前管理员，不含创始人与其他职位；手机号与邮箱取当前用户值，不读快照、不按人新增查询
 
-### Requirement: 空白短信与邮件发送桩
+### Requirement: 短信与邮件发送对接公共能力
 
-`EmployeeContractExpiryReminderSender` SHALL 标注为 `@Component` 并由业务操作通过构造器注入；其内部 SHALL 仅定义最小 `Reminder` record（合同 id、员工 id 与姓名、合同编号、到期日、剩余天数仅 0/30/60）和仅 `UNCONFIGURED` 的单值结果类型，仅预留 `sendSms(reminder, phone)` 与 `sendEmail(reminder, email)` 两个返回 `UNCONFIGURED` 的方法；MUST NOT 增加额外字段、接口或类层次。两个方法 MUST NOT 调用实际短信或邮件服务，亦 MUST NOT 引入通知中心、EMAS、outbox、队列、持久去重账本、补偿平台或新的运维系统。
+`EmployeeContractExpiryReminderSender` SHALL 保持 `@Component`，构造器注入 `services.shared.messaging.MessageDelivery`；保留原 `Reminder` 字段及 `sendSms(reminder, phone)`、`sendEmail(reminder, email)` 业务签名，返回公共 `MessageDelivery.SendResult`（`UNCONFIGURED`/`ACCEPTED`/`FAILED`），MUST NOT 新建本地同名结果 enum。内部组装后委托公共 `sendSms(phone, text)` / `sendEmail(email, subject, text)`：短信含 Pandora、员工姓名、合同编号、到期日、剩余天数；邮件主题为 `Pandora 劳动合同到期提醒`，UTF-8 纯文本正文含同事实；模板留在合同模块，公共能力接受原文。MUST NOT 引入通知中心、EMAS、outbox、队列、持久去重账本、补偿平台或审批决定。
 
-#### Scenario: 未配置发送不冒充已发送
+#### Scenario: 短信模板与结果转交
 
-- **WHEN** `sendSms(reminder, phone)` 或 `sendEmail(reminder, email)` 被调用
-- **THEN** 两个方法均仅返回 `UNCONFIGURED` 单值结果且不存在已发送结果值；接收的 `reminder` 仅含合同 id、员工 id 与姓名、合同编号、到期日、剩余天数 0/30/60，无额外字段或额外接口类层次；不发起实际短信/邮件或外部网络请求，不写 outbox、队列、持久去重、补偿记录或合同数据
+- **WHEN** `sendSms(reminder, phone)` 被调用，公共发送 bean 分别返回 `UNCONFIGURED`、`ACCEPTED` 或 `FAILED`
+- **THEN** 方法按 `reminder` 组装含 Pandora、员工姓名、合同编号、到期日、剩余天数的短信正文，调用一次 `MessageDelivery.sendSms(phone, text)`，并将公共结果原样返回；保留原 `Reminder` 字段且不新增本地同名结果 enum，不写 outbox、队列、持久去重、补偿记录或合同数据
+
+#### Scenario: 邮件主题与 UTF-8 纯文本模板
+
+- **WHEN** `sendEmail(reminder, email)` 被调用，公共发送 bean 返回任一 `MessageDelivery.SendResult`
+- **THEN** 方法组装主题 `Pandora 劳动合同到期提醒` 与含 Pandora、员工姓名、合同编号、到期日、剩余天数的 UTF-8 纯文本正文，调用一次 `MessageDelivery.sendEmail(email, subject, text)`，并将公共结果原样返回；不新增本地同名结果 enum 或外部协议实现
 
 ### Requirement: 管理员短信与邮件分别触发
 
-每个命中目标结束日的合同 SHALL 生成提醒并按当前管理员分别触发短信与邮件渠道：管理员手机号存在时 MUST 调用 `sendSms(reminder, phone)`，邮箱存在时 MUST 调用 `sendEmail(reminder, email)`；两个渠道 MUST 独立判断，二者都有时 MUST 分别调用，缺任一渠道时 MUST 跳过该渠道，两者都缺失时 MUST NOT 调用发送方法。不得以手机号优先或回退逻辑替代两个渠道的独立判断，也不得进行实际发送。
+每个命中目标结束日的合同 SHALL 生成提醒并按当前管理员分别触发短信与邮件渠道：管理员手机号存在时 MUST 调用 `sendSms(reminder, phone)`，邮箱存在时 MUST 调用 `sendEmail(reminder, email)`；两个渠道 MUST 独立判断，二者都有时 MUST 分别调用，缺任一渠道时 MUST 跳过该渠道，两者都缺失时 MUST NOT 调用发送方法。任一渠道返回 `FAILED` MUST NOT 阻断另一渠道、下一管理员或下一合同；不得以手机号优先或回退替代独立判断，不重试、不入队、不写补偿或去重账本。
 
 #### Scenario: 两渠道均有联系方式
 
 - **WHEN** 当前管理员同时有手机号与邮箱，且存在命中目标结束日的合同提醒
-- **THEN** 同一提醒分别调用 `sendSms(reminder, phone)` 与 `sendEmail(reminder, email)`，分别传入当前手机号与邮箱；两个方法均返回 `UNCONFIGURED`
+- **THEN** 同一提醒分别调用 `sendSms(reminder, phone)` 与 `sendEmail(reminder, email)`，分别传入当前手机号与邮箱，并各自转交公共 `MessageDelivery.SendResult`
 
 #### Scenario: 缺少任一联系方式跳过对应渠道
 
@@ -72,3 +77,8 @@
 
 - **WHEN** 当前管理员的手机号与邮箱均为空或空白
 - **THEN** 不调用 `sendSms` 也不调用 `sendEmail`，不产生实际发送或错误
+
+#### Scenario: 单渠道失败仍继续其他渠道与收件人
+
+- **WHEN** 某管理员或合同的短信渠道返回 `FAILED`（或邮件渠道返回 `FAILED`），且仍存在另一渠道、下一管理员或下一合同的提醒
+- **THEN** 另一渠道与下一收件人仍被调用，不因失败中止；不自动重试、不入队、不写去重或补偿记录
