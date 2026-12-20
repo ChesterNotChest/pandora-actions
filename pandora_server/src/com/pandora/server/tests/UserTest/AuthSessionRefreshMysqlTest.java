@@ -302,6 +302,8 @@ public class AuthSessionRefreshMysqlTest {
         var adminRow = jdbc.queryForMap("select user_id, username, password_hash, position_name "
                 + "from app_user where position_name='管理员' and legacy_admin=false and status='ENABLED'");
         long adminId = ((Number) adminRow.get("user_id")).longValue();
+        int adminSessionsBefore = jdbc.queryForObject(
+                "select count(*) from auth_session where user_id=?", Integer.class, adminId);
         String adminName = (String) adminRow.get("username");
         jdbc.update("update app_user set password_hash=? where user_id=?",
                 new BCryptPasswordEncoder(12).encode(PASSWORD), adminId);
@@ -326,7 +328,7 @@ public class AuthSessionRefreshMysqlTest {
 
         assertEquals(sessionsBefore, sessionCount());
         assertEquals(successBefore, successCount());
-        assertEquals(0, jdbc.queryForObject(
+        assertEquals(adminSessionsBefore, jdbc.queryForObject(
                 "select count(*) from auth_session where user_id in (?,?,?)",
                 Integer.class, hashUser, activeUser, adminId));
         verify(loginAttemptGuard, never()).recordSuccess(anyString());
