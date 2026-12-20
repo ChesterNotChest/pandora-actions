@@ -10,6 +10,29 @@ import 'employee_contract_repository.dart';
 /// 合同右栏的展示模式。
 enum EmployeeContractPaneMode { list, create }
 
+enum EmployeeContractRecognitionPhase { idle, recognizing, succeeded, failed }
+
+/// 与员工草稿同寿命。更换附件只重置识别，保留人工修改。
+class _DraftRecognition {
+  final edits = <EmployeeContractField>{};
+  EmployeeContractRecognition? result;
+  EmployeeContractRecognitionPhase phase =
+      EmployeeContractRecognitionPhase.idle;
+  String? error;
+
+  void reset() {
+    result = null;
+    phase = EmployeeContractRecognitionPhase.idle;
+    error = null;
+  }
+
+  void fail(String message) {
+    result = null;
+    phase = EmployeeContractRecognitionPhase.failed;
+    error = message;
+  }
+}
+
 /// 附件上传/选择的 UI 状态。
 enum EmployeeContractAttachmentPhase {
   empty,
@@ -102,6 +125,15 @@ class EmployeeContractController extends ChangeNotifier {
   EmployeeContractAttachmentPhase _attachmentPhase =
       EmployeeContractAttachmentPhase.empty;
   String? _attachmentError;
+  final _recognitionsByUserId = <String, _DraftRecognition>{};
+  _DraftRecognition _currentRecognition = _DraftRecognition();
+  int _recognitionEpoch = 0;
+
+  EmployeeContractRecognition? get recognition => _currentRecognition.result;
+  EmployeeContractRecognitionPhase get recognitionPhase =>
+      _currentRecognition.phase;
+  String? get recognitionError => _currentRecognition.error;
+
   int _fileEpoch = 0;
   int _uploadEpoch = 0;
   int _userEpoch = 0;
@@ -204,12 +236,24 @@ class EmployeeContractController extends ChangeNotifier {
   Future<void> load(String userId) async {
     if (_userId != userId) {
       if (_userId != null) {
+        // 离开后旧请求会被丢弃，返回时可用原凭据重试。
+        if (recognitionPhase == EmployeeContractRecognitionPhase.recognizing) {
+          _currentRecognition.fail('识别已中断，请重新识别。');
+        }
+        _recognitionsByUserId[_userId!] = _currentRecognition;
         _draftsByUserId[_userId!] = _draft;
         _filesByUserId[_userId!] = _selectedFile;
         _receiptsByUserId[_userId!] = _receipt;
+        if (_attachmentPhase == EmployeeContractAttachmentPhase.uploading) {
+          _attachmentPhase = EmployeeContractAttachmentPhase.failed;
+          _attachmentError = '上传已中断，请重传附件。';
+        }
         _attachmentPhasesByUserId[_userId!] = _attachmentPhase;
         _attachmentErrorsByUserId[_userId!] = _attachmentError;
       }
+      _recognitionEpoch++;
+      _currentRecognition =
+          _recognitionsByUserId.remove(userId) ?? _DraftRecognition();
       _userId = userId;
       _userEpoch += 1;
       _mode = EmployeeContractPaneMode.list;
@@ -342,6 +386,7 @@ class EmployeeContractController extends ChangeNotifier {
 
   /// 更新合同编号。
   void updateContractNo(String value) {
+    _currentRecognition.edits.add(EmployeeContractField.contractNo);
     _draft = EmployeeContractDraft(
       contractNo: value,
       termType: _draft.termType,
@@ -356,6 +401,7 @@ class EmployeeContractController extends ChangeNotifier {
 
   /// 更新期限类型；无固定期限清除结束日期。
   void updateTermType(EmployeeContractTermType? value) {
+    _currentRecognition.edits.add(EmployeeContractField.termType);
     final start = _draft.startsOn;
     final suggestedEnd = start == null
         ? null
@@ -379,6 +425,7 @@ class EmployeeContractController extends ChangeNotifier {
   }
 
   void updateSignedOn(DateTime? value) {
+    _currentRecognition.edits.add(EmployeeContractField.signedOn);
     _draft = EmployeeContractDraft(
       contractNo: _draft.contractNo,
       termType: _draft.termType,
@@ -392,6 +439,7 @@ class EmployeeContractController extends ChangeNotifier {
   }
 
   void updateStartsOn(DateTime? value) {
+    _currentRecognition.edits.add(EmployeeContractField.startsOn);
     _draft = EmployeeContractDraft(
       contractNo: _draft.contractNo,
       termType: _draft.termType,
@@ -405,6 +453,7 @@ class EmployeeContractController extends ChangeNotifier {
   }
 
   void updateEndsOn(DateTime? value) {
+    _currentRecognition.edits.add(EmployeeContractField.endsOn);
     _draft = EmployeeContractDraft(
       contractNo: _draft.contractNo,
       termType: _draft.termType,
@@ -418,6 +467,7 @@ class EmployeeContractController extends ChangeNotifier {
   }
 
   void updateSalary(String value) {
+    _currentRecognition.edits.add(EmployeeContractField.salary);
     _draft = _draft.copyWith(salary: value);
     final error = _salaryError(value);
     _fieldErrors = {..._fieldErrors}..remove(EmployeeContractField.salary);
@@ -436,6 +486,7 @@ class EmployeeContractController extends ChangeNotifier {
   }) async {
     final String? userId = _userId;
     if (userId == null) return;
+    _resetRecognition();
     final int epoch = ++_fileEpoch;
     final error = validateFile(fileName: fileName, bytes: bytes);
     _selectedFile = error == null
@@ -462,7 +513,12 @@ class EmployeeContractController extends ChangeNotifier {
   Future<void> retryUpload() async {
     final String? userId = _userId;
     if (userId == null || _selectedFile == null) return;
-    if (_attachmentPhase == EmployeeContractAttachmentPhase.uploading) return;
+    if (_isSubmitting ||
+        _attachmentPhase == EmployeeContractAttachmentPhase.uploading)
+      return;
+    _receipt = null;
+    _draft = _draft.copyWith(clearReceipt: true);
+    _resetRecognition();
     final int epoch = ++_fileEpoch;
     _attachmentPhase = EmployeeContractAttachmentPhase.uploading;
     _attachmentError = null;
@@ -472,6 +528,7 @@ class EmployeeContractController extends ChangeNotifier {
 
   /// 丢弃本地文件与凭据；已提交合同不受影响。
   void clearFile() {
+    _resetRecognition();
     _fileEpoch += 1;
     _uploadEpoch += 1;
     _selectedFile = null;
@@ -544,6 +601,7 @@ class EmployeeContractController extends ChangeNotifier {
       _attachmentError = null;
       _fileEpoch += 1;
       _uploadEpoch += 1;
+      _forgetRecognition(userId);
       _draftsByUserId.remove(userId);
       _defaultDraftsByUserId.remove(userId);
       _filesByUserId.remove(userId);
@@ -885,7 +943,15 @@ class EmployeeContractController extends ChangeNotifier {
       _attachmentPhase = EmployeeContractAttachmentPhase.uploaded;
       _attachmentError = null;
       _draft = _draft.copyWith(uploadReceipt: receipt.receipt);
+      _fieldErrors = {..._fieldErrors}
+        ..remove(EmployeeContractField.attachment);
       _notify();
+      if (epoch == _fileEpoch &&
+          uploadEpoch == _uploadEpoch &&
+          !_disposed &&
+          !isReceiptExpired) {
+        unawaited(_recognizeCurrent());
+      }
     } on AppFailure catch (failure) {
       if (epoch != _fileEpoch || uploadEpoch != _uploadEpoch || _disposed) {
         return;
@@ -919,6 +985,87 @@ class EmployeeContractController extends ChangeNotifier {
     }
   }
 
+  void _resetRecognition() {
+    _recognitionEpoch++;
+    _currentRecognition.reset();
+  }
+
+  Future<void> retryRecognition() async {
+    if (_isSubmitting) return;
+    await _recognizeCurrent();
+  }
+
+  Future<void> _recognizeCurrent() async {
+    final userId = _userId;
+    final receipt = _receipt;
+    if (_disposed ||
+        userId == null ||
+        receipt == null ||
+        recognitionPhase == EmployeeContractRecognitionPhase.recognizing ||
+        _attachmentPhase != EmployeeContractAttachmentPhase.uploaded) {
+      return;
+    }
+    if (isReceiptExpired) {
+      _enterExpiredReupload();
+      _notify();
+      return;
+    }
+
+    _resetRecognition();
+    final epoch = _recognitionEpoch;
+    final userEpoch = _userEpoch;
+    final fileEpoch = _fileEpoch;
+    final uploadEpoch = _uploadEpoch;
+    bool current() =>
+        !_disposed &&
+        userEpoch == _userEpoch &&
+        fileEpoch == _fileEpoch &&
+        uploadEpoch == _uploadEpoch &&
+        epoch == _recognitionEpoch;
+
+    _currentRecognition.phase = EmployeeContractRecognitionPhase.recognizing;
+    _notify();
+    if (!current()) return;
+    try {
+      final result = await repository.recognizeContract(
+        userId: userId,
+        uploadReceipt: receipt.receipt,
+      );
+      if (!current()) return;
+      _currentRecognition.result = result;
+      _currentRecognition.phase = EmployeeContractRecognitionPhase.succeeded;
+      if (result.hasRecognizableFields) {
+        final edits = _currentRecognition.edits;
+        _draft = _draft.copyWith(
+          startsOn: edits.contains(EmployeeContractField.startsOn)
+              ? null
+              : result.startsOn,
+          endsOn:
+              _draft.termType == EmployeeContractTermType.fixed &&
+                  !edits.contains(EmployeeContractField.endsOn)
+              ? result.endsOn
+              : null,
+          salary: edits.contains(EmployeeContractField.salary)
+              ? null
+              : result.salary,
+        );
+      }
+    } on AppFailure catch (failure) {
+      if (!current()) return;
+      if (_isPermissionRevoked(failure)) {
+        _revokeContractContent();
+      } else if (_isReceiptExpiredRejection(failure)) {
+        _enterExpiredReupload();
+      } else {
+        _currentRecognition.fail(failure.userMessage);
+      }
+    } on Object {
+      if (!current()) return;
+      _currentRecognition.fail('请重试或手工填写。');
+    }
+    _notify();
+  }
+
   /// 服务端判定的授权失败：失权即收束合同状态，不当普通读取错误重试。
   bool _isPermissionRevoked(AppFailure failure) =>
       failure.kind == FailureKind.forbidden ||
@@ -935,7 +1082,15 @@ class EmployeeContractController extends ChangeNotifier {
     _receipt = null;
     _attachmentPhase = EmployeeContractAttachmentPhase.failed;
     _attachmentError = '上传凭据已过期，请重新上传同一 PDF 文件。';
+    _resetRecognition();
+    _currentRecognition.fail(_attachmentError!);
     _draft = _draft.copyWith(clearReceipt: true);
+  }
+
+  void _forgetRecognition(String userId) {
+    _recognitionEpoch++;
+    _currentRecognition = _DraftRecognition();
+    _recognitionsByUserId.remove(userId);
   }
 
   /// 放弃当前员工的完整草稿与附件状态（离开确认中的「放弃」）。
@@ -952,6 +1107,7 @@ class EmployeeContractController extends ChangeNotifier {
     _mode = EmployeeContractPaneMode.list;
     _fileEpoch += 1;
     _uploadEpoch += 1;
+    _forgetRecognition(userId);
     _draftsByUserId.remove(userId);
     _defaultDraftsByUserId.remove(userId);
     _filesByUserId.remove(userId);
@@ -989,6 +1145,9 @@ class EmployeeContractController extends ChangeNotifier {
     _receipt = null;
     _attachmentPhase = EmployeeContractAttachmentPhase.empty;
     _attachmentError = null;
+    _recognitionEpoch++;
+    _currentRecognition = _DraftRecognition();
+    _recognitionsByUserId.clear();
     _draftsByUserId.clear();
     _defaultDraftsByUserId.clear();
     _filesByUserId.clear();

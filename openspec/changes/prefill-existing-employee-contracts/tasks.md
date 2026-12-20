@@ -2,7 +2,7 @@
 
 ## 1. 上传后识别与合同字段预填
 
-- [ ] 1.1 按 design D1/D2 在 `employee_contract_controller.dart` 接通上传成功后的 `recognizeContract`，仅填入未手改的非空合同起止日期和月薪，保持合同编号、签订日及期限类型；无固定期限忽略识别结束日。扩展并运行 `employee_contract_controller_test.dart` 中 test-plan 指定的自动预填、无固定期限用例；覆盖 `frontend--admin-personnel / 已有员工合同上传后识别预填与差异警告 / 上传成功后自动预填合同字段`。
+- [X] 1.1 按 design D1/D2 在 `employee_contract_controller.dart` 接通上传成功后的 `recognizeContract`，仅填入未手改的非空合同起止日期和月薪，保持合同编号、签订日及期限类型；无固定期限忽略识别结束日。扩展并运行 `employee_contract_controller_test.dart` 中 test-plan 指定的自动预填、无固定期限用例；覆盖 `frontend--admin-personnel / 已有员工合同上传后识别预填与差异警告 / 上传成功后自动预填合同字段`。
 - [ ] 1.2 按 design D2 保留识别失败时的已上传 PDF、有效凭据和当前输入，提供同凭据重试及人工补齐后提交；合法六字段全 `null` 走成功态但显示“未识别到可识别字段”提示并提供重试/手填，部分 `null` 成功仅预填非 `null`、不显示失败提示；在 `employee_contract_pane.dart` 用现有组件展示识别状态与重试操作。运行 test-plan 中 controller/pane 的失败、全空、重试、手填用例；覆盖同一 Requirement 的 `识别失败保留附件与表单并可重试或手填`（含全空无可识别字段提示）。
 
 ## 2. 身份差异与草稿生命周期
