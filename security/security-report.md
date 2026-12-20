@@ -6,13 +6,17 @@
 - 测试库配置：DB_HOST=pandora-ci-mysql-verify，DB_PORT=3306，TEST_DB_NAME=pandora_test_pr150_cleanup（从现有隔离库克隆的独立临时库，验证后已清理）
 - 证据来源：`SecurityAuthTest`（13）、`SecurityAccessTest`（19）、`SecurityFileTest`（11，含 FILE-09/FILE-11 2 条失败）复用 Jenkins #158 在未改动这些测试类时产生的 Surefire 结果；`SecuritySqlInjectionTest` 中受本次修复影响的 `sql10StoredFieldSecondOrder`、`sql12PaginationNumberAndDate`、`sql12OversizedTaskPageRejected`、`sql13MalformedRequests`、`sql13WrongContentTypeStructured400` 为本次在独立测试库 `pandora_test_pr150_cleanup` 定向执行的新结果（全部通过），其余未受影响的 SQL 方法复用 Jenkins #158 结果；SQL-12/SQL-13 仅以本次实际复测通过记为通过，FILE-09/FILE-11 未在本次重跑，保留 Jenkins #158 失败记录
 - 执行命令：`PANDORA_MYSQL_TEST=true bash security/run-security.sh suite`（Jenkins #158 基线结果）、`bash security/run-security.sh static`、`bash security/run-security.sh sqlmap`、`bash security/run-security.sh report`；受影响回归以 `mvn -o -f pandora_server/pom.xml -Dtest=... test` 在隔离库定向执行
-- 测试方案：`openspec/changes/add-security-tests/Pandora后端安全测试方案.md`（56 条）
-- 测试计划：`openspec/changes/add-security-tests/test-plan.md`
+- 测试方案：`openspec/changes/archive/2026-12-20-add-security-tests/Pandora后端安全测试方案.md`（56 条）
+- 测试计划：`openspec/changes/archive/2026-12-20-add-security-tests/test-plan.md`
 - 静态 SQL 审查：exit=0；结果：`OK: 9 SQL review entries verified`
 - SQL-09 只读扫描：PASS；说明：`scan completed`
 - 用例总数：56；通过：54；失败：2；跳过：0；缺少证据：0；阻塞：0
 
-## 用例结果
+## 2026-12-20 归档补记
+
+上面的 54 通过、2 失败及下表保留原报告快照。后续 PR #149 已修复 FILE-09、FILE-11 并合入 dev，隔离 MySQL 回归 32 项全部通过，其中 SecurityFileTest 全部 11 项通过。执行与复审记录见 `openspec/changes/archive/2026-12-18-fix-security-file-boundaries/tasks.md`、`review.md`；结合本报告其余已通过用例，原有失败项均已闭合。
+
+## 用例结果（原报告快照）
 
 | 用例 | 测试名/命令 | 状态 | 证据与说明 |
 | --- | --- | --- | --- |

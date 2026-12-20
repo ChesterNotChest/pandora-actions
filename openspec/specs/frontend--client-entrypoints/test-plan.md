@@ -159,8 +159,108 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/core/runtime/client_bootstrap_test.dart::启动不发起任何后端请求，只读取本机会话`
   - [X] `pandora_actions/test/core/auth/shared_login_page_test.dart::渲染与输入期间不发起任何后端请求`
   - [X] `pandora_actions/test/entrypoints_test.dart::文字层级全部映射内嵌中文字体（避免公网字体回退请求）`
-- Assertion scope: 引导脚本固定本地 canvaskit、使用构建占位符且不引用外部域名；共享启动层只恢复和确认会话，员工端开屏经明确校验后按本规格预加载首页；登录渲染与输入不发后端请求；文本层级全部映射 NotoSansSC。
-- Coverage note: 没有在最终 release 产物上记录真实网络瀑布，因此“加载所选引擎、不请求备用引擎/重复字体”的请求级证据仍是缺口；现有测试只证明静态配置与启动行为。
+  - [X] `pandora_actions/test/admin/loading/admin_loading_flow_test.dart::loginEntryLoadsOnlyRequiredResources`
+  - [X] `pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::firstLoginFrameWaitsForManifestBeforeAdminRoutes`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::loginEntryResources`
+- Assertion scope: 引导脚本固定本地 canvaskit、使用构建占位符且不引用外部域名；共享启动层只恢复和确认会话；登录首屏先等字体清单，未就绪只显示最小加载/失败重试，首个登录帧不构建业务路由；登录渲染与输入不发业务后端请求；文本层级全部映射 NotoSansSC；真实 release 登录可用前只取登录必需资源与单一版本化 CanvasKit，可用后自动准备且无隐藏页业务 API。
+- Coverage note: 浏览器 case 覆盖真实 release 登录首屏资源边界与单一选用引擎；unit 用例覆盖静态配置、字体清单首帧顺序及首个登录帧不构建业务路由。
+
+### Requirement: 登录可用后一次性准备完整工作区静态资源
+
+#### Scenario: 登录首屏后后台全量准备
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_loading_flow_test.dart::backgroundStartsAfterLoginReadyBeforeAdmission`
+  - [X] `pandora_actions/test/admin/loading/admin_resource_queue_test.dart::startsAfterLoginReadyAndPreparesAllResources`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::admissionStartsPreparationOnce`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::backgroundStartsAfterReady`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::preparationDownloadConcurrency`
+- Assertion scope: 首帧前准备调用为零，首个登录可用帧后启动唯一准备 Future，准入前尚未提交也可启动；准入只将剩余项标为必需并复用同一任务。静态队列覆盖运行时清单全部 image/other 资产，校验字节数与 SHA-256，在途上限 2、重复 URL 只取一次，按批让出事件循环；字体注册器按 manifest 顺序下载并注册全部分片，全部注册成功才就绪；真实 release 登录可用前无全量下载，可用后自动请求清单、字体分片与业务 part，三阶段顺序推进且合计在途峰值不超过 2。
+- Coverage note: 浏览器 case 覆盖真实 release 首屏后自动准备、三阶段请求窗口与在途上限；unit 用例覆盖唯一 Future、准入复用、队列分批及成功项复用。
+
+#### Scenario: 登录复用正在进行或已完成的准备
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_resource_queue_test.dart::reusesInFlightAndCompletedResources`
+  - [X] `pandora_actions/test/admin/loading/admin_loading_flow_test.dart::authenticationRunsAlongsidePreparation`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::preparationControllerReusesInFlight`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::preparationReusesInFlight`
+- Assertion scope: 同一文档内重复调用 `ensurePrepared` 返回同一 Future，成功资源不重复传输；队列按 URL 合并同版本在途请求并复用共享完成状态；真实登录失败重试后复用同一准备任务，鉴权请求与后台准备并行，运行时清单/字体分片/业务 part 均不重复请求，已完成代码加载后进入业务页而不提前创建页面。
+- Coverage note: 浏览器 case 覆盖真实登录失败重试、鉴权并行与同版本请求去重；unit 用例覆盖同文档 Future、成功项与在途复用。
+
+#### Scenario: 准备失败或后台暂停后恢复
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_resource_queue_test.dart::failurePauseResumeAndRequiredPreparation`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::failureShowsRetryAndResumes`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::backgroundSaveDataPausesUntilRequiredThenResumes`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::controllerSharesFutureAndRetriesOnlyFailedStep`
+  - [X] `pandora_actions/test/admin/loading/admin_font_preparation_test.dart::retryReusesRegisteredShards`
+  - [X] `pandora_actions/test/admin/loading/admin_font_preparation_test.dart::downloadFailureKeepsSuccessfulBatchBytes`
+  - [X] `pandora_actions/test/admin/loading/admin_font_preparation_test.dart::registerFailureReusesDownloadedBytes`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::preparationFailureAndResume`
+- Assertion scope: 资源失败记录错误并允许显式重试，重试只续做失败项、不重复下载/注册已完成项；页面隐藏无条件暂停，省流仅在准入前暂停、准入标记必需后恢复；错误态显示重试按钮且不会无限旋转或进入半准备业务页；真实浏览器注入清单失败后显示可重试失败态，省流时登录可用且后台暂停，准入后重试完成必需字库且不重复下载成功分片。
+- Coverage note: 浏览器 case 覆盖失败态展示、省流与准入后必需恢复、重试续做；unit 用例覆盖隐藏暂停、失败步骤重试与字体分批复用。
+
+### Requirement: 工作区渲染前通过统一准备关口
+
+#### Scenario: 登录成功而资源尚未就绪
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_loading_flow_test.dart::waitsForCodeFontsAndStaticAssetsBeforeBusinessBuild`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::businessBuilderNotCalledBeforeReady`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::preparingShowsSpinnerAndText`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::workspacePreparationGate`
+- Assertion scope: 准备未就绪时业务 builder 不被调用，业务页面与导航栏均未创建；关口显示稳定 key `admin-workspace-preparing`、小幅循环动画和“正在准备工作区”；错误态显示 `admin-workspace-preparation-error`/`admin-workspace-preparation-retry` 并调用重试；就绪后直接调用原业务 builder；真实 release 在字体/静态/代码阶段均显示关口过渡内容，ready 前无首页业务数据请求，ready 后进入原目标，会话失效不进入。
+- Coverage note: 浏览器 case 覆盖真实 release 三阶段关口等待、原目标进入与会话失效；widget 用例覆盖不构建业务 builder/导航、错误重试与就绪直接进入。字体注册后的原位置重排由 `字体拆分以入口可见用字为边界` 场景映射覆盖。
+
+#### Scenario: 资源先就绪或准入不通过
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_loading_flow_test.dart::readyEntersImmediatelyButDeniedOrExpiredNeverEnters`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::readyEntersWithoutFixedDelay`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::deniedOrExpiredNeverEnters`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::deepLinkKeepsTargetAfterReady`
+- Assertion scope: 准备已就绪时直接进入业务页，无额外动画帧等待；未登录、准入拒绝或会话失效即使资源就绪也不调用业务 builder、不展示业务内容；已登录深链在 ready 后保留原目标。
+
+### Requirement: 管理端页面代码分块并保持路由行为
+
+#### Scenario: 登录不下载全工作区代码
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_deferred_routes_test.dart::loginThenLoadsAllBusinessCodeWithoutCreatingPages`
+  - [X] `pandora_actions/test/admin/loading/admin_deferred_routes_test.dart::productionBindingsLoadAllDeferredLibraries`
+  - [X] `pandora_actions/test/admin/loading/admin_loading_flow_test.dart::loginEntryLoadsOnlyRequiredResources`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::deferredLoginResources`
+- Assertion scope: 生产绑定对全部业务页面使用 deferred 导入并提供统一代码准备钩子；登录可用前不构建业务页或请求业务 part，登录可用后加载全部业务分块（按当前路由表含客户导入），每批最多两页并让出事件循环，加载期间不创建隐藏页面，真实 release 启动阶段无业务 API 请求。
+- Coverage note: 浏览器 case 覆盖真实 release 登录前后业务 part 请求时机与无业务 API 请求；unit 用例覆盖生产绑定 deferred、批次限制与未构建隐藏页。未直接断言隐藏页控制器或数据订阅内部状态。
+
+#### Scenario: 已登录深链与加载失败
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_resource_queue_test.dart::nestedDeepLinkUsesDocumentBase`
+  - [X] `pandora_actions/test/admin/loading/admin_workspace_gate_test.dart::deepLinkKeepsTargetAfterReady`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::deepLinkRetry`
+- Assertion scope: 嵌套归档路由 `/admins/goals/archive` 下字体与运行时清单及其相对资源按文档 base `/admins/` 而非路由目录解析；深链在准备完成前不构建业务页、完成后进入原目标；资源失败进入 failed 关口状态且保留目标，可点击重试后进入原深链；未登录、准入拒绝或会话失效不进入业务页。
+- Coverage note: 浏览器 case 覆盖嵌套归档刷新、文档 base 清单请求、注入失败后的目标保留与重试成功；unit 用例覆盖文档 base 解析、准入拒绝/失效与 ready 后保留目标。未覆盖深链返回栈及页面内操作回归。
+
+### Requirement: 图片及可见资源渐进下载
+
+#### Scenario: 静态图片全量缓存后按原流程显示
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_image_loading_test.dart::allStaticImagesPrepared`
+  - [X] `pandora_actions/test/admin/loading/admin_resource_queue_test.dart::startsAfterLoginReadyAndPreparesAllResources`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::allStaticImagesPrepared`
+- Assertion scope: 运行时清单中的全部静态图片（含未显示图标/图片）与其他静态资产在下载完成前队列不就绪；图片仅下载并校验字节与 SHA-256，不提前解码或永久驻留；在途并发不超过 2，重复 URL 只请求一次，就绪后不重复请求；真实 release 在统一 ready 前已请求全部清单静态图片且响应成功。
+- Coverage note: 浏览器 case 覆盖运行时清单静态图片全部进入统一准备且就绪前已取得；unit 用例覆盖字节/SHA-256、去重、并发上限与就绪后不重取。未直接覆盖业务页进入后的 ImageProvider 解码缓存复用、原布局及失败替代。
+
+#### Scenario: 私有资源不被预取扩大
+
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_image_loading_test.dart::privateImageAuthorization`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::privateImageAuthorization`
+- Assertion scope: 清单解析拒绝非构建静态路径、外部 URL、业务 API 或私有头像进入图片队列；私有资源维持原授权与业务读取流程，不因全量准备枚举人员数据；真实未登录准备阶段不枚举人员/头像 API，私有头像拒绝访问且不设长期缓存，静态准备仍建立完成对照。
 
 ### Requirement: 管理端首屏静态资源传输具有明确预算
 

@@ -1879,6 +1879,13 @@ Spec: [spec.md](spec.md)
 - Assertion scope: 前者合法自审后直接生效且不生成待处理请求；审核人变化后只有新审核人能处理；X 失效时接受返回 STATE_CONFLICT，负责人不变，不能替换为其他候选，审核人仍可驳回结束申请
 - Coverage note: 交接场景映射；本行核对范围见 Assertion scope。
 
+#### Scenario: 待审核禁止新交接
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskHandoverOperationsTest.java::pendingReviewBlocksNewRequestOnly
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/TaskHandoverNotificationMysqlTest.java::不混用其他轮次
+- Assertion scope: 待审核时发起新申请被拒，不保存申请或发送通知；已有交接可以被审核。MySQL 用例真实发起交接后再编辑任务，使任务进入待审核，交接审核仍成功且内容审核通知保持待处理。
+
 ### Requirement: 交接幂等并与并发事实一致
 
 #### Scenario: 重复申请与重复处理
