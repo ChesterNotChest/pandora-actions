@@ -17,7 +17,8 @@ public final class TestTaskWriteLocks {
     public static TaskWriteDepartmentLock with(TaskRepository tasks) {
         TaskWriteDepartmentLock lock = mock(TaskWriteDepartmentLock.class);
         when(lock.tryLockTaskForWrite(anyLong())).thenReturn(true);
-        when(lock.tryPrepareTaskWrite(anyLong(), org.mockito.ArgumentMatchers.anyCollection())).thenReturn(true);
+        when(lock.tryPrepareTaskWrite(anyLong(), org.mockito.ArgumentMatchers.anyCollection()))
+                .thenReturn(new TaskWriteDepartmentLock.PreparedTaskWrite(0, null, 0, java.util.Set.of()));
         return lock;
     }
 }

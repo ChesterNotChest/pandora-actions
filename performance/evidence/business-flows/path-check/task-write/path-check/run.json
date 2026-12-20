@@ -1,0 +1,97 @@
+{
+  "scenario": "task-write",
+  "label": "path-check",
+  "threads": 1,
+  "warmup_seconds": 0,
+  "sample_seconds": 30,
+  "session": {
+    "baseUrl": "http://127.0.0.1:18080",
+    "dbHost": "127.0.0.1",
+    "dbPort": "33306",
+    "dbName": "runtime_test",
+    "profile": "dev,loadtest",
+    "manifestFile": "manifest.json",
+    "baselineFile": "baseline.json"
+  },
+  "preflight": {
+    "business_fixture_verified": true
+  },
+  "run_start_ms": 1797518766401,
+  "started_epoch_ms": 1797518757698,
+  "sample_start_ms": 1797518766401,
+  "sample_end_ms": 1797518796401,
+  "window_seconds": 30.0,
+  "thread_metadata": [
+    {
+      "scenario": "task-write",
+      "thread": 0,
+      "warmup_seconds": 0,
+      "sample_seconds": 30,
+      "failed": false,
+      "fatal_error": ""
+    }
+  ],
+  "metrics": {
+    "chain": {
+      "count": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "p95_ms": 827.0,
+      "p50_ms": 827.0,
+      "min_ms": 827.0,
+      "max_ms": 827.0,
+      "avg_ms": 827.0,
+      "throughput_per_s": 0.033,
+      "error_rate": 0.0
+    },
+    "steps": {
+      "task-create": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 480.0,
+        "p50_ms": 480.0,
+        "min_ms": 480.0,
+        "max_ms": 480.0,
+        "avg_ms": 480.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "task-readback": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 36.0,
+        "p50_ms": 36.0,
+        "min_ms": 36.0,
+        "max_ms": 36.0,
+        "avg_ms": 36.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "task-update": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 290.0,
+        "p50_ms": 290.0,
+        "min_ms": 290.0,
+        "max_ms": 290.0,
+        "avg_ms": 290.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      }
+    },
+    "warmup_chain": null
+  },
+  "aggregation": {
+    "chain_metric_excludes_step_samples": true,
+    "step_metric_separate": true,
+    "no_double_count": true,
+    "note": "整链只统计 sample_type=chain 样本；步骤只统计 sample_type=step 样本，二者不合并吞吐。"
+  },
+  "checks": {},
+  "fatal_errors": [],
+  "samples_file": "samples.csv",
+  "evidence_path": "D:\\Mine\\code\\thirdP\\demo-pr-business-flows\\performance\\evidence\\business-flows\\path-check\\task-write\\path-check"
+}

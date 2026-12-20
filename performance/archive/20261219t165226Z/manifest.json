@@ -1,0 +1,29 @@
+{
+  "runId": "20261219t165226Z",
+  "source": "outputs/load-test/selective/20261219t165226Z",
+  "archive": "raw.zip",
+  "files": 233,
+  "rawBytes": 13606107,
+  "zipBytes": 1458338,
+  "sha256": "22fd0ed90aa698f7e41b5c626868812b931d49fb5860a8da2cd344909497660b",
+  "jtlSummaryRows": 86,
+  "formalSamples": 23905,
+  "formalFailures": 386,
+  "warmupSamples": 2972,
+  "archivedAtUtc": "2026-12-19T17:22:13.538199+00:00",
+  "performanceBranchBaselineCommit": "92f1133170e38069f3525c270c0a3cad4d982c93",
+  "workingTreeChanges": [
+    "mixed login setup concurrency gate",
+    "unified index task_fetch SQL sampling/assertions",
+    "CLI unified-run integrity check"
+  ],
+  "excludedTypes": [
+    "运行配置、令牌状态及夹具JSON"
+  ],
+  "formalReportInput": "performance/archive/20261217t172453Z/raw.zip + performance/archive/20261218t044833Z/raw.zip + performance/archive/20261219t165226Z/raw.zip (merge.json)",
+  "mergedFormalSamples": 310568,
+  "mergedCompleteSamples": 375501,
+  "mergeRecord": "merge.json",
+  "indexSqlEvidence": "index/1/windows.csv",
+  "redactedSecrets": "prepare-*.log 中运行口令与令牌字段已脱敏为 <redacted>"
+}

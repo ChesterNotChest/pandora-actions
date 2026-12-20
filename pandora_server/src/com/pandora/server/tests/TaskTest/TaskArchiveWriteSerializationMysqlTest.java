@@ -14,6 +14,7 @@ import com.pandora.server.repositories.TaskRepository.TaskRepository;
 import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
 import com.pandora.server.requests.PersonalTopTasksRequest;
 import com.pandora.server.requests.TaskEditRequest;
+import com.pandora.server.requests.TaskReviewRequest.ReviewDecision;
 import com.pandora.server.schema.AuditAction;
 import com.pandora.server.schema.PermissionCriterion;
 import com.pandora.server.schema.PermissionOperation;
@@ -64,6 +65,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -171,6 +173,282 @@ public class TaskArchiveWriteSerializationMysqlTest {
                 else System.setProperty(key, value);
             }
         }
+    }
+
+    @Test
+    void differentDepartmentsWriteConcurrentlyWithoutGlobalGuard() throws Exception {
+        runExtendedScenario("different");
+    }
+
+    @Test
+    void staleResponsibleLockCoverageReturnsConflictWithoutWriting() throws Exception {
+        runExtendedScenario("stale");
+    }
+
+    @Test
+    void organizationChangeSerializesWithTaskWriteThroughUserAndDepartmentLocks() throws Exception {
+        runExtendedScenario("organization");
+    }
+
+    /** 新锁序的真实 MySQL/事务场景共用的聚焦上下文；每个场景独立建库连接。 */
+    private static void runExtendedScenario(String scenario) throws Exception {
+        String url = databaseUrl();
+        String user = System.getenv().getOrDefault("DB_USER", "root");
+        String password = System.getenv().getOrDefault("DB_PASSWORD", "");
+        List<String> keys = List.of("spring.datasource.url", "spring.datasource.username",
+                "spring.datasource.password", "spring.datasource.driver-class-name",
+                "spring.jpa.hibernate.ddl-auto", "spring.jpa.database-platform",
+                "spring.flyway.enabled", "spring.main.web-application-type");
+        Map<String, String> previous = new HashMap<>();
+        for (String key : keys) previous.put(key, System.getProperty(key));
+        System.setProperty("spring.datasource.url", url);
+        System.setProperty("spring.datasource.username", user);
+        System.setProperty("spring.datasource.password", password);
+        System.setProperty("spring.datasource.driver-class-name", "com.mysql.cj.jdbc.Driver");
+        System.setProperty("spring.jpa.hibernate.ddl-auto", "none");
+        System.setProperty("spring.jpa.database-platform", "org.hibernate.dialect.MySQLDialect");
+        System.setProperty("spring.flyway.enabled", "false");
+        System.setProperty("spring.main.web-application-type", "none");
+        CONTROL.set(new SpyControl());
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.registerBean(SpyLockConfig.class, SpyLockConfig::new);
+            context.register(FocusedTaskMysqlApplication.class,
+                    TaskHistoryMysqlTest.Beans.class, ModuleTestConfiguration.class);
+            context.refresh();
+            TaskService service = context.getBean(TaskService.class);
+            PlatformTransactionManager tx = context.getBean(PlatformTransactionManager.class);
+            JdbcTemplate jdbc = context.getBean(JdbcTemplate.class);
+            DataSource ds = context.getBean(DataSource.class);
+            TestDatabaseFixtures.requireIsolatedDatabase(jdbc);
+            Seed seed = seed(jdbc);
+            var identities = context.getBean(ModuleTestConfiguration.TestUsers.class);
+            identities.role(seed.admin, Role.ADMIN);
+            identities.role(seed.founder, Role.FOUNDER);
+            identities.actAs(new UserFact(seed.admin, Role.ADMIN));
+            try {
+                switch (scenario) {
+                    case "different" -> verifyDifferentDepartmentsWriteConcurrently(
+                            service, tx, ds, seed);
+                    case "stale" -> verifyStaleResponsibleLockCoverage(
+                            service, tx, ds, jdbc, seed);
+                    case "organization" -> verifyOrganizationChangeSerializes(
+                            context, service, tx, ds, jdbc, seed);
+                    default -> throw new IllegalArgumentException("unknown scenario " + scenario);
+                }
+            } finally {
+                cleanup(jdbc, seed);
+            }
+        } finally {
+            CONTROL.set(null);
+            for (String key : keys) {
+                String value = previous.get(key);
+                if (value == null) System.clearProperty(key);
+                else System.setProperty(key, value);
+            }
+        }
+    }
+
+    private static void verifyDifferentDepartmentsWriteConcurrently(
+            TaskService service, PlatformTransactionManager tx, DataSource ds, Seed seed)
+            throws Exception {
+        int firstDept = nextDept();
+        int secondDept = nextDept();
+        seed.deptIds.add(firstDept);
+        seed.deptIds.add(secondDept);
+        long first = task(ds, firstDept, seed.founder, "IN_PROGRESS", "different-department-a");
+        long second = task(ds, secondDept, seed.admin, "IN_PROGRESS", "different-department-b");
+        seed.taskIds.add(first);
+        seed.taskIds.add(second);
+        SpyControl control = CONTROL.get();
+        control.reset(1, true);
+        AtomicReference<String> firstResult = new AtomicReference<>("NOT_RUN");
+        AtomicReference<String> secondResult = new AtomicReference<>("NOT_RUN");
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> firstWrite = pool.submit(
+                    () -> edit(service, tx, ds, first, seed.founder, firstResult));
+            assertTrue(control.locked.await(10, TimeUnit.SECONDS),
+                    "第一个不同部门任务写应在持有本部门锁后暂停");
+            Future<?> secondWrite = pool.submit(
+                    () -> edit(service, tx, ds, second, seed.admin, secondResult));
+            secondWrite.get(30, TimeUnit.SECONDS);
+            assertEquals("COMMITTED", secondResult.get(),
+                    "不同部门的第二个任务写不应等待全局组织写门闩");
+            control.attempted.countDown();
+            firstWrite.get(30, TimeUnit.SECONDS);
+            assertEquals("COMMITTED", firstResult.get());
+            assertTask(ds, first, "B-edited-name", "B-edited-detail", seed.founder,
+                    "IN_PROGRESS", firstDept, 1);
+            assertTask(ds, second, "B-edited-name", "B-edited-detail", seed.admin,
+                    "PENDING_REVIEW", secondDept, 1);
+        } finally {
+            control.attempted.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private static void verifyStaleResponsibleLockCoverage(
+            TaskService service, PlatformTransactionManager tx, DataSource ds,
+            JdbcTemplate jdbc, Seed seed) throws Exception {
+        int dept = nextDept();
+        seed.deptIds.add(dept);
+        long task = task(ds, dept, seed.founder, "IN_PROGRESS", "stale-responsible");
+        seed.taskIds.add(task);
+        SpyControl control = CONTROL.get();
+        control.reset(1, true);
+        AtomicReference<String> editResult = new AtomicReference<>("NOT_RUN");
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> write = pool.submit(
+                    () -> edit(service, tx, ds, task, seed.founder, editResult));
+            assertTrue(control.locked.await(10, TimeUnit.SECONDS),
+                    "任务写应在持有相关用户与部门锁后、取得任务行前暂停");
+            assertEquals(1, jdbc.update(
+                    "update task set responsible_user_id=? where id=?", seed.admin, task));
+            control.attempted.countDown();
+            write.get(30, TimeUnit.SECONDS);
+            assertTrue(editResult.get().contains("STATE_CONFLICT"), editResult.get());
+            assertTask(ds, task, "stale-responsible", "orig", seed.admin,
+                    "IN_PROGRESS", dept, 0);
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from notification where target_type='TASK' and target_id=?",
+                    Integer.class, task));
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from task_user where task_id=?", Integer.class, task));
+        } finally {
+            control.attempted.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private static void verifyOrganizationChangeSerializes(
+            AnnotationConfigApplicationContext context, TaskService service,
+            PlatformTransactionManager tx, DataSource ds, JdbcTemplate jdbc, Seed seed)
+            throws Exception {
+        int dept = nextDept();
+        seed.deptIds.add(dept);
+        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) "
+                + "values (?,?,NULL,'ENABLED')", dept, "organization-lock-" + dept);
+        var identities = context.getBean(ModuleTestConfiguration.TestUsers.class);
+        long responsible = employee(jdbc, identities, seed, "org-lock-responsible", dept,
+                Role.EMPLOYEE);
+        long leader = employee(jdbc, identities, seed, "org-lock-leader", dept,
+                Role.DEPARTMENT_HEAD);
+        jdbc.update("update department set leader_id=? where dept_id=?", leader, dept);
+        long task = task(ds, dept, responsible, "PENDING_REVIEW", "organization-leader-change");
+        seed.taskIds.add(task);
+
+        long admin = seed.admin;
+        var userRepository = context.getBean(UserRepository.class);
+        var departmentRepository = context.getBean(DepartmentRepository.class);
+        var teamRepository = context.getBean(com.pandora.server.repositories.TeamRepository.TeamRepository.class);
+        var guard = context.getBean(
+                com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository.class);
+        var userLocks = context.getBean(
+                com.pandora.server.services.UserModule.UserLifecycleLockPort.class);
+        var entityManager = context.getBean(jakarta.persistence.EntityManager.class);
+        var organization = new OrganizationPersonnelOperations(
+                userRepository, departmentRepository, teamRepository, guard, userLocks,
+                new com.pandora.server.repositories.shared.PersistenceContextRepository(entityManager),
+                new OrganizationCommandPermission(),
+                org.mockito.Mockito.mock(OrganizationResourceRepairPort.class),
+                org.mockito.Mockito.mock(SessionRevocation.class),
+                AdminAuditRecorder.NOOP,
+                org.mockito.Mockito.mock(TaskTopOrderService.class));
+
+        Connection control = ds.getConnection();
+        control.setAutoCommit(false);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        AtomicReference<String> organizationResult = new AtomicReference<>("NOT_RUN");
+        AtomicReference<String> reviewResult = new AtomicReference<>("NOT_RUN");
+        try {
+            try (PreparedStatement lock = control.prepareStatement(
+                    "select dept_id from department where dept_id=? for share")) {
+                lock.setInt(1, dept);
+                try (ResultSet held = lock.executeQuery()) {
+                    assertTrue(held.next(), "控制事务必须持有任务部门共享锁");
+                }
+            }
+            Future<?> organizationChange = pool.submit(() -> {
+                try {
+                    new TransactionTemplate(tx).executeWithoutResult(status -> {
+                        try {
+                            organization.clearDepartmentLeader(
+                                    new UserFact(admin, Role.ADMIN), dept);
+                            organizationResult.set("COMMITTED");
+                        } catch (RuntimeException e) {
+                            organizationResult.set(root(e));
+                            status.setRollbackOnly();
+                        }
+                    });
+                } catch (RuntimeException e) {
+                    organizationResult.set(root(e));
+                }
+            });
+            assertTrue(awaitLockWaiter(jdbc, "department"),
+                    "组织变更应在用户行锁之后等待任务部门排他锁");
+            Future<?> review = pool.submit(() -> {
+                try {
+                    service.review(leader, task, ReviewDecision.ACCEPT);
+                    reviewResult.set("COMMITTED");
+                } catch (RuntimeException e) {
+                    reviewResult.set(root(e));
+                }
+            });
+            assertTrue(awaitLockWaiter(jdbc, "app_user"),
+                    "旧部门负责人的任务审核应等待其用户行锁，而不是全局组织门闩");
+            control.rollback();
+            control.close();
+            control = null;
+            organizationChange.get(30, TimeUnit.SECONDS);
+            review.get(30, TimeUnit.SECONDS);
+            assertEquals("COMMITTED", organizationResult.get());
+            assertTrue(reviewResult.get().contains("FORBIDDEN"), reviewResult.get());
+            assertNull(jdbc.queryForObject(
+                    "select leader_id from department where dept_id=?", Long.class, dept));
+            assertTask(ds, task, "organization-leader-change", "orig", responsible,
+                    "PENDING_REVIEW", dept, 0);
+        } finally {
+            if (control != null) {
+                try {
+                    control.rollback();
+                } finally {
+                    control.close();
+                }
+            }
+            pool.shutdownNow();
+        }
+    }
+
+    private static long employee(JdbcTemplate jdbc, ModuleTestConfiguration.TestUsers identities,
+                                 Seed seed, String name, int dept, Role role) {
+        long id = 9_600_000_000L + SEQ.incrementAndGet();
+        TestDatabaseFixtures.upsertUser(jdbc, id, name + "_" + id,
+                "组织锁测试" + id, role == Role.DEPARTMENT_HEAD ? "部门老总" : "员工");
+        identities.role(id, role);
+        jdbc.update("update app_user set department_id=?, team_id=null, status='ENABLED' "
+                + "where user_id=?", dept, id);
+        seed.userIds.add(id);
+        return id;
+    }
+
+    private static boolean awaitLockWaiter(JdbcTemplate jdbc, String objectName)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            Integer count = jdbc.queryForObject("""
+                    SELECT COUNT(DISTINCT w.REQUESTING_ENGINE_TRANSACTION_ID)
+                    FROM performance_schema.data_lock_waits w
+                    JOIN performance_schema.data_locks l
+                      ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
+                    WHERE l.OBJECT_SCHEMA = DATABASE() AND l.OBJECT_NAME = ?
+                    """, Integer.class, objectName);
+            if (count != null && count > 0) {
+                return true;
+            }
+            Thread.sleep(20);
+        }
+        return false;
     }
 
     private static void runArchiveOrderCleanupScenario(boolean injectFailure) throws Exception {
@@ -516,7 +794,7 @@ public class TaskArchiveWriteSerializationMysqlTest {
         AtomicReference<String> two = new AtomicReference<>("NOT_RUN");
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            // 部门共享锁本身允许不同任务并行；完整写命令另须遵守交接引入的组织门闩。
+            // 部门共享锁本身允许不同任务并行；生产写命令另须遵守相关用户行锁与锁后覆盖复核。
             Future<?> lock1 = pool.submit(() -> new TransactionTemplate(tx).executeWithoutResult(
                     status -> writeLock.lockTaskForWrite(first)));
             Future<?> lock2 = pool.submit(() -> new TransactionTemplate(tx).executeWithoutResult(
@@ -743,6 +1021,9 @@ public class TaskArchiveWriteSerializationMysqlTest {
         if (seed.createdAdmin) {
             jdbc.update("delete from app_user where user_id=?", seed.admin);
         }
+        for (long userId : seed.userIds) {
+            jdbc.update("delete from app_user where user_id=?", userId);
+        }
     }
 
     private static String databaseUrl() {
@@ -815,6 +1096,14 @@ public class TaskArchiveWriteSerializationMysqlTest {
             }).when(spy).lockTaskForWrite(anyLong());
             return spy;
         }
+
+        @Bean
+        @Primary
+        com.pandora.server.services.UserModule.UserLifecycleLockPort realUserLifecycleLocks(
+                UserRepository users, jakarta.persistence.EntityManager entityManager) {
+            return new com.pandora.server.repositories.UserRepository.UserLifecycleLockAdapter(
+                    users, entityManager);
+        }
     }
 
     private static final class Seed {
@@ -824,6 +1113,7 @@ public class TaskArchiveWriteSerializationMysqlTest {
         final List<Long> taskIds = new ArrayList<>();
         final List<Integer> deptIds = new ArrayList<>();
         final List<Long> tagIds = new ArrayList<>();
+        final List<Long> userIds = new ArrayList<>();
 
         Seed(long admin, long founder, boolean createdAdmin) {
             this.admin = admin;

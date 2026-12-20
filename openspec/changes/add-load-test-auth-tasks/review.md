@@ -217,3 +217,40 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# Plan Review — 2026-12-16 统一 JMeter 与 200 人按用户量扩档修订
+
+## Review Record
+
+- Change: add-load-test-auth-tasks
+- Reviewer: 独立 fresh-context Anvil reviewer（接续前 reviewer；仅审阅并追加本文件，未实现）。
+- Access: 只读核对四份最新计划、总方案、performance/README.md 与现有 `auth-tasks`/`office`/`runtime`/`mysql` 实现；仅写入本 review.md。`git fetch --all --prune` 成功；分支 `test/backend-performance-200`（聚合 PR #142/#143），未改 `dev`。
+- Reviewed plan: 最新 proposal.md、design.md、test-plan.md、tasks.md（作者 2026-12-16 21:27 收窄修订后）。
+- Prior review disposition: 前轮 APPROVE 保留；本轮按用户最新收窄方向复核追加修订：200 独立用户仅用于按用户量统计的登录/任务浏览/混合场景；既有 10/30/50 证据与实测事实保留，不重跑旧档；本轮新增 2 人校准 + 200 人正式（60 s 预热、600 s 采样），200 后降 10 人恢复观察 180 s。
+- 核对要点: 统一走 JMeter 且保留 `auth-tasks.jmx`/`office.jmx` 业务逻辑与全部既有授权/304/失效/index-miss/事务/推送对账检查；保留既有 mysql overlay、runtime compose、prod 池 30 与 dev 池 10；不预设 1024 分窗，按实际键数（runtime 5×200=1000、auth prime 2×200=400）仅超容量才最小分组且不改生产容量；不建自定义四指标面板/复杂转换器/录制回放平台，采用 JMeter 原生聚合/HTML 与现有 Markdown；短批 RPS 按现有样本 `utc_ms` 为完成时间还原 start（`utc_ms-elapsed`）到最晚 end，错误率按真实失败计数，有失败仍保留报告后再使验证返回非零；原始 CSV/JTL 与旧证据不可改，新增任务未运行保持未勾选。
+- Invalidation scope: 需求、设计决策、档位/基线/计量口径、检查定位或 Assertion scope 的语义变化使本结论失效；纯运行结果变化不影响计划结论。
+- Scope limit: 仅计划审查；未实现、未执行压测、未改主规格。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- None（实施时保持 `secret`/旧证据只读与报告先落盘后返回非零即可）。
+
+## Verdict
+
+VERDICT: APPROVE
+
+---
+
+## 2026-12-17 总计划与容器生命周期修订
+
+- 修订依据：用户确认四部分完整加载、JMeter Start 触发环境准备与结束清理、后端与 MySQL 容器共用、GUI 与 CLI 复用完整测试及采样参数。
+- 变更范围：proposal.md、design.md、tasks.md、test-plan.md 中的入口、环境生命周期、全量覆盖及相应待办。替换原先加载时准备环境、分开打开业务计划和 GUI 探索版裁剪的描述。
+- 历史记录：以上 APPROVE 对应各自注明的旧版计划和检查范围；本次语义修订后的计划状态为待复核。旧运行证据保留，新增交付核对项保持未勾选。

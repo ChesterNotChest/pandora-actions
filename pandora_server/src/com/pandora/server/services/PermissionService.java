@@ -13,6 +13,8 @@ import com.pandora.server.schema.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.function.BiPredicate;
+
 @Service
 @Transactional(readOnly = true)
 public class PermissionService {
@@ -47,12 +49,22 @@ public class PermissionService {
 
     public boolean can(PermissionEvaluator.UserFact actor, PermissionOperation operation,
                        PermissionResource resource, PermissionEvaluator.ResourceFacts facts) {
-        PermissionCriterion criterion = criterion(actor.role(), operation, resource);
+        return can(actor, criterion(actor.role(), operation, resource), facts);
+    }
+
+    public boolean can(PermissionEvaluator.UserFact actor, PermissionCriterion criterion,
+                       PermissionEvaluator.ResourceFacts facts) {
+        return can(actor, criterion, facts,
+                (viewerId, anchorId) -> users.isAncestorOrSelf(anchorId, viewerId));
+    }
+
+    public boolean can(PermissionEvaluator.UserFact actor, PermissionCriterion criterion,
+                       PermissionEvaluator.ResourceFacts facts,
+                       BiPredicate<Long, Long> anchorHit) {
         if (criterion == PermissionCriterion.hie) {
             // 人员锚点自身及上级统一由当前有效组织节点判定；没有树事实时安全拒绝，
             // 不再先按身份放行本人，也不以 subordinateIds 的空集替生产有效性判定。
-            return PermissionEvaluator.allows(actor, criterion, facts,
-                    (viewerId, anchorId) -> users.isAncestorOrSelf(anchorId, viewerId));
+            return PermissionEvaluator.allows(actor, criterion, facts, anchorHit);
         }
         return PermissionEvaluator.allows(actor, criterion, facts);
     }

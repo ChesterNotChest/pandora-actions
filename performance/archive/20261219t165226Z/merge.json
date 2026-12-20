@@ -1,0 +1,901 @@
+{
+  "original_run": "20261217t172453Z",
+  "supplement_runs": [
+    "20261218t044833Z",
+    "20261219t165226Z"
+  ],
+  "mergedAtUtc": "2026-12-19T17:14:27.028627+00:00",
+  "algorithm": "按 merge-performance-supplement.py 既有算法：主运行各阶段 JTL 取原样本；补测源中 replacement=true 的同名根目录 JTL 替换主运行同名文件（business-*-warmup/formal、office-*-warmup/fixed、runtime-invalidation）；正式样本只统计各 *-formal.jtl（主运行 business formal 4 档替换为补测 10/30/50/100 formal，200 档补测为 0 样本）；complete-results 另外汇总全部选中阶段 JTL 并加阶段标签。 本轮再以 20261219t165226Z 同名根目录 JTL 替换（business-200-warmup/formal、index-restart）。",
+  "baseFormalSamples": 286663,
+  "baseCompleteSamples": 348624,
+  "supplement200FormalSamples": 23905,
+  "supplement200WarmupSamples": 2972,
+  "formalSamples": 310568,
+  "completeSamples": 375501,
+  "formalFailures": 387,
+  "sources": [
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-10-checks.jtl",
+      "samples": 40,
+      "sha256": "5c11dfb7582cf71d98624fa0cdb5b1f8de088c5a869f8870dd72656ac9ead0df",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-10-formal.jtl",
+      "samples": 5192,
+      "sha256": "a6439745808541ec8f477302407a0a13d16cf85104f9cbb9ba09ac7658f87b2e",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-10-invalidation.jtl",
+      "samples": 20,
+      "sha256": "296c23ba4ac2adfe11ae841692d20ff5819c22b4f5e4f51524fc74a828b85311",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-10-login.jtl",
+      "samples": 110,
+      "sha256": "cc4e37a0d9ec212b076fd8ad571de9a3305da0f04217156e7cab8662e603d157",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-10-warmup.jtl",
+      "samples": 521,
+      "sha256": "20b5998116cd986d5351a5c23ae42b95c5296c685a235d50dc1adcb3ff8e6c3b",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-100-checks.jtl",
+      "samples": 400,
+      "sha256": "ea7c6f2234c709a41ff86536576733bc5f0c78a57e8e706c6b3c1238628ce926",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-100-formal.jtl",
+      "samples": 46514,
+      "sha256": "a12dab5a62f8f20a31135424bc2b32ca662b0bd7cabf4f064430b143b9eadb17",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-100-invalidation.jtl",
+      "samples": 200,
+      "sha256": "13f92aa66a4f2d7dc45f622278e5dfe7fe703436e43181c71e9d0d6421596485",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-100-login.jtl",
+      "samples": 1100,
+      "sha256": "b33c1ad2e22efb8b3d07626ada3e99219d4cc6c4b4f584d9817116a73d686a54",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-100-warmup.jtl",
+      "samples": 4551,
+      "sha256": "b346255cd0b1dcdb55aed1234d72a03ae331f88b2bd132170178fedbd23ea3e4",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-200-checks.jtl",
+      "samples": 800,
+      "sha256": "cd03265e3f6a2dc557626bf060e45cf3a3324f7da2bbd3d0b8b1397faedf60c2",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-200-formal.jtl",
+      "samples": 45802,
+      "sha256": "1d8f19c1624767c04ff5567fe2fdfaffdbc09da9640d3786943f15490c09bd5f",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-200-invalidation.jtl",
+      "samples": 400,
+      "sha256": "44c04843914dcc6833191dc8c0bd7e500a82b8a12674e8b94308482736805cf2",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-200-login.jtl",
+      "samples": 2200,
+      "sha256": "67d92e61c2d59fa667dec013b96e270ac569ff0ecf244a227aa4bac9872560f3",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-200-recovery.jtl",
+      "samples": 1587,
+      "sha256": "be3c2214501149c10c8bbb5bde1ad7ea371e85bfce20ca88879cbf5eb61c84f8",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-200-warmup.jtl",
+      "samples": 4676,
+      "sha256": "cc6730e1e46f8ccf349b4fc6bb8a21c3cadd9ed19ac60a15651e4cb5ef6d4e6c",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-30-checks.jtl",
+      "samples": 120,
+      "sha256": "fe4af6565c137309934ffcb3e4a6d8a9c66f62c7051fd8aa596c9a0a15a8ffac",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-30-formal.jtl",
+      "samples": 15901,
+      "sha256": "7a9ad39628e3d8ed6dd247087e4835dbc3d7b65042863024e5fb6c1243a86388",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-30-invalidation.jtl",
+      "samples": 60,
+      "sha256": "448f2fbafdc4e5d681fe296c90fe47287038035f7f9805b602af1620a3aab212",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-30-login.jtl",
+      "samples": 330,
+      "sha256": "2c7f24ae1bad107fc8bd2af1202f56e630a4a6f9a56b65a8ea07b9f81f9c01b9",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-30-warmup.jtl",
+      "samples": 1573,
+      "sha256": "159c91dc435573a65e946e335158ac11df9a3ac07c2dcd0563cff906fa835920",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-50-checks.jtl",
+      "samples": 200,
+      "sha256": "2dba413b7b84a959ba733efede58d2f6faac9c64025f2ae2a03ad11745c2d484",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-50-formal.jtl",
+      "samples": 26360,
+      "sha256": "6dbec83db30f00872c5083a2667c92e87cb4464430c890f2d039ff8ba66476e1",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-50-invalidation.jtl",
+      "samples": 100,
+      "sha256": "69c6a743527946f278bdc44338e801859ff4cc8d0912faea2982f8c61863562a",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-50-login.jtl",
+      "samples": 550,
+      "sha256": "00e05a99ee1ae8959f0cdfd6a64d1e003c81d1205f1af4d3661fddce762c4052",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "auth-50-warmup.jtl",
+      "samples": 2652,
+      "sha256": "f2ea89c85ef31eeca8c48e7480acace31140b514e1d382f1d08fd30b9b12cd2e",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-10-formal.jtl",
+      "samples": 13761,
+      "sha256": "48a037db15ba8add55d5f9a3d546f827e1dfa0274f102ca39711685b4f912ee7",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-10-warmup.jtl",
+      "samples": 1471,
+      "sha256": "e443109fb93eea9262c781b6b99ae268b9d32e4f3cc9b5f7ace7ea6aab889129",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-100-formal.jtl",
+      "samples": 20147,
+      "sha256": "4af47f49e734242050c3c604b361d1a960d0845f02157edfb7d2b0531de22a77",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-100-warmup.jtl",
+      "samples": 2234,
+      "sha256": "9db454c04a7ad43b8c3fa5cd7e7509e1e9b6c34cb1225a2dc901e745a14ef14b",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-200-formal.jtl",
+      "samples": 0,
+      "sha256": "879baacc09a113e9594a922f5d67204786dd50d0cfdc52287a74591eb5adf527",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-200-warmup.jtl",
+      "samples": 0,
+      "sha256": "879baacc09a113e9594a922f5d67204786dd50d0cfdc52287a74591eb5adf527",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-30-formal.jtl",
+      "samples": 15216,
+      "sha256": "8d6f3b48aef7860dc836b3b94a0cd5a639c592ad21afe27b194ee953a987e155",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-30-warmup.jtl",
+      "samples": 1792,
+      "sha256": "e0e4443cb78c789a3811a4cd3bc8aa77528d09effb7de0cbfe15e828d6fa435c",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-50-formal.jtl",
+      "samples": 19470,
+      "sha256": "e3437e6a3d5371b25040648eaad683b078259911a1e52b0eafcd5a10eee58947",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "business-50-warmup.jtl",
+      "samples": 2086,
+      "sha256": "f9481426a718b089ec7c210acb5be0779e95d40fadc45a93fdbeb93a563ae859",
+      "replacement": true
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "index-restart.jtl",
+      "samples": 4,
+      "sha256": "67f8e84c1c6e4b333d16a9065a1c3a398f823df1b873f08b5e51f612d62365ba",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-10-fixed.jtl",
+      "samples": 180,
+      "sha256": "d9fb5ed6017733fa1df3ad7887412ca3ee47d41dc7c4b7ff98a665e76d932063",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-10-formal.jtl",
+      "samples": 600,
+      "sha256": "884b45868c5a42a751da4217433696aade2b099af902d86404c7a484f221fbd1",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-10-journal-create.jtl",
+      "samples": 10,
+      "sha256": "7160dbcd128bbfb0970fa55a561288eed502143f391b9e40a7e50a13b240a56d",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-10-journal-probe.jtl",
+      "samples": 10,
+      "sha256": "7c46d6d7df830051218e1beb729e535e14e838f137360ee43ea7e482d9f2dc57",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-10-stop.jtl",
+      "samples": 1,
+      "sha256": "909bd1ae018049807f41a46f8380e9d83fd7c6fb58d393fb80564e811009235e",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-10-warmup.jtl",
+      "samples": 60,
+      "sha256": "2e3f492b489eaf78b87927c5f033faecf537913d54f0f3498e25d22dbc32ce02",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-100-fixed.jtl",
+      "samples": 1800,
+      "sha256": "241ceac319a1582a17e79e9cba09f771cf81889d3b4677c1d9c4347ebd4e7c63",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-100-formal.jtl",
+      "samples": 6000,
+      "sha256": "c0e6636829f443a6f35324a182444b85b37edf9b311d0043ba0e7aaaa45dc0dd",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-100-journal-create.jtl",
+      "samples": 100,
+      "sha256": "355226a256daa21fb19f7c9138fbdcb1efea6b540352c2630f016091492738f5",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-100-journal-probe.jtl",
+      "samples": 100,
+      "sha256": "50f74d26d6b41c5c1df70ce63c76305072ddc13c685372e5d624c8d1d94aaf09",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-100-stop.jtl",
+      "samples": 1,
+      "sha256": "34ba019925c48fb6bf59716b99864ab0264d5cce6a0557a514eb64a50a9af2b8",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-100-warmup.jtl",
+      "samples": 600,
+      "sha256": "87bec4c9576bc18dd79bff2b4f46f580616592d04659fe8c13f49a6460a8b2d9",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-200-fixed.jtl",
+      "samples": 3600,
+      "sha256": "1e94d9992500f0f98e0aeb79978d1ba407bcc269ed466f259e9b5939675c33b4",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-200-formal.jtl",
+      "samples": 12000,
+      "sha256": "d35a3f2065f5e586e7dc87dd2066c5762cf772e2806c64e72ba122ec6009657a",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-200-journal-create.jtl",
+      "samples": 200,
+      "sha256": "82af5a0e0534c6dcb924edb0dddcea5b95b6579f2179828e475c75b3b4c76460",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-200-journal-probe.jtl",
+      "samples": 200,
+      "sha256": "705cc3f2877388ba58d59af6ff34210c1db3ed334fead83cace6a71314a393a6",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-200-recovery.jtl",
+      "samples": 180,
+      "sha256": "3aec49e3c67a0b7515df2c102f66aeff0ca958cd26e3378fdbd1b07b0e45dc52",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-200-stop.jtl",
+      "samples": 1,
+      "sha256": "02a61857766f99a23303b7b36c9600e67c3b01d213eb78b90f9a7ccec2a77d99",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-200-warmup.jtl",
+      "samples": 1200,
+      "sha256": "8b559365ac48701fcb25963c2f2d2193b6b2a3a426a28fc000bf3450c6ea0699",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-30-fixed.jtl",
+      "samples": 540,
+      "sha256": "d6932c0dab9b9f4b9a64146971c814a3016d71e752c6726d4df2942217e3582c",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-30-formal.jtl",
+      "samples": 1800,
+      "sha256": "c8dc8b890e7e23a20b91341775fb29a918978daea1bc657b5d5955a6beae77a1",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-30-journal-create.jtl",
+      "samples": 30,
+      "sha256": "f3ad42cb06f12f2154977b15337f7261d30cdba2854740735bc1d85a8b17c7be",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-30-journal-probe.jtl",
+      "samples": 30,
+      "sha256": "fd0ce28dfc9c0bf383a1527255b23e97ef577f6ae9ad2869812baf4206d1a20a",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-30-stop.jtl",
+      "samples": 1,
+      "sha256": "9261a044a2a53cb0b4d84166b6c67951e2fb46b4bcf740f85ff6661188583935",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-30-warmup.jtl",
+      "samples": 180,
+      "sha256": "655fc1330ed986f3e1d5e5321e09e43520bcd0ca871605b6e6a1c03c82aa99ef",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-50-fixed.jtl",
+      "samples": 900,
+      "sha256": "95f7d4bf245102b3d242230bd4604c067684a94989679ae39bff2af3af141120",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-50-formal.jtl",
+      "samples": 3000,
+      "sha256": "ad61e0d58bf41048cebbae7470bd9690dfb4d545e913340b8478f89653e7d81d",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-50-journal-create.jtl",
+      "samples": 50,
+      "sha256": "e4e8914f4cf6fe579eeea4ee2cf9346b5899764c90d75de7b3d5ad51a8a11600",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-50-journal-probe.jtl",
+      "samples": 50,
+      "sha256": "0e158d0f8bc7bd490ac122a2d826d0daf752b484ed61b34f804c07477a1a49b8",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-50-recovery.jtl",
+      "samples": 180,
+      "sha256": "f81f63db26bf76932e7f47c8d7a2e0091e19d392ac73ed1094bbdef0a5205a2f",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-50-stop.jtl",
+      "samples": 1,
+      "sha256": "204738b83d13dca9ccda6d2525f9970e8f4d1154882837cc76479065340b19e4",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "mysql-50-warmup.jtl",
+      "samples": 300,
+      "sha256": "75884871cfab3b961bde9981d790e4f2cb97a7eac5ce7538f43ca3530d9b0ceb",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-10-fixed.jtl",
+      "samples": 11,
+      "sha256": "5649accf0359331e472195c7374319de7a3bbe03e7282cef68a40b5b69430fb5",
+      "replacement": true
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-10-formal.jtl",
+      "samples": 860,
+      "sha256": "1d10859f65f0ab829f89eb6349cb84ffac29f8f2417acf87a72ed22883d25606",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-10-reconcile.jtl",
+      "samples": 1,
+      "sha256": "6e8693f81841cfcee4d981abf07288a6454ceb2be47dc8b0db2881b80656d641",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-10-warmup.jtl",
+      "samples": 290,
+      "sha256": "0117a4bd00e76c9559cda8d3ccabaae3990c986cd91ce72563f179e10cb9a8d6",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-100-fixed.jtl",
+      "samples": 101,
+      "sha256": "611456753c7f694790a1641066946864c78a1f2c177552d4e4d97b6ce62e699d",
+      "replacement": true
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-100-formal.jtl",
+      "samples": 8060,
+      "sha256": "f30c980d892417f15756ff02d1e5f51432707a99499597d9dd12cd8871a1d085",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-100-reconcile.jtl",
+      "samples": 1,
+      "sha256": "bbd2111d5d5704357513a5fa3c69cd16c7f7776e9fdaf76f7fe650cc4598faaa",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-100-warmup.jtl",
+      "samples": 2653,
+      "sha256": "5aea2aac54cc8802e74fbf0ee8383578718d9fe8a945cb4e672d99b8f7f19e3d",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-200-fixed.jtl",
+      "samples": 201,
+      "sha256": "9d35c24084abb97fe99d36742d9cc5ef233b256f3180778784a2b1e897be102e",
+      "replacement": true
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-200-formal.jtl",
+      "samples": 16060,
+      "sha256": "a5dbf21788e639c50e5cdc436ee090048dcecb73c136f55a61f5bb813848c94d",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-200-reconcile.jtl",
+      "samples": 1,
+      "sha256": "cb2472d1f0f71d70aa107f2432feee44d3af01365f8775201ae0a8010347cc9d",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-200-recovery-fixed.jtl",
+      "samples": 11,
+      "sha256": "1716a93f69888578477e60d4e20bdad9a5f92ff40b425a0b6e4e4563b098c6c5",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-200-recovery.jtl",
+      "samples": 232,
+      "sha256": "2fdbb8735238e72c263c0ca21e8e4c4444bef1cda38ddd62d1835ee021cd57c7",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-200-warmup.jtl",
+      "samples": 5272,
+      "sha256": "6498489adadd228dcac30e02d93c18095d69759f6ba7d6c55e47a23599dc81c5",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-30-fixed.jtl",
+      "samples": 31,
+      "sha256": "4a11b21b4720b9c623ddf9978718bd2d9145d2c7140ddba1e051d746e0267238",
+      "replacement": true
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-30-formal.jtl",
+      "samples": 2460,
+      "sha256": "8cf77d56b7fafce3221f172a8f5d60ec3d5d1e1aff1fe9675fc13898d8576145",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-30-reconcile.jtl",
+      "samples": 1,
+      "sha256": "07dcede9d3accccdb3eef68757c64b14b4d7147ed2775d7966c918e1c1f9a627",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-30-warmup.jtl",
+      "samples": 861,
+      "sha256": "86f59f78213b8a2600780a0c8e66a6e75c9b1dfaa962db1a3fa77d2bef2ee26f",
+      "replacement": true
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-50-fixed.jtl",
+      "samples": 51,
+      "sha256": "746c584de5bbf4f0474c22994ce397892eeeb82cceca60c52d16469b7b1ff31d",
+      "replacement": true
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-50-formal.jtl",
+      "samples": 4060,
+      "sha256": "2f2231e5f329fc5331649062bc46964976f105b28be823ab9cbbf9b1cb73c40f",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-50-reconcile.jtl",
+      "samples": 1,
+      "sha256": "697ea7ee25f5052721744b8e75e71586a88172ca15eaa01087ee3fcecd0c0f70",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "office-50-warmup.jtl",
+      "samples": 1444,
+      "sha256": "4f32d0a931093cb17ba90d31347c4004a6166f348046ec0f7e08d40a41938393",
+      "replacement": true
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-preflight.jtl",
+      "samples": 3,
+      "sha256": "6f81c9b1140c1891a517e627902bae9614ad7e333a004330706e7b2564c2a0e1",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "office-readprobe.jtl",
+      "samples": 2,
+      "sha256": "79b4e77eb790979550beb0e0498f78afe79223093de017bb660ecc5e0eeca1c0",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-10-fixed.jtl",
+      "samples": 180,
+      "sha256": "73dec238a61329f5c30c497d773d9c3808a3eccf8eb7a1a09a34fd94f8ecbbb3",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-10-formal.jtl",
+      "samples": 600,
+      "sha256": "9b9404f2be89498a3e69f6068b5e0e5e03d8e1917efcc4e2e1875d2c625d397c",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-10-journal-create.jtl",
+      "samples": 10,
+      "sha256": "c94e3c5ad1984f9654d8548d25d3615004f5596cb0e0e270525aff044b7363d6",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-10-journal-probe.jtl",
+      "samples": 10,
+      "sha256": "f0aac919670673548fa9819af833601372810cde3943cc22ed15a799252373ff",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-10-warmup.jtl",
+      "samples": 60,
+      "sha256": "cf4815bd75275d5fead68c551cd0dcfe2d267b9cf4bddf94037c1611b47f3027",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-100-fixed.jtl",
+      "samples": 1800,
+      "sha256": "ee7e56c462f201c4d7c1887124baabcbe0d0e8648a36575659c19a786206cb6b",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-100-formal.jtl",
+      "samples": 6000,
+      "sha256": "6d3d5846c0dd037864510955eec76f6efafc7b47c5b2f5b0db1ac7f294a6400b",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-100-journal-create.jtl",
+      "samples": 100,
+      "sha256": "bc46c7c27c6f2fc66a513abcfc76daff8112f8a52b8d80af6235107bf04d9af7",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-100-journal-probe.jtl",
+      "samples": 100,
+      "sha256": "29f328d3659069499f7d84ae309c5ea17db490c58f70b5bfe38ec8333657ca4a",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-100-warmup.jtl",
+      "samples": 600,
+      "sha256": "46b5727ba6f9de0d1a78913dd4b9514d5ddb96df867a708869943d5abb8b30ff",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-200-fixed.jtl",
+      "samples": 3600,
+      "sha256": "05b5fd59a4121b8182afedc3a228e9abea551bba636926c0aac5cd590d181b2a",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-200-formal.jtl",
+      "samples": 12000,
+      "sha256": "e7cded057a2fdfce7ac82aa5ce50eef00432fca0beb1befbcf1fcb2df5d16bca",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-200-journal-create.jtl",
+      "samples": 200,
+      "sha256": "4a7a8ccbfda9cc9b439a29301f5dbe8940a0d029148acfb0cff81de9fdd4aff0",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-200-journal-probe.jtl",
+      "samples": 200,
+      "sha256": "55b3b03cf247ed384e67d863676fbf6619611c52ff5a3e31d8bd73144c510ff2",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-200-recovery.jtl",
+      "samples": 180,
+      "sha256": "313637b2590e3c2f7f4295ebd150be9fee4cd9d93216047bc35ad0477cabd39a",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-200-warmup.jtl",
+      "samples": 1200,
+      "sha256": "e98a0d2729d52628111236604906bb541a0f6a674721c822c039e42659c72632",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-30-fixed.jtl",
+      "samples": 540,
+      "sha256": "c372eb5d219895f13fb1af79c7126d3501308bcfa34eefada3730ea9094d9d30",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-30-formal.jtl",
+      "samples": 1800,
+      "sha256": "dc2979a832997f14601dec5b83e71a5b4e23b5266af81f1a72632014d342f0fe",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-30-journal-create.jtl",
+      "samples": 30,
+      "sha256": "e8e5238ae0f505b4c1909c2c0a08c0ca5600d2544233440adb4979c0379a62e7",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-30-journal-probe.jtl",
+      "samples": 30,
+      "sha256": "c9b138f33572ef0612042cb150477fdbc38e876c663f2d316609896fdaadb11d",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-30-warmup.jtl",
+      "samples": 180,
+      "sha256": "1e9dbfa050141e275d51be6da91eadf6565f56a820837e1c43d887b158098caf",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-50-fixed.jtl",
+      "samples": 900,
+      "sha256": "97ffbf83ec372fc87e8d7f0e15bb4bc629cc82d02da4f8a0b673e4314c7fe351",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-50-formal.jtl",
+      "samples": 3000,
+      "sha256": "4e641abf4efbd98c7f598071a9b53066316821793cd73b1aec0b82bfa33aa6cf",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-50-journal-create.jtl",
+      "samples": 50,
+      "sha256": "21c8dfd39be608995990f8e09116c601e5854f9328bf0f8aa7ebadafe4d803c0",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-50-journal-probe.jtl",
+      "samples": 50,
+      "sha256": "8ee70c36ab4eb269fce308443698da2341f4c2f1529426ce3f780fc5a06a858f",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-50-recovery.jtl",
+      "samples": 180,
+      "sha256": "241328d61c112ca6e6b05d84233fca913d6ba78698a2a801c16414a54f4ba10e",
+      "replacement": false
+    },
+    {
+      "run": "20261217t172453Z",
+      "file": "runtime-50-warmup.jtl",
+      "samples": 300,
+      "sha256": "73531fd0ed272e18464bf06240723668618a323019bfa91e9ddc552926e3271b",
+      "replacement": false
+    },
+    {
+      "run": "20261218t044833Z",
+      "file": "runtime-invalidation.jtl",
+      "samples": 11,
+      "sha256": "c48f7d6623639d1d75dc657f9cc72b9face5ec98f2bb3718d477a95706db4fb8",
+      "replacement": true
+    },
+    {
+      "run": "20261219t165226Z",
+      "file": "business-200-formal.jtl",
+      "samples": 23905,
+      "sha256": "ae7673cabad06dd326e1bfcbe930f170637ccf33e52f771e694356e73bc8e243",
+      "replacement": true
+    },
+    {
+      "run": "20261219t165226Z",
+      "file": "business-200-warmup.jtl",
+      "samples": 2972,
+      "sha256": "39ea93ce6266012b03d888ebf73124ed6a43c5482b32320200c9a7b8602d24c5",
+      "replacement": true
+    },
+    {
+      "run": "20261219t165226Z",
+      "file": "index-restart.jtl",
+      "samples": 4,
+      "sha256": "909cd5ba25919dc63189c408ff6ecc5f0f458faf120908cdd5be653926fe40cd",
+      "replacement": true
+    }
+  ],
+  "formalMeanMs": 1783.53,
+  "formalP95Ms": 7529.1,
+  "formalP99Ms": 20001.0,
+  "businessMixed": {
+    "completedTiers": [
+      10,
+      30,
+      50,
+      100,
+      200
+    ],
+    "incompleteTier": null,
+    "retestRun": "20261219t165226Z",
+    "setupFix": "mixed session login gate 32 (prepare phase only)"
+  }
+}

@@ -147,7 +147,7 @@ public class OrganizationHierarchy {
      * 不为每个无关人员回查数据库，也不缓存到请求之外。
      */
     public static OrganizationHierarchy fromSnapshot(TaskOrganizationFacts.Snapshot snapshot) {
-        return new OrganizationHierarchy(new SnapshotFacts(snapshot));
+        return new OrganizationHierarchy(new TaskOrganizationFacts.SnapshotView(snapshot));
     }
 
     public boolean activeRoot(long userId) {
@@ -169,7 +169,10 @@ public class OrganizationHierarchy {
      * 团队负责人=本团队，其他有效成员=本人，无有效部门=不可见。SQL 只展开该范围。
      */
     public CollectionScope collectionScope(long viewerId) {
-        TaskOrganizationFacts.Person viewer = facts.findPerson(viewerId).orElse(null);
+        return collectionScope(viewerId, facts.findPerson(viewerId).orElse(null));
+    }
+
+    public CollectionScope collectionScope(long viewerId, TaskOrganizationFacts.Person viewer) {
         if (viewer == null || !viewer.active()) {
             return CollectionScope.none();
         }
@@ -265,74 +268,5 @@ public class OrganizationHierarchy {
 
     public static boolean isRootRole(Role role) {
         return role == Role.ADMIN || role == Role.FOUNDER;
-    }
-
-    /** 单次快照上的事实视图；所有查找都是内存操作，不再访问数据库。 */
-    private static final class SnapshotFacts implements TaskOrganizationFacts {
-        private final TaskOrganizationFacts.Snapshot snapshot;
-        private final Map<Long, Person> people = new LinkedHashMap<>();
-        private final Map<Integer, DepartmentFact> departments = new LinkedHashMap<>();
-        private final Map<Integer, TeamFact> teams = new LinkedHashMap<>();
-
-        private SnapshotFacts(TaskOrganizationFacts.Snapshot snapshot) {
-            this.snapshot = Objects.requireNonNull(snapshot);
-            for (Person person : snapshot.people()) {
-                people.put(person.id(), person);
-            }
-            for (DepartmentFact department : snapshot.departments()) {
-                departments.put(department.id(), department);
-            }
-            for (TeamFact team : snapshot.teams()) {
-                teams.put(team.id(), team);
-            }
-        }
-
-        @Override
-        public Optional<Person> findPerson(long userId) {
-            return Optional.ofNullable(people.get(userId));
-        }
-
-        @Override
-        public Optional<DepartmentFact> findDepartment(int departmentId) {
-            return Optional.ofNullable(departments.get(departmentId));
-        }
-
-        @Override
-        public Optional<TeamFact> findTeam(int teamId) {
-            return Optional.ofNullable(teams.get(teamId));
-        }
-
-        @Override
-        public Snapshot snapshot() {
-            return snapshot;
-        }
-
-        @Override
-        public List<Long> activeMemberIdsOfTeam(int teamId) {
-            TeamFact team = teams.get(teamId);
-            if (team == null || !team.active()) {
-                return List.of();
-            }
-            DepartmentFact department = departments.get(team.departmentId());
-            if (department == null || !department.active()) {
-                return List.of();
-            }
-            return snapshot.people().stream()
-                    .filter(Person::active)
-                    .filter(person -> Integer.valueOf(teamId).equals(person.teamId())
-                            && Integer.valueOf(team.departmentId()).equals(person.departmentId()))
-                    .map(Person::id)
-                    .sorted()
-                    .toList();
-        }
-
-        @Override
-        public Optional<Long> founderId() {
-            return snapshot.people().stream()
-                    .filter(Person::active)
-                    .filter(person -> person.role() == Role.FOUNDER)
-                    .map(Person::id)
-                    .min(Long::compareTo);
-        }
     }
 }

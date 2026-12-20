@@ -2,6 +2,7 @@ package com.pandora.server.services.UserModule;
 
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.AuthDtos;
+import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.AuthChannel;
 import com.pandora.server.schema.AuthSession;
 import com.pandora.server.schema.Position;
@@ -10,12 +11,15 @@ import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.shared.BusinessException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.function.Supplier;
 import com.pandora.server.services.AuthService;
 
 /**
@@ -35,22 +39,43 @@ public class AuthOperations {
     private final LoginAttemptGuard guard;
     private final AuthMetrics metrics;
     private final Clock clock;
+    private final TransactionTemplate readTransaction;
+    private final TransactionTemplate writeTransaction;
+
+    /** 既有直接构造测试兼容：无事务管理器时顺序执行短读取与短写入步骤。 */
+    public AuthOperations(UserRepository users,
+                          AuthSessionOperations sessions,
+                          LoginAttemptGuard guard,
+                          AuthMetrics metrics,
+                          Clock clock) {
+        this(users, sessions, guard, metrics, clock, null);
+    }
 
     @Autowired
     public AuthOperations(UserRepository users,
                           AuthSessionOperations sessions,
                           LoginAttemptGuard guard,
                           AuthMetrics metrics,
-                          Clock clock) {
+                          Clock clock,
+                          PlatformTransactionManager transactions) {
         this.users = users;
         this.sessions = sessions;
         this.guard = guard;
         this.metrics = metrics;
         this.clock = clock;
+        if (transactions == null) {
+            this.readTransaction = null;
+            this.writeTransaction = null;
+        } else {
+            TransactionTemplate read = new TransactionTemplate(transactions);
+            read.setReadOnly(true);
+            this.readTransaction = read;
+            this.writeTransaction = new TransactionTemplate(transactions);
+        }
     }
 
     /**
-     * 员工端登录（事务由门面承担）。
+     * 员工端登录：短只读读取、事务外口令校验、短写事务当前事实复核与签发。
      */
     public AuthDtos.LoginResult login(String username, String password, String source) {
         return authenticate(username, password, source, false);
@@ -59,7 +84,7 @@ public class AuthOperations {
     /**
      * 管理端登录：与员工端共用凭据校验，通过后签发管理端通道会话。
      *
-     * <p>只有通过职位准入的账号可取得管理端会话。
+     * <p>只有通过当前职位准入的账号可取得管理端会话。
      */
     public AuthDtos.LoginResult loginAdminConsole(String username, String password, String source) {
         return authenticate(username, password, source, true);
@@ -76,7 +101,8 @@ public class AuthOperations {
         }
         metrics.record(AuthMetrics.Event.ATTEMPT, source, account, null);
 
-        User user = users.findByUsername(account).orElse(null);
+        // 短只读事务只读账号事实；事务结束即释放连接，供后续 BCrypt 在事务外执行。
+        User user = inReadTransaction(() -> users.findByUsername(account).orElse(null));
         if (user == null) {
             // 等价比对：抹平「账号不存在」与真实 BCrypt 比对的耗时差。
             compareUnknownPassword(password);
@@ -88,25 +114,81 @@ public class AuthOperations {
         }
         if (adminConsole) requireWebAdmission(user);
 
-        if (users.passwordNeedsUpgrade(user)) {
-            // 提高工作因子后的一次性重算：用的是本次登录提供的明文。
-            user = users.saveWithPassword(user, password);
+        boolean needsUpgrade = users.passwordNeedsUpgrade(user);
+        // 升级散列与口令比对同样在数据库事务/连接之外计算。
+        String upgradedHash = needsUpgrade ? users.encodePassword(password) : null;
+
+        LoginIssued issued;
+        try {
+            issued = inWriteTransaction(() ->
+                    revalidateAndIssue(user, adminConsole, needsUpgrade, upgradedHash));
+        } catch (CurrentFactRejected rejected) {
+            // 短写事务已回滚：统一失败契约与频控记录按原失败路径处理。
+            throw fail(source, account);
         }
 
         guard.recordSuccess(account);
-        AuthChannel channel = adminConsole ? AuthChannel.ADMIN : AuthChannel.FIELD;
-        AuthSessionService.IssuedSession issued = sessions.issue(user.getId(), channel);
         metrics.record(AuthMetrics.Event.SUCCESS, source, account, null);
-
         String admission = adminConsole
                 ? AuthDtos.ADMISSION_GRANTED
                 : AuthDtos.ADMISSION_NOT_APPLICABLE;
         return new AuthDtos.LoginResult(
-                issued.token(),
-                expiresAt(issued.session()),
-                toAuthUser(user),
+                issued.issued().token(),
+                expiresAt(issued.issued().session()),
+                toAuthUser(user.getId(), user.getUsername(), user.getRealName(), issued.position()),
                 admission,
-                issued.refreshToken());
+                issued.issued().refreshToken());
+    }
+
+    /**
+     * 同一短写事务：锁账号行并当前读复核存在/启用/当前散列/管理端职位，再按需条件
+     * 升级散列并写会话。任一步失败整体回滚。
+     */
+    private LoginIssued revalidateAndIssue(User snapshot, boolean adminConsole,
+                                           boolean needsUpgrade, String upgradedHash) {
+        long userId = snapshot.getId();
+        String verifiedHash = snapshot.getPasswordHash();
+        users.lockById(userId);
+        UserRepository.FreshLoginFacts fresh = users.findFreshLoginFacts(userId)
+                .orElseThrow(CurrentFactRejected::new);
+        if (fresh.status() != AccountStatus.ENABLED
+                || fresh.passwordHash() == null
+                || !fresh.passwordHash().equals(verifiedHash)) {
+            throw new CurrentFactRejected();
+        }
+        if (adminConsole) requireWebAdmission(fresh.position());
+        if (needsUpgrade) {
+            int updated = users.replacePasswordHashIfCurrent(
+                    userId, verifiedHash, upgradedHash, clock.instant());
+            if (updated != 1) {
+                throw new CurrentFactRejected();
+            }
+        }
+        AuthChannel channel = adminConsole ? AuthChannel.ADMIN : AuthChannel.FIELD;
+        AuthSessionService.IssuedSession issued = sessions.issue(userId, channel);
+        return new LoginIssued(issued, fresh.position());
+    }
+
+    private <T> T inReadTransaction(Supplier<T> operation) {
+        return readTransaction == null
+                ? operation.get()
+                : readTransaction.execute(status -> operation.get());
+    }
+
+    private <T> T inWriteTransaction(Supplier<T> operation) {
+        return writeTransaction == null
+                ? operation.get()
+                : writeTransaction.execute(status -> operation.get());
+    }
+
+    /** 短写事务内当前事实不再成立时的内部回滚信号，对外映射为统一凭据失败。 */
+    private static final class CurrentFactRejected extends RuntimeException {
+        private CurrentFactRejected() {
+            super(null, null, false, false);
+        }
+    }
+
+    private record LoginIssued(AuthSessionService.IssuedSession issued, Position position) {
     }
 
     /**
@@ -185,7 +267,10 @@ public class AuthOperations {
     }
 
     private static void requireWebAdmission(User user) {
-        Position position = user.getPosition();
+        requireWebAdmission(user.getPosition());
+    }
+
+    private static void requireWebAdmission(Position position) {
         if (position == null || !PermissionEvaluator.canEnterAdmin(position.role())) {
             throw BusinessException.adminAdmissionDenied("仅管理员可以登录管理端");
         }
@@ -198,11 +283,15 @@ public class AuthOperations {
     }
 
     private AuthDtos.AuthUser toAuthUser(User user) {
-        Position position = user.getPosition();
+        return toAuthUser(user.getId(), user.getUsername(), user.getRealName(), user.getPosition());
+    }
+
+    private static AuthDtos.AuthUser toAuthUser(long id, String username, String realName,
+                                                Position position) {
         return new AuthDtos.AuthUser(
-                user.getId(),
-                user.getUsername(),
-                user.getRealName(),
+                id,
+                username,
+                realName,
                 position == null ? null : position.label());
     }
 

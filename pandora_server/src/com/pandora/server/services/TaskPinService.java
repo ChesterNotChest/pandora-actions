@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 public class TaskPinService {
     @org.springframework.beans.factory.annotation.Autowired
@@ -32,10 +34,11 @@ public class TaskPinService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean setPinned(long actorId, long taskId, boolean pinned) {
-        users.lock(actorId);
+        var prepared = writeLock.prepareTaskWrite(taskId, List.of(actorId));
         writeLock.lockTaskForWrite(taskId);
         var task = tasks.findAccessSnapshotByIdForUpdate(taskId)
                 .orElseThrow(ApiException::taskNotFound);
+        writeLock.requireCurrentLocked(prepared, task);
         if (!permission.canView(actorId, taskId, task.departmentId(), task.responsibleUserId())) {
             throw ApiException.forbidden();
         }

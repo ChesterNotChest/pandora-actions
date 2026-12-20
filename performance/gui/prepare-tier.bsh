@@ -1,0 +1,235 @@
+// Interruptible native BeanShell helper for per-tier environment preparation.
+// The sampler lives in a single-thread preparation ThreadGroup and passes
+// "domain tier" through BeanShellSampler.parameters. interrupt() kills the
+// python child process tree so StopTestNow does not wait on a blocked prepare.
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import java.util.concurrent.TimeUnit;
+
+lock = new Object();
+state = new java.util.HashMap();
+state.put("activeProcess", null);
+state.put("cancelled", Boolean.FALSE);
+
+killTree(Process p) {
+    if (p == null) return;
+    try {
+        String os = System.getProperty("os.name");
+        if (os != null && os.toLowerCase().contains("win")) {
+            List cmd = new ArrayList();
+            cmd.add("taskkill");
+            cmd.add("/PID");
+            cmd.add(String.valueOf(p.pid()));
+            cmd.add("/T");
+            cmd.add("/F");
+            Process killer = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+            killer.waitFor();
+        } else {
+            p.destroyForcibly();
+        }
+    } catch (Throwable ignored) {
+        try { p.destroyForcibly(); } catch (Throwable ignored2) {}
+    }
+}
+
+interrupt() {
+    synchronized (lock) {
+        state.put("cancelled", Boolean.TRUE);
+        Process p = (Process) state.get("activeProcess");
+        if (p != null) {
+            killTree(p);
+        }
+    }
+    return true;
+}
+
+reportFailure(String msg) {
+    log.error(msg);
+    IsSuccess = false;
+    ResponseCode = "500";
+    ResponseMessage = msg;
+    SampleResult.setSuccessful(false);
+    SampleResult.setResponseCode("500");
+    SampleResult.setResponseMessage(msg);
+    SampleResult.setResponseData(msg, "UTF-8");
+}
+
+readLog(File file) {
+    if (file == null || !file.exists()) return "";
+    try {
+        String text = new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8");
+        if (text.length() > 4000) text = text.substring(text.length() - 4000);
+        return text;
+    } catch (Throwable ignored) {
+        return "";
+    }
+}
+
+writeFile(File file, String text) {
+    java.io.FileOutputStream out = new java.io.FileOutputStream(file);
+    try {
+        out.write(text.getBytes("UTF-8"));
+    } finally {
+        out.close();
+    }
+}
+
+resolvePython() {
+    String configured = (String) props.get("pythonExec");
+    if (configured != null && configured.length() > 0) return configured;
+    String os = System.getProperty("os.name");
+    List candidates = new ArrayList();
+    if (os != null && os.toLowerCase().contains("win")) {
+        candidates.add("python");
+        candidates.add("py");
+        candidates.add("python3");
+    } else {
+        candidates.add("python3");
+        candidates.add("python");
+    }
+    for (int i = 0; i < candidates.size(); i++) {
+        String candidate = (String) candidates.get(i);
+        try {
+            Process probe = new ProcessBuilder(candidate, "--version")
+                    .redirectErrorStream(true).start();
+            probe.waitFor();
+            if (probe.exitValue() == 0) {
+                props.setProperty("pythonExec", candidate);
+                return candidate;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+    return (String) candidates.get(0);
+}
+
+void runPrepare(String domain, String tier, String journalThreads, String journalWarmup, String journalSample) {
+    String run = (String) props.get("guiRunDir");
+    if (run == null || run.length() == 0) {
+        reportFailure("guiRunDir missing; open the plan through performance/load.cmd");
+        return;
+    }
+    String repo = (String) props.get("guiRepo");
+    if (repo == null || repo.length() == 0) repo = System.getProperty("user.dir");
+    File runDir = new File(run);
+    File okMarker = new File(runDir, "prepared-" + domain + "-" + tier + ".ok");
+    File failMarker = new File(runDir, "prepared-" + domain + "-" + tier + ".failed");
+    File logFile = new File(runDir, "prepare-" + domain + "-" + tier + ".log");
+    if (okMarker.exists()) {
+        SampleResult.setIgnore();
+        return;
+    }
+    if (failMarker.exists()) {
+        reportFailure("准备本档数据失败（" + domain + "/" + tier + "）");
+        return;
+    }
+    synchronized (lock) {
+        if (((Boolean) state.get("cancelled")).booleanValue()) {
+            reportFailure("准备本档数据已中断（" + domain + "/" + tier + "）");
+            return;
+        }
+    }
+    Process proc = null;
+    try {
+        List cmd = new ArrayList();
+        cmd.add(resolvePython());
+        cmd.add("performance/gui/env_control.py");
+        cmd.add("prepare-tier");
+        cmd.add("--run");
+        cmd.add(run);
+        cmd.add("--domain");
+        cmd.add(domain);
+        cmd.add("--tier");
+        cmd.add(tier);
+        if (journalThreads != null && journalThreads.length() > 0) {
+            cmd.add("--journal-threads");
+            cmd.add(journalThreads);
+            if (journalWarmup != null && journalWarmup.length() > 0) {
+                cmd.add("--journal-warmup-seconds");
+                cmd.add(journalWarmup);
+            }
+            if (journalSample != null && journalSample.length() > 0) {
+                cmd.add("--journal-sample-seconds");
+                cmd.add(journalSample);
+            }
+        }
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.directory(new File(repo));
+        pb.redirectErrorStream(true);
+        pb.redirectOutput(logFile);
+        synchronized (lock) {
+            if (((Boolean) state.get("cancelled")).booleanValue()) {
+                reportFailure("准备本档数据已中断（" + domain + "/" + tier + "）");
+                return;
+            }
+            proc = pb.start();
+            state.put("activeProcess", proc);
+        }
+        while (!proc.waitFor(200L, TimeUnit.MILLISECONDS)) {
+            synchronized (lock) {
+                if (((Boolean) state.get("cancelled")).booleanValue()) break;
+            }
+        }
+        boolean cancelled;
+        synchronized (lock) {
+            cancelled = ((Boolean) state.get("cancelled")).booleanValue();
+            if (cancelled) killTree(proc);
+            state.put("activeProcess", null);
+        }
+        if (cancelled) {
+            try { proc.waitFor(5L, TimeUnit.SECONDS); } catch (Throwable ignored) {}
+            reportFailure("准备本档数据已中断（" + domain + "/" + tier + "）");
+            return;
+        }
+        int code = proc.exitValue();
+        if (code != 0) {
+            writeFile(failMarker, "failed");
+            reportFailure("准备本档数据失败（" + domain + "/" + tier + "）: " + readLog(logFile));
+            return;
+        }
+        File envFile = new File(runDir, "env.properties");
+        if (!envFile.exists()) {
+            writeFile(failMarker, "failed");
+            reportFailure("准备本档数据失败（" + domain + "/" + tier + "）: missing env.properties");
+            return;
+        }
+        Properties env = new Properties();
+        InputStreamReader reader = new InputStreamReader(new FileInputStream(envFile), "UTF-8");
+        try {
+            env.load(reader);
+        } finally {
+            reader.close();
+        }
+        java.util.Enumeration keys = env.propertyNames();
+        while (keys.hasMoreElements()) {
+            String key = (String) keys.nextElement();
+            props.setProperty(key, env.getProperty(key));
+        }
+        writeFile(okMarker, "ok");
+        SampleResult.setIgnore();
+    } catch (Throwable ex) {
+        writeFile(failMarker, "failed");
+        reportFailure("准备本档数据异常（" + domain + "/" + tier + "）: " + ex + " " + readLog(logFile));
+    } finally {
+        synchronized (lock) {
+            state.put("activeProcess", null);
+        }
+    }
+}
+
+String paramText = (String) Parameters;
+if (paramText == null) paramText = "";
+paramText = paramText.trim();
+String[] parts = paramText.split("\\s+");
+if (parts.length < 2) {
+    reportFailure("prepare-tier parameters must be: domain tier");
+} else {
+    String journalThreads = parts.length > 2 ? parts[2] : "";
+    String journalWarmup = parts.length > 3 ? parts[3] : "";
+    String journalSample = parts.length > 4 ? parts[4] : "";
+    runPrepare(parts[0], parts[1], journalThreads, journalWarmup, journalSample);
+}

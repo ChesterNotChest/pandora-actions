@@ -6,9 +6,12 @@ import com.pandora.server.services.*;
 
 
 import com.pandora.server.services.UserModule.UserFactsPort;
+import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
 import com.pandora.server.repositories.JournalRepository.JournalRepository;
 import com.pandora.server.schema.*;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import java.util.*;
 import java.time.LocalDate;
@@ -17,8 +20,20 @@ import java.time.LocalDate;
 public class JournalAccess {
     private final PermissionService permissions;
     private final UserFactsPort users;
+    private final JournalRepository journals;
+    private final OrganizationHierarchy hierarchy;
+
     public JournalAccess(PermissionService permissions, UserFactsPort users) {
-        this.permissions = permissions; this.users = users;
+        this(permissions, users, null, null);
+    }
+
+    @Autowired
+    public JournalAccess(PermissionService permissions, UserFactsPort users,
+                         JournalRepository journals, OrganizationHierarchy hierarchy) {
+        this.permissions = permissions;
+        this.users = users;
+        this.journals = journals;
+        this.hierarchy = hierarchy;
     }
     public void require(UserFact actor, UserFact owner, PermissionOperation operation) {
         permissions.require(actor, operation, PermissionResource.jrnl,
@@ -59,5 +74,64 @@ public class JournalAccess {
         if (criterion == PermissionCriterion.stp) throw BusinessException.forbidden();
         Set<Long> visible = criterion == PermissionCriterion.hie ? users.subordinateIds(actor.id()) : Set.of();
         return new JournalRepository.Scope(actor.id(), criterion == PermissionCriterion.mng, visible);
+    }
+
+    public record JournalViewBatch(Map<Long, Boolean> visibility, Map<Long, Journal> journals) {
+        public JournalViewBatch {
+            visibility = Map.copyOf(visibility);
+            journals = Map.copyOf(journals);
+        }
+
+        public boolean canView(long journalId) {
+            return Boolean.TRUE.equals(visibility.get(journalId));
+        }
+
+        public Optional<Journal> journal(long journalId) {
+            return Optional.ofNullable(journals.get(journalId));
+        }
+    }
+
+    public JournalViewBatch viewBatch(UserFact actor, Collection<Long> journalIds,
+                                      TaskOrganizationFacts.Snapshot snapshotOrNull) {
+        if (journalIds == null || journalIds.isEmpty()) {
+            return new JournalViewBatch(Map.of(), Map.of());
+        }
+        if (actor == null) {
+            Map<Long, Boolean> visibility = new LinkedHashMap<>();
+            for (Long id : journalIds) if (id != null) visibility.put(id, false);
+            return new JournalViewBatch(visibility, Map.of());
+        }
+        if (journals == null) {
+            throw new IllegalStateException("JournalRepository is required for batch journal view");
+        }
+        List<Journal> rows = journals.findAllByIdIn(journalIds);
+        Map<Long, Journal> journalMap = new LinkedHashMap<>();
+        for (Journal journal : rows) {
+            journalMap.put(journal.getId(), journal);
+        }
+        Set<Long> creatorIds = new LinkedHashSet<>();
+        for (Journal journal : rows) {
+            creatorIds.add(journal.getCreatorId());
+        }
+        Map<Long, UserFact> owners = users.findFreshAll(creatorIds);
+        PermissionCriterion criterion = permissions.criterion(
+                actor.role(), PermissionOperation.view, PermissionResource.jrnl);
+        OrganizationHierarchy viewHierarchy = snapshotOrNull != null
+                ? OrganizationHierarchy.fromSnapshot(snapshotOrNull) : hierarchy;
+        java.util.function.BiPredicate<Long, Long> anchorHit = (viewerId, anchorId) ->
+                viewHierarchy != null
+                        ? viewHierarchy.personAnchorHit(anchorId, viewerId)
+                        : users.isAncestorOrSelf(anchorId, viewerId);
+        Map<Long, Boolean> visibility = new LinkedHashMap<>();
+        for (Long journalId : journalIds) {
+            if (journalId == null) continue;
+            Journal journal = journalMap.get(journalId);
+            UserFact owner = journal == null ? null : owners.get(journal.getCreatorId());
+            boolean visible = journal != null && !journal.isDisabled() && owner != null
+                    && permissions.can(actor, criterion,
+                    PermissionEvaluator.ResourceFacts.ownedBy(owner), anchorHit);
+            visibility.put(journalId, visible);
+        }
+        return new JournalViewBatch(visibility, journalMap);
     }
 }

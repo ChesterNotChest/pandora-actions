@@ -1,5 +1,6 @@
 """Rebuild deterministic synthetic data only in a fresh compose database."""
 import datetime as dt
+import json
 import os
 import secrets
 
@@ -11,24 +12,54 @@ START = dt.datetime.combine(DAY, dt.time(1))
 END = START + dt.timedelta(hours=2)
 HISTORY = (20, 100, 500)
 UNREAD = (5, 20, 100)
+USER_COUNT = int(os.environ.get("PERF_USER_COUNT", "200"))
+
+
+def iso(value):
+    value = value.replace(tzinfo=dt.timezone(dt.timedelta(hours=8)))
+    return value.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + \
+        f"{value.microsecond // 1000:03d}Z"
+
+
+def build_manifest(user_count=USER_COUNT):
+    departments = (user_count + 9) // 10
+    notification_total = sum(HISTORY[i % 3] for i in range(user_count))
+    comment_total = sum(HISTORY[i % 3] // 2 for i in range(user_count))
+    counts = dict(department=departments, team=departments * 2,
+                  app_user=user_count, auth_session=0, comment=comment_total,
+                  journal=user_count, task=user_count * 60,
+                  task_user=user_count * 60, notification=notification_total,
+                  notification_user=notification_total)
+    month = DAY.replace(day=1)
+    next_month = (month + dt.timedelta(days=32)).replace(day=1)
+    return dict(
+        day=str(DAY), start_iso=iso(START), end_iso=iso(END),
+        month_start=iso(dt.datetime.combine(month, dt.time()) - dt.timedelta(hours=8)),
+        month_end=iso(dt.datetime.combine(next_month, dt.time()) - dt.timedelta(hours=8, milliseconds=1)),
+        page_size=20, user_count=user_count, counts=counts,
+        last_notification_id=notification_total, history=list(HISTORY), unread=list(UNREAD),
+    )
 
 
 def seed():
     password = secrets.token_urlsafe(20)
     hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt(12, prefix=b"2a"))
+    user_count = USER_COUNT
+    manifest = build_manifest(user_count)
+    departments = manifest["counts"]["department"]
     with pymysql.connect(host="127.0.0.1", user="fixture", database="runtime_test",
                          password=os.environ["DB_PASSWORD"]) as db:
         q = db.cursor()
         q.execute("select count(*) from app_user")
         if q.fetchone()[0]:
             raise RuntimeError("Expected empty migrated database")
-        for d in range(1, 6):
+        for d in range(1, departments + 1):
             q.execute("insert into department(dept_name) values (%s)", (f"D{d}",))
             for t in range(2):
                 q.execute("insert into team(team_name,dept_id) values (%s,%s)", (f"T{d}-{t}", d))
 
         tasks, members, comments, events, inbox = [], [], [], [], []
-        for i in range(50):
+        for i in range(user_count):
             uid, dept = i + 1, i // 10 + 1
             head = i % 10 == 0
             q.execute("""insert into app_user(user_id,username,password_hash,real_name,position_name,
@@ -69,16 +100,23 @@ def seed():
                      values (%s,%s,%s,%s,%s,%s,'actor','title','summary','target',%s,%s,'NOT_REQUIRED',%s)""", events)
         q.executemany("""insert into notification_user(notification_id,user_id,delivered_at,read_at)
                       values (%s,%s,%s,%s)""", inbox)
-        with open("/out/baseline.txt", "w") as out:
+        expected_counts = dict(manifest["counts"])
+        expected_counts["comment"] = len(comments)
+        expected_counts["notification"] = len(events)
+        expected_counts["notification_user"] = len(inbox)
+        with open("/out/baseline.txt", "w", encoding="utf-8") as out:
             print("day", DAY, file=out)
-            for table, expected in dict(department=5, team=10, app_user=50, auth_session=0,
-                                        comment=5020, journal=50, task=3000,
-                                        task_user=3000, notification=len(events), notification_user=len(inbox)).items():
+            for table, expected in expected_counts.items():
                 q.execute(f"select count(*) from {table}")
                 count = q.fetchone()[0]
                 assert count == expected, table
                 print(table, count, file=out)
             q.execute("select version(), unix_timestamp(now(3))")
             print("mysql", *q.fetchone(), file=out)
+        manifest["counts"] = expected_counts
+        manifest["last_notification_id"] = len(events)
+        with open("/out/manifest.json", "w", encoding="utf-8") as out:
+            json.dump(manifest, out, ensure_ascii=False, indent=2)
+            out.write("\n")
         db.commit()
     return password

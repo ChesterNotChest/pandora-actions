@@ -56,8 +56,14 @@ fi
 case "$action" in
   build)
     mvn -f pandora_server/pom.xml -DskipTests package
-    docker build -t pandora-runtime-probe -f "$base/Probe.Dockerfile" "$base"
-    docker build -t pandora-runtime-load -f "$base/Load.Dockerfile" "$base"
+    # The probe base is overridable so a host without Docker Hub access can use a
+    # real JDK 17 image that is already present, without inventing a different tag.
+    docker build \
+      --build-arg BASE_IMAGE="${PROBE_BASE_IMAGE:-maven:3.9.16-eclipse-temurin-17}" \
+      --build-arg APT_PACKAGES="${PROBE_APT_PACKAGES:-sysstat iproute2}" \
+      --build-arg APT_MIRROR="${PROBE_APT_MIRROR:-1}" \
+      -t pandora-runtime-probe -f "$base/Probe.Dockerfile" "$base"
+    docker build -t pandora-runtime-load -f "$base/Load.Dockerfile" outputs/tools
     ;;
   calibrate|measure)
     run=$(date -u +%Y%m%dt%H%M%Sz)
@@ -67,7 +73,9 @@ case "$action" in
     if [[ $action = calibrate ]]; then
       measure 2
     else
-      for vu in 10 30 50; do measure "$vu"; done
+      if [[ -n $check ]]; then tiers=(10 30 50 100 200); else tiers=("${@:2}"); fi
+      if [[ ${#tiers[@]} -eq 0 ]]; then tiers=(10 30 50 100 200); fi
+      for vu in "${tiers[@]}"; do measure "$vu"; done
     fi
     if [[ -n $check ]]; then python "$base/report.py" "$check" "$out/$run"; fi
     ;;

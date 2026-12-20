@@ -1,0 +1,85 @@
+{
+  "scenario": "task-query",
+  "label": "path-check",
+  "threads": 1,
+  "warmup_seconds": 0,
+  "sample_seconds": 30,
+  "session": {
+    "baseUrl": "http://127.0.0.1:18080",
+    "dbHost": "127.0.0.1",
+    "dbPort": "33306",
+    "dbName": "runtime_test",
+    "profile": "dev,loadtest",
+    "manifestFile": "manifest.json",
+    "baselineFile": "baseline.json"
+  },
+  "preflight": {
+    "business_fixture_verified": true
+  },
+  "run_start_ms": 1797518645655,
+  "started_epoch_ms": 1797518598500,
+  "sample_start_ms": 1797518645655,
+  "sample_end_ms": 1797518675655,
+  "window_seconds": 30.0,
+  "thread_metadata": [
+    {
+      "scenario": "task-query",
+      "thread": 0,
+      "warmup_seconds": 0,
+      "sample_seconds": 30,
+      "failed": false,
+      "fatal_error": ""
+    }
+  ],
+  "metrics": {
+    "chain": {
+      "count": 1,
+      "success_count": 1,
+      "error_count": 0,
+      "p95_ms": 3054.0,
+      "p50_ms": 3054.0,
+      "min_ms": 3054.0,
+      "max_ms": 3054.0,
+      "avg_ms": 3054.0,
+      "throughput_per_s": 0.033,
+      "error_rate": 0.0
+    },
+    "steps": {
+      "task-detail": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 61.0,
+        "p50_ms": 61.0,
+        "min_ms": 61.0,
+        "max_ms": 61.0,
+        "avg_ms": 61.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      },
+      "task-list": {
+        "count": 1,
+        "success_count": 1,
+        "error_count": 0,
+        "p95_ms": 2972.0,
+        "p50_ms": 2972.0,
+        "min_ms": 2972.0,
+        "max_ms": 2972.0,
+        "avg_ms": 2972.0,
+        "throughput_per_s": 0.033,
+        "error_rate": 0.0
+      }
+    },
+    "warmup_chain": null
+  },
+  "aggregation": {
+    "chain_metric_excludes_step_samples": true,
+    "step_metric_separate": true,
+    "no_double_count": true,
+    "note": "整链只统计 sample_type=chain 样本；步骤只统计 sample_type=step 样本，二者不合并吞吐。"
+  },
+  "checks": {},
+  "fatal_errors": [],
+  "samples_file": "samples.csv",
+  "evidence_path": "D:\\Mine\\code\\thirdP\\demo-pr-business-flows\\performance\\evidence\\business-flows\\path-check\\task-query\\path-check"
+}

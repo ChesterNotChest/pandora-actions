@@ -228,3 +228,101 @@ VERDICT: REVISE
 ## Verdict
 
 VERDICT: APPROVE
+
+
+---
+
+# Plan Review — 2026-12-15 EMAS 本机负载计划
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 独立 fresh-context Anvil 子代理，未参与计划编写。
+- Access: 只读审查，唯一写入为本文件的追加记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，参考 Pandora后端压力测试方案.md、模块 A 计划和相关通知源代码。配置为 skip_specs，无 delta spec。仓库 planning home 由 OpenSpec 报告为 `D:/Mine/code/thirdP/demo`，来源为 nearest。已成功 fetch，dev 与 origin/dev 对齐于 `a2b3bbcd`。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变化使结论失效。按原断言复核勾选、外部运行或日志变化本身不影响本结论。
+- Scope limit: 仅审查计划。实现、任务完成、测试执行和归档就绪均未审查。历史批准适用于旧计划。
+
+## Findings
+
+### Blocking
+
+1. **收件人基线和扇出不明确，无法核验错投或解释各档推送负荷。** `design.md:11-12`、`test-plan.md:5-7` 只约定固定目标及按实际收件人对账。源码 `NotificationOperations.java:182-199` 从评论参与者并集加任务相关方或日志创建人产生候选集。同一目标被更多虚拟用户评论时，候选集合可以在轮内和并发档间增长。只用落库收件关系作预期也会漏掉两端一致错投。请选定实际触发接口和账号/目标分配，从种子清单给出预期收件人策略及固定扇出或确定性变化规则，并逐事件将预期集合、落库集合与替身尝试集合对账。报告业务事件量及其产生的收件对数量。
+2. **本地替身隔离和观测边界缺可执行预检。** `design.md:7,12,15` 要求注入替身并禁止启用云端，但 `EmasPushConfiguration.java:23-34` 在关闭开关时仍装配 no-op 端口。计划应说明专用启动入口如何让调度器确定选择记录型替身、如何禁用真实适配器和云凭据，并在 `test-plan.md` 加入装配或运行预检定位和可观察的失败条件，避免误跑到 no-op。逐尝试独立查询若落在正式窗口，会增加同机 MySQL 查询以及调度线程占用，影响被测 SQL 和队列。请将提交可见性探针放在校准窗口，正式档使用窗后对账，或明确量化并标记正式窗内探针成本，避免将探针产生的 SQL 和延迟归给业务链。
+3. **慢调用和重试的断言不足以支持异步隔离结论。** `design.md:12,15`、`test-plan.md:9-11` 只有记录次数和正常响应、落库的要求。若业务同步等待慢端口或等待重试成功，现有描述仍可能通过。请明确慢替身的可控完成条件，并验证未释放慢尝试时业务响应已成功、提交已可见。失败重试按同一事件与收件人明确恰好两次尝试、第一次失败、第二次成功、无第三次，并区分失败尝试与终态失败。当前模式不覆盖终态失败时业务保持成功，若报告仍要作该项结论，需增加相应校准，否则将结论限定于已校准的模式。
+4. **读态及混合场景的独立样本口径未闭合。** `design.md:13-14`、`test-plan.md:13-17,25-27` 约定独立标读，但清单只有详情定位。服务端 GET 详情是只读操作，PUT 标读更新读态并失效通知修订（`NotificationController.java:50-51`、`NotificationOperations.java:469-497`）。请列出标读独立定位和运行频率，明确选取未读记录、标读前后的同账号计数断言，以及并发新通知对计数断言的隔离或对账方式。模块 A 的稳定对照要求冻结相关写入（模块 A `design.md:33`），混合窗中的通知生成及标读会打破这一前提。请确定混合窗是否仅复用 A 的查询/ETag 行为，并给出提前 304 与失效重算的证据和样本标签。冻结写入的稳定对照应在 A 的独立窗口标示。
+
+### Non-blocking
+
+- `test-plan.md:3-27` 的检查均为未勾选定位。请注明 skip_specs 无场景映射，并在未创建或尚未复核的定位上补简短 Coverage note。
+- `Pandora后端压力测试方案.md:73` 将符合条件的通知 304 计成功。建议注明模块 B 的普通通知请求预期 200，合法条件 304 属于仍采用条件请求的计划场景。
+- `design.md:11,15` 建议给排空观察设定截止条件，并在超时时分开记录未结算的键和有明确日志的丢弃，便于复现各档报告。
+
+## Verdict
+
+VERDICT: REVISE
+
+
+---
+
+# Plan Review — 2026-12-15 EMAS 本机负载计划修订
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 独立 fresh-context Anvil 子代理，未参与计划编写或修订。
+- Access: 只读复审，唯一写入为本文件的追加记录。
+- Reviewed plan: proposal.md、design.md、test-plan.md，参考 Pandora后端压力测试方案.md 和模块 A 计划。配置为 skip_specs，无 delta spec。OpenSpec 报告仓库 planning home 为 `D:/Mine/code/thirdP/demo`，来源为 nearest。fetch 成功，dev 与 origin/dev 对齐于 `a2b3bbcd`。
+- Invalidation scope: 需求、场景、设计决策、映射、检查定位、Assertion scope 或 Coverage note 的语义变化使结论失效。按原断言复核勾选、外部运行或日志变化本身不影响本结论。
+- Scope limit: 仅审查计划。实现、任务完成、测试执行和归档就绪均未审查。
+- Prior review disposition: `design.md:7,11-15` 和 `test-plan.md:5-22,30-34` 已给出本机唯一 primary 替身预检、独立收件人预期、窗外提交探针及正式窗后对账、受控慢响应及恰好一次重试、独立标读账号与计数，以及 mixed 与稳定对照的采样区分。对接记录 POST 与服务端的非创始人创建待审、通知合资格创始人、提交后调度路径一致。总方案的普通通知 GET 和条件任务 304 口径已对应修订计划。
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+None.
+
+## Verdict
+
+VERDICT: APPROVE
+
+---
+
+# Plan Review — 2026-12-16 统一 JMeter 与 200 人按用户量扩档修订
+
+## Review Record
+
+- Change: add-load-test-notifications-journals
+- Reviewer: 独立 fresh-context Anvil reviewer（接续前 reviewer；仅审阅并追加本文件，未实现）。
+- Access: 只读核对四份最新计划、总方案、performance/README.md 与现有 `office`/`runtime`/`mysql`/`auth-tasks` 实现及 JMX/flow；仅写入本 review.md。`git fetch --all --prune` 成功；分支 `test/backend-performance-200`（聚合 PR #142/#143），未改 `dev`。
+- Reviewed plan: 最新 proposal.md、design.md、test-plan.md、tasks.md（作者 2026-12-16 21:27 收窄修订后）。
+- Prior review disposition: 前轮 APPROVE 保留；本轮修订按最新方向收窄：`office/fixture.py` 依赖模块 A 扩到 200 独立用户/200 客户授权/创始人(201)/未读探针(202)，校验据 manifest 实际人数；既有 `office.jmx`/`auth-tasks.jmx` 业务逻辑与全部触发/推送对账（liaison/notification/收件/替身三方）、慢响应与首次失败重试（校准）、提交可见性、跨账号无权拒绝、日志与 mixed 检查保留不裁剪；`office` 多并行 ThreadGroup 实际线程为各组 VU 之和，明确区分独立账号人数与并行请求 worker，不把每个 worker 组等同独立用户数、不强行大改、按原业务节奏调度；200 主要用于按用户量场景，推送队列/触发量/SQL/pool 按事件与自身单位不机械套 200；既有 10/30/50 证据保留，本轮新增 2 校准 + 200 正式（60/600），200 后降 10 人恢复 180 s；单栈 `load.sh` 顺序执行且保留既有 mysql overlay、runtime compose、dev/prod profile、prod 池 30/dev 池 10 与采集；不预设 1024 分窗，按实际键数仅超容量才最小分组且不改生产容量；不建自定义四指标仪表盘/转换器/录制回放平台，采用 JMeter 原生聚合/HTML 与现有 Markdown；短批 RPS 按 `utc_ms` 完成时间还原 start，错误率按真实失败计数，失败保留报告后返回非零；原始 CSV/JTL 与旧证据不可改，新增项未跑不勾选。
+- Invalidation scope: 需求、设计决策、档位/基线/计量口径、检查定位或 Assertion scope 的语义变化使本结论失效；纯运行结果变化不影响计划结论。
+- Scope limit: 仅计划审查；未实现、未执行压测、未改主规格。
+
+## Findings
+
+### Blocking
+
+- None.
+
+### Non-blocking
+
+- None（实施时保持旧证据只读与 report 先落盘后非零返回即可）。
+
+## Verdict
+
+VERDICT: APPROVE
+
+---
+
+## 2026-12-17 总计划与容器生命周期修订
+
+- 修订依据：用户确认四部分完整加载、JMeter Start 触发环境准备与结束清理、后端与 MySQL 容器共用、GUI 与 CLI 复用完整测试及采样参数。
+- 变更范围：proposal.md、design.md、tasks.md、test-plan.md 中的入口、环境生命周期、全量覆盖及相应待办。替换原先加载时准备环境、分开打开业务计划和 GUI 探索版裁剪的描述。
+- 历史记录：以上 APPROVE 对应各自注明的旧版计划和检查范围；本次语义修订后的计划状态为待复核。旧运行证据保留，新增交付核对项保持未勾选。
