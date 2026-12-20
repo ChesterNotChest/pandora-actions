@@ -57,6 +57,26 @@ void main() {
           defaultContract ?? (items.isEmpty ? null : items.first);
   }
 
+  test('月薪只接受正十进制且不损失大额精度', () {
+    for (final input in [
+      '',
+      '0',
+      '0.00',
+      '01',
+      '-1',
+      '1e3',
+      '1.234',
+      '10000000000000000',
+    ]) {
+      expect(normalizeContractSalary(input), isNull, reason: input);
+    }
+    expect(normalizeContractSalary('0.01'), '0.01');
+    expect(
+      normalizeContractSalary('9999999999999999.9'),
+      '9999999999999999.90',
+    );
+  });
+
   group('列表读取', () {
     test('空表进入空态而不是失败', () async {
       final repository = FakeEmployeeContractRepository(
@@ -269,6 +289,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('8500');
       expect(controller.canSubmit, isTrue);
     });
 
@@ -350,6 +371,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('8500');
       await controller.selectFile(
         fileName: 'contract-1.pdf',
         bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
@@ -380,6 +402,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('8500');
       await controller.selectFile(
         fileName: 'contract-1.pdf',
         bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
@@ -535,6 +558,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('8500');
       expect(controller.isReceiptExpired, isTrue);
       expect(controller.canSubmit, isFalse);
 
@@ -603,6 +627,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('8500');
       expect(controller.canSubmit, isTrue);
 
       final ok = await controller.submit();

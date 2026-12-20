@@ -157,6 +157,50 @@ void main() {
     expect(disabled.disabledAt, DateTime(2026, 6, 1, 8, 30));
   });
 
+  test('合同识别仅发送上传凭据并保留本地日期与空字段', () async {
+    backend.handler = (_) async => ok({
+      'startsOn': '2028-02-29',
+      'salary': '8000.00',
+      'name': '王明',
+      'endsOn': null,
+    });
+    final result = await repository.recognizeContract(
+      userId: '7',
+      uploadReceipt: 'receipt',
+    );
+    final request = backend.requests.single;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/users/7/employee-contract-recognitions');
+    expect(request.headers['Authorization'], 'Bearer test-token');
+    expect(requestJson(request), {'uploadReceipt': 'receipt'});
+    expect(backend.api.lastRequestTimeout, const Duration(seconds: 180));
+    expect(result.startsOn, DateTime(2028, 2, 29));
+    expect(result.startsOn!.isUtc, isFalse);
+    expect(result.endsOn, isNull);
+    expect(result.salary, '8000.00');
+    expect(result.name, '王明');
+    expect(result.phone, isNull);
+    expect(result.idCard, isNull);
+    for (final value in [
+      '2027-02-29',
+      '2026-1-01',
+      '2026-01-01T00:00:00Z',
+      123,
+    ]) {
+      backend.handler = (_) async => ok({'endsOn': value});
+      await expectLater(
+        repository.recognizeContract(userId: '7', uploadReceipt: 'r'),
+        throwsA(
+          isA<AppFailure>().having(
+            (e) => e.kind,
+            'kind',
+            FailureKind.malformedResponse,
+          ),
+        ),
+      );
+    }
+  });
+
   test('创建合同提交契约字段与上传凭据', () async {
     backend.handler = (http.Request request) async => ok(contractJson(id: 9));
     final draft = EmployeeContractDraft(
@@ -165,6 +209,7 @@ void main() {
       signedOn: DateTime(2026, 5, 1),
       startsOn: DateTime(2026, 5, 2),
       endsOn: DateTime(2026, 12, 31),
+      salary: '8000.5',
       uploadReceipt: 'receipt-1',
     );
 
@@ -174,6 +219,19 @@ void main() {
     expect(backend.requests.single.method, 'POST');
     expect(backend.requests.single.url.path, '/api/users/1/employee-contracts');
     final body = requestJson(backend.requests.single);
+    expect(body['salary'], '8000.50');
+    expect(
+      body.keys,
+      unorderedEquals([
+        'contractNo',
+        'termType',
+        'signedOn',
+        'startsOn',
+        'endsOn',
+        'uploadReceipt',
+        'salary',
+      ]),
+    );
     expect(body['contractNo'], 'HT-009');
     expect(body['termType'], 'FIXED');
     expect(body['signedOn'], '2026-05-01');
@@ -196,6 +254,7 @@ void main() {
       signedOn: DateTime(2026, 5, 1),
       startsOn: DateTime(2026, 5, 2),
       endsOn: DateTime(2026, 12, 31),
+      salary: '8000.5',
       uploadReceipt: 'receipt-1',
     );
 
@@ -541,6 +600,7 @@ void main() {
     controller.updateTermType(EmployeeContractTermType.indefinite);
     controller.updateSignedOn(DateTime(2026, 5, 1));
     controller.updateStartsOn(DateTime(2026, 5, 2));
+    controller.updateSalary('8500');
     await controller.selectFile(fileName: 'contract.pdf', bytes: pdfBytes);
     expect(controller.receipt?.receipt, 'receipt-e2e');
     expect(controller.canSubmit, isTrue);

@@ -359,6 +359,77 @@ class EmployeeContractPage {
   }
 }
 
+/// 金额全程使用十进制字符串，避免大额月薪经浮点数舍入。
+String? normalizeContractSalary(String input) {
+  final value = input.trim();
+  if (!RegExp(r'^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$').hasMatch(value)) {
+    return null;
+  }
+  final parts = value.split('.');
+  final fraction = parts.length == 1 ? '00' : parts.last.padRight(2, '0');
+  if (parts.first == '0' && fraction == '00') return null;
+  return '${parts.first}.$fraction';
+}
+
+@immutable
+class EmployeeContractRecognition {
+  const EmployeeContractRecognition({
+    this.idCard,
+    this.name,
+    this.phone,
+    this.startsOn,
+    this.endsOn,
+    this.salary,
+  });
+
+  factory EmployeeContractRecognition.fromJson(Map<String, dynamic> json) {
+    String? field(String key) {
+      final value = json[key];
+      if (value == null) return null;
+      if (value is! String) throw const FormatException('识别字段格式错误');
+      return value;
+    }
+
+    DateTime? date(String key) {
+      final value = field(key);
+      if (value == null) return null;
+      if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+        final parts = value.split('-').map(int.parse).toList();
+        final result = DateTime(parts[0], parts[1], parts[2]);
+        if (result.year == parts[0] &&
+            result.month == parts[1] &&
+            result.day == parts[2])
+          return result;
+      }
+      throw const FormatException('识别日期格式错误');
+    }
+
+    final salary = field('salary');
+    if (salary != null && normalizeContractSalary(salary) != salary) {
+      throw const FormatException('识别月薪格式错误');
+    }
+    return EmployeeContractRecognition(
+      idCard: field('idCard'),
+      name: field('name'),
+      phone: field('phone'),
+      startsOn: date('startsOn'),
+      endsOn: date('endsOn'),
+      salary: salary,
+    );
+  }
+
+  final String? idCard, name, phone, salary;
+  final DateTime? startsOn, endsOn;
+
+  bool get hasRecognizableFields =>
+      idCard != null ||
+      name != null ||
+      phone != null ||
+      startsOn != null ||
+      endsOn != null ||
+      salary != null;
+}
+
 /// 未提交新合同的输入；`receipt` 只在本次附件上传成功后出现。
 @immutable
 class EmployeeContractDraft {
@@ -368,6 +439,7 @@ class EmployeeContractDraft {
     required this.signedOn,
     required this.startsOn,
     required this.endsOn,
+    this.salary = '',
     this.uploadReceipt,
   });
 
@@ -384,6 +456,7 @@ class EmployeeContractDraft {
   final DateTime? signedOn;
   final DateTime? startsOn;
   final DateTime? endsOn;
+  final String salary;
   final String? uploadReceipt;
 
   bool get isBlank =>
@@ -391,7 +464,8 @@ class EmployeeContractDraft {
       termType == null &&
       signedOn == null &&
       startsOn == null &&
-      endsOn == null;
+      endsOn == null &&
+      salary.isEmpty;
 
   EmployeeContractDraft copyWith({
     String? contractNo,
@@ -399,6 +473,8 @@ class EmployeeContractDraft {
     DateTime? signedOn,
     DateTime? startsOn,
     DateTime? endsOn,
+    String? salary,
+    bool clearReceipt = false,
     String? uploadReceipt,
   }) => EmployeeContractDraft(
     contractNo: contractNo ?? this.contractNo,
@@ -406,7 +482,8 @@ class EmployeeContractDraft {
     signedOn: signedOn ?? this.signedOn,
     startsOn: startsOn ?? this.startsOn,
     endsOn: endsOn ?? this.endsOn,
-    uploadReceipt: uploadReceipt ?? this.uploadReceipt,
+    salary: salary ?? this.salary,
+    uploadReceipt: clearReceipt ? null : uploadReceipt ?? this.uploadReceipt,
   );
 
   @override
@@ -418,6 +495,7 @@ class EmployeeContractDraft {
           other.signedOn == signedOn &&
           other.startsOn == startsOn &&
           other.endsOn == endsOn &&
+          other.salary == salary &&
           other.uploadReceipt == uploadReceipt;
 
   @override
@@ -427,6 +505,7 @@ class EmployeeContractDraft {
     signedOn,
     startsOn,
     endsOn,
+    salary,
     uploadReceipt,
   );
 }
@@ -438,6 +517,7 @@ enum EmployeeContractField {
   signedOn('签订日期'),
   startsOn('开始日期'),
   endsOn('结束日期'),
+  salary('月薪'),
   attachment('附件');
 
   const EmployeeContractField(this.label);

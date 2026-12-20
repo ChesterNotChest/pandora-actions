@@ -27,6 +27,7 @@ class TestAdminApi implements AdminApi {
        );
 
   final BackendApi _backend;
+  Duration? lastRequestTimeout;
 
   @override
   String? get authorization => _backend.authorization;
@@ -34,8 +35,12 @@ class TestAdminApi implements AdminApi {
   @override
   Future<dynamic> invoke(
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
-    request,
-  ) => _backend.invoke(request);
+    request, {
+    Duration? requestTimeout,
+  }) {
+    lastRequestTimeout = requestTimeout;
+    return _backend.invoke(request, requestTimeout: requestTimeout);
+  }
 
   @override
   Future<Uint8List> fetchBinary(String path, {String? label}) =>

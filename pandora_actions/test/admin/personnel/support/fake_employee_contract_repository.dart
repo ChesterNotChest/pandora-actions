@@ -72,6 +72,21 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
       <int, EmployeeContractReminderPage>{};
   final Map<int, AppFailure> reminderFailuresByCall = <int, AppFailure>{};
 
+  final recognitionCalls = <({String userId, String uploadReceipt})>[];
+  Future<EmployeeContractRecognition> Function()? onRecognize;
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    recognitionCalls.add((userId: userId, uploadReceipt: uploadReceipt));
+    final recognize = onRecognize;
+    return recognize == null
+        ? const EmployeeContractRecognition()
+        : await recognize();
+  }
+
   int listCallCount = 0;
   int loadCallCount = 0;
   int uploadCallCount = 0;

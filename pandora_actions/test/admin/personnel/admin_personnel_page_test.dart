@@ -1153,6 +1153,10 @@ void main() {
     /// 走真实表单填出一份可提交草稿（日期选与初值不同的日期才会写回）。
     Future<void> fillDraft(WidgetTester tester) async {
       await tester.enterText(
+        find.byKey(const Key('employee-contract-salary')),
+        '8500',
+      );
+      await tester.enterText(
         find.byKey(const Key('employee-contract-no')),
         'HT-NEW',
       );

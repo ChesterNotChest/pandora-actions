@@ -197,14 +197,15 @@ class BackendApi {
       Openapi client,
       String? authorization,
     )
-    request,
-  ) async {
+    request, {
+    Duration? requestTimeout,
+  }) async {
     final usedAuthorization = authorization;
     try {
       final response = await request(
         client,
         usedAuthorization,
-      ).timeout(requestTimeout);
+      ).timeout(requestTimeout ?? this.requestTimeout);
       return _decode(response, usedAuthorization);
     } on TimeoutException catch (error, stackTrace) {
       throw AppFailure.timeout(

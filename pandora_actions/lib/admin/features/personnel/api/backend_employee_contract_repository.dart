@@ -1,3 +1,4 @@
+import 'package:chopper/chopper.dart' show Request;
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:http/http.dart' as http;
 
@@ -7,6 +8,24 @@ import '../../api/admin_api.dart';
 import '../../api/admin_api_context.dart';
 import '../employee_contract_models.dart';
 import '../employee_contract_repository.dart';
+
+/// 生成客户端尚未包含月薪，沿用其创建路径与日期序列化。
+/// add-contract-recognition-and-salary 刷新客户端后直接使用生成 DTO。
+class _CreateWithSalary extends generated.EmployeeContractCreateRequest {
+  const _CreateWithSalary({
+    required super.contractNo,
+    required super.termType,
+    required super.signedOn,
+    required super.startsOn,
+    super.endsOn,
+    required super.uploadReceipt,
+    required this.salary,
+  });
+  final String salary;
+
+  @override
+  Map<String, dynamic> toJson() => {...super.toJson(), 'salary': salary};
+}
 
 /// 劳动合同的适配器：消费 A 的正式生成客户端，只有受控附件走原始字节通道。
 ///
@@ -83,6 +102,34 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
   }
 
   @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    final id = _id(userId);
+    if (uploadReceipt.trim().isEmpty)
+      throw AppFailure.validation('缺少已上传的附件凭据。');
+    // 识别端点待基础变更生成，复用同一 Chopper 客户端与共享认证、响应拆包。
+    final data = await _context.api.invoke(
+      (client, authorization) => client.client.send<dynamic, dynamic>(
+        Request(
+          'POST',
+          Uri.parse('/api/users/$id/employee-contract-recognitions'),
+          client.client.baseUrl,
+          headers: {if (authorization != null) 'Authorization': authorization},
+          body: {'uploadReceipt': uploadReceipt},
+        ),
+      ),
+      requestTimeout: const Duration(seconds: 180),
+    );
+    try {
+      return EmployeeContractRecognition.fromJson(asJsonMap(data));
+    } on FormatException {
+      throw AppFailure.malformedResponse(message: '合同识别结果格式不正确。');
+    }
+  }
+
+  @override
   Future<EmployeeContract> createContract({
     required String userId,
     required EmployeeContractDraft draft,
@@ -94,6 +141,8 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (draft.signedOn == null || draft.startsOn == null) {
       throw AppFailure.validation('签订日期与开始日期不能为空。');
     }
+    final salary = normalizeContractSalary(draft.salary);
+    if (salary == null) throw AppFailure.validation('月薪格式不正确。');
     final termType = draft.termType;
     if (termType == null) {
       throw AppFailure.validation('请选择期限类型。');
@@ -105,7 +154,8 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
       (client, authorization) => client.apiUsersUserIdEmployeeContractsPost(
         authorization: authorization,
         userId: _id(userId),
-        body: generated.EmployeeContractCreateRequest(
+        body: _CreateWithSalary(
+          salary: salary,
           contractNo: draft.contractNo.trim(),
           termType: termType.wireName,
           signedOn: draft.signedOn!,

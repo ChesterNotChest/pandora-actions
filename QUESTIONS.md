@@ -28,6 +28,10 @@
 | 管理端视觉重构（feat-better-for-eyes-11 至 16） | 0 |
 | 合计 | 0 |
 
+## 已有员工合同预填决策记录
+
+- feat-better-for-eyes-17（已决）　`moyi-prefill-existing-employee-contracts` 基于 `74b06716d`。此时 dev 尚无识别与月薪生成接口，按已评审契约在前端适配器复用共享客户端，创建请求沿用生成 DTO 的日期序列化。待基础变更刷新生成客户端后移除过渡接线。后端、OpenAPI、共享预览由各自变更提供，合并前需核对依赖。
+
 ## 管理端视觉重构决策记录
 
 - feat-better-for-eyes-11（已确认）　#136 已合入 dev，按用户决定另开实现 PR。同步到 11f7a8485，保留 optimize-admin-web-loading 的分段加载与组织 API 的权限边界。启动等待期间不创建临时导航栈，旧根地址替换到目标管理，保留业务深链。

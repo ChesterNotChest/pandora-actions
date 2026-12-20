@@ -348,6 +348,7 @@ class EmployeeContractController extends ChangeNotifier {
       signedOn: _draft.signedOn,
       startsOn: _draft.startsOn,
       endsOn: _draft.endsOn,
+      salary: _draft.salary,
       uploadReceipt: _draft.uploadReceipt,
     );
     _notify();
@@ -371,6 +372,7 @@ class EmployeeContractController extends ChangeNotifier {
       endsOn: value == EmployeeContractTermType.indefinite
           ? null
           : _draft.endsOn ?? suggestedEnd,
+      salary: _draft.salary,
       uploadReceipt: _draft.uploadReceipt,
     );
     _notify();
@@ -383,6 +385,7 @@ class EmployeeContractController extends ChangeNotifier {
       signedOn: value,
       startsOn: _draft.startsOn,
       endsOn: _draft.endsOn,
+      salary: _draft.salary,
       uploadReceipt: _draft.uploadReceipt,
     );
     _notify();
@@ -395,6 +398,7 @@ class EmployeeContractController extends ChangeNotifier {
       signedOn: _draft.signedOn,
       startsOn: value,
       endsOn: _draft.endsOn,
+      salary: _draft.salary,
       uploadReceipt: _draft.uploadReceipt,
     );
     _notify();
@@ -407,10 +411,23 @@ class EmployeeContractController extends ChangeNotifier {
       signedOn: _draft.signedOn,
       startsOn: _draft.startsOn,
       endsOn: value,
+      salary: _draft.salary,
       uploadReceipt: _draft.uploadReceipt,
     );
     _notify();
   }
+
+  void updateSalary(String value) {
+    _draft = _draft.copyWith(salary: value);
+    final error = _salaryError(value);
+    _fieldErrors = {..._fieldErrors}..remove(EmployeeContractField.salary);
+    if (error != null) _fieldErrors[EmployeeContractField.salary] = error;
+    _notify();
+  }
+
+  String? _salaryError(String salary) => normalizeContractSalary(salary) == null
+      ? '月薪必须大于 0，最多 16 位整数和 2 位小数。'
+      : null;
 
   /// 选择并预检 PDF；通过后才允许上传。
   Future<void> selectFile({
@@ -433,7 +450,7 @@ class EmployeeContractController extends ChangeNotifier {
     _attachmentPhase = error == null
         ? EmployeeContractAttachmentPhase.selected
         : EmployeeContractAttachmentPhase.failed;
-    _draft = _draft.copyWith(uploadReceipt: null);
+    _draft = _draft.copyWith(clearReceipt: true);
     _fieldErrors = {..._fieldErrors, EmployeeContractField.attachment: ?error};
     _notify();
     if (error == null) {
@@ -461,7 +478,7 @@ class EmployeeContractController extends ChangeNotifier {
     _receipt = null;
     _attachmentPhase = EmployeeContractAttachmentPhase.empty;
     _attachmentError = null;
-    _draft = _draft.copyWith(uploadReceipt: null);
+    _draft = _draft.copyWith(clearReceipt: true);
     _fieldErrors = <EmployeeContractField, String>{
       for (final entry in _fieldErrors.entries)
         if (entry.key != EmployeeContractField.attachment)
@@ -511,7 +528,10 @@ class EmployeeContractController extends ChangeNotifier {
     try {
       final created = await repository.createContract(
         userId: userId,
-        draft: _draft.copyWith(uploadReceipt: receipt),
+        draft: _draft.copyWith(
+          uploadReceipt: receipt,
+          salary: normalizeContractSalary(_draft.salary),
+        ),
       );
       if (userEpoch != _userEpoch || _disposed) return false;
       // 成功也必须复位提交门槛：同一员工可以继续创建下一份合同。
@@ -684,6 +704,8 @@ class EmployeeContractController extends ChangeNotifier {
     EmployeeContractDraft draft,
   ) {
     final errors = <EmployeeContractField, String>{};
+    final salaryError = _salaryError(draft.salary);
+    if (salaryError != null) errors[EmployeeContractField.salary] = salaryError;
     final String contractNo = draft.contractNo.trim();
     if (contractNo.isEmpty) {
       errors[EmployeeContractField.contractNo] = '请填写合同编号。';
@@ -913,15 +935,7 @@ class EmployeeContractController extends ChangeNotifier {
     _receipt = null;
     _attachmentPhase = EmployeeContractAttachmentPhase.failed;
     _attachmentError = '上传凭据已过期，请重新上传同一 PDF 文件。';
-    // copyWith 的空值语义是“保留旧值”，这里必须显式重建以清掉过期凭据。
-    _draft = EmployeeContractDraft(
-      contractNo: _draft.contractNo,
-      termType: _draft.termType,
-      signedOn: _draft.signedOn,
-      startsOn: _draft.startsOn,
-      endsOn: _draft.endsOn,
-      uploadReceipt: null,
-    );
+    _draft = _draft.copyWith(clearReceipt: true);
   }
 
   /// 放弃当前员工的完整草稿与附件状态（离开确认中的「放弃」）。
@@ -1007,6 +1021,7 @@ class EmployeeContractController extends ChangeNotifier {
         'signedOn' => EmployeeContractField.signedOn,
         'startsOn' => EmployeeContractField.startsOn,
         'endsOn' => EmployeeContractField.endsOn,
+        'salary' => EmployeeContractField.salary,
         'attachmentObjectKey' ||
         'uploadReceipt' => EmployeeContractField.attachment,
         _ => null,
@@ -1020,6 +1035,7 @@ class EmployeeContractController extends ChangeNotifier {
         'signedOn' => EmployeeContractField.signedOn,
         'startsOn' => EmployeeContractField.startsOn,
         'endsOn' => EmployeeContractField.endsOn,
+        'salary' => EmployeeContractField.salary,
         'attachmentObjectKey' ||
         'uploadReceipt' => EmployeeContractField.attachment,
         _ => null,

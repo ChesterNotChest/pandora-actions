@@ -67,6 +67,7 @@ class EmployeeContractPane extends StatefulWidget {
 }
 
 class _EmployeeContractPaneState extends State<EmployeeContractPane> {
+  final _salaryController = TextEditingController();
   final TextEditingController _contractNoController = TextEditingController();
 
   @override
@@ -97,6 +98,7 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   @override
   void dispose() {
     widget.controller.removeListener(_handleChanged);
+    _salaryController.dispose();
     _contractNoController.dispose();
     super.dispose();
   }
@@ -107,6 +109,8 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   }
 
   void _syncControllerText() {
+    final salary = widget.controller.draft.salary;
+    if (_salaryController.text != salary) _salaryController.text = salary;
     final value = widget.controller.draft.contractNo;
     if (_contractNoController.text != value) {
       _contractNoController.text = value;
@@ -533,6 +537,19 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                   onChanged: controller.updateEndsOn,
                 ),
               ),
+            const SizedBox(height: AppSpace.xs),
+            PersonnelFieldGridRow(
+              label: '月薪（人民币元）',
+              child: PaperTextField(
+                key: const Key('employee-contract-salary'),
+                semanticLabel: '月薪（人民币元）',
+                controller: _salaryController,
+                dense: true,
+                enabled: !controller.isSubmitting,
+                errorText: errors[EmployeeContractField.salary],
+                onChanged: controller.updateSalary,
+              ),
+            ),
             const SizedBox(height: AppSpace.md),
             PersonnelFieldGridRow(
               label: '附件',
