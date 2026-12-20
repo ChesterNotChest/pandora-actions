@@ -145,6 +145,10 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (termType == EmployeeContractTermType.fixed && draft.endsOn == null) {
       throw AppFailure.validation('固定期限必须填写结束日期。');
     }
+    final salary = _normalizeSalary(draft.salary);
+    if (salary == null) {
+      throw AppFailure.validation('月薪必须大于 0，最多 16 位整数和 2 位小数。');
+    }
     final data = await _context.api.invoke(
       (client, authorization) => client.apiUsersUserIdEmployeeContractsPost(
         authorization: authorization,
@@ -157,6 +161,7 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
           endsOn: termType == EmployeeContractTermType.indefinite
               ? null
               : draft.endsOn,
+          salary: salary,
           uploadReceipt: receipt,
         ),
       ),
@@ -224,6 +229,17 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
           ),
     );
     return EmployeeContractReminderPage.fromJson(asJsonMap(data));
+  }
+
+  static String? _normalizeSalary(String raw) {
+    final value = raw.trim();
+    if (!RegExp(r'^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$').hasMatch(value)) {
+      return null;
+    }
+    final parts = value.split('.');
+    final fraction = parts.length > 1 ? parts[1].padRight(2, '0') : '00';
+    final normalized = '${parts[0]}.$fraction';
+    return normalized == '0.00' ? null : normalized;
   }
 
   int _id(String raw) {

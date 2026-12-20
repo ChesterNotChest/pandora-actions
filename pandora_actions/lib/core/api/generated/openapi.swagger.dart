@@ -2391,6 +2391,44 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///用待入职上传凭据识别人员与首份合同候选字段
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  apiEmployeeContractRecognitionsPost({
+    String? authorization,
+    required EmployeeContractRecognitionRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractRecognition,
+      () => ApiResponseEmployeeContractRecognition.fromJsonFactory,
+    );
+
+    return _apiEmployeeContractRecognitionsPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///用待入职上传凭据识别人员与首份合同候选字段
+  ///@param Authorization
+  @POST(path: '/api/employee-contract-recognitions', optionalBody: true)
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  _apiEmployeeContractRecognitionsPost({
+    @Header('Authorization') String? authorization,
+    @Body() required EmployeeContractRecognitionRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用待入职上传凭据识别人员与首份合同候选字段',
+      operationId: 'employeeContractOnboardingRecognition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
   ///上传待入职员工首份劳动合同 PDF
   ///@param Authorization
   Future<chopper.Response<ApiResponseEmployeeContractUpload>>
@@ -7781,6 +7819,81 @@ extension $ApiResponseEmployeeContractPageExtension
 }
 
 @JsonSerializable(explicitToJson: true)
+class ApiResponseEmployeeContractRecognition {
+  const ApiResponseEmployeeContractRecognition({
+    this.data,
+    this.error,
+    this.success,
+  });
+
+  factory ApiResponseEmployeeContractRecognition.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiResponseEmployeeContractRecognitionFromJson(json);
+
+  static const toJsonFactory = _$ApiResponseEmployeeContractRecognitionToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiResponseEmployeeContractRecognitionToJson(this);
+
+  @JsonKey(name: 'data')
+  final EmployeeContractRecognition? data;
+  @JsonKey(name: 'error')
+  final ApiError? error;
+  @JsonKey(name: 'success')
+  final bool? success;
+  static const fromJsonFactory =
+      _$ApiResponseEmployeeContractRecognitionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiResponseEmployeeContractRecognition &&
+            (identical(other.data, data) ||
+                const DeepCollectionEquality().equals(other.data, data)) &&
+            (identical(other.error, error) ||
+                const DeepCollectionEquality().equals(other.error, error)) &&
+            (identical(other.success, success) ||
+                const DeepCollectionEquality().equals(other.success, success)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(data) ^
+      const DeepCollectionEquality().hash(error) ^
+      const DeepCollectionEquality().hash(success) ^
+      runtimeType.hashCode;
+}
+
+extension $ApiResponseEmployeeContractRecognitionExtension
+    on ApiResponseEmployeeContractRecognition {
+  ApiResponseEmployeeContractRecognition copyWith({
+    EmployeeContractRecognition? data,
+    ApiError? error,
+    bool? success,
+  }) {
+    return ApiResponseEmployeeContractRecognition(
+      data: data ?? this.data,
+      error: error ?? this.error,
+      success: success ?? this.success,
+    );
+  }
+
+  ApiResponseEmployeeContractRecognition copyWithWrapped({
+    Wrapped<EmployeeContractRecognition?>? data,
+    Wrapped<ApiError?>? error,
+    Wrapped<bool?>? success,
+  }) {
+    return ApiResponseEmployeeContractRecognition(
+      data: (data != null ? data.value : this.data),
+      error: (error != null ? error.value : this.error),
+      success: (success != null ? success.value : this.success),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiResponseEmployeeContractReminderResponse {
   const ApiResponseEmployeeContractReminderResponse({
     this.data,
@@ -12361,6 +12474,7 @@ extension $CreateDepartmentRequestExtension on CreateDepartmentRequest {
 @JsonSerializable(explicitToJson: true)
 class CreateRequest {
   const CreateRequest({
+    required this.contract,
     this.email,
     required this.idCard,
     this.mbti,
@@ -12375,6 +12489,8 @@ class CreateRequest {
   static const toJsonFactory = _$CreateRequestToJson;
   Map<String, dynamic> toJson() => _$CreateRequestToJson(this);
 
+  @JsonKey(name: 'contract')
+  final EmployeeContractCreateRequest contract;
   @JsonKey(name: 'email')
   final String? email;
   @JsonKey(name: 'idCard')
@@ -12393,6 +12509,11 @@ class CreateRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is CreateRequest &&
+            (identical(other.contract, contract) ||
+                const DeepCollectionEquality().equals(
+                  other.contract,
+                  contract,
+                )) &&
             (identical(other.email, email) ||
                 const DeepCollectionEquality().equals(other.email, email)) &&
             (identical(other.idCard, idCard) ||
@@ -12418,6 +12539,7 @@ class CreateRequest {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(contract) ^
       const DeepCollectionEquality().hash(email) ^
       const DeepCollectionEquality().hash(idCard) ^
       const DeepCollectionEquality().hash(mbti) ^
@@ -12429,6 +12551,7 @@ class CreateRequest {
 
 extension $CreateRequestExtension on CreateRequest {
   CreateRequest copyWith({
+    EmployeeContractCreateRequest? contract,
     String? email,
     String? idCard,
     String? mbti,
@@ -12437,6 +12560,7 @@ extension $CreateRequestExtension on CreateRequest {
     String? username,
   }) {
     return CreateRequest(
+      contract: contract ?? this.contract,
       email: email ?? this.email,
       idCard: idCard ?? this.idCard,
       mbti: mbti ?? this.mbti,
@@ -12447,6 +12571,7 @@ extension $CreateRequestExtension on CreateRequest {
   }
 
   CreateRequest copyWithWrapped({
+    Wrapped<EmployeeContractCreateRequest>? contract,
     Wrapped<String?>? email,
     Wrapped<String>? idCard,
     Wrapped<String?>? mbti,
@@ -12455,6 +12580,7 @@ extension $CreateRequestExtension on CreateRequest {
     Wrapped<String?>? username,
   }) {
     return CreateRequest(
+      contract: (contract != null ? contract.value : this.contract),
       email: (email != null ? email.value : this.email),
       idCard: (idCard != null ? idCard.value : this.idCard),
       mbti: (mbti != null ? mbti.value : this.mbti),
@@ -15868,6 +15994,7 @@ class EmployeeContractCreateRequest {
   const EmployeeContractCreateRequest({
     required this.contractNo,
     this.endsOn,
+    required this.salary,
     required this.signedOn,
     required this.startsOn,
     required this.termType,
@@ -15884,6 +16011,8 @@ class EmployeeContractCreateRequest {
   final String contractNo;
   @JsonKey(name: 'endsOn', toJson: _dateToJson)
   final DateTime? endsOn;
+  @JsonKey(name: 'salary')
+  final String salary;
   @JsonKey(name: 'signedOn', toJson: _dateToJson)
   final DateTime signedOn;
   @JsonKey(name: 'startsOn', toJson: _dateToJson)
@@ -15905,6 +16034,8 @@ class EmployeeContractCreateRequest {
                 )) &&
             (identical(other.endsOn, endsOn) ||
                 const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.salary, salary) ||
+                const DeepCollectionEquality().equals(other.salary, salary)) &&
             (identical(other.signedOn, signedOn) ||
                 const DeepCollectionEquality().equals(
                   other.signedOn,
@@ -15934,6 +16065,7 @@ class EmployeeContractCreateRequest {
   int get hashCode =>
       const DeepCollectionEquality().hash(contractNo) ^
       const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(salary) ^
       const DeepCollectionEquality().hash(signedOn) ^
       const DeepCollectionEquality().hash(startsOn) ^
       const DeepCollectionEquality().hash(termType) ^
@@ -15946,6 +16078,7 @@ extension $EmployeeContractCreateRequestExtension
   EmployeeContractCreateRequest copyWith({
     String? contractNo,
     DateTime? endsOn,
+    String? salary,
     DateTime? signedOn,
     DateTime? startsOn,
     String? termType,
@@ -15954,6 +16087,7 @@ extension $EmployeeContractCreateRequestExtension
     return EmployeeContractCreateRequest(
       contractNo: contractNo ?? this.contractNo,
       endsOn: endsOn ?? this.endsOn,
+      salary: salary ?? this.salary,
       signedOn: signedOn ?? this.signedOn,
       startsOn: startsOn ?? this.startsOn,
       termType: termType ?? this.termType,
@@ -15964,6 +16098,7 @@ extension $EmployeeContractCreateRequestExtension
   EmployeeContractCreateRequest copyWithWrapped({
     Wrapped<String>? contractNo,
     Wrapped<DateTime?>? endsOn,
+    Wrapped<String>? salary,
     Wrapped<DateTime>? signedOn,
     Wrapped<DateTime>? startsOn,
     Wrapped<String>? termType,
@@ -15972,6 +16107,7 @@ extension $EmployeeContractCreateRequestExtension
     return EmployeeContractCreateRequest(
       contractNo: (contractNo != null ? contractNo.value : this.contractNo),
       endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      salary: (salary != null ? salary.value : this.salary),
       signedOn: (signedOn != null ? signedOn.value : this.signedOn),
       startsOn: (startsOn != null ? startsOn.value : this.startsOn),
       termType: (termType != null ? termType.value : this.termType),
@@ -16057,6 +16193,7 @@ class EmployeeContractItem {
     this.disabledAt,
     this.downloadPath,
     this.endsOn,
+    this.salary,
     this.signedOn,
     this.startsOn,
     this.status,
@@ -16084,6 +16221,8 @@ class EmployeeContractItem {
   final String? downloadPath;
   @JsonKey(name: 'endsOn', toJson: _dateToJson)
   final DateTime? endsOn;
+  @JsonKey(name: 'salary')
+  final String? salary;
   @JsonKey(name: 'signedOn', toJson: _dateToJson)
   final DateTime? signedOn;
   @JsonKey(name: 'startsOn', toJson: _dateToJson)
@@ -16132,6 +16271,8 @@ class EmployeeContractItem {
                 )) &&
             (identical(other.endsOn, endsOn) ||
                 const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.salary, salary) ||
+                const DeepCollectionEquality().equals(other.salary, salary)) &&
             (identical(other.signedOn, signedOn) ||
                 const DeepCollectionEquality().equals(
                   other.signedOn,
@@ -16165,6 +16306,7 @@ class EmployeeContractItem {
       const DeepCollectionEquality().hash(disabledAt) ^
       const DeepCollectionEquality().hash(downloadPath) ^
       const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(salary) ^
       const DeepCollectionEquality().hash(signedOn) ^
       const DeepCollectionEquality().hash(startsOn) ^
       const DeepCollectionEquality().hash(status) ^
@@ -16182,6 +16324,7 @@ extension $EmployeeContractItemExtension on EmployeeContractItem {
     DateTime? disabledAt,
     String? downloadPath,
     DateTime? endsOn,
+    String? salary,
     DateTime? signedOn,
     DateTime? startsOn,
     String? status,
@@ -16196,6 +16339,7 @@ extension $EmployeeContractItemExtension on EmployeeContractItem {
       disabledAt: disabledAt ?? this.disabledAt,
       downloadPath: downloadPath ?? this.downloadPath,
       endsOn: endsOn ?? this.endsOn,
+      salary: salary ?? this.salary,
       signedOn: signedOn ?? this.signedOn,
       startsOn: startsOn ?? this.startsOn,
       status: status ?? this.status,
@@ -16212,6 +16356,7 @@ extension $EmployeeContractItemExtension on EmployeeContractItem {
     Wrapped<DateTime?>? disabledAt,
     Wrapped<String?>? downloadPath,
     Wrapped<DateTime?>? endsOn,
+    Wrapped<String?>? salary,
     Wrapped<DateTime?>? signedOn,
     Wrapped<DateTime?>? startsOn,
     Wrapped<String?>? status,
@@ -16232,6 +16377,7 @@ extension $EmployeeContractItemExtension on EmployeeContractItem {
           ? downloadPath.value
           : this.downloadPath),
       endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      salary: (salary != null ? salary.value : this.salary),
       signedOn: (signedOn != null ? signedOn.value : this.signedOn),
       startsOn: (startsOn != null ? startsOn.value : this.startsOn),
       status: (status != null ? status.value : this.status),
@@ -16346,6 +16492,164 @@ extension $EmployeeContractPageExtension on EmployeeContractPage {
       page: (page != null ? page.value : this.page),
       size: (size != null ? size.value : this.size),
       total: (total != null ? total.value : this.total),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractRecognition {
+  const EmployeeContractRecognition({
+    this.endsOn,
+    this.idCard,
+    this.name,
+    this.phone,
+    this.salary,
+    this.startsOn,
+  });
+
+  factory EmployeeContractRecognition.fromJson(Map<String, dynamic> json) =>
+      _$EmployeeContractRecognitionFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractRecognitionToJson;
+  Map<String, dynamic> toJson() => _$EmployeeContractRecognitionToJson(this);
+
+  @JsonKey(name: 'endsOn', toJson: _dateToJson)
+  final DateTime? endsOn;
+  @JsonKey(name: 'idCard')
+  final String? idCard;
+  @JsonKey(name: 'name')
+  final String? name;
+  @JsonKey(name: 'phone')
+  final String? phone;
+  @JsonKey(name: 'salary')
+  final String? salary;
+  @JsonKey(name: 'startsOn', toJson: _dateToJson)
+  final DateTime? startsOn;
+  static const fromJsonFactory = _$EmployeeContractRecognitionFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractRecognition &&
+            (identical(other.endsOn, endsOn) ||
+                const DeepCollectionEquality().equals(other.endsOn, endsOn)) &&
+            (identical(other.idCard, idCard) ||
+                const DeepCollectionEquality().equals(other.idCard, idCard)) &&
+            (identical(other.name, name) ||
+                const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.phone, phone) ||
+                const DeepCollectionEquality().equals(other.phone, phone)) &&
+            (identical(other.salary, salary) ||
+                const DeepCollectionEquality().equals(other.salary, salary)) &&
+            (identical(other.startsOn, startsOn) ||
+                const DeepCollectionEquality().equals(
+                  other.startsOn,
+                  startsOn,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(endsOn) ^
+      const DeepCollectionEquality().hash(idCard) ^
+      const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(phone) ^
+      const DeepCollectionEquality().hash(salary) ^
+      const DeepCollectionEquality().hash(startsOn) ^
+      runtimeType.hashCode;
+}
+
+extension $EmployeeContractRecognitionExtension on EmployeeContractRecognition {
+  EmployeeContractRecognition copyWith({
+    DateTime? endsOn,
+    String? idCard,
+    String? name,
+    String? phone,
+    String? salary,
+    DateTime? startsOn,
+  }) {
+    return EmployeeContractRecognition(
+      endsOn: endsOn ?? this.endsOn,
+      idCard: idCard ?? this.idCard,
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      salary: salary ?? this.salary,
+      startsOn: startsOn ?? this.startsOn,
+    );
+  }
+
+  EmployeeContractRecognition copyWithWrapped({
+    Wrapped<DateTime?>? endsOn,
+    Wrapped<String?>? idCard,
+    Wrapped<String?>? name,
+    Wrapped<String?>? phone,
+    Wrapped<String?>? salary,
+    Wrapped<DateTime?>? startsOn,
+  }) {
+    return EmployeeContractRecognition(
+      endsOn: (endsOn != null ? endsOn.value : this.endsOn),
+      idCard: (idCard != null ? idCard.value : this.idCard),
+      name: (name != null ? name.value : this.name),
+      phone: (phone != null ? phone.value : this.phone),
+      salary: (salary != null ? salary.value : this.salary),
+      startsOn: (startsOn != null ? startsOn.value : this.startsOn),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class EmployeeContractRecognitionRequest {
+  const EmployeeContractRecognitionRequest({required this.uploadReceipt});
+
+  factory EmployeeContractRecognitionRequest.fromJson(
+    Map<String, dynamic> json,
+  ) => _$EmployeeContractRecognitionRequestFromJson(json);
+
+  static const toJsonFactory = _$EmployeeContractRecognitionRequestToJson;
+  Map<String, dynamic> toJson() =>
+      _$EmployeeContractRecognitionRequestToJson(this);
+
+  @JsonKey(name: 'uploadReceipt')
+  final String uploadReceipt;
+  static const fromJsonFactory = _$EmployeeContractRecognitionRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is EmployeeContractRecognitionRequest &&
+            (identical(other.uploadReceipt, uploadReceipt) ||
+                const DeepCollectionEquality().equals(
+                  other.uploadReceipt,
+                  uploadReceipt,
+                )));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(uploadReceipt) ^ runtimeType.hashCode;
+}
+
+extension $EmployeeContractRecognitionRequestExtension
+    on EmployeeContractRecognitionRequest {
+  EmployeeContractRecognitionRequest copyWith({String? uploadReceipt}) {
+    return EmployeeContractRecognitionRequest(
+      uploadReceipt: uploadReceipt ?? this.uploadReceipt,
+    );
+  }
+
+  EmployeeContractRecognitionRequest copyWithWrapped({
+    Wrapped<String>? uploadReceipt,
+  }) {
+    return EmployeeContractRecognitionRequest(
+      uploadReceipt: (uploadReceipt != null
+          ? uploadReceipt.value
+          : this.uploadReceipt),
     );
   }
 }
