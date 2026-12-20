@@ -22,3 +22,39 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+
+## 本轮修订记录（修订者，非审查结论）
+
+- 触发：PR #157 最新 `REQUEST_CHANGES` 两项——同步最新 `origin/dev`（包含 PR #148）并解决 `QUESTIONS.md` 冲突；明确 `require-contract-on-employee-create` 的待入职对象创建/清理互斥并补充交错验收场景。
+- 合并状态：已执行 `git merge --no-commit origin/dev`，`QUESTIONS.md` 冲突保留合同到期管理员提醒、合同识别与薪资、MySQL 与连接池采集双方仍有效行及原表格格式；未提交、未推送、未切分支。其余 `origin/dev` 变更按正常合并保留。
+- 本轮语义修订文件：`proposal.md`、`specs/backend--employee-contract/spec.md`、`specs/backend--user/spec.md`、`design.md`、`test-plan.md`、`tasks.md`。
+- 核心变化：待入职对象 Key 改为 `pending/{actorId}/{uuid}.pdf`；创建事务与 `EmployeeContractCleanupService` 待入职清理共用现有 `UserLifecycleLockPort` 对上传管理员用户行取数据库写锁，锁覆盖到各自事务提交/回滚；创建在锁内 `requireObjectMatches` 并写入，清理在锁内二次查询 `existsByAttachmentObjectKey` 后删除；清理先完成时创建锁内以 `contract.uploadReceipt` 整单拒绝且不写任何行，创建先提交时清理锁内看到引用并跳过删除。新增 `backend--employee-contract` 交错场景与 `test-plan.md` 可控交错测试映射（`EmployeeContractMysqlTest::pendingCreateAndCleanupSerializeOnUploaderRowLock`、`EmployeeContractCleanupTest::pendingCleanupLocksUploaderRowBeforeReferenceCheck`）。
+- 需独立复审范围：上述所有修订后的 `proposal.md`、三个 delta specs、`design.md`、`test-plan.md`、`tasks.md`；重点复核互斥是否覆盖锁获取、锁内对象/引用复核、OSS 删除与事务提交/回滚，清理先完成时创建原子拒绝是否无悬空引用，以及新增场景映射与既有测试类扩展是否可实施。基础变更 `add-contract-recognition-and-salary` 经核对仅有既有 v1 用户 Key 对象“保持未引用供清理”的通用断言，无同一待入职创建/清理竞态断言，未改动其规划。
+- 审查有效性：本文件上方历史 `APPROVE` 仅覆盖本轮修订前的计划内容；按 Invalidation scope，本轮 requirement、scenario、design decision、scenario mapping、test/check locator、Assertion scope 与 tasks 的语义变化已使其失效。本轮修订者不给出新 `VERDICT`，须由独立 fresh-context 审查者只读复审并按模板结论更新本文件。
+- 补充修订（父代理核对后）：`specs/backend--user/spec.md` 新增 `MODIFIED Requirements` 完整修订主规格「不存在用户只空锁且不泄露存在性」，明确不存在目标仍空锁不创建/不泄露存在性，待入职创建为附件引用互斥锁定上传管理员已有用户行且新员工 `userId` 在提交事务建立新行时生成；`test-plan.md` 同步该 requirement 的既有 scenario 并复用真实既有测试定位 `UserLifecycleLockSqliteTest::不存在用户只空锁，不创建记录`、`UserServiceTest::missingUserDisableReturnsNotFoundWithoutCreatingRow`；`design.md` 与 `proposal.md` 消除相反或防御性表述；`tasks.md` 2.1 补充既有空锁用例回归。新增需独立复审范围：`specs/backend--user/spec.md` 的 MODIFIED requirement、`test-plan.md` 新增映射与 Coverage note、`proposal.md`/`design.md` 对应表述及 `tasks.md` 2.1；新增 actor 行锁互斥仍由既有交错 scenario 承接。
+
+## 独立复审记录（fresh-context 审查者，PR #157 两项修正）
+
+## Review Record
+
+- Change: require-contract-on-employee-create
+- Reviewer: 独立 fresh-context 审查者（只读）
+- Access: read-only; this file is the only write
+- Reviewed plan: proposal.md, specs/backend--user/spec.md, specs/backend--employee-contract/spec.md, specs/frontend--admin-personnel/spec.md, design.md, test-plan.md, tasks.md（当前工作树修订版；仅覆盖 PR #157 两项审查修正：dev 同步 `QUESTIONS.md` 冲突解决，以及待入职对象上传创建/清理互斥机制及其规划联动）
+- Invalidation scope: any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope, or Coverage note. Recomputing a checkbox after checking unchanged assertions, or external run/log changes alone, does not invalidate this review.
+- Scope limit: 本次审查覆盖 PR #157 两项意见对应的当前修订计划，结论见本记录末尾；历史审查记录按原样保留。
+- 核对证据：`QUESTIONS.md` 合并结果保留双方有效行（合同到期管理员提醒、合同识别与薪资、MySQL 与连接池采集）及原表格排版，合并双方仅该文件同时改动；`UserLifecycleLockPort`/`UserLifecycleLockAdapter` 以 `MANDATORY` 事务内 `lockById` 空更新取真实行锁；`EmployeeContractCleanupService` 既有 `REQUIRES_NEW` 事务模板与 `UserLifecycleLockPort` 可扩展 `READ_COMMITTED` 待入职分支；`EmployeeContractAttachments` 现有对象 Key、v1 凭据与 `requireObjectMatches` 可扩展 v2 待入职形态并映射 `OssStorageException.Reason.NOT_FOUND`；`UserOperations.create` 新建用户行且不锁目标既有行，`EmployeeContractRepository.existsByAttachmentObjectKey`/`findByAttachmentObjectKey` 与唯一约束支撑引用复核；`test-plan.md` 的既有定位 `UserLifecycleLockSqliteTest::不存在用户只空锁，不创建记录`、`UserServiceTest::missingUserDisableReturnsNotFoundWithoutCreatingRow` 均对应真实既有测试，新增交错用例可扩展现有 `EmployeeContractMysqlTest`/`EmployeeContractCleanupTest`。
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+None.
+
+## Verdict
+
+VERDICT: APPROVE

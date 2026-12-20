@@ -55,6 +55,16 @@
   - [ ] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::updateAndRestoreIgnoreFirstContractRequirement
 - Assertion scope: 分别调用 `PUT /api/users/{userId}` 更新既有人员资料与 `POST /api/users/{userId}/restore` 复职，断言请求体无需 `contract`、权限/字段校验/响应形状与既有行为一致，不创建合同、不写 `EMPLOYEE_CONTRACT_CREATE` 审计，也不因缺少合同返回 `VALIDATION_FAILED`；既有 UserService 构造/更新/复职回归用例同步新构造器端口后保持断言。
 
+### Requirement: 不存在用户只空锁且不泄露存在性
+
+#### Scenario: 不存在用户只空锁
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserLifecycleLockSqliteTest.java::不存在用户只空锁，不创建记录
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::missingUserDisableReturnsNotFoundWithoutCreatingRow
+- Assertion scope: 锁对不存在目标用户影响 0 行、不创建记录；服务入口随后返回 `NOT_FOUND`，不以锁结果泄露存在性；复用既有已确认测试定位与断言。
+- Coverage note: 待入职创建为附件引用互斥锁定上传管理员已有行的行为，由 `backend--employee-contract / 待入职首份合同引用与待入职附件清理保护 / 创建与清理交错时按上传者行锁互斥` 场景承接。
+
 ## backend--employee-contract
 
 ### Requirement: 新员工无 userId 的待入职上传与识别凭据
@@ -85,7 +95,7 @@
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingGraceAndReferenceProtection
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingDatabaseOrDeleteFailureKeepsObject
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::createAtomicRollbackLeavesNoUserOrContract
-- Assertion scope: 待入职上传后创建因校验/冲突/审计/数据库失败回滚，cleanup 在宽限期内保留对象；超过宽限期且数据库确认无合同时删除；数据库读取失败、删除失败、提交结果不明时保留对象并等待后续轮次；断言清理不调用用户行锁、不伪造用户标识、无合同/用户残留。
+- Assertion scope: 待入职上传后创建因校验/冲突/审计/数据库失败回滚，cleanup 在宽限期内保留对象；超过宽限期且在持上传管理员用户行锁事务内确认无合同时删除；数据库读取失败、删除失败或删除结果不明时不误删、对象仍存在时保留待后续轮次；断言待入职清理使用上传管理员用户行锁并在锁内二次查询引用，不伪造用户标识，无合同/用户残留。
 
 #### Scenario: 已引用待入职对象不被清理
 
@@ -93,7 +103,14 @@
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::createSuccessLinksPendingObject
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingGraceAndReferenceProtection
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingDisabledContractReferenceProtectsObject
-- Assertion scope: 原子创建成功后合同 `attachment_object_key` 为待入职对象 Key，合同详情/附件下载读取同一对象；cleanup 扫描该已引用对象（含合同被停用后）断言跳过删除并保留对象与历史附件，后续可选新合同不重复引用同一对象。
+- Assertion scope: 原子创建成功后合同 `attachment_object_key` 为待入职对象 Key，合同详情/附件下载读取同一对象；cleanup 持上传管理员用户行锁复核到已提交引用后跳过删除并保留对象与历史附件（含合同被停用后），后续可选新合同不重复引用同一对象。
+
+#### Scenario: 创建与清理交错时按上传者行锁互斥
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::pendingCreateAndCleanupSerializeOnUploaderRowLock
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingCleanupLocksUploaderRowBeforeReferenceCheck
+- Assertion scope: 使用可控交错（方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`，复用既有并发测试夹具与显式同步点/可控锁）在真实 MySQL 覆盖两种顺序：创建事务先持有上传管理员用户行锁并延迟提交时，清理事务等待同一锁，创建提交后清理在锁内查询到合同引用并跳过删除；清理事务先持有同一锁、锁内复核无引用并删除对象后提交，创建事务随后取得锁在锁内复核对象已不存在，返回 HTTP 400 `VALIDATION_FAILED` 定位 `contract.uploadReceipt`，不写入用户、合同或成功审计，不留下悬空引用。断言互斥来自数据库用户行锁并覆盖各自事务提交/回滚，不依赖 JVM 锁或仅加大宽限期。
 
 ## frontend--admin-personnel
 

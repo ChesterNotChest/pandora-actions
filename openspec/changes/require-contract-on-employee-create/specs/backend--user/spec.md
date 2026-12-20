@@ -4,7 +4,7 @@
 
 ### Requirement: 新增员工必须与首份劳动合同原子创建
 
-管理员人员新增入口 `POST /api/users` SHALL 要求请求携带必填 `contract` 对象，含 `contractNo`、`termType`、`signedOn`、`startsOn`、`endsOn`（固定期限必填）、`salary`（新合同人民币月薪必填且大于 0）与待入职 `uploadReceipt`。缺少/非法合同字段或月薪、凭据缺失/过期/非本人/非待入职范围 MUST 返回 HTTP 400 `VALIDATION_FAILED`（合同字段定位 `contract.<字段>`，凭据定位 `contract.uploadReceipt`），不创建用户、合同、成功审计或引用对象。合法请求 SHALL 在同一数据库事务一次提交人员、首份合同及 `USER_CREATE`、`EMPLOYEE_CONTRACT_CREATE` 审计；任一步失败 MUST 整体回滚，不留孤立人员/合同/半写审计。仅管理员可调用，默认员工、唯一性/重复证件提示、一次性初始密码与响应形状不变。
+管理员人员新增入口 `POST /api/users` SHALL 要求请求携带必填 `contract` 对象，含 `contractNo`、`termType`、`signedOn`、`startsOn`、`endsOn`（固定期限必填）、`salary`（新合同人民币月薪必填且大于 0）与待入职 `uploadReceipt`。缺少/非法合同字段或月薪、凭据缺失/过期/非本人/非待入职范围、对象已被清理或与凭据不符 MUST 返回 HTTP 400 `VALIDATION_FAILED`（合同字段定位 `contract.<字段>`，凭据/对象定位 `contract.uploadReceipt`），不创建用户、合同、成功审计或引用对象。合法请求 SHALL 在同一数据库事务一次提交人员、首份合同及两条成功审计；事务 SHALL 以上传管理员用户行锁与待入职清理互斥，锁覆盖到提交/回滚并在锁内复核对象存在且匹配；任一步失败 MUST 整体回滚，不留孤立人员/合同/半写审计。仅管理员可调用，默认员工、唯一性/重复证件提示、一次性初始密码与响应形状不变。
 
 #### Scenario: 合法人员与首份合同原子创建
 
@@ -39,3 +39,14 @@
 
 - **WHEN** 管理员调用 `PUT /api/users/{userId}` 更新既有人员资料，或调用 `POST /api/users/{userId}/restore` 复职已离职人员
 - **THEN** 请求与响应契约、权限校验、字段校验与既有行为保持不变，不要求 `contract` 字段、不创建合同、不写入 `EMPLOYEE_CONTRACT_CREATE` 审计，也不因缺少合同被视为非法请求
+
+## MODIFIED Requirements
+
+### Requirement: 不存在用户只空锁且不泄露存在性
+
+目标不存在时端口 SHALL 按空锁处理，不创建记录、不泄露存在性，随后仍由既有授权与存在性判定返回 `FORBIDDEN` 或 `NOT_FOUND`。人员录入在提交事务建立新行；待入职创建首份合同时，为与待入职附件清理互斥，SHALL 通过同一用户生命周期锁端口锁定上传管理员已有用户行，锁覆盖到提交或回滚，新员工 `userId` 在该提交事务建立新行时生成；目标不存在时仍按空锁与既有返回处理。
+
+#### Scenario: 不存在用户只空锁
+
+- **WHEN** 生命周期写入口指向不存在的用户
+- **THEN** 锁影响 0 行，不创建用户；随后按既有规则返回 `NOT_FOUND`，不以锁结果泄露存在性
