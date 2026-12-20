@@ -32,6 +32,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.schema.TaskStatus;
@@ -278,5 +280,20 @@ public class NotificationDeliveryRulesTest {
         when(targetAccess.canView(new UserFact(9L, Role.EMPLOYEE), TargetType.TASK, 71L)).thenReturn(false);
         assertFalse(rules.deliverable(9L, resultEvent()));
         assertFalse(rules.deliverable(9L, commentEvent()));
+    }
+
+    @Test void readBatchTaskViewScopeResolvesActorOnce() {
+        var scope = com.pandora.server.services.TaskModule.TaskPermission.TaskViewScope.all(2L);
+        var resolution = new com.pandora.server.services.TaskModule.TaskPermission.TaskViewResolution(
+                com.pandora.server.schema.PermissionCriterion.hie, scope);
+        when(permissions.viewScopeWithCriterion(2L)).thenReturn(resolution);
+        var batch = rules.beginRead(new UserFact(2L, Role.EMPLOYEE));
+        org.junit.jupiter.api.Assertions.assertEquals(scope, batch.taskViewScope());
+        org.junit.jupiter.api.Assertions.assertEquals(scope, batch.taskViewScope());
+        verify(permissions).viewScopeWithCriterion(2L);
+        verify(permissions, never()).viewCriterion(anyLong());
+        verify(permissions, never()).viewScope(anyLong());
+        verify(permissions, never()).viewScope(anyLong(),
+                any(com.pandora.server.schema.PermissionCriterion.class));
     }
 }

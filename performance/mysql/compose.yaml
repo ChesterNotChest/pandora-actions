@@ -1,0 +1,63 @@
+# Facility A overlay for performance/runtime/compose.yaml.
+#
+# Compose merges this file over the runtime base, so the images, fixture, load
+# scripts and one-shot MySQL stay identical; only test parameters differ.
+# Relative paths inside an overlay are resolved against the base file's directory
+# (performance/runtime), so every path this file adds arrives through an
+# environment variable exported by performance/database.sh.
+#
+# Deliberate differences from the HTTP/JVM facility:
+#   * the application runs the isolated prod profile (pool上限 30、获取超时 5000 ms),
+#     not dev, so the recorded pool limits are the ones production declares;
+#   * Actuator metrics are readable on their own loopback-only management port;
+#   * the disposable MySQL is started with Performance Schema consumers and
+#     long statement/transaction history large enough for a 5 s sampling interval.
+services:
+  db:
+    command:
+      - --innodb-buffer-pool-size=64M
+      - --performance-schema=ON
+      - --skip-log-bin
+      # Setup_consumers is runtime state: an UPDATE during the entrypoint's temporary
+      # init server is discarded when that server restarts for the real run. The
+      # consumers therefore have to be enabled on the final server's command line.
+      - --performance-schema-consumer-events-statements-current=ON
+      - --performance-schema-consumer-statements-digest=ON
+      - --performance-schema-consumer-events-statements-history-long=ON
+      - --performance-schema-consumer-events-transactions-current=ON
+      - --performance-schema-consumer-events-transactions-history-long=ON
+      - --performance-schema-events-statements-history-long-size=${PERF_STATEMENTS_HISTORY_LONG_SIZE:?}
+      - --performance-schema-events-transactions-history-long-size=${PERF_TRANSACTIONS_HISTORY_LONG_SIZE:?}
+    environment:
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?}
+    volumes:
+      - ${DB_INIT:?}:/docker-entrypoint-initdb.d/z-database-init.sh:ro
+  app:
+    entrypoint:
+      - java
+      - -XX:TieredStopAtLevel=1
+      - -Xms128m
+      - -Xmx512m
+      - -Xlog:gc*:file=/out/gc.log:utctime,level,tags:filecount=0
+      - -jar
+      - /server.jar
+      - --spring.profiles.active=prod
+      - --server.address=127.0.0.1
+      - --server.port=8080
+      - --server.tomcat.threads.max=200
+      - --server.tomcat.mbeanregistry.enabled=true
+      - --spring.datasource.hikari.register-mbeans=true
+      - --spring.jpa.show-sql=false
+      - --logging.level.org.hibernate.SQL=WARN
+      - --logging.level.com.pandora.server=INFO
+      - --management.server.address=127.0.0.1
+      - --management.server.port=${PERF_MANAGEMENT_PORT:?}
+      - --management.endpoints.web.exposure.include=health,info,metrics
+      # prod 默认抓取节假日来源；本机没有外网，隔离测试显式关闭，属测试参数而非生产配置。
+      - --pandora.holiday.remote.enabled=false
+  load:
+    environment:
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?}
+      PERF_MANAGEMENT_PORT: ${PERF_MANAGEMENT_PORT:?}
+    volumes:
+      - ${TRAFFIC_DIR:?}:/mysql:ro

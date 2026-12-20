@@ -20,6 +20,19 @@ public interface UserFactsPort {
         return find(id);
     }
 
+    /** 批量当前读；内存测试实现逐条退化为 {@link #find(long)}。 */
+    default Map<Long, UserFact> findFreshAll(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, UserFact> result = new LinkedHashMap<>();
+        for (Long id : new LinkedHashSet<>(ids)) {
+            if (id == null) continue;
+            findFresh(id).ifPresent(fact -> result.put(id, fact));
+        }
+        return result;
+    }
+
     Set<Long> idsWithRoles(Set<Role> roles);
 
     /**

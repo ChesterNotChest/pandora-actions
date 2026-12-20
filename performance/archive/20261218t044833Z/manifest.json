@@ -1,0 +1,21 @@
+{
+  "runId": "20261218t044833Z",
+  "source": "outputs/load-test/selective/20261218t044833Z",
+  "archive": "raw.zip",
+  "files": 735,
+  "rawBytes": 43862178,
+  "zipBytes": 4299374,
+  "sha256": "0da8bae84e60268fdb9d045b828e58dca1c9d6ce5fef50c4c92828c012bdfe80",
+  "jtlSummaryRows": 304,
+  "formalSamples": 68594,
+  "archivedAtUtc": "2026-12-19T17:22:10.117171+00:00",
+  "performanceBranchBaselineCommit": "c8480b1d0afd54f0a1d3340a7c64e0499d5c2da4",
+  "excludedTypes": [
+    "运行配置、令牌状态及夹具JSON"
+  ],
+  "formalReportInput": "performance/archive/20261217t172453Z/raw.zip + performance/archive/20261218t044833Z/raw.zip (merge.json)",
+  "mergedFormalSamples": 286663,
+  "mergedCompleteSamples": 348624,
+  "mergeRecord": "merge.json",
+  "redactedSecrets": "prepare-*.log 中运行口令与令牌字段已脱敏为 <redacted>"
+}

@@ -11,7 +11,7 @@
 ## Decisions
 
 - 主要交付 performance/database.md。通过 MySQL Performance Schema 及现有连接池监控获取起止快照和每 5 秒采样，记录实际池上限。累计计数按窗口取差值，重启或计数回退时分段。
-- 模块 A 提供账号和会话约定，两组设施同步采集模块 A、B 的流量。先以 1～5 人校验，再按 10、30、50 人分档。持续场景预热 1 分钟、采样 10 分钟，集中登录及单次写入记录实际批次窗口。
+- 模块 A 提供账号和会话约定，两组设施同步采集模块 A、B 的流量。可用 1～5 人校验；默认按 10、30、50、100、200 人顺序分档。持续场景预热 1 分钟、采样 10 分钟，集中登录及单次写入记录实际批次窗口。
 - 每档记录并发人数、样本数、平均耗时、P95、请求数每秒和错误率。HTTP 或业务断言失败按请求去重，合法 304 计成功。登录、任务组合查询、通知、日志 P95 暂参考 2 s、1 s、300 ms、1 s，非预期错误率参考低于 0.1%。
 
 ## Risks / Trade-offs
@@ -22,7 +22,7 @@
 
 本节优先于前述采样与采集约定。
 
-测试专用 MySQL 按实际版本以 performance_schema=ON 启动，先验证 V67 的 tasks、notifications、authorization 三个 scope。根账号仅在独立测试库启用 statements_digest、events_statements_current、events_statements_history_long、events_transactions_current、events_transactions_history_long 消费者及 statement/transaction TIMED instruments，采集账号仅授予所需 Performance Schema 表的 SELECT 以及查看 InnoDB 状态所需 PROCESS。每 5 秒采样 events_statements_summary_by_digest 累计差值、data_lock_waits、global_status 的 Innodb_deadlocks；事务按 THREAD_ID/EVENT_ID 去重并按语句嵌套关系关联 TIMER_WAIT，启动前按试跑峰值扩充 history_long 容量，有覆盖或关联缺口标缺失。测试库宿主机 iostat -dx 5 获取读写速率、等待和利用率。
+测试专用 MySQL 按实际版本以 performance_schema=ON 启动，先验证 V67 的 tasks、notifications、authorization 三个 scope。根账号仅在独立测试库启用 statements_digest、events_statements_current、events_statements_history_long、events_transactions_current、events_transactions_history_long 消费者及 statement/transaction TIMED instruments，采集账号仅授予所需 Performance Schema 表的 SELECT 以及查看 InnoDB 状态所需 PROCESS。每 5 秒采样 events_statements_summary_by_digest 累计差值、data_lock_waits、`information_schema.INNODB_METRICS` 的 `lock_deadlocks`（MySQL 8.4 已移除 `SHOW GLOBAL STATUS` 的 `Innodb_deadlocks`）；事务按 THREAD_ID 与 EVENT_ID..END_EVENT_ID 区间关联语句 TIMER_WAIT，嵌套事件仅作回退，启动前按试跑峰值扩充 history_long 容量，有覆盖或关联缺口标缺失。测试库宿主机 iostat -dx 5 获取读写速率、等待和利用率。
 
 应用使用隔离环境 prod profile，记录实际 Hikari maximumPoolSize、connectionTimeout 与 MySQL max_connections。从仅环回开放的测试 Actuator metrics 读取 hikaricp.connections.active、idle、pending、max、acquire 和 timeout，必要时只在测试启动参数暴露 metrics；按 pool 标签确认指标存在，获取耗时用窗口 SUM/COUNT 差值。每 5 秒采样，连续三点 pending>0 标持续等待，任何超时或新增死锁单列，锁等待报告持续点与事务。按隔离的单项标签窗口匹配 SQL digest，混跑按时间窗关联而不将共享 SQL 强归给单个请求。输出 performance/database.md，逐 run ID/实例/档位/请求标签列请求数、SQL digest/类型及次数、窗口 P95 毫秒、扫描行、锁等待采样、死锁窗口增量、磁盘及池采集单位和来源。分开完整和关联 SQL、认证权限 SQL、修订 SELECT/UPDATE，检查稳定命中组每请求列表 SQL 降低及写入事务的修订行竞争，交模块 B。
 
@@ -31,3 +31,26 @@
 复审补充细则。预检两个 history_long 容量均超过试跑峰值每秒事件数乘采样间隔并留一倍余量。每个窗口边界执行唯一标记 SQL，同步记录 UTC，通过其 TIMER_START/TIMER_END 将 P_S 相对计时锚定到采样窗；重复标记验证漂移，标记缺失、覆盖或计时关闭则标 N/A。用事务事件区间 THREAD_ID 与 EVENT_ID/END_EVENT_ID 关联嵌套语句，从 events_statements_history_long 按 TIMER_WAIT 计算每窗口 SQL P95，缓冲丢失标 N/A。Hikari active、max 与 active/max 按同点计算，timeout 用 COUNT 增量，acquire 用 TOTAL_TIME/COUNT 增量，记录实际单位。
 
 测试启动使用 management.endpoints.web.exposure.include=health,info,metrics，独立管理端口绑定 127.0.0.1；访问 /actuator/metrics/hikaricp.connections.{active,idle,pending,max,acquire,timeout} 并带 pool 标签。按测试库 schema 和 digest 清单筛选，排除采集、标记、预检及健康检查。data_lock_waits 为采样点快照，死锁为窗口增量，漏采单列。
+
+## 统一 JMeter 与 200 人分档
+
+- 请求驱动统一：`performance/mysql/traffic.py` 去掉 Locust 会话混合，复用 `performance/runtime/load.py` 迁出的共用 JMeter 驱动在设施 A 窗口施加相同办公混合流量；保留 `Boundary` 的窗口边界唯一标记 SQL + UTC 时间戳及 drift 复核，作为复用采集锚定（沿用其 TIMER_START/END 把 P_S 锚到采样窗、缺失/覆盖标 N/A）。既有 `auth-tasks.jmx`/`office.jmx` 的请求语义和断言继续复用。
+- 采样与配置保留：`performance/mysql/database.py` 的 digest 快照/差值、窗口 SQL P95（按事务事件 TIMER_WAIT）、pool/Hikari 指标、iostat 采集复用；保留既有 `performance/mysql/compose.yaml` overlay、运行时 compose、`dev`/`prod` profile、设施 prod 池 30/dev 池 10 与 management 端点配置，不合并/删除 overlay、不改池配置，既有采集与 N/A 缺口不裁剪。
+- 共用入口：GUI 与 CLI 复用同一总计划及后端/MySQL 容器生命周期；`database.sh` 的 mysql-preflight/mysql/pool 分项复核能力继续保留。
+- 档位与 200 用户：既有 10/30/50 证据与档位原样保留，档位表可扩展新增 100/200；默认完整 10/30/50/100/200 档（warmup 预热保留；calibrate 保留为历史可选能力，不作本轮门槛）（60 s 预热/600 s 采样），200 后降 10 人恢复观察 180 s；基线与 manifest 实际人数来自模块 A 的 200 用户基线。200 主要适用于登录/浏览/混合办公等按用户量场景，SQL/锁、连接池、触发量/队列按自身单位采集，不机械套 200。
+- 容量按实际计算：runtime 5 键×200=1000、auth prime 2 键×200=400；不预设 1024 分窗设计，仅实际计算超过实例容量时才做最小必要分组并记录实际键数，绝不调整生产容量。
+- 计量与查看：短批 RPS 用最早 start 到最晚 end（现有样本 `utc_ms` 为完成时间，start=`utc_ms-elapsed`，不把 `utc_ms` 当 start），原始 CSV 不改；错误率按真实失败计数，有失败仍保留报告再使验证返回非零。以 JMeter 原生界面/聚合/HTML（JTL 逐请求真实 elapsed/label/success 可见）与现有 Markdown（`performance/database.md`、`performance/report.md`）查看指标并保留 MySQL/SQL（次数、窗口 P95、扫描行、锁等待/死锁）与 Hikari 池（active/max/idle/pending/acquire/timeout）观测；不建设自定义四指标仪表盘/复杂转换器/录制平台，不专项做回放；原始 CSV/JTL 不可改。
+- 保留既有校验：digest/池/锁/死锁/事务检查与 N/A 缺口不裁剪。旧 `20261213` 证据保留。
+
+### 原生 JMeter 总计划与容器生命周期
+
+1. `performance/load.cmd` 调用 `performance/load.ps1`，打开 `performance/gui/` 下的同一份完整原生总计划。打开阶段完成路径、参数和计划文件装载；容器启动、健康请求、数据种入及采集均由 JMeter Start 触发。Windows 开始菜单快捷方式启动普通中文 JMeter。
+2. 总计划实际包含四部分：登录与任务查询（含授权、稳定 304、失效重算、冷索引重启及月视图）；通知与日志（含业务触发、事务提交可见性、重试、预检/校准、对账、mixed-calendar、mixed-journal 及 founder-observer 观察；mixed 在既有 office ThreadGroup 的同一正式窗口执行，业务用户保持 N 个独立账号并另设 1 个独立观察者）；HTTP 线程/JVM/主机观测；MySQL SQL/锁/事务/Hikari 观测。独立 office runner 保留 mixed/founder-observer 现有能力。可见节点用内容名称，移除“模块 A/B”“设施 A/B”“入口控制/入口对齐”等标签。删除自制 NativeJtlGui、历史扫描树及实时结果注入。
+3. 以原生线程组、控制器和请求 sampler 展示各场景及 10/30/50/100/200 档，默认启用并顺序运行，用户可原生禁用某组。复用原业务 flow 的请求语义、标签和断言；每次请求的耗时与成败独立进入 JTL，整个测试集合保留可展开的业务节点。
+4. setUp Thread Group“准备测试环境”调用 `performance/gui/env_control.py` 的环境准备能力，启动一个 MySQL 容器和一个后端容器，等待容器就绪并完成建库迁移；各场景负责合成基线、会话准备与采集启动。所有场景及 GUI/CLI 共用这套容器，后端 JVM 在容器内运行。
+5. 复用 `performance/runtime/compose.yaml`、`performance/mysql/compose.yaml` 及所需本机连接配置。dev/loadtest 使用池 10，prod 观测使用池 30；场景切换时顺序重建同一后端容器，记录配置和实例变化。MySQL Performance Schema、history_long、管理端点、采集账户和原采集能力保持，管理连接限定在本机测试环境。
+6. GUI 和 CLI 复用同一总计划与参数。默认全量分档为 10/30/50/100/200，持续场景预热 60 s、采样 600 s，200 后回落至 10 人观察 180 s；登录保持每档 5 批。原有通知排空、独立校准和断言口径保留。显式试跑参数使用独立运行记录，正式采样参数保持原值。
+7. tearDown Thread Group“清理测试环境”调用外部脚本，结束采集、保存本轮 JTL/日志/观测数据并停止后端和 MySQL 容器。开启停止后执行 tearDown；prepare、推送校验或对账失败必须实际阻止后续业务请求并接入清理，准备失败或强制退出后的手动清理复用同一清理方法，结束后释放本轮容器资源。每个可继续执行的场景失败均记录原因，最后汇总实际失败。
+8. 原生聚合报告查看逐请求结果，历史 JTL 从原生监听器载入。JTL、采集、日志、截图写入忽略目录 `outputs/load-test/`，按同一 run ID、场景、档位和 UTC 时窗关联。既有原始证据原样保留。
+
+- 原生总计划执行类型/阶段备忘：每档准备数据使用前置单线程 `准备 · <线程组>` ThreadGroup + 共享 `performance/gui/prepare-tier.bsh`（原生 `BeanShellSampler` 实现 `Interruptible` 与 `interrupt()`，停止时终止 `prepare-tier` 子进程树；已核实 JMeter 5.6.3 OS Process Sampler/`SystemSampler` 未实现 `Interruptible`），准备成功仍 `SampleResult.setIgnore()`，准备失败/停止不执行后续业务。持续负载每档 10/30/50/100/200 人：预热 60 s、正式 600 s；登录固定 5 批；固定次数功能/预检/校准/对账/索引重启/失效重算/停止采样保持固定次数或单次；恢复观察 180 s（通知 200 档与 runtime/mysql 50、200 档）。阶段与执行类型由原生控制器、线程组和监听器 scope 区分：子树 `ResultCollector(SimpleDataWriter)` 分别写 `auth|office|runtime|mysql-<tier>-warmup.jtl`、`...-formal.jtl`、`...-recovery.jtl` 与固定路径 `...-login.jtl`/`...-fixed.jtl`/`...-checks.jtl`/`...-reconcile.jtl`/`...-journal-create.jtl`/`...-journal-probe.jtl`/`...-invalidation.jtl`/`...-stop.jtl` 等；动作 sampler 标签不变，flow 的 switch label 分派保持正确。根 `全阶段聚合` 写 `results.jtl` 仅供排查；正式阶段用原生 JMeter 打开对应 `*-formal.jtl` 或 `jmeter -g <phase>.jtl -o <dir>`，不把预热/固定路径/恢复与正式阶段混计；采集频率（1/2/10 s）保持不变。

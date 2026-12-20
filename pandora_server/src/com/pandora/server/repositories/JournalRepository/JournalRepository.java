@@ -18,6 +18,21 @@ public class JournalRepository {
                 .setParameter("id", id).getResultStream().findFirst();
     }
 
+    private static final int IN_CHUNK_SIZE = 500;
+
+    /** 按标识集合读取日志，包含 disabled 行；每 500 个标识一条集合查询。 */
+    public List<Journal> findAllByIdIn(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<Long> ordered = new ArrayList<>(new LinkedHashSet<>(ids));
+        List<Journal> result = new ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += IN_CHUNK_SIZE) {
+            List<Long> chunk = ordered.subList(start, Math.min(start + IN_CHUNK_SIZE, ordered.size()));
+            result.addAll(em.createQuery("select j from Journal j where j.id in :ids", Journal.class)
+                    .setParameter("ids", chunk).getResultList());
+        }
+        return result;
+    }
+
     /** 目标访问使用当前读；锁定时脱离缓存后重新锁读，保持原锁语义。 */
     public Journal findForTargetAccess(long id, boolean lock) {
         if (!lock) return em.find(Journal.class, id);

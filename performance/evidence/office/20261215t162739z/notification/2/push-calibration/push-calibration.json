@@ -1,0 +1,24 @@
+{
+    "ok": true,
+    "slow": {
+        "liaisonId": 2,
+        "notificationId": 10142,
+        "businessElapsedMs": 47,
+        "blocked": 1,
+        "committed": true
+    },
+    "firstFailure": {
+        "liaisonId": 3,
+        "notificationId": 10143,
+        "attempts": [
+            {
+                "attempt": 1,
+                "outcome": "fail"
+            },
+            {
+                "attempt": 2,
+                "outcome": "success"
+            }
+        ]
+    }
+}

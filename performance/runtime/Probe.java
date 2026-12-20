@@ -23,13 +23,22 @@ class Probe {
         requests = connector("GlobalRequestProcessor");
         memory = new ObjectName("java.lang:type=Memory");
         os = new ObjectName("java.lang:type=OperatingSystem");
-        pool = new ObjectName("com.zaxxer.hikari:type=Pool (pandora-dev-pool)");
+        pool = selectPool(server);
         collectors = server.queryNames(new ObjectName("java.lang:type=GarbageCollector,*"), null);
         if (collectors.isEmpty()) throw new IOException("Missing GC beans");
         Files.writeString(Path.of("/out/beans.txt"), threads+"\n"+requests+"\n"+collectors+"\n"
                 + "cores="+attr(os,"AvailableProcessors")+" memoryBytes="+attr(os,"TotalMemorySize")+"\n");
         csv = new PrintWriter(new FileWriter("/out/jmx.csv"), true);
         csv.println("utc_ms,window,kind,busy,threads,max,requests,errors,heap_B,limit_B,cpu_ns,gc_count,gc_ms,recv_q,active,pending");
+    }
+
+    static ObjectName selectPool(MBeanServerConnection server) throws Exception {
+        var poolNames = server.queryNames(new ObjectName("com.zaxxer.hikari:*"), null);
+        return poolNames.stream().filter(n -> {
+            String type = n.getKeyProperty("type");
+            return type != null && (type.equals("Pool") || type.startsWith("Pool ("));
+        }).findFirst().orElseThrow(() ->
+                new IOException("Missing HikariCP pool MBean: " + poolNames));
     }
 
     ObjectName connector(String type) throws Exception {
@@ -80,6 +89,18 @@ class Probe {
         }
     }
 
+    void apply(ScheduledExecutorService scheduler, String command) throws Exception {
+        if (command.equals("end") && timer!=null) {
+            timer.cancel(false);
+            timer = null;
+            sample("end");
+        } else if (timer==null && command.matches("[a-z0-9-]+")) {
+            window = command;
+            sample("start");
+            timer = scheduler.scheduleAtFixedRate(() -> sample("tick"),5,5,TimeUnit.SECONDS);
+        } else throw new IOException("Bad phase transition: "+command);
+    }
+
     void serve() throws Exception {
         var scheduler = Executors.newSingleThreadScheduledExecutor();
         try (var socket = new ServerSocket(9191,1,InetAddress.getByName("127.0.0.1"));
@@ -87,16 +108,34 @@ class Probe {
              var input = new BufferedReader(new InputStreamReader(client.getInputStream()));
              var output = new PrintWriter(client.getOutputStream(),true)) {
             for (String command; (command=input.readLine())!=null;) {
-                if (command.equals("end") && timer!=null) {
-                    timer.cancel(false);
-                    timer = null;
-                    sample("end");
-                } else if (timer==null && command.matches("[a-z0-9-]+")) {
-                    window = command;
-                    sample("start");
-                    timer = scheduler.scheduleAtFixedRate(() -> sample("tick"),5,5,TimeUnit.SECONDS);
-                } else throw new IOException("Bad phase transition");
+                apply(scheduler, command);
                 output.println(System.currentTimeMillis());
+            }
+        } finally {
+            scheduler.shutdownNow();
+            csv.close();
+        }
+    }
+
+    void serveFile(Path file) throws Exception {
+        var scheduler = Executors.newSingleThreadScheduledExecutor();
+        long position = 0;
+        try {
+            while (true) {
+                if (Files.exists(file)) {
+                    byte[] all = Files.readAllBytes(file);
+                    if (all.length > position) {
+                        String chunk = new String(all, (int) position,
+                                all.length - (int) position, java.nio.charset.StandardCharsets.UTF_8);
+                        position = all.length;
+                        for (String command : chunk.split("\\R")) {
+                            if (command.trim().isEmpty()) continue;
+                            if (command.equals("quit")) return;
+                            apply(scheduler, command.trim());
+                        }
+                    }
+                }
+                Thread.sleep(200);
             }
         } finally {
             scheduler.shutdownNow();
@@ -111,7 +150,11 @@ class Probe {
         try (var connection = JMXConnectorFactory.connect(new JMXServiceURL(address))) {
             var probe = new Probe(connection.getMBeanServerConnection());
             probe.sample("check");
-            probe.serve();
+            if (args.length > 0 && args[0].equals("--file")) {
+                probe.serveFile(Path.of(args.length > 1 ? args[1] : "/out/window-cmd"));
+            } else {
+                probe.serve();
+            }
         }
     }
 }

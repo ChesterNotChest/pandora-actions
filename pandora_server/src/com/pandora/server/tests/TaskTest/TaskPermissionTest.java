@@ -14,15 +14,35 @@ import com.pandora.server.services.RolePermissionModule.OrganizationHierarchy;
 import com.pandora.server.services.TaskModule.TaskPermission;
 import com.pandora.server.services.TaskModule.TaskPermission.TaskViewScope;
 import com.pandora.server.services.TaskModule.TaskReviewerResolver;
+import com.pandora.server.services.TaskModule.TaskOrganizationFacts;
+import com.pandora.server.services.RolePermissionModule.PermissionCriteria;
+import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
+import com.pandora.server.repositories.TaskRepository.TaskRepository;
+import com.pandora.server.repositories.TaskUserRepository.TaskUserRepository;
+import com.pandora.server.schema.TaskUser;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import com.pandora.server.services.shared.ApiException;
 
 /**
@@ -447,5 +467,88 @@ public class TaskPermissionTest {
         facts.team(20, 10, TEAM_LEAD, false);
         assertFalse(permission.targetAssociationScope(EMPLOYEE).valid(),
                 "停用团队成员没有目标关联范围");
+    }
+
+    @Test
+    public void singleCanViewKeepsShortCircuitAndBatchUsesPreloadedAssignees() {
+        TaskOrganizationFacts source = mock(TaskOrganizationFacts.class);
+        OrganizationHierarchy view = mock(OrganizationHierarchy.class);
+        PermissionCriteria criteria = mock(PermissionCriteria.class);
+        TaskUserRepository relations = mock(TaskUserRepository.class);
+        TaskRepository taskRepository = mock(TaskRepository.class);
+        TaskReviewerResolver reviewerResolver = mock(TaskReviewerResolver.class);
+        TaskPermission scoped = new TaskPermission(source, view, reviewerResolver,
+                relations, criteria, taskRepository);
+
+        when(view.activeDepartment(99)).thenReturn(Optional.empty());
+        assertFalse(scoped.canView(5L, 501L, 99, 5L));
+        verify(view, times(1)).activeDepartment(99);
+        verifyNoInteractions(source, criteria, relations, taskRepository);
+
+        TaskOrganizationFacts.DepartmentFact department =
+                new TaskOrganizationFacts.DepartmentFact(10, null, true);
+        when(view.activeDepartment(10)).thenReturn(Optional.of(department));
+        when(source.findPerson(5L)).thenReturn(Optional.of(
+                new TaskOrganizationFacts.Person(5L, Role.EMPLOYEE, true, 10, null)));
+        when(criteria.criterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task))
+                .thenReturn(PermissionCriterion.stp);
+        assertFalse(scoped.canView(5L, 502L, 10, 6L));
+        verify(view, times(1)).activeDepartment(10);
+        verifyNoInteractions(relations);
+
+        when(criteria.criterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task))
+                .thenReturn(PermissionCriterion.crt);
+        when(view.belongsToDepartmentOrAbove(any(), eq(10))).thenReturn(true);
+        assertTrue(scoped.canView(5L, 503L, 10, 5L));
+        verify(view, times(2)).activeDepartment(10);
+        verifyNoInteractions(relations);
+
+        Task task = Task.create("batch", "body", 5L, 10, 5L, AT,
+                AT.plusSeconds(3600), TaskStatus.IN_PROGRESS, AT);
+        org.springframework.test.util.ReflectionTestUtils.setField(task, "id", 90L);
+        TaskOrganizationFacts.Snapshot snapshot = new TaskOrganizationFacts.Snapshot(
+                List.of(new TaskOrganizationFacts.Person(5L, Role.EMPLOYEE, true, 10, null)),
+                List.of(department), List.of());
+        when(taskRepository.findActiveByIdIn(anyCollection())).thenReturn(List.of(task));
+        when(relations.findActiveByTaskIdIn(anyCollection()))
+                .thenReturn(List.of(TaskUser.create(90L, 6L)));
+        when(criteria.criterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task))
+                .thenReturn(PermissionCriterion.hie);
+        when(reviewerResolver.resolveAll(any(), any()))
+                .thenReturn(Map.of(90L, Optional.of(5L)));
+        assertTrue(scoped.viewBatch(5L, List.of(90L), snapshot).canView(90L));
+        verify(relations).findActiveByTaskIdIn(anyCollection());
+        verify(relations, never()).findByTaskIdAndDisabledFalseOrderByIdAsc(anyLong());
+    }
+
+    @Test
+    public void viewScopeReadsActorFactsOnceAndSharesResolution() {
+        TaskOrganizationFacts source = mock(TaskOrganizationFacts.class);
+        OrganizationHierarchy view = mock(OrganizationHierarchy.class);
+        PermissionCriteria criteria = mock(PermissionCriteria.class);
+        TaskPermission scoped = new TaskPermission(source, view,
+                mock(TaskReviewerResolver.class), mock(TaskUserRepository.class), criteria);
+        when(source.findPerson(5L)).thenReturn(Optional.of(
+                new TaskOrganizationFacts.Person(5L, Role.EMPLOYEE, true, 10, null)));
+        when(criteria.criterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task))
+                .thenReturn(PermissionCriterion.hie);
+        when(view.collectionScope(eq(5L), any()))
+                .thenReturn(OrganizationHierarchy.CollectionScope.all(5L));
+
+        assertEquals(TaskViewScope.Kind.ALL, scoped.viewScope(5L).kind());
+        verify(source, times(1)).findPerson(5L);
+        verify(criteria, times(1)).criterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task);
+
+        clearInvocations(source, criteria, view);
+        var resolution = scoped.viewScopeWithCriterion(5L);
+        assertEquals(PermissionCriterion.hie, resolution.criterion());
+        assertEquals(TaskViewScope.Kind.ALL, resolution.scope().kind());
+        verify(source, times(1)).findPerson(5L);
+        verify(criteria, times(1)).criterion(Role.EMPLOYEE, PermissionOperation.view, PermissionResource.task);
+
+        clearInvocations(source);
+        assertEquals(TaskViewScope.Kind.NONE,
+                scoped.viewScope(5L, PermissionCriterion.stp).kind());
+        verify(source, times(1)).findPerson(5L);
     }
 }

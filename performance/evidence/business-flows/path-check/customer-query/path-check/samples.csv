@@ -1,0 +1,4 @@
+scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content
+customer-query,sample,chain,chain,0,0,,2026-12-17,20,employee,chain,200,1,793,1797518870194,1797518870987,,,
+customer-query,sample,step,customer-list,0,0,,2026-12-17,20,employee,list,200,1,723,1797518870217,1797518870937,,20,
+customer-query,sample,step,customer-detail,0,0,,2026-12-17,20,employee,detail,200,1,35,1797518870947,1797518870980,,20,

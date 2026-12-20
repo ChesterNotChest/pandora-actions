@@ -25,9 +25,22 @@ def preflight(folder):
     for series in os_metrics(folder):
         require(len(series) > 1, "pidstat/vmstat N/A: no interval samples")
     baseline = (folder/"baseline.txt").read_text().splitlines()
-    for fact in ("app_user 50", "task 3000", "task_user 3000", "department 5", "team 10", "journal 50",
-                 "auth_session 0", "notification 10040", "notification_user 10040"):
-        require(fact in baseline, f"baseline mismatch: {fact}")
+    facts = {}
+    for line in baseline:
+        fields = line.split()
+        if len(fields) == 2 and fields[1].lstrip("-").isdigit():
+            facts[fields[0]] = int(fields[1])
+    users = facts.get("app_user", 0)
+    require(users in (50, 200), f"baseline users {users}")
+    departments = (users + 9) // 10
+    history_total = sum((20, 100, 500)[i % 3] for i in range(users))
+    comment_total = sum((20 // 2, 100 // 2, 500 // 2)[i % 3] for i in range(users))
+    expected_baseline = dict(app_user=users, department=departments, team=departments * 2,
+                             journal=users, task=users * 60, task_user=users * 60,
+                             auth_session=0, notification=history_total,
+                             notification_user=history_total, comment=comment_total)
+    for key, want in expected_baseline.items():
+        require(facts.get(key) == want, f"baseline mismatch: {key} {facts.get(key)} != {want}")
     windows = rows(folder/"windows.csv")
     require(0 <= int(windows[0]["start"])-float(baseline[-1].split()[-1])*1000 < 5000, "MySQL clock mismatch")
     pauses, limits = gc_events(folder)
@@ -44,7 +57,7 @@ def check_windows(folder, kind):
     process, host = os_metrics(folder)
     expected = [s+str(i) for i in range(1, 2 if vu < 10 else 6) for s in ("login-", "probe-")]
     expected += ["cold", "stable", "warm", "mixed"]
-    if vu == 50:
+    if vu in (50, 200):
         expected += ["recovery"]
     expected += ["readback", "mutation", "invalidated"]
     require([w["window"] for w in windows] == expected, "incomplete or reordered windows")

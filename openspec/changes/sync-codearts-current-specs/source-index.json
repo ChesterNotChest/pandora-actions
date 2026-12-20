@@ -1,7 +1,7 @@
 {
   "purpose": "清单来源与规格的机械索引；不代表语义复核、远端当前状态或历史写前证据。in_prior_baseline 只表示 ID 是否在更新前清单，不单独证明后续创建过程。问题编号仅提取 Requirement 正文和场景内的 Q-数字。",
   "hash_convention": "UTF-8 文本按 LF 换行计算 SHA256；与本地原始缓存的字节哈希不同。",
-  "manifest_sha256": "03e8248c96d0d0cfc6214e38800e8c3640e6287987eebabca5f4fcdca22c3d0e",
+  "manifest_sha256": "59269c87f906907d147e97e452f197d99f1adefc4d1dff5fd5e429cf302b8670",
   "baseline_index_sha256": "caefad24ad7f86ea359ac0fb374975462cad7a4baf00e8531fd7f609c38c8c0f",
   "spec_sha256": {
     "backend--admin-audit-log": "9c4db8a7b8c88d4abc301043631093499ebf3a7d6579a9060597885ff640686a",
@@ -81,7 +81,7 @@
     "standard--repo-layout": "2b6fa7bb89e05269900497582deb50b25605cb74c5090f22615b45b09419d118",
     "standard--scope-boundaries": "8647017fbe1371465909c8dfc983e0354ba956824c59b3c59e051fe1408b8a33",
     "standard--self-contained-build": "3f7c491418b7c1e8fec1ac0029cadd54f764485b25fb8b588801dc7b40b3f265",
-    "standard--test-coverage": "44ccd0f7bec69929c183093318607c10c251309fb1d90399a75159dff0fa7199"
+    "standard--test-coverage": "e807252bfd5ebdf76350f703a69f2c507da85b3a12e5cb18b6ebe73108076063"
   },
   "modules": {
     "user": {
@@ -11041,7 +11041,9 @@
               "spec": "standard--test-coverage",
               "requirement": "测试语义与覆盖率分别验收",
               "scenarios": [
-                "执行了分支但没有验证结果"
+                "执行了分支但没有验证结果",
+                "登录失败仍保留真实采样",
+                "统一入口与独立入口断言不同"
               ],
               "questions": []
             },
@@ -11050,6 +11052,17 @@
               "requirement": "覆盖率报告必须来自有效执行数据",
               "scenarios": [
                 "没有执行数据"
+              ],
+              "questions": []
+            },
+            {
+              "spec": "standard--test-coverage",
+              "requirement": "测试基础设施失败必须阻断后续负载并保留清理",
+              "scenarios": [
+                "准备失败后下游请求为零",
+                "同会话再次启动重新准备",
+                "采集无首条数据或提前退出",
+                "停止采集不误杀进程"
               ],
               "questions": []
             }

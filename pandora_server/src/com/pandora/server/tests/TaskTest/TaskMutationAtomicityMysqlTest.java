@@ -212,7 +212,7 @@ public class TaskMutationAtomicityMysqlTest {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             Future<?> approval = pool.submit(() -> tasks.review(head.id(), id, ReviewDecision.ACCEPT));
-            assertTrue(editWaiting.await(10, TimeUnit.SECONDS), "审核持有组织门闩，停在任务锁读之前");
+            assertTrue(editWaiting.await(10, TimeUnit.SECONDS), "审核持有相关用户与部门锁，停在任务锁读之前");
             CountDownLatch editStarted = new CountDownLatch(1);
             Future<TaskSubmissionResponse> edit = pool.submit(() -> {
                 editStarted.countDown();

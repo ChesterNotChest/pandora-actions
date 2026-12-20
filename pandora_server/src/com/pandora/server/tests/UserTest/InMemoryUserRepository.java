@@ -83,6 +83,19 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public List<Object[]> findFreshScalarRows(java.util.Collection<Long> ids, AccountStatus status) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<Object[]> result = new ArrayList<>();
+        for (Long id : ids) {
+            User user = byId.get(id);
+            if (user != null && user.getStatus() == status) {
+                result.add(new Object[]{user.getId(), user.getPosition()});
+            }
+        }
+        return result;
+    }
+
+    @Override
     public Optional<UserRepository.ScalarRecord> findFreshIdentity(
             long id, AccountStatus status) {
         User user = byId.get(id);
@@ -136,6 +149,28 @@ public class InMemoryUserRepository implements UserRepository {
     public int lockById(long id) {
         // 内存替身没有数据库行锁；只按仓储语义回答影响行数。
         return byId.containsKey(id) ? 1 : 0;
+    }
+
+    @Override
+    public List<Object[]> findFreshLoginFactRows(long userId) {
+        User user = byId.get(userId);
+        if (user == null) {
+            return List.of();
+        }
+        return List.<Object[]>of(new Object[]{user.getId(), user.getPosition(),
+                user.getStatus(), user.getPasswordHash()});
+    }
+
+    @Override
+    public int replacePasswordHashIfCurrent(long userId, String expectedHash, String newHash,
+                                            Instant updatedAt) {
+        User user = byId.get(userId);
+        if (user == null || !java.util.Objects.equals(user.getPasswordHash(), expectedHash)) {
+            return 0;
+        }
+        user.setPasswordHash(newHash);
+        EntityIds.assign(user, "updatedAt", updatedAt);
+        return 1;
     }
 
     @Override

@@ -1,0 +1,8 @@
+{
+  "drain_seconds": 0.009,
+  "unsettled_keys": 0,
+  "dropped_log_count": 0,
+  "permanently_failed_count": 0,
+  "notification_delta": 449,
+  "triggers": 449
+}

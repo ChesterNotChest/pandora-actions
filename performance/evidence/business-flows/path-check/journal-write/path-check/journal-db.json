@@ -1,0 +1,11 @@
+{
+  "business_date": "2026-12-17",
+  "rows": [
+    {
+      "journal_id": 202,
+      "user_id": 203,
+      "business_date": "2026-12-17",
+      "content": "update-sample:0:0-0"
+    }
+  ]
+}

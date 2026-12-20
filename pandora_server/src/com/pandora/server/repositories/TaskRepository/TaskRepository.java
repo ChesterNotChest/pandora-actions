@@ -148,6 +148,23 @@ public interface TaskRepository extends Repository<Task, Long>, ArchiveTaskPeopl
     @Query("SELECT t FROM Task t WHERE t.id = :id" + ACTIVE_DEPARTMENT)
     Optional<Task> findById(@Param("id") Long id);
 
+    @Query("SELECT t FROM Task t WHERE t.id IN :ids" + ACTIVE_DEPARTMENT)
+    List<Task> findActiveByIdInChunk(@Param("ids") Collection<Long> ids);
+
+    /** 按任务标识集合批量读取未归档任务；每 500 个标识一条集合查询。 */
+    default List<Task> findActiveByIdIn(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ordered = new java.util.ArrayList<>(new java.util.LinkedHashSet<>(ids));
+        List<Task> result = new java.util.ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += 500) {
+            result.addAll(findActiveByIdInChunk(
+                    ordered.subList(start, Math.min(start + 500, ordered.size()))));
+        }
+        return result;
+    }
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Task t WHERE t.id = :id" + ACTIVE_DEPARTMENT)
     Optional<Task> findByIdForUpdate(@Param("id") Long id);

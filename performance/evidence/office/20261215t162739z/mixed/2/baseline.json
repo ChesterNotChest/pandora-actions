@@ -1,0 +1,30 @@
+{
+  "day": "2026-12-16",
+  "department": 5,
+  "team": 10,
+  "app_user": 52,
+  "auth_session": 0,
+  "journal": 51,
+  "task": 3000,
+  "task_user": 3000,
+  "comment": 5120,
+  "notification": 10140,
+  "notification_user": 10140,
+  "customer": 50,
+  "customer_user": 50,
+  "liaison": 0,
+  "history": [
+    20,
+    100,
+    500
+  ],
+  "unread": [
+    5,
+    20,
+    100
+  ],
+  "founder_id": 51,
+  "read_probe_id": 52,
+  "unread_probe": 100,
+  "mysql": "9.3.0"
+}

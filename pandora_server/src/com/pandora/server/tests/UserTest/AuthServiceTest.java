@@ -1,6 +1,7 @@
 package com.pandora.server.tests.UserTest;
 
 
+import com.pandora.server.tests.shared.EntityIds;
 import com.pandora.server.tests.shared.MutableClock;
 import com.pandora.server.requests.AuthDtos;
 import com.pandora.server.repositories.UserRepository.UserRepository;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -429,5 +431,52 @@ public class AuthServiceTest {
         String stored = users.findById(user.getId()).orElseThrow().getPasswordHash();
         assertNotEquals(legacy, stored);
         assertTrue(users.passwordMatches(users.findById(user.getId()).orElseThrow(), PASSWORD));
+    }
+
+    @Test
+    @DisplayName("登录升级不覆盖并发改密后的新散列")
+    void upgradeHashDoesNotOverwriteConcurrentPasswordReset() {
+        String newHash = new BCryptPasswordEncoder(12).encode("reset-by-admin");
+        InMemoryUserRepository repository = new InMemoryUserRepository() {
+            @Override
+            public boolean passwordMatches(User user, String rawPassword) {
+                boolean matched = super.passwordMatches(user, rawPassword);
+                if (matched) {
+                    // 模拟已验证后、签发前另一事务修改口令：写入新散列，旧登录必须失败。
+                    replacePasswordHashIfCurrent(user.getId(), user.getPasswordHash(),
+                            newHash, Instant.parse("2026-10-18T00:00:01Z"));
+                }
+                return matched;
+            }
+
+            @Override
+            public Optional<User> findByUsername(String username) {
+                // 让登录拿到与仓储分离的锁前快照，避免内存引用把并发改密直接带进快照。
+                return super.findByUsername(username).map(stored -> {
+                    User snapshot = new User(stored.getUsername(), stored.getRealName(),
+                            stored.getPosition());
+                    snapshot.setPasswordHash(stored.getPasswordHash());
+                    snapshot.setStatus(stored.getStatus());
+                    EntityIds.assign(snapshot, "id", stored.getId());
+                    return snapshot;
+                });
+            }
+        };
+        User legacy = new User("legacy-reset", "Legacy Reset", Position.STAFF);
+        legacy.setPasswordHash(new BCryptPasswordEncoder(4).encode(PASSWORD));
+        repository.save(legacy);
+        InMemoryAuthSessionRepository localSessions = new InMemoryAuthSessionRepository();
+        AuthSessionService localSessionService =
+                new AuthSessionService(localSessions, clock, 3600);
+        AuthService localAuth = new AuthService(repository, localSessionService,
+                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600),
+                new AuthMetrics(), clock);
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> localAuth.login("legacy-reset", PASSWORD, SOURCE));
+
+        assertEquals("UNAUTHENTICATED", failure.code());
+        assertEquals(newHash, repository.findById(legacy.getId()).orElseThrow().getPasswordHash());
+        assertEquals(0, localSessions.size());
     }
 }

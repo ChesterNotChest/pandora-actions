@@ -22,7 +22,8 @@
 | 员工合同 Web 右栏（add-employee-contract-b-web） | 0 |
 | 客户对接、导入与后台通知计划（plan/customer-liaison-import-and-notifications） | 0 |
 | 客户导入 Web 与对接审核（plan/customer-import-web-and-liaison-review） | 0 |
-| 管理端视觉重构（feat-better-for-eyes-11 至 15） | 0 |
+| MySQL 与连接池采集（feat/add-load-test-mysql-hikari） | 0 |
+| 管理端视觉重构（feat-better-for-eyes-11 至 16） | 0 |
 | 合计 | 0 |
 
 ## 管理端视觉重构决策记录

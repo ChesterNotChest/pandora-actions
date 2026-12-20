@@ -607,9 +607,10 @@ public class OrganizationTaskNotificationSqliteTest {
         @Bean TaskPermission taskPermission(TaskOrganizationFacts facts,
                                             OrganizationHierarchy hierarchy,
                                             TaskReviewerResolver reviewers,
-                                            TaskUserRepository relations) {
+                                            TaskUserRepository relations,
+                                            TaskRepository tasks) {
             return new TaskPermission(facts, hierarchy, reviewers, relations,
-                    FakePermissionCriteria.authoritativeMatrix());
+                    FakePermissionCriteria.authoritativeMatrix(), tasks);
         }
 
         @Bean UserFactsPort userFactsPort(UserRepository users, EntityManager em,

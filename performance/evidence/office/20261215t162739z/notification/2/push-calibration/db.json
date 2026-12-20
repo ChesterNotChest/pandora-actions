@@ -1,0 +1,16 @@
+[
+  {
+    "id": 2,
+    "status": "PENDING",
+    "author_user_id": 1,
+    "notification_id": 10142,
+    "recipients": "51"
+  },
+  {
+    "id": 3,
+    "status": "PENDING",
+    "author_user_id": 1,
+    "notification_id": 10143,
+    "recipients": "51"
+  }
+]

@@ -5,7 +5,10 @@ import com.pandora.server.services.*;
 
 import com.pandora.server.schema.Role;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -45,6 +48,75 @@ public interface TaskOrganizationFacts {
             people = List.copyOf(people);
             departments = List.copyOf(departments);
             teams = List.copyOf(teams);
+        }
+    }
+
+    /** 单次快照上的只读事实视图；所有查找都是内存操作，不再访问数据库。 */
+    final class SnapshotView implements TaskOrganizationFacts {
+        private final Snapshot snapshot;
+        private final Map<Long, Person> people = new LinkedHashMap<>();
+        private final Map<Integer, DepartmentFact> departments = new LinkedHashMap<>();
+        private final Map<Integer, TeamFact> teams = new LinkedHashMap<>();
+
+        public SnapshotView(Snapshot snapshot) {
+            this.snapshot = Objects.requireNonNull(snapshot);
+            for (Person person : snapshot.people()) {
+                people.put(person.id(), person);
+            }
+            for (DepartmentFact department : snapshot.departments()) {
+                departments.put(department.id(), department);
+            }
+            for (TeamFact team : snapshot.teams()) {
+                teams.put(team.id(), team);
+            }
+        }
+
+        @Override
+        public Optional<Person> findPerson(long userId) {
+            return Optional.ofNullable(people.get(userId));
+        }
+
+        @Override
+        public Optional<DepartmentFact> findDepartment(int departmentId) {
+            return Optional.ofNullable(departments.get(departmentId));
+        }
+
+        @Override
+        public Optional<TeamFact> findTeam(int teamId) {
+            return Optional.ofNullable(teams.get(teamId));
+        }
+
+        @Override
+        public Snapshot snapshot() {
+            return snapshot;
+        }
+
+        @Override
+        public List<Long> activeMemberIdsOfTeam(int teamId) {
+            TeamFact team = teams.get(teamId);
+            if (team == null || !team.active()) {
+                return List.of();
+            }
+            DepartmentFact department = departments.get(team.departmentId());
+            if (department == null || !department.active()) {
+                return List.of();
+            }
+            return snapshot.people().stream()
+                    .filter(Person::active)
+                    .filter(person -> Integer.valueOf(teamId).equals(person.teamId())
+                            && Integer.valueOf(team.departmentId()).equals(person.departmentId()))
+                    .map(Person::id)
+                    .sorted()
+                    .toList();
+        }
+
+        @Override
+        public Optional<Long> founderId() {
+            return snapshot.people().stream()
+                    .filter(Person::active)
+                    .filter(person -> person.role() == Role.FOUNDER)
+                    .map(Person::id)
+                    .min(Long::compareTo);
         }
     }
 
