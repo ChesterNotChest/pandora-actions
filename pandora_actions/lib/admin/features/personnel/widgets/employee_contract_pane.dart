@@ -11,6 +11,7 @@ import '../attachment_downloader.dart';
 import '../contract_file_picker.dart';
 import '../employee_contract_controller.dart';
 import '../employee_contract_models.dart';
+import '../personnel_models.dart';
 
 /// 离开新建合同草稿时的三种决策（窗格内确认，宿主只接收最终 onBack）。
 enum _ContractsLeaveDecision { save, discard, cancel }
@@ -26,6 +27,7 @@ class EmployeeContractPane extends StatefulWidget {
     required this.userId,
     required this.onBack,
     this.employeeName = '',
+    this.employee,
     this.onPickPdf,
     this.onCreateDisabled,
     this.onDisableSelected,
@@ -40,6 +42,7 @@ class EmployeeContractPane extends StatefulWidget {
 
   /// 当前选中员工名；只用于标题，不承担授权。
   final String employeeName;
+  final Personnel? employee;
 
   final VoidCallback onBack;
 
@@ -445,6 +448,20 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     EmployeeContractController controller,
   ) {
     final errors = controller.fieldErrors;
+    final employee = widget.employee;
+    final recognition = controller.recognition;
+    final warnings =
+        employee != null &&
+            employee.id == widget.userId &&
+            employee.id == controller.userId &&
+            recognition != null
+        ? identityMismatches(
+            recognition,
+            idCard: employee.idCard,
+            name: employee.name,
+            phone: employee.phone,
+          )
+        : const <EmployeeContractIdentityMismatch>[];
     return PaperCard(
       outerBorder: true,
       child: Padding(
@@ -544,6 +561,9 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                 key: const Key('employee-contract-salary'),
                 semanticLabel: '月薪（人民币元）',
                 controller: _salaryController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 dense: true,
                 enabled: !controller.isSubmitting,
                 errorText: errors[EmployeeContractField.salary],
@@ -555,6 +575,17 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
               label: '附件',
               child: _buildAttachment(context, text, colors, controller),
             ),
+            for (final warning in warnings)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xs),
+                child: Text(
+                  '${warning.field.label}与当前员工不一致：识别值 ${warning.recognizedValue}，员工值 ${warning.employeeValue.isEmpty ? "未填写" : warning.employeeValue}',
+                  key: Key(
+                    'employee-contract-identity-warning-${warning.field.name}',
+                  ),
+                  style: text.dense.copyWith(color: colors.danger),
+                ),
+              ),
             const SizedBox(height: AppSpace.md),
             if (controller.formMessage != null)
               Text(
@@ -597,6 +628,18 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     // 凭据过期是可达状态：上传成功但超过有效期（本地时钟或服务端判定）。
     // 明确提示过期并提供保留原文件与其他输入的重传，不再显示“上传成功”。
     final bool receiptExpired = receipt != null && controller.isReceiptExpired;
+    final recognition = controller.recognitionPhase;
+    final emptyResult = controller.recognition?.hasRecognizableFields == false;
+    final recognitionFailed =
+        recognition == EmployeeContractRecognitionPhase.failed;
+    final recognitionText = switch (recognition) {
+      EmployeeContractRecognitionPhase.idle => null,
+      EmployeeContractRecognitionPhase.recognizing => '正在识别合同内容…',
+      EmployeeContractRecognitionPhase.failed =>
+        '识别失败：${controller.recognitionError ?? "请重试或手工填写"}',
+      EmployeeContractRecognitionPhase.succeeded =>
+        emptyResult ? '未识别到可识别字段，请手工填写或重新识别' : '识别完成，请确认预填内容',
+    };
     final bool canRetryUpload =
         file != null &&
         (phase == EmployeeContractAttachmentPhase.failed || receiptExpired);
@@ -651,6 +694,33 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
               color: receiptExpired ? colors.danger : null,
             ),
           ),
+          if (recognitionText != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              recognitionText,
+              key: const Key('employee-contract-recognition-state'),
+              style: text.dense.copyWith(
+                color: recognitionFailed ? colors.danger : null,
+              ),
+            ),
+          ],
+          if (recognitionFailed || emptyResult || receiptExpired) ...[
+            const SizedBox(height: AppSpace.xs),
+            PaperButton(
+              key: const Key('employee-contract-retry-recognition'),
+              label: '重新识别',
+              variant: PaperButtonVariant.secondary,
+              height: 32,
+              onPressed:
+                  receipt == null ||
+                      receiptExpired ||
+                      controller.isSubmitting ||
+                      recognition ==
+                          EmployeeContractRecognitionPhase.recognizing
+                  ? null
+                  : () => unawaited(controller.retryRecognition()),
+            ),
+          ],
         ],
       ),
     );

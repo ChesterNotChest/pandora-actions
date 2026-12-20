@@ -107,8 +107,9 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     required String uploadReceipt,
   }) async {
     final id = _id(userId);
-    if (uploadReceipt.trim().isEmpty)
+    if (uploadReceipt.trim().isEmpty) {
       throw AppFailure.validation('缺少已上传的附件凭据。');
+    }
     // 识别端点待基础变更生成，复用同一 Chopper 客户端与共享认证、响应拆包。
     final data = await _context.api.invoke(
       (client, authorization) => client.client.send<dynamic, dynamic>(
@@ -116,7 +117,7 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
           'POST',
           Uri.parse('/api/users/$id/employee-contract-recognitions'),
           client.client.baseUrl,
-          headers: {if (authorization != null) 'Authorization': authorization},
+          headers: {'Authorization': ?authorization},
           body: {'uploadReceipt': uploadReceipt},
         ),
       ),

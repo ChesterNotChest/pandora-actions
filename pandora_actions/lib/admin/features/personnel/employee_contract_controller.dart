@@ -514,8 +514,9 @@ class EmployeeContractController extends ChangeNotifier {
     final String? userId = _userId;
     if (userId == null || _selectedFile == null) return;
     if (_isSubmitting ||
-        _attachmentPhase == EmployeeContractAttachmentPhase.uploading)
+        _attachmentPhase == EmployeeContractAttachmentPhase.uploading) {
       return;
+    }
     _receipt = null;
     _draft = _draft.copyWith(clearReceipt: true);
     _resetRecognition();

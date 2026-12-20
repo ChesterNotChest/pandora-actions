@@ -110,6 +110,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   bool _openingForm = false;
   String? _selectedUserId;
   bool _showContracts = false;
+  Personnel? _contractEmployee;
   bool _narrowDetailVisible = false;
   GlobalKey<PersonnelDetailPaneState> _detailKey =
       GlobalKey<PersonnelDetailPaneState>();
@@ -169,6 +170,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       _reportedAdmissionDenied = false;
       _selectedUserId = widget.initialUserId;
       _showContracts = false;
+      _contractEmployee = null;
       _detailKey = GlobalKey<PersonnelDetailPaneState>();
       _contractController.removeListener(_handleContractControllerChanged);
       _contractController.dispose();
@@ -261,6 +263,10 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     final AsyncPhase phase = _controller.phase;
     final bool refreshed =
         _lastPersonnelPhase != AsyncPhase.ready && phase == AsyncPhase.ready;
+    if (refreshed && _showContracts) {
+      // 列表投影不含完整身份信息，刷新后等待重新进入详情获取快照。
+      _contractEmployee = null;
+    }
     _lastPersonnelPhase = phase;
     _syncReminders(verify: refreshed);
     if (_reportedAdmissionDenied) return;
@@ -444,6 +450,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       _selectedUserId = userId;
       _narrowDetailVisible = true;
       _showContracts = false;
+      _contractEmployee = null;
       _detailKey = GlobalKey<PersonnelDetailPaneState>();
     });
     if (_leaveGuard?.owns(this) == true) _leaveGuard!.selectedUserId = userId;
@@ -459,6 +466,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     }
     setState(() {
       _showContracts = false;
+      _contractEmployee = null;
       _narrowDetailVisible = false;
     });
   }
@@ -474,6 +482,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       controller: _contractController,
       userId: userId,
       employeeName: _personName(userId),
+      employee: _contractEmployee?.id == userId ? _contractEmployee : null,
       onBack: onBack,
       onPickPdf: widget.contractFilePicker,
       onDisableSelected: _confirmDisableContract,
@@ -694,7 +703,10 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
               ? contractsPane(
                   context,
                   _selectedUserId!,
-                  () => setState(() => _showContracts = false),
+                  () => setState(() {
+                    _showContracts = false;
+                    _contractEmployee = null;
+                  }),
                 )
               : PersonnelDetailPane(
                   key: _detailKey,
@@ -705,7 +717,11 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                   onOpenOrganization: widget.onOpenOrganization,
                   onOpenContracts: contractsPane == null
                       ? null
-                      : () => setState(() => _showContracts = true),
+                      : () => setState(() {
+                          _contractEmployee =
+                              _detailKey.currentState?.personnel;
+                          _showContracts = true;
+                        }),
                   onChanged: _controller.refresh,
                 ),
         );

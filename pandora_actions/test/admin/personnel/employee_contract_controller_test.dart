@@ -595,6 +595,7 @@ void main() {
         EmployeeContractAttachmentPhase.failed,
       );
       expect(controller.receipt, isNull);
+      expect(repository.recognitionCalls, isEmpty);
       expect(controller.canSubmit, isFalse);
       expect(await controller.submit(), isFalse);
       expect(repository.createCallCount, 0);

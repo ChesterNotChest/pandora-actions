@@ -520,6 +520,14 @@ void main() {
           'asOfDate': '2026-06-01',
         });
       }
+      if (path == '/api/users/1/employee-contract-recognitions') {
+        return ok({
+          'name': '李明',
+          'idCard': '5678X',
+          'phone': '13900000000',
+          'salary': '9700.00',
+        });
+      }
       if (path == '/api/users/1/employee-contract-uploads') {
         return ok(<String, dynamic>{
           'uploadReceipt': 'receipt-e2e',
@@ -602,6 +610,8 @@ void main() {
     controller.updateStartsOn(DateTime(2026, 5, 2));
     controller.updateSalary('8500');
     await controller.selectFile(fileName: 'contract.pdf', bytes: pdfBytes);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.recognition?.name, '李明');
     expect(controller.receipt?.receipt, 'receipt-e2e');
     expect(controller.canSubmit, isTrue);
 
@@ -613,7 +623,12 @@ void main() {
       (http.Request r) =>
           r.method == 'POST' && r.url.path == '/api/users/1/employee-contracts',
     );
-    expect(requestJson(firstCreate)['uploadReceipt'], 'receipt-e2e');
+    final body = requestJson(firstCreate);
+    expect(body['uploadReceipt'], 'receipt-e2e');
+    expect(body['salary'], '8500.00');
+    expect(body.keys, isNot(contains('name')));
+    expect(body.keys, isNot(contains('idCard')));
+    expect(body.keys, isNot(contains('phone')));
 
     expect(await controller.submit(), isTrue);
     expect(createCalls, 2);
