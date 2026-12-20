@@ -2,7 +2,7 @@
 #
 # Facility A: MySQL Performance Schema and HikariCP collection for the backend load
 # test. Entry point for both the capture and the three mechanical checks named in
-# openspec/changes/add-load-test-mysql-hikari/test-plan.md.
+# openspec/changes/archive/2026-12-20-add-load-test-mysql-hikari/test-plan.md.
 #
 #   bash performance/database.sh build
 #   bash performance/database.sh calibrate            # 1～5 人试跑，实际取 2 人

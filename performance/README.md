@@ -1,7 +1,13 @@
 # 性能测试资产索引
 
-本目录包含本轮四个 OpenSpec 性能测试 Change 相关的脚本、证据与报告。所有运行均为本机隔离基线：
+本目录包含本轮五个 OpenSpec 性能测试 Change 相关的脚本、证据与报告。所有运行均为本机隔离基线：
 JMeter、应用、MySQL、本机推送替身与设施采样同机运行，不报告真实设备/云端送达率。
+
+## 最终交付与归档
+
+- 五份计划已归档到 `openspec/changes/archive/2026-12-20-add-load-test-*/`。
+- [最终压测报告](../openspec/changes/archive/2026-12-20-add-load-test-business-flows/performance-report.md)：包含登录与任务、通知与日志、HTTP/JVM、MySQL/Hikari、六条业务链混合的五档结果及原生 HTML 入口。
+- 正式样本 310568 条、失败 387 条；全部阶段 375501 条。原始运行与合并记录位于 `performance/archive/20261217t172453Z/`、`20261218t044833Z/`、`20261219t165226Z/`。
 
 ## 既有实测记录
 
