@@ -1,0 +1,13 @@
+window,batch,utc_ms,elapsed_ms,label,uid,role,query,page,mode,code,error,etag
+journal-create,,1797347042531,647.7929,session-setup,1,head,session,,login,200,,
+journal-create,,1797347042850,248.6335,journal-create,1,head,journal-create,,ordinary,200,,
+journal-create,,1797347042530,647.4543,session-setup,2,employee,session,,login,200,,
+journal-create,,1797347042849,248.6244,journal-create,2,employee,journal-create,,ordinary,200,,
+journal-readback,,1797347054144,0,session-setup,1,head,session,,reuse-session,200,,
+journal-readback,,1797347054626,159.2672,journal-readback,1,head,journal-readback,,ordinary,200,,
+journal-readback,,1797347054144,0,session-setup,2,employee,session,,reuse-session,200,,
+journal-readback,,1797347054626,159.5479,journal-readback,2,employee,journal-readback,,ordinary,200,,
+journal-update,,1797347048431,0,session-setup,1,head,session,,reuse-session,200,,
+journal-update,,1797347048888,134.6856,journal-update,1,head,journal-update,,ordinary,200,,
+journal-update,,1797347048431,0,session-setup,2,employee,session,,reuse-session,200,,
+journal-update,,1797347048888,134.6816,journal-update,2,employee,journal-update,,ordinary,200,,

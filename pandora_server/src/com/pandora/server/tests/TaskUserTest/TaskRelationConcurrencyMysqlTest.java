@@ -227,7 +227,7 @@ public class TaskRelationConcurrencyMysqlTest {
     void taskClosedWhileWaitingForUserLockIsRejected() throws Exception {
         seedUsers();
         long taskId = createTask(employee, List.of(employee));
-        userLifecycleLock.block(employee, 2);
+        userLifecycleLock.block(employee);
         CountDownLatch atUserLock = userLifecycleLock.at();
         CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
 
@@ -304,7 +304,7 @@ public class TaskRelationConcurrencyMysqlTest {
         long taskId = createTask(employee, List.of(employee, teamLead));
         tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
 
-        userLifecycleLock.block(employee, 2);
+        userLifecycleLock.block(employee);
         CountDownLatch atUserLock = userLifecycleLock.at();
         CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
 
@@ -338,7 +338,7 @@ public class TaskRelationConcurrencyMysqlTest {
         long taskId = createTask(employee, List.of(employee));
         tasks.review(teamLead, taskId, ReviewDecision.ACCEPT);
 
-        userLifecycleLock.block(employee, 2);
+        userLifecycleLock.block(employee);
         CountDownLatch atUserLock = userLifecycleLock.at();
         CountDownLatch releaseUserLock = userLifecycleLock.releaseLatch();
 

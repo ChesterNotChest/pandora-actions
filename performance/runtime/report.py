@@ -9,7 +9,15 @@ from tables import aggregate, publish, table
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT/"evidence"/"runtime"
 FILES = ("network.txt", "images.txt", "baseline.txt", "beans.txt", "preflight.txt",
-         "pidstat.txt", "vmstat.txt", "jmx.csv", "windows.csv", "samples.csv", "gc.log")
+         "pidstat.txt", "vmstat.txt", "jmx.csv", "windows.csv", "samples.csv", "gc.log",
+         "requests.jtl")
+OPTIONAL = {"requests.jtl"}
+
+
+def tier_dirs(run):
+    return sorted([p for p in run.iterdir()
+                   if p.is_dir() and p.name.isdigit() and (p / "windows.csv").exists()],
+                  key=lambda p: int(p.name))
 
 
 def validate(folder, command):
@@ -37,8 +45,11 @@ def compare(captures, command):
     print(table(data, {key:key for key in common+fields}))
 
 
-def copy_capture(source, dest, sizes=("2", "10", "30", "50")):
-    for size in sizes:
+def copy_capture(source, dest, sizes=None):
+    discovered = [p.name for p in sorted(
+        [p for p in source.iterdir() if p.is_dir() and p.name.isdigit()],
+        key=lambda p: int(p.name))] if sizes is None else [str(v) for v in sizes]
+    for size in discovered:
         directory = source/size
         if not directory.exists():
             continue
@@ -47,6 +58,10 @@ def copy_capture(source, dest, sizes=("2", "10", "30", "50")):
         target = dest/size
         target.mkdir(parents=True, exist_ok=True)
         for name in FILES:
+            if not (directory/name).exists():
+                if name in OPTIONAL:
+                    continue
+                raise FileNotFoundError(directory/name)
             lines = (directory/name).read_text().splitlines()
             if name == "gc.log":
                 # Keep event lines and clock bounds, omit address ranges.
@@ -57,6 +72,12 @@ def copy_capture(source, dest, sizes=("2", "10", "30", "50")):
             if name == "preflight.txt":
                 lines = [s.replace("\x00"," ") for s in lines]
             (target/name).write_text("\n".join(s.rstrip() for s in lines).rstrip()+"\n", newline="\n")
+        phase_jtl = directory / "jtl"
+        if phase_jtl.is_dir():
+            out_jtl = target / "jtl"
+            out_jtl.mkdir(parents=True, exist_ok=True)
+            for item in sorted(phase_jtl.glob("*.jtl")):
+                (out_jtl/item.name).write_bytes(item.read_bytes())
     (dest/"version.txt").write_text((source/"version.txt").read_text().strip()+"\n", newline="\n")
 
 
@@ -72,10 +93,12 @@ def main():
         (ARCHIVE/"runs.txt").write_text("".join(p.name+"\n" for p in args.runs), newline="\n")
         args.runs = []
     runs = args.runs or [ARCHIVE/r for r in (ARCHIVE/"runs.txt").read_text().splitlines()]
-    captures = [run/size for run in runs for size in ("2","10","30","50") if (run/size).is_dir()]
+    captures = [tier for run in runs for tier in tier_dirs(run)]
     require(captures, "no captures")
     if not args.runs:
-        require([d.name for d in captures] == ["2","10","30","50"], "missing run tiers")
+        names = [d.name for d in captures]
+        require("2" in names and any(n in ("10", "30", "50", "100", "200") for n in names),
+                "missing run tiers: need 2 calibration and at least one formal tier")
         require(len({(d.parent/"version.txt").read_text().strip() for d in captures}) == 1, "mixed builds")
         for name in ("network.txt","images.txt","baseline.txt","preflight.txt"):
             records = [(d/name).read_text().splitlines() for d in captures]

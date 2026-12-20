@@ -4,6 +4,9 @@ from tempfile import TemporaryDirectory
 
 from metrics import gc_events, os_metrics, stats, peak, resource, NA
 from tables import overlap
+import fixture as runtime_fixture
+import load as runtime_load
+import report as runtime_report
 
 
 def request(start, duration, status="200", error=""):
@@ -53,6 +56,48 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual((result["points"], result["cpu_ms"], result["cpu_pct"]), (0,400,200))
         self.assertEqual((result["gc_ms"], result["longest_ms"]), (18,3))
         self.assertEqual((result["rss_KiB"], result["recv_q"]), (NA,NA))
+
+
+class RuntimeFixtureAndCadenceTests(unittest.TestCase):
+    def test_two_hundred_user_fixture_counts(self):
+        manifest = runtime_fixture.build_manifest(200)
+        self.assertEqual(manifest["user_count"], 200)
+        self.assertEqual(manifest["counts"]["department"], 20)
+        self.assertEqual(manifest["counts"]["team"], 40)
+        self.assertEqual(manifest["counts"]["app_user"], 200)
+        self.assertEqual(manifest["counts"]["task"], 12000)
+        self.assertEqual(manifest["counts"]["task_user"], 12000)
+        self.assertEqual(manifest["counts"]["notification"], 41040)
+        self.assertEqual(manifest["counts"]["notification_user"], 41040)
+        self.assertEqual(manifest["last_notification_id"], 41040)
+        legacy = runtime_fixture.build_manifest(50)
+        self.assertEqual(legacy["counts"]["department"], 5)
+        self.assertEqual(legacy["counts"]["notification"], 10040)
+
+    def test_duration_windows_and_cadence_for_200(self):
+        windows = dict((name, (count, duration, journal))
+                       for name, count, duration, journal in runtime_load.duration_windows(200))
+        self.assertEqual(windows["warm"], (200, 60, 0))
+        self.assertEqual(windows["mixed"], (200, 600, 200))
+        self.assertEqual(windows["recovery"], (10, 180, 0))
+        # 600 s mixed => 40 poll ticks, 10 notify/browse ticks, one journal write per user.
+        self.assertEqual(600 // 15, 40)
+        self.assertEqual(600 // 60, 10)
+        calibrate = runtime_load.duration_windows(2)
+        self.assertEqual([w[0] for w in calibrate], ["warm", "mixed"])
+        self.assertEqual([w[2] for w in calibrate], [60, 60])
+        legacy = runtime_load.duration_windows(50)
+        self.assertIn(("recovery", 10, 180, 0), legacy)
+
+    def test_report_discovers_new_tiers_without_dropping_200(self):
+        with TemporaryDirectory() as temp:
+            run = Path(temp)
+            for name in ("2", "10", "30", "50", "100", "200"):
+                tier = run / name
+                tier.mkdir()
+                (tier / "windows.csv").write_text("window\n", encoding="utf-8")
+            self.assertEqual([p.name for p in runtime_report.tier_dirs(run)],
+                             ["2", "10", "30", "50", "100", "200"])
 
 
 if __name__ == "__main__":

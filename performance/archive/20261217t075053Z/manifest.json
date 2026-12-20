@@ -1,0 +1,12 @@
+{
+  "runId": "20261217t075053Z",
+  "source": "outputs/load-test/gui/20261217t075053Z",
+  "archive": "raw.zip",
+  "files": 1110,
+  "rawBytes": 84039483,
+  "zipBytes": 6476250,
+  "sha256": "2d0bc966cf77a06220564fc353d2daa666d1db3d9e9adca20c85ef44d6e60a97",
+  "jtlSummaryRows": 256,
+  "archivedAtUtc": "2026-12-17T12:24:15+00:00",
+  "performanceBranchBaselineCommit": "19e2a0c5002cbab036b12994fffb46d29dda0033"
+}

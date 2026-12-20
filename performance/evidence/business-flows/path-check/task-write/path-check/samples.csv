@@ -1,0 +1,5 @@
+scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content
+task-write,sample,chain,chain,0,0,,2026-12-17,2,employee,chain,200,1,827,1797518766408,1797518767235,,,
+task-write,sample,step,task-create,0,0,,2026-12-17,2,employee,create,200,1,480,1797518766419,1797518766898,,12001,
+task-write,sample,step,task-update,0,0,,2026-12-17,2,employee,update,200,1,290,1797518766905,1797518767195,,12001,
+task-write,sample,step,task-readback,0,0,,2026-12-17,2,employee,readback,200,1,36,1797518767198,1797518767233,,12001,

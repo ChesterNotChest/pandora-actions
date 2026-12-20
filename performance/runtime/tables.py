@@ -120,32 +120,45 @@ def write_markdown(root, captures, summary, pauses):
     add(f"正式运行 [{run}]({raw}/{run})，校准 [{trial}]({raw}/{trial})。采集版本 `{version}`。"
         "所有样本来自本机 Docker Desktop Linux 虚拟机，同机部署 MySQL、施压工具与单个应用实例。"
         "容器只共享回环网络，没有连接 ECS。结果仅反映这台机器和本次数据分布。")
-    sustained = [r for r in summary if r["run"] == run and r["window"] in ("mixed", "recovery", "last-minute")]
-    low, middle, high, recovery, last = sustained
+    run_rows = [r for r in summary if r["run"] == run]
+    mixed = {int(r["vu"]): r for r in run_rows if r["window"] == "mixed"}
+    if not mixed:
+        raise ValueError("runtime summary has no mixed windows")
+    ordered_vu = sorted(mixed)
+    low_vu, high_vu = ordered_vu[0], ordered_vu[-1]
+    low, high = mixed[low_vu], mixed[high_vu]
+    recovery = next((r for r in reversed(run_rows) if r["window"] == "recovery"), None)
+    last = next((r for r in reversed(run_rows) if r["window"] == "last-minute"), None)
+    sustained = [r for r in run_rows if r["window"] in ("mixed", "recovery", "last-minute")]
     add("## http")
-    add("每档预热 60 秒，再混合采样 600 秒。50 人结束后保留前 10 人的会话继续 180 秒。"
+    tiers_text = "/".join(str(v) for v in ordered_vu)
+    recovery_text = (f"{high_vu} 人结束后保留前 10 人的会话继续 180 秒。"
+                     if recovery is not None and last is not None else "最高档未包含回低档窗口。")
+    add(f"正式档位：{tiers_text} 人；每档预热 60 秒，再混合采样 600 秒（2 人校准为 60 秒）。"
+        + recovery_text +
         "last-minute 是回低档的最后 60 秒，不重复计入总量。吞吐和 P95 均从窗口内原始请求计算。")
     add(table(sustained, dict(window="窗口", vu="人数", seconds="秒", n="样本", ok200="200",
                               status304="304", avg_ms="均值 ms", p95_ms="P95 ms", rps="请求/s",
                               error_pct="错误 %", peak="在途峰值", busy="忙线程峰值", threads="总线程峰值",
                               recv_q="Recv-Q 峰值")))
-    diff = last["p95_ms"]-low["p95_ms"]
-    add(f"回低档末分钟 P95 相对 10 人基线变化 {diff:+.3f} ms。"
-        f"高档至末分钟，忙线程采样峰值从 {high['busy']} 变为 {last['busy']}，"
-        f"监听队列峰值从 {high['recv_q']} 变为 {last['recv_q']}，"
-        f"在途峰值从 {high['peak']} 变为 {last['peak']}。"
-        "短请求可能落在两次采样之间。队列读数只代表采样瞬间的 accept backlog。")
+    if low is not last:
+        diff = last["p95_ms"]-low["p95_ms"]
+        add(f"回低档末分钟 P95 相对 {low_vu} 人基线变化 {diff:+.3f} ms。"
+            f"高档至末分钟，忙线程采样峰值从 {high['busy']} 变为 {last['busy']}，"
+            f"监听队列峰值从 {high['recv_q']} 变为 {last['recv_q']}，"
+            f"在途峰值从 {high['peak']} 变为 {last['peak']}。"
+            "短请求可能落在两次采样之间。队列读数只代表采样瞬间的 accept backlog。")
     add("### 业务标签对照")
     interfaces, batches, conditional = [], [], []
     for directory in official:
         data = rows(directory/"samples.csv")
         size = directory.name
-        mixed = [r for r in data if r["window"] == "mixed"]
-        seconds = next(r["seconds"] for r in sustained if r["vu"] == size and r["window"] == "mixed")
-        for (label,), group in split_by(mixed, "label"):
-            interfaces.append(dict(vu=size, label=label, share=round(100*len(group)/len(mixed),2), **stats(group,seconds)))
+        mixed_rows = [r for r in data if r["window"] == "mixed"]
+        seconds = mixed[int(size)]["seconds"]
+        for (label,), group in split_by(mixed_rows, "label"):
+            interfaces.append(dict(vu=size, label=label, share=round(100*len(group)/len(mixed_rows),2), **stats(group,seconds)))
         login = [r for r in data if r["label"] == "login"]
-        spans = [r for r in summary if r["instance"] == "app-"+size and r["window"].startswith("login-")]
+        spans = [r for r in run_rows if r["instance"] == "app-"+size and r["window"].startswith("login-")]
         total = sum(r["seconds"] for r in spans)
         cpu_ms = sum(r["cpu_ms"] for r in spans)
         batches.append(dict(vu=size, seconds=round(total,3), **stats(login,total),
@@ -174,10 +187,11 @@ def write_markdown(root, captures, summary, pauses):
                               pid_pct="pidstat %",host_pct="主机忙 %",rss_KiB="RSS 峰值 KiB",
                               heap_B="堆峰值 B",heap_end_B="结束堆 B", gc_count="GC 次",gc_ms="GC 累计 ms",
                               pauses="暂停数",pause_ms="暂停 ms",longest_ms="最长 ms")))
-    add(f"从 50 人混合到回低档末分钟，进程 CPU 从 {high['cpu_pct']}% 变为 {last['cpu_pct']}%，"
-        f"结束堆用量变化 {int(last['heap_end_B'])-int(high['heap_end_B']):+d} B，"
-        f"RSS 峰值变化 {last['rss_KiB']-high['rss_KiB']:+d} KiB。"
-        "堆随 GC 周期波动，单次降载不足以判定内存泄漏。")
+    if recovery is not None and last is not None:
+        add(f"从 {high_vu} 人混合到回低档末分钟，进程 CPU 从 {high['cpu_pct']}% 变为 {last['cpu_pct']}%，"
+            f"结束堆用量变化 {int(last['heap_end_B'])-int(high['heap_end_B']):+d} B，"
+            f"RSS 峰值变化 {last['rss_KiB']-high['rss_KiB']:+d} KiB。"
+            "堆随 GC 周期波动，单次降载不足以判定内存泄漏。")
     tail = [p for p in pauses if p["run"] == run and p["at_or_above_p95"]]
     add(f"正式窗口中有 {len(tail)} 次暂停与所在窗口耗时达到 P95 的请求时间重叠。"
         "重叠按日志事件结束 UTC 减暂停毫秒数与请求区间相交计算，毫秒时间戳存在舍入误差，重叠本身不能证明因果。")

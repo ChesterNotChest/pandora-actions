@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "status": "recorded",
+  "recorded": true,
+  "redacted": true,
+  "captured_at": "2026-12-17T22:57:53+08:00",
+  "source": "Android emulator (local AVD) - real UI operation recording",
+  "device": "emulator-5554",
+  "app_package": "com.pandora.actions",
+  "notes": "在模拟器实际操作：打开视图页默认月视图时应用发出的月网格列表查询（当前月及前后月，按实际观察到的顺序记录）；点击 2026-12-17 进入周视图发出周范围查询；再点击日期进入日视图发出日范围查询；点击可见任务 work-1 打开详情发出任务详情查询。回放使用夹具日期占位符解析月网格/周/日范围与任务 ID，仅重放实际观察到的列表和任务详情请求。",
+  "steps": [
+    {
+      "order": 1,
+      "action": "open-default-month-view",
+      "view": "month",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{month_m3_start}}",
+          "rangeEnd": "{{month_m3_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "100"
+        }
+      },
+      "contains_day": false
+    },
+    {
+      "order": 2,
+      "action": "default-month-preload",
+      "view": "month",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{month_m1_start}}",
+          "rangeEnd": "{{month_m1_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "100"
+        }
+      },
+      "contains_day": false
+    },
+    {
+      "order": 3,
+      "action": "default-month-preload",
+      "view": "month",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{month_m2_start}}",
+          "rangeEnd": "{{month_m2_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "100"
+        }
+      },
+      "contains_day": false
+    },
+    {
+      "order": 4,
+      "action": "default-month-view-current-grid",
+      "view": "month",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{month_p0_start}}",
+          "rangeEnd": "{{month_p0_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "100"
+        }
+      },
+      "contains_day": true
+    },
+    {
+      "order": 5,
+      "action": "default-month-preload",
+      "view": "month",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{month_p1_start}}",
+          "rangeEnd": "{{month_p1_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "100"
+        }
+      },
+      "contains_day": false
+    },
+    {
+      "order": 6,
+      "action": "default-month-preload",
+      "view": "month",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{month_p2_start}}",
+          "rangeEnd": "{{month_p2_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "100"
+        }
+      },
+      "contains_day": false
+    },
+    {
+      "order": 7,
+      "action": "tap-date-enter-week-view",
+      "view": "week",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{week_start}}",
+          "rangeEnd": "{{week_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "100"
+        }
+      },
+      "contains_day": true
+    },
+    {
+      "order": 8,
+      "action": "tap-date-enter-day-view",
+      "view": "day",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks",
+        "params": {
+          "status": [
+            "IN_PROGRESS",
+            "TO_BE_CLOSED",
+            "CLOSED"
+          ],
+          "rangeStart": "{{day_start}}",
+          "rangeEnd": "{{day_end}}",
+          "associatedOnly": "true",
+          "page": "0",
+          "size": "20"
+        }
+      },
+      "contains_day": true
+    },
+    {
+      "order": 9,
+      "action": "tap-visible-task-open-detail",
+      "view": "day",
+      "request": {
+        "method": "GET",
+        "path": "/api/tasks/{{task_id}}",
+        "params": {}
+      }
+    }
+  ]
+}

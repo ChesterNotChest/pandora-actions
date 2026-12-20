@@ -1,0 +1,463 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="office" enabled="true">
+      <stringProp name="TestPlan.comments">Module B: journal, notification trigger/push/read flows and mixed office load. Thread groups are enabled by -J*_threads.</stringProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <boolProp name="TestPlan.functional_mode">false</boolProp>
+      <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
+      <stringProp name="TestPlan.user_define_classpath"></stringProp>
+    </TestPlan>
+    <hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="journal-create" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+    <intProp name="LoopController.loops">1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(journal_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">false</boolProp>
+  <stringProp name="ThreadGroup.duration"></stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="batch-sync" enabled="true">
+  <stringProp name="SyncTimer.groupSize">${__P(journal_threads,1)}</stringProp>
+  <stringProp name="SyncTimer.timeout">30000</stringProp>
+</SyncTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="journal-create" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="journal-update" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+    <intProp name="LoopController.loops">1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(update_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">false</boolProp>
+  <stringProp name="ThreadGroup.duration"></stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="journal-update" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="journal-readback" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+    <intProp name="LoopController.loops">1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(readback_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">false</boolProp>
+  <stringProp name="ThreadGroup.duration"></stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="journal-readback" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="notification-push-preflight" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+    <intProp name="LoopController.loops">1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(push_preflight_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">false</boolProp>
+  <stringProp name="ThreadGroup.duration"></stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notification-push-preflight" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="notifications-push-calibration" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+    <intProp name="LoopController.loops">1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(push_calibration_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">false</boolProp>
+  <stringProp name="ThreadGroup.duration"></stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notifications-push-calibration" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="notifications-trigger" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">true</boolProp>
+    <intProp name="LoopController.loops">-1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(trigger_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="once" enabled="true"/>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="period" enabled="true">
+  <stringProp name="ConstantTimer.delay">${periodMs}</stringProp>
+</ConstantTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notifications-trigger" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="notifications-list" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">true</boolProp>
+    <intProp name="LoopController.loops">-1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(list_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="once" enabled="true"/>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="period" enabled="true">
+  <stringProp name="ConstantTimer.delay">${periodMs}</stringProp>
+</ConstantTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notifications-list" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="notification-unread-count" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">true</boolProp>
+    <intProp name="LoopController.loops">-1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(unread_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="once" enabled="true"/>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="period" enabled="true">
+  <stringProp name="ConstantTimer.delay">${periodMs}</stringProp>
+</ConstantTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notification-unread-count" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="notifications-detail" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">true</boolProp>
+    <intProp name="LoopController.loops">-1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(detail_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="once" enabled="true"/>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="period" enabled="true">
+  <stringProp name="ConstantTimer.delay">${periodMs}</stringProp>
+</ConstantTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notifications-detail" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="notification-read" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">true</boolProp>
+    <intProp name="LoopController.loops">-1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(read_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="once" enabled="true"/>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="period" enabled="true">
+  <stringProp name="ConstantTimer.delay">${periodMs}</stringProp>
+</ConstantTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notification-read" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="founder-observer" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">true</boolProp>
+    <intProp name="LoopController.loops">-1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(founder_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="once" enabled="true"/>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="period" enabled="true">
+  <stringProp name="ConstantTimer.delay">${periodMs}</stringProp>
+</ConstantTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notifications-list" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="notification-unread-count" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="mixed-calendar" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">true</boolProp>
+    <intProp name="LoopController.loops">-1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(mixed_calendar_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="once" enabled="true"/>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="task-calendar-full" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ConstantTimer guiclass="ConstantTimerGui" testclass="ConstantTimer" testname="period" enabled="true">
+  <stringProp name="ConstantTimer.delay">${periodMs}</stringProp>
+</ConstantTimer>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="task-calendar-stable" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+<ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="mixed-journal" enabled="true">
+  <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" enabled="true">
+    <boolProp name="LoopController.continue_forever">false</boolProp>
+    <intProp name="LoopController.loops">1</intProp>
+  </elementProp>
+  <stringProp name="ThreadGroup.num_threads">${__P(mixed_journal_threads,0)}</stringProp>
+  <stringProp name="ThreadGroup.ramp_time">0</stringProp>
+  <boolProp name="ThreadGroup.scheduler">true</boolProp>
+  <stringProp name="ThreadGroup.duration">${__P(measure_duration,600)}</stringProp>
+  <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+</ThreadGroup>
+<hashTree>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="session-setup" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+<JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="journal-create" enabled="true">
+  <stringProp name="scriptLanguage">groovy</stringProp>
+  <stringProp name="filename">${__P(flowScript,performance/office/flow.groovy)}</stringProp>
+  <stringProp name="parameters"></stringProp>
+  <stringProp name="cacheKey">office-flow</stringProp>
+  <stringProp name="script"></stringProp>
+</JSR223Sampler>
+<hashTree/>
+</hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

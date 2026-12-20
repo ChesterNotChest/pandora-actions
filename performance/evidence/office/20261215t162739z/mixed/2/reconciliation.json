@@ -1,0 +1,50 @@
+{
+  "scenario": "mixed",
+  "vu": 2,
+  "measure_start_ms": 1797352491702,
+  "measure_end_ms": 1797352674096,
+  "triggers": 4,
+  "liaison_delta": 4,
+  "notification_delta": 4,
+  "liaisons_verified": 4,
+  "recipient_sets_ok": 4,
+  "author_excluded_ok": 4,
+  "stub_success_ok": 4,
+  "stub_success_keys": 4,
+  "missing": [],
+  "unexpected_recipients": [],
+  "drain_seconds": 0.014,
+  "unsettled_keys": 0,
+  "dropped_log_count": 0,
+  "permanently_failed_count": 0,
+  "trigger_links": [
+    {
+      "liaison_id": 2,
+      "notification_id": 10142,
+      "author_uid": 1,
+      "recipients": "51",
+      "attempts": 1
+    },
+    {
+      "liaison_id": 3,
+      "notification_id": 10143,
+      "author_uid": 2,
+      "recipients": "51",
+      "attempts": 1
+    },
+    {
+      "liaison_id": 4,
+      "notification_id": 10144,
+      "author_uid": 1,
+      "recipients": "51",
+      "attempts": 1
+    },
+    {
+      "liaison_id": 5,
+      "notification_id": 10145,
+      "author_uid": 2,
+      "recipients": "51",
+      "attempts": 1
+    }
+  ]
+}

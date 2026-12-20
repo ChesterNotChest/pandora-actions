@@ -28,6 +28,35 @@ public class CommentRepository {
                 .setParameter("type", type).setParameter("id", id).getResultList());
     }
 
+    private static final int IN_CHUNK_SIZE = 500;
+
+    /** 按评论标识批量读取仍有效的评论；每 500 个标识一条集合查询。 */
+    public List<Comment> findActiveByIdIn(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        List<Long> ordered = new ArrayList<>(new LinkedHashSet<>(ids));
+        List<Comment> result = new ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += IN_CHUNK_SIZE) {
+            List<Long> chunk = ordered.subList(start, Math.min(start + IN_CHUNK_SIZE, ordered.size()));
+            result.addAll(em.createQuery("select c from Comment c where c.id in :ids and c.legacyDisabled=false",
+                    Comment.class).setParameter("ids", chunk).getResultList());
+        }
+        return result;
+    }
+
+    /** 按目标类型与目标标识集合批量读取有效评论者；结果行形状为 [targetId, creatorId]。 */
+    public List<Object[]> participantRows(TargetType type, Collection<Long> targetIds) {
+        if (type == null || targetIds == null || targetIds.isEmpty()) return List.of();
+        List<Long> ordered = new ArrayList<>(new LinkedHashSet<>(targetIds));
+        List<Object[]> result = new ArrayList<>();
+        for (int start = 0; start < ordered.size(); start += IN_CHUNK_SIZE) {
+            List<Long> chunk = ordered.subList(start, Math.min(start + IN_CHUNK_SIZE, ordered.size()));
+            result.addAll(em.createQuery("select distinct c.targetId, c.creatorId from Comment c "
+                            + "where c.targetType=:type and c.targetId in :ids and c.legacyDisabled=false",
+                    Object[].class).setParameter("type", type).setParameter("ids", chunk).getResultList());
+        }
+        return result;
+    }
+
     /** 某作者在指定目标类型上发过有效评论的目标标识；供通知收件修正补齐圈定相关目标。 */
     public List<Long> targetIdsByAuthor(TargetType type, long author) {
         return em.createQuery("select distinct c.targetId from Comment c "

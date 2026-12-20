@@ -1,0 +1,62 @@
+# Host-connectable overlay for the unified native JMeter performance plan.
+#
+# Reuses performance/runtime/compose.yaml (images, jar/probe/out mounts, app env)
+# and performance/mysql/compose.yaml (performance_schema consumers, collector
+# account, management endpoint). Only one db container and one app container are
+# started; the same app container is recreated serially for dev/loadtest (pool 10)
+# and prod (pool 30) phases.
+services:
+  db:
+    network_mode: bridge
+    ports:
+      - "127.0.0.1:${GUI_DB_PORT:-33306}:3306"
+  app:
+    network_mode: bridge
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "33306"
+      DB_NAME: runtime_test
+      DB_USER: fixture
+      DB_PASSWORD: ${FIXTURE_PASSWORD:?}
+      PERF_APP_PROFILE: ${PERF_APP_PROFILE:-dev}
+      PERF_MANAGEMENT_PORT: ${PERF_MANAGEMENT_PORT:-9280}
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD:?}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${GUI_APP_PORT:-18080}:8080"
+      - "127.0.0.1:${PERF_MANAGEMENT_PORT:-9280}:9280"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ "$$PERF_APP_PROFILE" = "prod" ]; then
+          exec java -XX:TieredStopAtLevel=1 -Xms128m -Xmx512m \
+            -Xlog:gc*:file=/out/gc.log:utctime,level,tags:filecount=0 \
+            -jar /server.jar \
+            --spring.profiles.active=prod \
+            --server.address=0.0.0.0 --server.port=8080 \
+            --server.tomcat.threads.max=200 \
+            --server.tomcat.mbeanregistry.enabled=true \
+            --spring.datasource.hikari.register-mbeans=true \
+            --spring.jpa.show-sql=false \
+            --logging.level.org.hibernate.SQL=WARN \
+            --logging.level.com.pandora.server=INFO \
+            --management.server.address=0.0.0.0 \
+            --management.server.port=$${PERF_MANAGEMENT_PORT:-9280} \
+            --management.endpoints.web.exposure.include=health,info,metrics \
+            --pandora.holiday.remote.enabled=false
+        else
+          exec java -XX:TieredStopAtLevel=1 -Xms128m -Xmx512m \
+            -Xlog:gc*:file=/out/gc.log:utctime,level,tags:filecount=0 \
+            -jar /server.jar \
+            --spring.profiles.active=dev,loadtest \
+            --loadtest.push.sink=/out/push-sink.jsonl \
+            --spring.jpa.show-sql=false \
+            --logging.level.org.hibernate.SQL=WARN \
+            --logging.level.com.pandora.server=INFO \
+            --server.address=0.0.0.0 --server.port=8080 \
+            --server.tomcat.mbeanregistry.enabled=true \
+            --server.tomcat.threads.max=200 \
+            --spring.datasource.hikari.register-mbeans=true
+        fi

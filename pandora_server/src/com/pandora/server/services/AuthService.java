@@ -34,7 +34,9 @@ import java.time.Clock;
  * <p>仅通过凭据与账号有效性校验的管理员可以建立管理端会话。
  * 后续管理端请求重新检查当前角色，资源操作继续由权限矩阵判定。
  *
- * <p>本类是公开 Service 门面：保留原入口与事务属性；业务实现位于
+ * <p>本类是公开 Service 门面：登录入口不包外层事务，事务由
+ * {@link AuthOperations} 内短只读/短写事务承担，口令哈希计算留在事务外；当前会话
+ * 只读事务、刷新代理事务与退出事务保持不变。业务实现位于
  * {@link AuthOperations}（{@code services.UserModule} 包），它直接依赖
  * {@code AuthSessionOperations}。刷新走
  * {@link AuthSessionService#executeRefresh} 的代理事务，事务结束后才抛
@@ -66,9 +68,8 @@ public class AuthService {
     }
 
     /**
-     * 员工端登录。
+     * 员工端登录；事务边界与口令哈希位置由 {@link AuthOperations} 承担。
      */
-    @Transactional
     public AuthDtos.LoginResult login(String username, String password, String source) {
         return operations.login(username, password, source);
     }
@@ -78,7 +79,6 @@ public class AuthService {
      *
      * <p>持有效凭据的管理员可取得管理端会话与 GRANTED 结论。
      */
-    @Transactional
     public AuthDtos.LoginResult loginAdminConsole(String username, String password, String source) {
         return operations.loginAdminConsole(username, password, source);
     }

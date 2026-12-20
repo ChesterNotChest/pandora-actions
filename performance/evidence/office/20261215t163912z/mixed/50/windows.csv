@@ -1,0 +1,4 @@
+window,phase,vu,start_ms,end_ms,duration_s,task_fetch,exit
+preflight,preflight,,1797377244776,1797377251729,6.953,0,0
+warmup,warmup,,1797377251990,1797377315610,63.62,246535,0
+measure,measure,,1797377315917,1797377919362,603.445,180503,0

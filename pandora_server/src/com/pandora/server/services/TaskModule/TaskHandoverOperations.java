@@ -47,15 +47,16 @@ public class TaskHandoverOperations {
     public TaskHandoverRequest auditById(long taskId, long id) {
         return handovers.findByTaskIdAndId(taskId, id).orElse(null);
     }
-    private Task lockTask(long id, long target) {
-        departmentLock.prepareTaskWrite(id, java.util.List.of(target));
-
+    private Task lockTask(long id, long target, long actor) {
+        var prepared = departmentLock.prepareTaskWrite(id, java.util.List.of(target, actor));
         departmentLock.lockTaskForWrite(id);
-        return tasks.findByIdForUpdate(id).orElseThrow(ApiException::taskNotFound);
+        Task task = tasks.findByIdForUpdate(id).orElseThrow(ApiException::taskNotFound);
+        departmentLock.requireCurrentLocked(prepared, task);
+        return task;
     }
     public void submit(long actor, long taskId, long target, String key) {
         if (key==null || key.isBlank() || key.length()>128) throw ApiException.validation("idempotencyKey", "请提供有效的重试标识");
-        Task task=lockTask(taskId,target);
+        Task task=lockTask(taskId,target,actor);
         if (!permission.canView(actor,task)) throw ApiException.forbidden();
         var previous=handovers.findByApplicantIdAndIdempotencyKey(actor,key).orElse(null);
         if (previous!=null) {
@@ -79,7 +80,7 @@ public class TaskHandoverOperations {
     }
     public void review(long actor, long taskId, long requestId, boolean accept, Long notificationId) {
         var snapshot=handovers.findByTaskIdAndId(taskId,requestId).orElseThrow(ApiException::taskNotFound);
-        Task task=lockTask(taskId,snapshot.getTargetResponsibleUserId());
+        Task task=lockTask(taskId,snapshot.getTargetResponsibleUserId(),actor);
         var before=handovers.lockByTaskIdAndId(taskId,requestId).orElseThrow(ApiException::taskNotFound);
         persistence.refreshIfManaged(before);
         if (!permission.canView(actor,task)) throw ApiException.forbidden();

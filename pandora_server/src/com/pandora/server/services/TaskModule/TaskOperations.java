@@ -17,6 +17,7 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 
 
 import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock;
+import com.pandora.server.services.TaskModule.TaskWriteDepartmentLock.PreparedTaskWrite;
 
 import com.pandora.server.services.TaskModule.TaskReviewReopener;
 
@@ -488,7 +489,6 @@ public class TaskOperations {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_ASSIGNEES_REPLACE, taskId,
                 AuditSnapshot.empty());
         try {
-            writeLock.prepareTaskWrite(taskId, () -> taskUserService.usersForReplacementLock(taskId, userIds));
             TaskUserService.AssigneeReplacement replacement =
                     taskUserService.replaceAssignees(actorId, taskId, userIds);
             if (replacement.changed()) {
@@ -518,8 +518,8 @@ public class TaskOperations {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_REVIEW, taskId,
                 AuditSnapshot.empty());
         try {
-            writeLock.prepareTaskWrite(taskId, List.of());
-            Task task = requireTaskForUpdate(taskId);
+            PreparedTaskWrite prepared = writeLock.prepareTaskWrite(taskId, List.of(actorId));
+            Task task = requireTaskForUpdate(taskId, prepared);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.currentReviewer(task).filter(reviewer -> reviewer == actorId).isPresent()) {
                 throw ApiException.forbidden();
@@ -563,8 +563,8 @@ public class TaskOperations {
     public TaskSubmissionResponse edit(long actorId, long taskId, TaskEditRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_UPDATE, taskId, AuditSnapshot.empty());
         try {
-            writeLock.prepareTaskWrite(taskId, List.of());
-            Task task = requireTaskForUpdate(taskId);
+            PreparedTaskWrite prepared = writeLock.prepareTaskWrite(taskId, List.of(actorId));
+            Task task = requireTaskForUpdate(taskId, prepared);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.isCurrentResponsible(actorId, task)) {
                 throw ApiException.forbidden();
@@ -604,8 +604,8 @@ public class TaskOperations {
     public TaskSubmissionResponse resubmit(long actorId, long taskId, TaskEditRequest request) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_RESUBMIT, taskId, AuditSnapshot.empty());
         try {
-            writeLock.prepareTaskWrite(taskId, List.of());
-            Task task = requireTaskForUpdate(taskId);
+            PreparedTaskWrite prepared = writeLock.prepareTaskWrite(taskId, List.of(actorId));
+            Task task = requireTaskForUpdate(taskId, prepared);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.isCurrentResponsible(actorId, task)) {
                 throw ApiException.forbidden();
@@ -659,8 +659,8 @@ public class TaskOperations {
     public TaskDetailResponse terminate(long actorId, long taskId) {
         AuditEvent failure = AuditEvent.failure(actorId, AuditAction.TASK_TERMINATE, taskId, AuditSnapshot.empty());
         try {
-            writeLock.prepareTaskWrite(taskId, List.of());
-            Task task = requireTaskForUpdate(taskId);
+            PreparedTaskWrite prepared = writeLock.prepareTaskWrite(taskId, List.of(actorId));
+            Task task = requireTaskForUpdate(taskId, prepared);
             AuditSnapshot before = AuditSnapshots.task(task, null, null);
             if (!permission.isCurrentResponsible(actorId, task)) {
                 throw ApiException.forbidden();
@@ -762,9 +762,11 @@ public class TaskOperations {
         return repository.findById(taskId).orElseThrow(ApiException::taskNotFound);
     }
 
-    private Task requireTaskForUpdate(long taskId) {
+    private Task requireTaskForUpdate(long taskId, PreparedTaskWrite prepared) {
         writeLock.lockTaskForWrite(taskId);
-        return repository.findByIdForUpdate(taskId).orElseThrow(ApiException::taskNotFound);
+        Task task = repository.findByIdForUpdate(taskId).orElseThrow(ApiException::taskNotFound);
+        writeLock.requireCurrentLocked(prepared, task);
+        return task;
     }
 
     private void requireViewable(long actorId, Task task) {

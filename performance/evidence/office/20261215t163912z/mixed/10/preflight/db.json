@@ -1,0 +1,8 @@
+{
+  "liaison_id": 1,
+  "status": "PENDING",
+  "author_user_id": 1,
+  "notification_id": 10141,
+  "event_type": "CUSTOMER_LIAISON_REQUESTED",
+  "recipients": "51"
+}

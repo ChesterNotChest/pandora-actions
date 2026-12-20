@@ -56,3 +56,46 @@ Mapping only. `[X]` 表示对应测试/检查已核对存在；`[ ]` 表示尚�
   - [ ] 该要求是验收原则，没有可执行断言
 - Assertion scope: 暂无；覆盖率工具只统计执行范围，无法判断断言是否验证了业务结果。
 - Coverage note: 由评审流程约束，非自动化测试可覆盖对象；不以覆盖率数字代替断言验收。
+
+#### Scenario: 登录失败仍保留真实采样
+
+- Test/check:
+  - [X] 执行检查：真实 JMeter 使用 `performance/auth-tasks.jmx` 与 `performance/auth-tasks/flow.groovy` 发起返回 500 的登录请求
+- Assertion scope: JTL 保留 `responseCode=500`、实际 elapsed、失败正文与 `success=false`；每用户 CSV 保留 `code=500`、实际 `elapsed_ms` 与 `error=http-500`。
+- Coverage note: 本机短回归调用 `outputs/verify_fixes.py::verify_login_failure`，检查真实 JMeter 采样输出。
+
+#### Scenario: 统一入口与独立入口断言不同
+
+- Test/check:
+  - [X] Agent 走审：`performance/gui/完整性能测试.jmx`、`performance/auth-tasks/flow.groovy` 与四份 `add-load-test-*` 的设计和测试映射
+- Assertion scope: 统一入口的 auth index replay/control 按 HTTP 304、ETag 和空正文声明断言；独立 runner 的 `windows.csv` SQL 对照按独立入口声明。通知条件 304 按可观察的响应描述，执行路径分类与实际采集依据对应。
+
+### Requirement: 测试基础设施失败必须阻断后续负载并保留清理
+
+#### Scenario: 准备失败后下游请求为零
+
+- Test/check:
+  - [X] performance/gui/test_env_control.py::UnifiedPlanTests::test_failure_policies_and_teardown
+  - [X] performance/gui/test_env_control.py::EnvControlTests::test_sql_sampler_early_exit_fails_without_first_data
+- Assertion scope: setUp/档位准备/push 预检/校准/对账失败策略为停止后续线程，测试计划启用停止后清理；SQL 采集提前退出时启动检查抛错且清空状态，不继续采样。
+- Coverage note: 最小真实 JMeter 失败准备回归另以本地脚本核对下游请求为 0；该测试文件自身不启动容器或压测。
+
+#### Scenario: 同会话再次启动重新准备
+
+- Test/check:
+  - [X] performance/gui/test_env_control.py::EnvControlTests::test_clear_prepared_markers
+  - [X] performance/gui/test_env_control.py::EnvControlTests::test_setup_clears_stale_markers
+- Assertion scope: setup 开始时清除旧的 `prepared-*.ok`/`prepared-*.failed` 标记，保留其他运行文件；同一运行目录再次 setup 后准备不会因旧标记跳过或沿用失败。
+
+#### Scenario: 采集无首条数据或提前退出
+
+- Test/check:
+  - [X] performance/gui/test_env_control.py::EnvControlTests::test_first_pool_row_requires_data
+  - [X] performance/gui/test_env_control.py::EnvControlTests::test_sql_sampler_early_exit_fails_without_first_data
+- Assertion scope: 仅头部没有数据行的 `pool.csv` 不算首条数据；采集进程无首条数据即退出时抛错并清理状态。
+
+#### Scenario: 停止采集不误杀进程
+
+- Test/check:
+  - [X] performance/gui/test_env_control.py::EnvControlTests::test_pid_alive_does_not_terminate_process
+- Assertion scope: 对运行中的真实子进程执行存活探测后进程仍存活且未退出。
