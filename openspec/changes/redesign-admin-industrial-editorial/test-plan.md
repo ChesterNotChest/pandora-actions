@@ -560,10 +560,10 @@
 #### Scenario: 两端文字动作按钮采用胶囊外形
 
 - Test/check:
-  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::两端文字动作按钮采用胶囊外形
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::文字动作按钮按端使用统一轮廓
   - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::普通主题与显式详情按钮边界保持
-- Assertion scope: 员工端或管理端呈现主要、次要或危险文字动作按钮，核对除「共享紧凑卡通动作按钮」覆盖的员工端按钮及管理端浅色工业编辑视觉例外外，按钮两端均为半圆，圆角半径随按钮高度取一半，保留既定颜色角色、动作文字与交互语义。
-- Coverage note: 具名用例待建立。组件几何、颜色和交互用断言检查。对照十幅 SVG 逐图复核直角工作区外框、主分区深色顶线、内部浅色细分隔、线性图标与重点标注配色，并核对日志统计卡保留业务圆角。
+- Assertion scope: 核对管理端两主题各类文字按钮为直角、无阴影、视觉高度 28、命中高度 44，员工端保留独立的办公与卡通外观。
+- Coverage note: 管理端按钮断言待更新。员工端样例不能穷举全部交互与颜色角色，需结合员工端风格回归。
 
 #### Scenario: 多个页面并排检查
 
@@ -612,8 +612,8 @@
 - Test/check:
   - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::普通主题与显式详情按钮边界保持
   - [X] pandora_actions/test/field/style/industrial_editorial_isolation_test.dart::普通主题与显式详情按钮边界保持
-- Assertion scope: 在办公主题或管理端查看默认文字按钮，或在办公主题查看已显式启用卡通外观的任务详情按钮，核对办公与管理端深色默认按钮保持旧外观，管理端浅色使用工业编辑矩形按钮，详情已有的显式卡通外观继续生效，不将员工端卡通变体扩散至管理端。
-- Coverage note: 具名用例待建立。组件几何、颜色和交互用断言检查。对照十幅 SVG 逐图复核直角工作区外框、主分区深色顶线、内部浅色细分隔、线性图标与重点标注配色，并核对日志统计卡保留业务圆角。
+- Assertion scope: 核对管理端两主题各类文字按钮为直角、无阴影、视觉高度 28、命中高度 44，员工端保留独立的办公与卡通外观。
+- Coverage note: 管理端按钮断言待更新。员工端样例不能穷举全部交互与颜色角色，需结合员工端风格回归。
 
 #### Scenario: 两种员工主题共用紧凑外观
 
@@ -647,6 +647,14 @@
   - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::管理端浅色外观
 - Assertion scope: 管理员 Web 以浅色主题打开登录或业务页面，核对使用白底与墨色的工业编辑层级，选中导航为黑底，主按钮为矩形，普通数据以细线分隔，常规操作控件视觉高度不超过 28，PaperIconButton 视觉 28、命中 44 或 48。正文和说明文字对比度至少 4.5:1，操作图形与焦点至少 3:1，禁用与加载状态明确且不接受重复操作。核对工作区直角外框和独立统计卡圆角、顶线、内部分隔、线性图标和重点标注。分别采样登录及各工作区最终合成颜色、测量普通字号几何及图标命中区，检查灰绿、灰蓝、陶红点缀与深色原色板，按 Tab 检验焦点并尝试重复提交。
 - Coverage note: 具名用例待建立。组件几何、颜色和交互用断言检查。对照十幅 SVG 逐图复核直角工作区外框、主分区深色顶线、内部浅色细分隔、线性图标与重点标注配色，并核对日志统计卡保留业务圆角。
+
+#### Scenario: 管理端明暗轮廓一致
+
+- Test/check:
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_style_test.dart::管理端明暗轮廓一致
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_regression_test.dart::操作统计独立卡在加载、失败和重试成功时保留圆角
+- Assertion scope: 两主题对照工作区卡、输入框、标签与按钮的直角，核对深色底色。管理端真实外壳下检查统计卡加载、失败及重试成功三态外框圆角和边线。
+- Coverage note: 共享组件对照用例待新增。通过十画面明暗截图补查导航和业务局部轮廓、汇总卡圆角、图标与深色配色。
 
 #### Scenario: 员工端不受影响
 

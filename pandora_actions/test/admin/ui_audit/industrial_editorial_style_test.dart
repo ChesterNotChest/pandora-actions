@@ -119,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       AppTheme.colors(tester.element(find.byType(TextField))),
-      AppColors.dark,
+      AppColors.dark.copyWith(isAdmin: true),
     );
     expect(find.text('保留草稿'), findsOneWidget);
     expect(scroll.offset, 140);
@@ -168,9 +168,67 @@ void main() {
       }
     }
     expect(contrast(c.surface, c.danger), greaterThanOrEqualTo(4.5));
-    expect(adminTheme(Brightness.dark).extension<AppColors>(), AppColors.dark);
+    final dark = adminTheme(Brightness.dark).extension<AppColors>()!;
+    expect(dark, AppColors.dark.copyWith(isAdmin: true));
   });
-  testWidgets('普通主题与显式详情按钮边界保持 · 两端文字动作按钮采用胶囊外形', (tester) async {
+  testWidgets('管理端明暗轮廓一致', (tester) async {
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(
+        host(
+          PaperCard(
+            outerBorder: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const TextField(),
+                TaskStatusChip(status: TaskStatus.values.first),
+                FilledButton(onPressed: () {}, child: const Text('确定')),
+              ],
+            ),
+          ),
+          brightness: brightness,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final theme = Theme.of(tester.element(find.byType(TextField)));
+      final frame = tester.widget<AnimatedContainer>(
+        find
+            .descendant(
+              of: find.byType(PaperCard),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      expect(
+        (frame.decoration! as BoxDecoration).borderRadius,
+        BorderRadius.zero,
+      );
+      expect(
+        theme.inputDecorationTheme.enabledBorder,
+        isA<UnderlineInputBorder>(),
+      );
+      final tag = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(TaskStatusChip),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(
+        (tag.decoration! as BoxDecoration).borderRadius,
+        BorderRadius.zero,
+      );
+      for (final style in [
+        theme.filledButtonTheme.style,
+        theme.elevatedButtonTheme.style,
+        theme.outlinedButtonTheme.style,
+        theme.textButtonTheme.style,
+      ]) {
+        final shape = style!.shape!.resolve({})! as RoundedRectangleBorder;
+        expect(shape.borderRadius, BorderRadius.zero);
+      }
+    }
+  });
+  testWidgets('普通主题与显式详情按钮边界保持 · 文字动作按钮按端使用统一轮廓', (tester) async {
     for (final b in Brightness.values) {
       await tester.pumpWidget(
         host(
@@ -200,10 +258,7 @@ void main() {
         final box =
             tester.widget<AnimatedContainer>(surface).decoration!
                 as BoxDecoration;
-        expect(
-          box.borderRadius,
-          BorderRadius.circular(b == Brightness.light ? 0 : 24),
-        );
+        expect(box.borderRadius, BorderRadius.zero);
         expect(box.boxShadow, isNull);
       }
     }

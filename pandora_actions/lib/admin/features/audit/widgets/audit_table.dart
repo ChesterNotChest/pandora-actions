@@ -620,7 +620,6 @@ class _DetailToggle extends StatelessWidget {
       key: ValueKey<String>('audit-detail-toggle-$id'),
       style: OutlinedButton.styleFrom(
         foregroundColor: colors.blueIcon,
-        shape: colors.isAdminLight ? const RoundedRectangleBorder() : null,
         side: colors.isAdminLight ? BorderSide(color: colors.rule) : null,
         minimumSize: const Size(52, 28),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

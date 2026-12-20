@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:pandora_actions/admin/features/audit/audit_models.dart';
 import 'package:pandora_actions/admin/features/audit/widgets/audit_stats_panel.dart';
 import 'package:pandora_actions/admin/features/audit/widgets/audit_filter_bar.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../goal/fake_goal_repository.dart';
@@ -395,6 +399,56 @@ void main() {
         expect(find.text(action), findsNothing);
       }
     });
+    for (final brightness in Brightness.values) {
+      testWidgets('操作统计独立卡在加载、失败和重试成功时保留圆角 $brightness', (tester) async {
+        final pending = Completer<AuditStats>();
+        final repo = FakeAdminAuditRepository(
+          statsHandler: () => pending.future,
+        );
+        await pumpAuditPage(
+          tester,
+          viewport: desktop,
+          location: AdminRoutes.audit,
+          page: AdminAuditPage(
+            repository: repo,
+            clock: auditClock,
+            businessTime: auditBusinessTime,
+          ),
+          adminDensity: true,
+          brightness: brightness,
+        );
+
+        void checkCard() {
+          final card = find.descendant(
+            of: find.byType(AuditStatsPanel),
+            matching: find.byType(PaperCard),
+          );
+          final frame = tester.widget<AnimatedContainer>(
+            find
+                .descendant(of: card, matching: find.byType(AnimatedContainer))
+                .first,
+          );
+          final box = frame.decoration! as BoxDecoration;
+          expect(box.borderRadius, AppRadius.cardBorder);
+          expect(box.border, isNotNull);
+          expect(
+            (frame.foregroundDecoration as BoxDecoration?)?.border,
+            isNull,
+          );
+        }
+
+        expect(find.byKey(AuditStatsPanel.skeletonKey), findsOneWidget);
+        checkCard();
+        pending.completeError(const AuditFailure(AuditFailureKind.server));
+        await tester.pumpAndSettle();
+        expect(find.byKey(AuditStatsPanel.errorKey), findsOneWidget);
+        checkCard();
+        repo.statsHandler = () async => auditZeroStats();
+        await press(tester, find.byKey(AuditStatsPanel.retryKey));
+        expect(find.byType(AuditResultWall), findsOneWidget);
+        checkCard();
+      });
+    }
     testWidgets('系统日志及任务历史 · 汇总卡扩大并对齐', (tester) async {
       await render(tester, 8);
       for (final key in [

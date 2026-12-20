@@ -246,9 +246,6 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
       filled: true,
       fillColor: Theme.of(context).colorScheme.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      border: AppTheme.colors(context).isAdminLight
-          ? Theme.of(context).inputDecorationTheme.border
-          : OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     );
     return PaperCard(
       outerBorder: true,

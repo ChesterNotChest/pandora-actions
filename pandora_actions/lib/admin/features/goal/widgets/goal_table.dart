@@ -102,7 +102,6 @@ class GoalStatusLabel extends StatelessWidget {
           vertical: 2,
         ),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.chip),
           border: Border.all(color: colors.hairline, width: AppStroke.hair),
         ),
         child: Text(

@@ -178,7 +178,6 @@ class OrganizationNoticeBlock extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(color: border, width: AppStroke.hair),
       ),
       padding: compact

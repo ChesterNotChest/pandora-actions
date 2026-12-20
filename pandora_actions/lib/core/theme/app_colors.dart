@@ -21,6 +21,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     required this.lilac,
     required this.coralAccent,
     required this.danger,
+    this.isAdmin = false,
     this.exactTagColors = false,
     this.hairlineColor,
   });
@@ -57,10 +58,12 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     coralAccent: const Color(0xFFE98273),
   );
 
-  /// 管理端预览图的独立色板，不改变员工端主题。
-  bool get isAdminLight => paper == const Color(0xFFF4F4F4);
+  /// 轮廓由使用端决定，深色主题的色值仍与员工端共享。
+  final bool isAdmin;
+  bool get isAdminLight => isAdmin && brightness == Brightness.light;
 
   static final AppColors adminLight = light.copyWith(
+    isAdmin: true,
     paper: const Color(0xFFF4F4F4),
     surface: Colors.white,
     ink: const Color(0xFF111111),
@@ -89,7 +92,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
   Color get redIcon => isAdminLight ? const Color(0xffa65d5d) : ink;
   Color get rule => isAdminLight ? ink.withValues(alpha: .32) : hairline;
   BorderRadius panelRadius(BorderRadius fallback) =>
-      isAdminLight ? BorderRadius.zero : fallback;
+      isAdmin ? BorderRadius.zero : fallback;
 
   final Color paper;
 
@@ -244,6 +247,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     Color? lilac,
     Color? coralAccent,
     Color? danger,
+    bool? isAdmin,
     bool? exactTagColors,
     Color? hairlineColor,
   }) {
@@ -260,6 +264,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
       lilac: lilac ?? this.lilac,
       coralAccent: coralAccent ?? this.coralAccent,
       danger: danger ?? this.danger,
+      isAdmin: isAdmin ?? this.isAdmin,
       exactTagColors: exactTagColors ?? this.exactTagColors,
       hairlineColor: hairlineColor ?? this.hairlineColor,
     );
@@ -281,6 +286,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
       lilac: Color.lerp(lilac, other.lilac, t)!,
       coralAccent: Color.lerp(coralAccent, other.coralAccent, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
+      isAdmin: t < .5 ? isAdmin : other.isAdmin,
       exactTagColors: t < .5 ? exactTagColors : other.exactTagColors,
       hairlineColor: Color.lerp(hairlineColor, other.hairlineColor, t),
     );
@@ -302,6 +308,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
         other.lilac == lilac &&
         other.coralAccent == coralAccent &&
         other.danger == danger &&
+        other.isAdmin == isAdmin &&
         other.exactTagColors == exactTagColors &&
         other.hairlineColor == hairlineColor;
   }
@@ -320,6 +327,7 @@ class AppColors extends ThemeExtension<AppColors> implements TaskColors {
     lilac,
     coralAccent,
     danger,
+    isAdmin,
     exactTagColors,
     hairlineColor,
   );

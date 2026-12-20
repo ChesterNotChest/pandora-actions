@@ -46,7 +46,6 @@ class PersonnelStatusChip extends StatelessWidget {
             (disabled ? colors.coral : colors.mint).withValues(alpha: 0.6),
             colors.surface,
           ),
-          borderRadius: AppRadius.chipBorder,
           border: Border.all(color: colors.hairline, width: AppStroke.hair),
         ),
         child: Row(

@@ -24,7 +24,7 @@
 - `frontend--admin-home` 保留旧地址兼容合同，移除独立首页、旧统计展示、绿墙和页面布局要求。
 - `frontend--admin-customer-import` 承接四项实时指标与独立刷新，区分普通失败、授权拒绝和会话变化。
 - `frontend--client-entrypoints` 允许同一登录实现按端适配品牌布局。
-- `standard--frontend-visual-style` 限定管理端浅色例外，保留员工端及深色基线。
+- `standard--frontend-visual-style` 统一管理端明暗轮廓，保留深色色板、图标和员工端基线。
 - `frontend--admin-organization` 更新组织分区底色，保留层级和操作。
 - `frontend--admin-operation-audit` 对齐独立统计区位置与汇总卡外观，保留统计口径。同页右侧显示所选操作的安全详情与快照字段中文释义。
 

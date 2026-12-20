@@ -47,17 +47,18 @@ class AppTheme {
     bool admin = false,
     List<String> fontFamilyFallback = const <String>[],
   }) {
-    final AppColors colors = palette ?? AppColors.of(brightness);
+    final base = palette ?? AppColors.of(brightness);
+    final colors = admin ? base.copyWith(isAdmin: true) : base;
     final AppTextStyles text = AppTextStyles.of(
       colors,
       fontFamilyFallback: fontFamilyFallback,
     );
     final ColorScheme scheme = _scheme(colors);
-    final compact = admin || colors.isAdminLight;
+    final compact = colors.isAdmin;
 
     InputBorder inputBorder(Color color, double width) {
       final side = BorderSide(color: color, width: width);
-      return colors.isAdminLight
+      return colors.isAdmin
           ? UnderlineInputBorder(
               borderRadius: BorderRadius.zero,
               borderSide: side,
@@ -127,7 +128,7 @@ class AppTheme {
         ),
         textStyle: text.dense.copyWith(color: colors.paper),
       ),
-      // 文字动作按钮统一胶囊外形；页面按语义选用主要/次要/危险，不互换视觉角色。
+      // 管理端文字动作按钮使用直角，员工端沿用胶囊外形。
       filledButtonTheme: FilledButtonThemeData(
         style: _primaryStyle(colors, text, compact),
       ),
@@ -148,9 +149,7 @@ class AppTheme {
           textStyle: WidgetStatePropertyAll(text.nav),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
-              borderRadius: colors.isAdminLight
-                  ? BorderRadius.zero
-                  : AppRadius.pillOf(48),
+              borderRadius: colors.panelRadius(AppRadius.pillOf(48)),
             ),
           ),
         ),
@@ -180,7 +179,9 @@ class AppTheme {
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.chip / 2),
+          borderRadius: colors.panelRadius(
+            BorderRadius.circular(AppRadius.chip / 2),
+          ),
         ),
         side: BorderSide(color: colors.inkMuted, width: AppStroke.hair),
         fillColor: WidgetStateProperty.resolveWith((states) {
@@ -424,12 +425,9 @@ class AppTheme {
       ),
       minimumSize: WidgetStatePropertyAll(Size(0, compact ? 28 : 48)),
       side: WidgetStatePropertyAll(side),
-      // 胶囊：圆角半径固定为按钮高度的一半。
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(
-          borderRadius: colors.isAdminLight
-              ? BorderRadius.zero
-              : AppRadius.pillOf(48),
+          borderRadius: colors.panelRadius(AppRadius.pillOf(48)),
         ),
       ),
     );

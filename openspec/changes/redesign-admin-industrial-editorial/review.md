@@ -3,7 +3,7 @@
 ## Review Record
 
 - Change: redesign-admin-industrial-editorial
-- Reviewer: Independent fresh-context Codex subagent
+- Reviewer: Independent fresh-context Codex subagent reviewing the PR #156 amendment for matching admin outlines and rounded audit statistics
 - Access: Read-only. This review.md is the only write.
 - Reviewed plan: proposal.md, design.md, test-plan.md and all eight specs/<capability>/spec.md deltas for frontend--admin-customer-import, frontend--admin-home, frontend--admin-operation-audit, frontend--admin-organization, frontend--admin-reference-appearance, frontend--admin-shell, frontend--client-entrypoints and standard--frontend-visual-style.
 - Invalidation scope: Any semantic change to a requirement, scenario, design decision, scenario mapping, test/check locator, Assertion scope or Coverage note requires a new review. Recomputing checkboxes against unchanged assertions or changing external runs or logs alone does not invalidate this review.
@@ -17,6 +17,8 @@ None.
 
 ### Non-blocking
 
+- `test-plan.md:647–649` 的浅色外观用例主要断言色板和对比度，范围说明还列出了独立统计卡圆角、按钮命中、焦点及重复提交等检查。建议将圆角检查交叉引用至 `test-plan.md:651–656` 的明暗轮廓场景，将其余检查分别注明对应的组件用例或待人工核对项。
+
 - `test-plan.md:581`, `test-plan.md:590`, `test-plan.md:640` 等员工端场景重复了管理端十幅 SVG 和日志统计卡的核对说明，容易误读为员工端标签、色板和按钮测试也要检查管理端截图。建议将这段共用说明集中保留在 `test-plan.md:649` 的管理端浅色外观场景，员工端各项仅说明自身的待确认范围。
 
 ## Verdict
@@ -25,7 +27,7 @@ VERDICT: APPROVE
 
 ---
 
-# 实现走审：PR #156
+# 历史实现走审记录（PR #156）
 
 ## 范围与验证
 
@@ -47,4 +49,4 @@ VERDICT: APPROVE
 - 本 change 恢复为 active，任务 4.4、5.3 恢复未完成；既有实现、已通过验证和主规格保留。
 - PR 应提交 Request changes，修正后复审。
 
-VERDICT: REQUEST_CHANGES
+当时的实现走审结论为要求修改。

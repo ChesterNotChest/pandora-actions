@@ -185,7 +185,6 @@ class AdminUnavailablePage extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: scheme.outlineVariant),
           ),
           child: Column(

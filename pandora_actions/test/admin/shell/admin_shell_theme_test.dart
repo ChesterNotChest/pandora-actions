@@ -318,6 +318,7 @@ void main() {
     final Material selected = _selectedTileMaterial(tester);
     final Color selectedBackground = selected.color!;
     expect(selectedBackground, scheme.primaryContainer);
+    expect(selected.borderRadius, BorderRadius.zero);
     expect(
       selectedBackground,
       isNot(const Color(0xFF111111)),
@@ -359,6 +360,7 @@ void main() {
         account.decoration! as BoxDecoration;
     final Color accountColor = accountDecoration.color!;
     expect(accountColor, scheme.surface);
+    expect(accountDecoration.borderRadius, BorderRadius.zero);
     expect(accountColor, isNot(Colors.white), reason: '深色账户区不得使用白底');
     expect(
       (accountDecoration.border! as Border).top.color,

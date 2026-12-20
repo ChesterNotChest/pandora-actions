@@ -184,7 +184,6 @@ class _ConfigRow extends StatelessWidget {
           border: colors.isAdminLight
               ? Border(bottom: BorderSide(color: colors.hairline))
               : null,
-          borderRadius: colors.isAdminLight ? null : BorderRadius.circular(12),
         ),
         child: Row(
           children: <Widget>[

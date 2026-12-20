@@ -243,9 +243,7 @@ class PaperButtonState extends State<PaperButton> {
 
     final BorderRadius radius = cartoon
         ? BorderRadius.circular(_cartoonRadius)
-        : colors.isAdminLight
-        ? BorderRadius.zero
-        : AppRadius.pillOf(widget.height);
+        : colors.panelRadius(AppRadius.pillOf(widget.height));
 
     final density = PaperDensityScope.maybeOf(context);
     final double visualHeight =

@@ -22,6 +22,7 @@ class PaperCard extends StatefulWidget {
     this.hairline = true,
     this.semanticLabel,
     this.outerBorder = false,
+    this.borderRadius,
   });
 
   final Widget child;
@@ -46,6 +47,9 @@ class PaperCard extends StatefulWidget {
   /// 管理端页面最外层卡片的轮廓。
   final bool outerBorder;
 
+  /// 显式指定独立卡片的圆角，默认沿用主题的面板样式。
+  final BorderRadius? borderRadius;
+
   @override
   State<PaperCard> createState() => _PaperCardState();
 }
@@ -57,7 +61,12 @@ class _PaperCardState extends State<PaperCard> {
   @override
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
-    final BorderRadius radius = colors.panelRadius(AppRadius.cardBorder);
+    final BorderRadius radius =
+        widget.borderRadius ?? colors.panelRadius(AppRadius.cardBorder);
+    final showTopRule =
+        colors.isAdminLight &&
+        widget.outerBorder &&
+        radius == BorderRadius.zero;
 
     final bool interactive = widget.onTap != null;
     final Color base = widget.color ?? colors.surface;
@@ -148,7 +157,7 @@ class _PaperCardState extends State<PaperCard> {
       ),
       // Paint the top rule over the outline without taking space from the
       // table or changing the height of the scroll viewport.
-      foregroundDecoration: colors.isAdminLight && widget.outerBorder
+      foregroundDecoration: showTopRule
           ? BoxDecoration(
               border: Border(
                 top: BorderSide(

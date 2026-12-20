@@ -231,9 +231,9 @@ class AdminNavTile extends StatelessWidget {
         child: ExcludeSemantics(
           child: Material(
             color: background,
-            borderRadius: BorderRadius.circular(isDark ? 12 : 0),
+            borderRadius: BorderRadius.zero,
             child: InkWell(
-              borderRadius: BorderRadius.circular(isDark ? 12 : 0),
+              borderRadius: BorderRadius.zero,
               onTap: () => onSelect(item.path),
               child: Padding(
                 padding: EdgeInsets.symmetric(
@@ -404,7 +404,7 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
             decoration: BoxDecoration(
               color: accountSurface,
-              borderRadius: BorderRadius.circular(isDark ? 20 : 0),
+              borderRadius: BorderRadius.zero,
               border: isDark ? Border.all(color: accountBorder) : null,
             ),
             child: Row(
