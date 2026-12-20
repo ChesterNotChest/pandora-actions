@@ -118,6 +118,14 @@ Mapping only. `[X]` 表示对应测试已核对存在；`[ ]` 表示尚无确认
 - Assertion scope: 服务端移除/重加后标签顺序正确（B、A）；前端任务主体底色取第一个标签，任务状态不再决定颜色。
 - Coverage note: 服务端颜色断言由 `TaskHistoryMysqlTest#tagHistoryPreservesSelectionOrderAcrossReaddAndRestore` 的恢复后首标签 HEX 覆盖，前端组件用例覆盖底色；移除/重加后当次首标签颜色、刷新及第二设备读取未单独构造。
 
+#### Scenario: 持久化手动标签顺序
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TagTest/TagServiceTest.java::reorderPersistsAndValidates
+  - [X] pandora_server/src/com/pandora/server/tests/integration/AnnotationMysqlTest.java::manualOrderPersistsForTasksAndJournalsWithoutChangingTheirBusinessState
+- Assertion scope: 验证任务和日志的顺序及读回、任务详情首标签及其颜色值、任务状态和审核通知轮次、日志正文不变；覆盖无权、重复 ID、标签移除后使用过期全集的拒绝。
+- Coverage note: 尚未单独对重排与增删的竞态做并行 MySQL 注入，也未在此测试读取日志的所有业务字段。
+
 ### Requirement: 标记接口返回完整有序结果
 
 #### Scenario: 重复移除不重排
