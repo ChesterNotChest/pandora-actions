@@ -1,2 +1,0 @@
-timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
-1797518864255,6735,customer-query,200,OK,customer-query 5-1,text,true,,2,0,1,1,null,0,0,0

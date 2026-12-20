@@ -1,9 +1,0 @@
-scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content
-task-review-and-acceptance,sample,chain,chain,0,0,,2026-12-17,2,employee,chain,200,1,1598,1797519015448,1797519017046,,,
-task-review-and-acceptance,sample,step,review-task-create,0,0,,2026-12-17,2,employee,create,200,1,841,1797519015458,1797519016299,,12001,
-task-review-and-acceptance,sample,step,review-eligibility,0,0,,2026-12-17,1,head,read,200,1,43,1797519016307,1797519016350,,12001,
-task-review-and-acceptance,sample,step,review-accept,0,0,,2026-12-17,1,head,review,200,1,219,1797519016353,1797519016571,,12001,
-task-review-and-acceptance,sample,step,acceptance-request,0,0,,2026-12-17,2,employee,terminate,200,1,212,1797519016572,1797519016784,,12001,
-task-review-and-acceptance,sample,step,acceptance-eligibility,0,0,,2026-12-17,1,head,read,200,1,42,1797519016786,1797519016829,,12001,
-task-review-and-acceptance,sample,step,acceptance-review,0,0,,2026-12-17,1,head,review,200,1,175,1797519016831,1797519017006,,12001,
-task-review-and-acceptance,sample,step,final-readback,0,0,,2026-12-17,2,employee,readback,200,1,35,1797519017009,1797519017044,,12001,

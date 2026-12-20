@@ -1,5 +1,0 @@
-scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content
-journal-write,sample,chain,chain,0,0,sample:0:0,2026-12-17,203,journal,chain,200,1,810,1797518380807,1797518381617,,,
-journal-write,sample,step,journal-create,0,0,sample:0:0,2026-12-17,203,journal,create,200,1,542,1797518380814,1797518381356,,202,create-sample:0:0-0
-journal-write,sample,step,journal-update,0,0,sample:0:0,2026-12-17,203,journal,update,200,1,137,1797518381364,1797518381502,,202,update-sample:0:0-0
-journal-write,sample,step,journal-readback,0,0,sample:0:0,2026-12-17,203,journal,readback,200,1,110,1797518381504,1797518381614,,202,update-sample:0:0-0

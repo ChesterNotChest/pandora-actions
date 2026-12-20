@@ -1,2 +1,0 @@
-timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
-1797518761080,6166,task-write,200,OK,task-write 2-1,text,true,,2,0,1,1,null,0,0,0
