@@ -22,5 +22,7 @@
 | 员工合同 Web 右栏（add-employee-contract-b-web） | 0 |
 | 客户对接、导入与后台通知计划（plan/customer-liaison-import-and-notifications） | 0 |
 | 客户导入 Web 与对接审核（plan/customer-import-web-and-liaison-review） | 0 |
+| 合同到期管理员提醒（plan/customer-contract-enhancements） | 0 |
+| 合同识别与薪资（plan/customer-contract-enhancements） | 0 |
 | MySQL 与连接池采集（feat/add-load-test-mysql-hikari） | 0 |
 | 合计 | 0 |
