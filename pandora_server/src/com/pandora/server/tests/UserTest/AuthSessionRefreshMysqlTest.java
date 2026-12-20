@@ -299,20 +299,30 @@ public class AuthSessionRefreshMysqlTest {
         assertTrue(activeProbe.revalidateActive.get());
         assertEquals(0, activeProbe.issueCalls.get());
 
-        String adminName = unique("revalidate-admin");
-        long adminId = createUser(adminName, PASSWORD, "管理员", 12);
-        Probe adminProbe = newProbe();
-        afterPasswordMatches.set(() -> jdbc.update(
-                "update app_user set position_name='员工' where user_id=?", adminId));
-        BusinessException adminFailure = assertThrows(BusinessException.class,
-                () -> auth.loginAdminConsole(adminName, PASSWORD, source));
-        afterPasswordMatches.set(null);
-        assertEquals(403, adminFailure.status());
-        assertEquals("FORBIDDEN", adminFailure.code());
-        assertEquals("DENIED", adminFailure.fields().get("adminAdmission"));
-        assertFalse(adminProbe.compareActive.get());
-        assertTrue(adminProbe.revalidateActive.get());
-        assertEquals(0, adminProbe.issueCalls.get());
+        var adminRow = jdbc.queryForMap("select user_id, username, password_hash, position_name "
+                + "from app_user where position_name='管理员' and legacy_admin=false and status='ENABLED'");
+        long adminId = ((Number) adminRow.get("user_id")).longValue();
+        String adminName = (String) adminRow.get("username");
+        jdbc.update("update app_user set password_hash=? where user_id=?",
+                new BCryptPasswordEncoder(12).encode(PASSWORD), adminId);
+        try {
+            Probe adminProbe = newProbe();
+            afterPasswordMatches.set(() -> jdbc.update(
+                    "update app_user set position_name='员工' where user_id=?", adminId));
+            BusinessException adminFailure = assertThrows(BusinessException.class,
+                    () -> auth.loginAdminConsole(adminName, PASSWORD, source));
+            afterPasswordMatches.set(null);
+            assertEquals(403, adminFailure.status());
+            assertEquals("FORBIDDEN", adminFailure.code());
+            assertEquals("DENIED", adminFailure.fields().get("adminAdmission"));
+            assertFalse(adminProbe.compareActive.get());
+            assertTrue(adminProbe.revalidateActive.get());
+            assertEquals(0, adminProbe.issueCalls.get());
+        } finally {
+            afterPasswordMatches.set(null);
+            jdbc.update("update app_user set password_hash=?, position_name=? where user_id=?",
+                    adminRow.get("password_hash"), adminRow.get("position_name"), adminId);
+        }
 
         assertEquals(sessionsBefore, sessionCount());
         assertEquals(successBefore, successCount());

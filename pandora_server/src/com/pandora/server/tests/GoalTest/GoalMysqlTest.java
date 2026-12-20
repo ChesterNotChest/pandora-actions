@@ -99,16 +99,16 @@ public class GoalMysqlTest {
         assertEquals(before, service.count(admin));
         assertEquals(archived, service.get(user(Role.EMPLOYEE), goal.id()));
         assertTrue(service.page(admin, GoalState.IN_PROGRESS, 0, 100).items().stream()
-                .noneMatch(view -> view.id() == archived.id()));
+                .noneMatch(view -> Objects.equals(view.id(), archived.id())));
         assertTrue(service.page(admin, GoalState.ARCHIVED, 0, 100).items().stream()
-                .anyMatch(view -> view.id() == archived.id()));
+                .anyMatch(view -> Objects.equals(view.id(), archived.id())));
         code(400, () -> service.edit(admin, goal.id(), " "));
         assertEquals(archived, service.get(admin, goal.id()));
         service.disable(admin, goal.id(), revision(admin));
         code(404, () -> service.get(admin, goal.id()));
         assertEquals(before - 1, service.count(admin));
         assertTrue(service.page(admin, null, 0, 100).items().stream()
-                .noneMatch(view -> view.id() == goal.id()));
+                .noneMatch(view -> Objects.equals(view.id(), goal.id())));
         assertEquals(1, jdbc.queryForObject("select count(*) from goal where id=? and disabled=true", Integer.class, goal.id()));
     }
 // 修改输入：改 service.create 创建的一、二、三原文，以及 configure 的编号顺序 [third, first, second]。
