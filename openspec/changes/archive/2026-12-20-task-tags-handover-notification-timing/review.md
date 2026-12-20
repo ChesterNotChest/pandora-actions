@@ -1,4 +1,4 @@
-﻿# Plan Review
+# Plan Review
 
 ## Review Record
 
@@ -57,3 +57,10 @@ None.
 ### Verdict
 
 VERDICT: APPROVE
+
+## 2026-12-20 归档核对
+
+- 标签拖动、持久化顺序及待审核交接限制已合入 `dev`。四份有效 delta 已同步主规格和测试映射，补齐初始标签创建事务的已有测试定位。
+- `TaskHandoverOperations.submit` 拒绝任务 `PENDING_REVIEW` 状态的新申请；`review` 仍按当前审核人与负责人事实处理已有申请，幂等重放保留。原规格规定的是禁止新增申请，既有申请审核仍可能变更负责人。
+- 原通知轮询 delta 保留为历史计划，本次跳过同步；当前 `frontend--field-background-notifications` 沿用 EMAS 主规格。原轮询实现及依赖已退役，任务 3.3 保持未勾选，按被替代处置。
+- Flutter 标签重排与交接定向测试 13 项通过；后端 `TaskHandoverOperationsTest`、`TagServiceTest` 通过。旧 Android 轮询实机验收未执行。

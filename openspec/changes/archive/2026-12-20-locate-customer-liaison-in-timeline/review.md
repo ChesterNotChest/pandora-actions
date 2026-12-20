@@ -31,3 +31,9 @@ VERDICT: APPROVE
 - 页面最小修复：保持 `_LiaisonSection` 生命周期（`Visibility(maintainState: true)`，资料编辑期间 offstage），避免编辑进出触发重复定位/重载目标页；新增 `customer_liaison_test.dart::时间轴定位 资料编辑进出不重复定位并保留审核` 复用现有组件测试辅助。
 - 父代理已核对上述实现与规格语义，结论 LGTM。既有相关 Flutter 测试 57 项通过；编辑往返修补后客户对接组件测试 23 项通过；真实 MySQL HTTP 定位测试 5 项通过。
 - 新增定位 Requirement 已补入既有 CodeArts Story 及上级来源，清单与来源索引校验通过，未映射与失效来源均为 0。
+
+## 2026-12-20 归档核对
+
+- PR #155 已合入 `dev`；按当前源码核对单条位置计算、客户与记录绑定、目标页原位展开、双向翻页锚点及资料编辑往返状态保留。
+- 三份 delta 的需求与场景已进入对应主规格，主规格侧车已映射实际测试；本轮沿用上述真实 MySQL 与 Flutter 回归结果。
+- 17 项实现任务均完成，归档。

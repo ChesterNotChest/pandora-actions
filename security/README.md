@@ -1,6 +1,6 @@
 # 后端安全测试运行说明
 
-本目录承载 `openspec/changes/add-security-tests/` 规划的安全测试运行入口、静态 SQL 审查清单、只读 SQL 扫描与脱敏报告。测试用例定义见 `openspec/changes/add-security-tests/Pandora后端安全测试方案.md`（AUTH/ACL/SQL/FILE 共 56 条）。
+本目录承载 `openspec/changes/archive/2026-12-20-add-security-tests/` 规划的安全测试运行入口、静态 SQL 审查清单、只读 SQL 扫描与脱敏报告。测试用例定义见 `openspec/changes/archive/2026-12-20-add-security-tests/Pandora后端安全测试方案.md`（AUTH/ACL/SQL/FILE 共 56 条）。
 
 ## 环境与隔离
 

@@ -14,8 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS = ROOT / "pandora_server" / "target" / "surefire-reports"
-PLAN = ROOT / "openspec" / "changes" / "add-security-tests" / "Pandora后端安全测试方案.md"
-TEST_PLAN = ROOT / "openspec" / "changes" / "add-security-tests" / "test-plan.md"
+CHANGE = ROOT / "openspec" / "changes" / "archive" / "2026-12-20-add-security-tests"
+PLAN = CHANGE / "Pandora后端安全测试方案.md"
+TEST_PLAN = CHANGE / "test-plan.md"
 OUTPUT = ROOT / "security" / "security-report.md"
 SQLMAP_SUMMARY = ROOT / "security" / "evidence" / "sqlmap" / "summary.json"
 STATIC = ROOT / "security" / "check_sql_review.py"
@@ -155,7 +156,7 @@ def worktree_dirty():
         proc = subprocess.run(
             ["git", "status", "--porcelain", "--",
              "pandora_server/src/com/pandora/server/tests/SecurityTest",
-             "security", "openspec/changes/add-security-tests"],
+             "security", str(CHANGE.relative_to(ROOT))],
             cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=20)
         return bool(proc.stdout.strip())
@@ -241,8 +242,8 @@ def main():
         f"TEST_DB_NAME={os.environ.get('TEST_DB_NAME', os.environ.get('DB_NAME', '未设置'))}（隔离 pandora_test* 库）",
         "- 执行命令：`PANDORA_MYSQL_TEST=true bash security/run-security.sh suite`、`bash security/run-security.sh static`、"
         "`bash security/run-security.sh sqlmap`、`bash security/run-security.sh report`",
-        f"- 测试方案：`openspec/changes/add-security-tests/Pandora后端安全测试方案.md`（56 条）",
-        f"- 测试计划：`openspec/changes/add-security-tests/test-plan.md`",
+        f"- 测试方案：`{PLAN.relative_to(ROOT).as_posix()}`（56 条）",
+        f"- 测试计划：`{TEST_PLAN.relative_to(ROOT).as_posix()}`",
         f"- 静态 SQL 审查：exit={static['exit']}；结果：`{sanitize(static['output'], 200)}`",
         f"- SQL-09 只读扫描：{sqlmap['status']}；说明：`{sanitize(sqlmap.get('reason', ''), 200)}`",
         f"- 用例总数：{len(rows)}；通过：{sum(1 for r in rows if r[2] == 'PASS')}；"

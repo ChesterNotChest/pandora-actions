@@ -283,18 +283,75 @@ Spec: [spec.md](spec.md)
 
 #### Scenario: 首屏与后续动态文字
 - Test/check:
-  - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web`
-- Assertion scope: 真实 CanvasKit 验收页在中英浏览器语言下，首屏 WOFF2 小于 4 MiB 且可解析渲染，首屏不请求原完整字体；动态加入首屏外字符后请求同源分片并完成字体重排，100/400/700/900 字重在固定单字符格内与同一补字流程的完整源字体 WOFF2 逐像素一致；参考动态字加载前后非空且不同，单独裁取动态字区域（排除数字、ASCII、标题）的四种字重栅格必须两两不同，两组均无外部请求；等待空闲后请求数稳定，不补齐所有分片。
-- Coverage note: 截图需要人工查看字形与字重，不以网络请求成功代替视觉确认。该页测试实际引擎与生成字体，业务登录页另行截图检查。
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_initialThenFullBackgroundFontPreparation`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_disjointShardCoverageAndBudget`
+  - [X] `pandora_actions/test/admin/loading/admin_font_preparation_test.dart::allFontsRegisteredBeforeFirstDialog`
+  - [X] `pandora_actions/test/admin/loading/admin_font_preparation_test.dart::fontChangeRepaintsOpenTextAndPreservesEditing`
+  - [X] `pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::adminThemeAppliesManifestFallbackToEveryTextStyle`
+  - [X] `pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::employeeThemeDoesNotInjectAdminFallback`
+  - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web --case font_full_preparation`
+  - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web --case fontGlyphCoverageAndWeights`
+- Assertion scope: 首屏只声明并请求小字库，identity 与发布编码合计不超过 512 KiB，FontManifest 仅指向内容版本主字体；登录可用后按 manifest `shardFamilies` 声明顺序下载并注册每个规范分片为唯一 family，全部注册成功前不就绪；已显示文字在注册后原位重新排版并保持值、待处理 composing、光标与焦点；浏览器探针断言仅有主字体首屏请求、后台请求全部规范分片且无重复/无 SDK 候选/无完整 TTF、无外部请求，并验证 100/400/700/900 字重与完整参考字体的栅格一致。
+- Coverage note: 字体探针验证的是真实 CanvasKit 与生成字体机制，不代替真实 AdminApp 业务页面验收；真实业务页面与首次弹窗的业务断言在 `缺字映射和字重保持` 场景单独映射。
 
 #### Scenario: 构建保留全部源字体字符
 - Test/check:
-  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_full_coverage_and_axes`
-  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_native_source_unchanged`
-- Assertion scope: 读取源字体、首屏字体及所有分片的 cmap 和 fvar，对比字符并集、每片可变字重轴、首屏大小；逐 SDK 候选 URL 断言其映射到的全部非首屏源字符及源字体可用的自动微调参考字均存在于该片 cmap，参考字与无映射字符属于首屏。确认源 TTF 与 pubspec 未被生成器改写。
-- Coverage note: 不以此宣称真实 APK 安装验收。
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_full_source_coverage_and_native_unchanged`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_dynamic_missing_glyph_weights`
+  - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web --case fontGlyphCoverageAndWeights`
+- Assertion scope: 源字体、主字体与全部规范分片的 cmap 并集等于源字体全部字符，每片保留相同 100–900 字重轴且为 WOFF2；SDK 映射未覆盖的源字符也落在可达规范分片且不在首屏主字体；源 TTF 与 pubspec 未被生成器改写；浏览器探针将各字重渲染与完整参考字体逐像素对照并确认四档字重栅格彼此不同。
+- Coverage note: 不以此宣称真实 APK 安装验收或设备渲染验收。
 
 #### Scenario: 不兼容映射阻断构建
 - Test/check:
-  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_rejects_invalid_mapping_and_missing_shard`
-- Assertion scope: 非法编码、Unicode 区间不完整、字体索引越界、删除分片分别触发明确失败；构造某候选缺字或缺少自动微调参考字但全局字符并集仍完整的负例，也必须失败；构建入口在打包前调用生成及校验。
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_invalidMappingRejectsBuild`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_outOfRangeMappingRejectsBuild`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_missingShardRejectsBuild`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_incompleteCmapRejectsBuild`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_contentVersionAndBootstrapAreClosed`
+- Assertion scope: 非法编码、Unicode 区间不完整、字体索引越界、嵌套映射/常量变化、缺失或字节变化分片、字符映射不完整、内容版本摘要与 bootstrap 引用不闭合均触发明确失败；构建脚本在复制产物前依次运行生成与 `--check`。
+
+### Requirement: 字体拆分以入口可见用字为边界
+
+#### Scenario: 非首屏文字不扩大初始字体
+- Test/check:
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_unrelated_text_does_not_expand_primary`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_initialThenFullBackgroundFontPreparation`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_disjointShardCoverageAndBudget`
+- Assertion scope: 首屏字集由登录/准备允许列表与可见文案确定；在员工端、注释或隐藏页新增独有字不会扩大初始字集；首屏字体 identity 与编码后合计不超过 512 KiB，同时全部规范分片不重叠覆盖源字体字符、候选 URL 归并到规范分片且每分片有唯一 family。
+
+#### Scenario: 缺字映射和字重保持
+- Test/check:
+  - [X] `pandora_actions/test/admin/loading/admin_font_preparation_test.dart::allFontsRegisteredBeforeFirstDialog`
+  - [X] `pandora_actions/test/admin/loading/admin_font_preparation_test.dart::fontChangeRepaintsOpenTextAndPreservesEditing`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_dynamic_missing_glyph_weights`
+  - [X] `pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::fourWeightAxisUsesManifestFallback`
+  - [X] `pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::businessWidgetsKeepManifestFallbackThroughAppThemeText`
+  - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web --case font_first_dialog_and_repaint`
+  - [X] `python scripts/check_web_fonts_browser.py --web-dir pandora_actions/build/web --case fontGlyphCoverageAndWeights`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::adminFontBusinessCoverage`
+- Assertion scope: 全部字体分片注册完成后才显示首次业务弹窗；同一 Text/TextField 实例在字体注册后原位重新排版，值、selection、composing 与焦点保持，后续弹窗不新增下载/注册；管理端主题在每个自定义 TextStyle 显式写入主字体+有序 fallback，100/400/700/900 字重轴保留，真实业务组件经 `AppTheme.text(context)` 保留 fallback 而员工端不注入；探针覆盖其自身输入框/弹窗的机制与完整源字体栅格对照；浏览器 case 覆盖真实 AdminApp 登录并等待关口 ready 后的人员搜索/详情、组织查找、审计长文本、Tooltip、共享人员页、真实键盘输入 U+3400、同一 TextField 的 selection/focus/IME 及详细姓名与参考构建截图/字形裁剪对照，业务交互期间不得新增字体分片下载。
+- Coverage note: 浏览器 case 以真实登录账号、可访问业务数据与 `--font-reference-url` 完整字体参考构建为前提；探针覆盖机制对照，不替代真实业务页面断言。
+
+### Requirement: 引擎及代码分块使用实际内容版本
+
+#### Scenario: 相同引擎跨业务版本复用
+- Test/check:
+  - [X] `scripts/ci/tests/test_admin_web_versioned_assets.py::VersionedAssetsTest.test_unchanged_engine_reuses_hash`
+  - [X] `scripts/ci/tests/test_admin_web_versioned_assets.py::VersionedAssetsTest.test_imageAndFontUrlsRemainIndependent`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_full_source_coverage_and_native_unchanged`
+  - [X] `scripts/ci/tests/test_check_android_plugin_registrant.py::RegistrantChecks.test_complete_registrant_passes`
+  - [ ] `python scripts/ci/check_android_plugin_registrant.py --project pandora_actions --apk outputs/pandora-dev-<timestamp>.apk`（路径含未绑定具体 APK 的占位符，命令定位与断言范围未确认）
+- Assertion scope: 仅主程序/part 内容变化时引擎组哈希保持不变，变化文件改地址而未变 part 地址保持；图片与字体资源身份彼此独立，图片变化不改字体路径且不获得 immutable；原生字体源文件与 pubspec 不变，插件注册检查器对完整注册表放行。
+- Coverage note: 映射中有检查器单元用例，但实际 APK dex 检查需要绑定某个具体构建产物路径；当前占位命令不作为已确认的自动化定位。
+
+#### Scenario: 引擎升级及独立分块入包
+- Test/check:
+  - [X] `scripts/ci/tests/test_admin_web_versioned_assets.py::VersionedAssetsTest.test_changed_bundle_has_closed_references`
+  - [X] `scripts/ci/tests/test_admin_web_versioned_assets.py::VersionedAssetsTest.test_completePreparationManifestMatchesRuntimeAssets`
+  - [X] `scripts/ci/tests/test_admin_web_versioned_assets.py::VersionedAssetsTest.test_deferred_loader_preserves_supported_priority_hint`
+  - [X] `scripts/ci/tests/test_precompress_admin_web.py::PrecompressionTest.test_three_large_resource_types_round_trip_and_are_reproducible`
+  - [X] `scripts/ci/tests/test_precompress_admin_web.py::PrecompressionTest.test_stale_encoded_resource_is_rejected`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_contentVersionAndBootstrapAreClosed`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::loginEntryResources`
+- Assertion scope: 引擎组、主程序及每个 part 按实际内容写入独立哈希路径，bootstrap 精确映射并移除旧文件；运行时清单逐项匹配实际文件摘要，排除 Service Worker、source map、诊断文件、备份引擎与重复压缩副本；deferred loader 保留最多 2 个在途、同 URL 去重、CSP nonce、受支持 priority 与 `dart2jsRetry=1/2/3`，并拒绝未知/越界输入；预压缩三类资源可复现且过期变体被拒绝；字体内容版本/bootstrap 引用错误阻断校验；浏览器 case 覆盖真实 release 从登录到全量准备只请求选用的一套版本化 CanvasKit、无备用引擎且业务 part 均加载。

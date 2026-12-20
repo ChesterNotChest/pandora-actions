@@ -114,31 +114,54 @@ Spec: [spec.md](spec.md)
 #### Scenario: 同版本条件请求
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:263-277（源码人工复核，非自动化断言）：ETag 由正文 SHA-256 生成，`If-None-Match` 命中返回 304
-  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:240-260：`@DisplayName("条件请求：未变资源返回 304 且无正文，重复校验头保持一致")`
-- Assertion scope: 304 无正文、ETag 与 Cache-Control 与首次一致；首次请求为完整正文。
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::stableAssetsRevalidateByContent`
+- Assertion scope: 稳定 URL 首次返回完整正文与内容 ETag；携带旧 ETag 条件请求返回 304、空正文、保持 ETag 与 `Cache-Control: no-cache`。
 
 #### Scenario: 字体目录不等于内容哈希
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:266-269（源码人工复核，非自动化断言）：无论路径都在稳定 URL 策略下设 `Cache-Control: no-cache`，全文无 `immutable` 分支
-  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:194-205：字体位于 `assets/fonts/NotoSansSC-VF.ttf` 仍走协商与内容 ETag
-  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:135-148：断言 `Cache-Control` 不含 `immutable`
-- Assertion scope: 资源目录位置不触发 immutable，字体/引擎按稳定 URL 重校验。
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::stableDirectoriesAreNotImmutable`
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::versionedFontsAreImmutableWhileStableFontsRevalidate`
+- Assertion scope: MaterialIcons 图标字体、稳定图标目录资产和伪造/非实际哈希字体目录均返回 `no-cache`；只有实际 `web-<sha256>/` 内容哈希路径才 immutable，稳定字体仍走 ETag/304。
 
 #### Scenario: 发布和回滚均可见
 
 - Test/check:
-  - [ ] 覆盖缺口：无跨版本（发布新镜像/回滚）的端到端验收；现有用例只覆盖单实例内同一文件的内容变化，不验证"旧入口与新资源不混用"
-  - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:266-269（源码人工复核，非自动化断言）：机制上每次重校验，不缓存旧入口（`no-cache` + 内容 ETag）
-- Assertion scope: 仅证明"可被重校验"，未证明新旧版本不混用的发布/回滚过程。
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::versionedAssetsRollbackAndMissing`
+  - [ ] 覆盖缺口：映射中无两版最终镜像切换的端到端 check；现有服务端用例只覆盖已下线代码/引擎/字体版本路径返回 404、入口稳定 `no-cache` 与内容哈希引用闭合，不验证新旧镜像交替时入口与资源不混用。
+- Assertion scope: 入口和稳定资源每次重校验；不存在的内容哈希版本路径 404 且 `no-store`；构建侧引用闭合由 `standard--self-contained-build` 的内容版本用例覆盖，跨版本新旧不混用仍未端到端验证。
 
 #### Scenario: 修改内容但保留文件时间戳
 
 - Test/check:
-  - [X] pandora_server/src/com/pandora/server/controller/AdminWebConfig.java:263-264（源码人工复核，非自动化断言）：ETag 取自正文字节哈希，不读文件时间戳
-  - [X] pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java:262-288：`@DisplayName("内容变化：即使时间戳不变，旧 ETag 也不得换回 304")`
-- Assertion scope: 旧 ETag 提交后返回 200 与新正文、新 ETag。
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::sameTimestampChangedContentInvalidatesEtag`
+- Assertion scope: 同时间戳下字节变化后旧 ETag 不得 304，返回 200 新正文与新表示 ETag。
+
+### Requirement: 内容版本静态资源直接复用浏览器缓存
+
+#### Scenario: 已缓存引擎和页面分块不再联网
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::versionedAssetsImmutable`
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::versionedFontsAreImmutableWhileStableFontsRevalidate`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::warmContentCache`
+- Assertion scope: 实际内容哈希路径的引擎 JS/Wasm、主程序与 part、字体分片全部返回 `public, max-age=31536000, immutable`；入口与稳定清单继续 `no-cache`。浏览器 case 覆盖真实登录后普通刷新产生新文档、新文档仍重新完成字体/静态/代码阶段与就绪、内容版本请求命中缓存复用正文；服务端单测覆盖对应响应头与条件请求。
+
+#### Scenario: 新版本回滚及旧分块缺失
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::versionedAssetsRollbackAndMissing`
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::missingVersionedFontsAreNotCached`
+  - [ ] `pandora_actions/tool/browser_load_acceptance.dart::versionSwitchAndRollback`（规划命名，当前工具未实现对应 case）
+- Assertion scope: 不存在的版本化代码、引擎和字体路径返回 404 且 `no-store`，入口稳定返回 `no-cache`；准备失败重试由前端准备用例覆盖。浏览器级 v1/v2 准备阶段切换、保留输入、旧分块 404 失败与普通刷新/回滚引用闭合链在映射中没有已实现 check，仍为覆盖缺口。
+
+#### Scenario: 静态缓存不泄露私有内容
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::versionedAssetsDoNotCachePrivateResponses`
+  - [X] `pandora_server/src/com/pandora/server/tests/shared/AdminWebConfigTest.java::missingVersionedFontsAreNotCached`
+  - [X] `pandora_actions/tool/browser_load_acceptance.dart::privateAndMissingCache`
+- Assertion scope: 私有图片不套用版本化 immutable，缺失私有资源返回 404 且 `no-store`，不存在版本资源不长期缓存；浏览器 case 覆盖 `/admins/api/avatars/...` 与缺失内容版本代码路径均返回 404 且 `Cache-Control: no-store`。
 
 ### Requirement: 静态托管验收使用最终镜像与真实 HTTP 响应
 
