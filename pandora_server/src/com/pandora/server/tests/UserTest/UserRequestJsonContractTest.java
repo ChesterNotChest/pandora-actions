@@ -11,6 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -83,6 +84,14 @@ public class UserRequestJsonContractTest {
                 java.util.Arrays.stream(UserDtos.CreateRequest.class.getRecordComponents())
                         .noneMatch(c -> c.getName().equals("birthday")),
                 "录入形状不再有独立生日字段");
+        UserDtos.CreateRequest accepted = json.readValue("""
+                {"username":"u","realName":"名字","idCard":"11010519491231002X",
+                 "contract":{"contractNo":"HT-1","termType":"FIXED",
+                   "signedOn":"2026-01-01","startsOn":"2026-01-01",
+                   "endsOn":"2026-12-31","salary":"8000","uploadReceipt":"receipt-1"}}
+                """, UserDtos.CreateRequest.class);
+        assertNotNull(accepted.contract());
+        assertEquals("8000", accepted.contract().salary());
     }
 
     @Test

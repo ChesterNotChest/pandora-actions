@@ -70,15 +70,11 @@ public final class UserDtos {
                     description = "手机号，可空；trim 后为空表示未填写，否则须为 11 位中国大陆号码")
             String phone,
             @Schema(maxLength = 4, description = "MBTI 十六型之一，可空")
-            String mbti
+            String mbti,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "首份劳动合同；与人员在同一事务原子创建")
+            EmployeeContractDtos.CreateRequest contract
     ) {
-        /** 旧测试/生成客户端的 Java 构造兼容；职位参数不再进入请求模型。 */
-        @Deprecated
-        public CreateRequest(String username, String realName, String idCard, String email,
-                             String ignoredPosition, String phone, String mbti) {
-            this(username, realName, idCard, email, phone, mbti);
-        }
-
     }
 
     /**

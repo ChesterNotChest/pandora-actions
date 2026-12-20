@@ -1,6 +1,9 @@
 package com.pandora.server.tests.integration;
 import com.pandora.server.tests.UserTest.TestIdCards;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
 
 
@@ -12,6 +15,7 @@ import com.pandora.server.schema.User;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -94,6 +98,12 @@ public class TaskPersonnelBusinessPathsMysqlTest {
     @Autowired protected PlatformTransactionManager transactions;
     @Autowired com.pandora.server.services.NotificationModule.OrganizationResourceRepairPort repair;
     @Autowired com.pandora.server.repositories.UserDepartmentRepository.OrganizationWriteGuardRepository organizationGuard;
+    @MockitoBean EmployeeContractAttachments attachments;
+
+    @BeforeEach
+    void stubOnboarding() {
+        OnboardingContractTestSupport.stubPending(attachments);
+    }
 
     private long rootId;
     private long founderId;
@@ -172,6 +182,8 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         jdbc.update("delete from team where team_name like ?", orgPattern);
         jdbc.update("delete from department where dept_name like ?", orgPattern);
         if (!userIds.isEmpty()) {
+            jdbc.update("delete from employee_contract where user_id in ("
+                    + placeholders(userIds.size()) + ")", userIds.toArray());
             jdbc.update("delete from app_user where user_id in (" + placeholders(userIds.size()) + ")",
                     userIds.toArray());
         }
@@ -1398,7 +1410,8 @@ public class TaskPersonnelBusinessPathsMysqlTest {
         JsonNode created = ok(post("/api/users").header("Authorization", admin), Map.of(
                 "username", username,
                 "realName", "路径人员",
-                "idCard", TestIdCards.next()));
+                "idCard", TestIdCards.next(),
+                "contract", OnboardingContractTestSupport.contractPayload()));
         return new Person(created.path("userId").asLong(), created.path("username").asText(),
                 created.path("initialPassword").asText(), 0);
     }

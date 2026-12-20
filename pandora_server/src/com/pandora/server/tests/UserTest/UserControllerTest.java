@@ -12,6 +12,8 @@ import com.pandora.server.services.UserModule.UserFactsAdapter;
 import com.pandora.server.controller.GlobalExceptionHandler;
 import com.pandora.server.controller.ProfileController;
 import com.pandora.server.controller.UserController;
+import com.pandora.server.controller.OrganizationPersonnelController;
+import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.controller.UserRequestJsonStrictness;
 import com.pandora.server.services.UserModule.CurrentActorPort;
 import com.pandora.server.requests.DepartmentSummary;
@@ -20,6 +22,7 @@ import com.pandora.server.schema.AccountStatus;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.PermissionService;
+import com.pandora.server.services.shared.BusinessException;
 
 import java.time.LocalDate;
 import com.pandora.server.services.UserService;
@@ -80,21 +83,52 @@ public class UserControllerTest {
         }, new FakeUserDepartureRelations()),
                 TestBusinessDate.configured());
         operations.setTableQuery(users.tableQuery());
-        UserService userService = new UserService(operations);
+        UserService userService = new UserService(operations, (who, request, invalidator) -> {
+            if (request.contract() == null) {
+                throw BusinessException.invalid("contract", "首份劳动合同不能为空");
+            }
+            invalidator.run();
+            return operations.create(who, request);
+        });
         JsonMapper.Builder mapper = JsonMapper.builder().findAndAddModules();
         UserRequestJsonStrictness.configure(mapper);
         mvc = MockMvcBuilders.standaloneSetup(new UserController(permissions, userService),
-                        new ProfileController(permissions, userService))
+                        new ProfileController(permissions, userService),
+                        new OrganizationPersonnelController(
+                                TestOrganizationPersonnel.restoreService(users, AdminAuditRecorder.NOOP),
+                                permissions, null, null))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
+    @Test
+    void updateAndRestorePathsDoNotRequireContract() throws Exception {
+        String path = "/api/users/" + target.getId();
+        mvc.perform(put(path).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"realName\":\"更新姓名\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.realName").value("更新姓名"));
+        mvc.perform(post(path + "/disable")).andExpect(status().isOk());
+        assertFalse(target.isActive());
+        mvc.perform(post(path + "/restore"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true));
+        assertTrue(target.isActive());
+        assertEquals("更新姓名", target.getRealName());
+    }
+
+    private static String contractJson() {
+        return "\"contract\":{\"contractNo\":\"HT-1\",\"termType\":\"FIXED\","
+                + "\"signedOn\":\"2026-01-01\",\"startsOn\":\"2026-01-01\","
+                + "\"endsOn\":\"2026-12-31\",\"salary\":\"8000\","
+                + "\"uploadReceipt\":\"receipt-1\"}";
+    }
+
     private String userJson(String username, String realName, String position, String mbti) {
         return "{\"username\":\"" + username + "\",\"realName\":\"" + realName
                 + "\",\"idCard\":\"" + TestIdCards.next()
-                + "\",\"phone\":null,\"mbti\":\""
-                + mbti + "\"}";
+                + "\",\"phone\":null,\"mbti\":\"" + mbti + "\","
+                + contractJson() + "}";
     }
 
     @Test
@@ -141,7 +175,8 @@ public class UserControllerTest {
         users.save(target);
         String passwordHash = target.getPasswordHash();
         long count = users.count();
-        String body = "{\"username\":\"another\",\"realName\":\"新同事\",\"idCard\":\"" + card + "\"}";
+        String body = "{\"username\":\"another\",\"realName\":\"新同事\",\"idCard\":\"" + card + "\","
+                + contractJson() + "}";
         mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.fields.existingUserId").value(Long.toString(target.getId())))

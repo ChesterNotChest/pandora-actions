@@ -8,7 +8,7 @@
 ## 2. 人员与首份合同原子创建
 
 - [ ] 2.1 按 design D3 修改 `UserDtos.CreateRequest`、`UserService`、`UserOperations` 与合同创建编排：管理员 `POST /api/users` 必传首合同；创建事务先以现有 `UserLifecycleLockPort` 锁上传管理员用户行，锁内执行对象复核后再写入人员、合同、两条审计并保留授权修订失效，对象已被清理时整单以 `contract.uploadReceipt` 拒绝且不写任何行。按 D6 更新全部受影响的 DTO 构造器、审计/组织/任务夹具，并为 `UserTest/EmploymentDurationTest.java`、`UserTest/UserActiveCountTest.java`、`UserTest/UserActiveCountHttpTest.java`、`UserTest/UserSearchSqliteTest.java` 的直接 `new UserService(...)` 调用注入测试 fake onboarding port/补合法合同与凭据 fixture。扩展并运行 test-plan 对应的 `UserTest`、`EmployeeContractTest`、`AdminAuditLogTest`、`NotificationTest/ConditionalReadRevisionMysqlTest.java::userCreateAdvancesAuthorizationRevisionAtCommit` 用例，并回归既有 `UserLifecycleLockSqliteTest::不存在用户只空锁，不创建记录`、`UserServiceTest::missingUserDisableReturnsNotFoundWithoutCreatingRow`；真实提交、回滚、并发及创建/清理交错用例采用已设计的事务边界（含可控同步点）。覆盖 `backend--user / 新增员工必须与首份劳动合同原子创建 / 合法人员与首份合同原子创建、缺合同或合同非法整单拒绝、冲突或审计失败整体回滚、同凭据并发或复用仅成功一次`，以及 `backend--employee-contract / 待入职首份合同引用与待入职附件清理保护 / 创建与清理交错时按上传者行锁互斥`；合法创建断言后续读取不含凭据/对象信息。
-- [ ] 2.2 扩展既有 `AdminSetupHttpMysqlTest::emptyApplicationRegistersWithFixedCode` 的初始化断言，保持单一 fresh-DB 用例；运行既有资料编辑、复职、离职及密码重置相关测试。覆盖 `backend--user / 注册初始化与既有人员路径不受首合同约束 / 首次管理员注册初始化无需合同、既有资料编辑与复职无需合同`。
+- [x] 2.2 扩展既有 `AdminSetupHttpMysqlTest::emptyApplicationRegistersWithFixedCode` 的初始化断言，保持单一 fresh-DB 用例；运行既有资料编辑、复职、离职及密码重置相关测试。覆盖 `backend--user / 注册初始化与既有人员路径不受首合同约束 / 首次管理员注册初始化无需合同、既有资料编辑与复职无需合同`。
 
 ## 3. 新增人员表单与共享附件预览
 

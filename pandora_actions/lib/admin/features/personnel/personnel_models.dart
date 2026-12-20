@@ -11,6 +11,8 @@
 
 import 'package:flutter/foundation.dart';
 
+import 'employee_contract_models.dart';
+
 /// 从人员工作区进入组织维护，携带当前人员及组织上下文。
 typedef OpenOrganizationForPersonnel = Future<void> Function({
   String? userId,
@@ -321,6 +323,7 @@ class PersonnelDraft {
     this.email = '',
     required this.phone,
     this.mbti,
+    this.firstContract,
   });
 
   /// 登录名：新增时服务端必填；编辑时身份字段不可改写，适配器不会提交它。
@@ -334,6 +337,7 @@ class PersonnelDraft {
 
   final String phone;
   final MbtiType? mbti;
+  final EmployeeContractDraft? firstContract;
 
   @override
   bool operator ==(Object other) {
@@ -344,19 +348,17 @@ class PersonnelDraft {
         other.idCard == idCard &&
         other.email == email &&
         other.phone == phone &&
-        other.mbti == mbti;
+        other.mbti == mbti &&
+        other.firstContract == firstContract;
   }
 
   @override
-  int get hashCode => Object.hash(username, name, idCard, email, phone, mbti);
+  int get hashCode =>
+      Object.hash(username, name, idCard, email, phone, mbti, firstContract);
 
   @override
   String toString() =>
-      'PersonnelDraft($username, $name, '
-      '${idCard.isEmpty ? '未登记' : idCard}, '
-      '${email.isEmpty ? '未登记' : email}, '
-      '$phone, '
-      '${mbti?.label ?? '未填写'})';
+      'PersonnelDraft(hasFirstContract: ${firstContract != null})';
 }
 
 /// 系统生成的初始密码 / 重置密码 —— **一次性交付**。
@@ -716,6 +718,7 @@ class PersonnelFailure implements Exception {
     this.kind, {
     this.message,
     this.fieldErrors = const <PersonnelField, String>{},
+    this.contractFieldErrors = const <EmployeeContractField, String>{},
     this.existingPerson,
   });
 
@@ -727,6 +730,7 @@ class PersonnelFailure implements Exception {
 
   /// 字段级错误（`VALIDATION_FAILED` 时可用于表单定位）。
   final Map<PersonnelField, String> fieldErrors;
+  final Map<EmployeeContractField, String> contractFieldErrors;
 
   /// Only an authorized duplicate-identity response may supply this person.
   final Personnel? existingPerson;

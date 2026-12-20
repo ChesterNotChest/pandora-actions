@@ -3,17 +3,26 @@ package com.pandora.server.tests.EmployeeContractTest;
 import com.pandora.server.repositories.EmployeeContractRepository.EmployeeContractRepository;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.AccountStatus;
+import com.pandora.server.schema.AuditAction;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractReminderKind;
 import com.pandora.server.requests.EmployeeContractDtos;
+import com.pandora.server.requests.UserDtos;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import com.pandora.server.services.EmployeeContractService;
+import com.pandora.server.services.UserService;
+import com.pandora.server.services.EmployeeContractCleanupService;
+import com.pandora.server.services.UserModule.UserLifecycleLockPort;
+import com.pandora.server.services.shared.oss.OssStorage;
+import java.time.Clock;
+import java.time.Duration;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import jakarta.persistence.EntityManager;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,6 +62,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,6 +84,8 @@ import static org.mockito.Mockito.when;
 public class EmployeeContractMysqlTest {
 
     @Autowired
+    UserLifecycleLockPort lifecycleLocks;
+    @Autowired
     EmployeeContractService contracts;
     @Autowired
     JdbcTemplate jdbc;
@@ -83,6 +97,10 @@ public class EmployeeContractMysqlTest {
     BusinessDate businessDate;
     @Autowired
     EntityManager entityManager;
+    @Autowired
+    UserService userService;
+    @Autowired
+    ObjectMapper json;
 
     @MockitoSpyBean
     EmployeeContractRepository contractRepository;
@@ -107,6 +125,310 @@ public class EmployeeContractMysqlTest {
 
     private String uploadKey(String receipt, long userId) {
         return "emp-key-" + uploadScope + "-" + userId + "-" + receipt;
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("待入职创建先持上传者锁提交后清理跳过删除")
+    void pendingCreateAndCleanupSerializeOnUploaderRowLock() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String key = "employee-contracts/pending/" + admin.id() + "/" + UUID.randomUUID() + ".pdf";
+        var storage = Mockito.mock(OssStorage.class);
+        when(storage.list("employee-contracts/", null, 10)).thenReturn(new OssStorage.Page(
+                List.of(new OssStorage.Entry(key, Instant.now().minus(Duration.ofDays(2)))), null));
+        CountDownLatch createEntered = new CountDownLatch(1);
+        CountDownLatch releaseCreate = new CountDownLatch(1);
+        when(attachments.verifyPending(anyString(), anyLong())).thenReturn(
+                new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
+                        Instant.now().plusSeconds(3600)));
+        doAnswer(invocation -> {
+            createEntered.countDown();
+            if (!releaseCreate.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("等待创建继续超时");
+            }
+            return null;
+        }).when(attachments).requireObjectMatches(any());
+        CountDownLatch cleanupWaiting = new CountDownLatch(1);
+        CountDownLatch cleanupAcquired = new CountDownLatch(1);
+        UserLifecycleLockPort observed = id -> {
+            assertEquals(admin.id(), id);
+            cleanupWaiting.countDown();
+            lifecycleLocks.lock(id);
+            cleanupAcquired.countDown();
+        };
+        var cleanup = new EmployeeContractCleanupService(storage, attachments, contractRepository,
+                userRepository, observed, Clock.systemUTC(), null, transactionManager, Duration.ofHours(1), 10, 1);
+        ExecutorService worker = Executors.newFixedThreadPool(2);
+        try {
+            String username = "pending-create-" + UUID.randomUUID();
+            UserDtos.CreateRequest request = onboardingRequest(username, "receipt-" + UUID.randomUUID());
+            Future<UserDtos.InitialPasswordDelivered> creation =
+                    worker.submit(() -> userService.create(admin, request));
+            assertTrue(createEntered.await(10, TimeUnit.SECONDS));
+            Future<Integer> cleaning = worker.submit(cleanup::runOnce);
+            assertTrue(cleanupWaiting.await(10, TimeUnit.SECONDS));
+            assertFalse(cleanupAcquired.await(250, TimeUnit.MILLISECONDS),
+                    "清理事务必须等待创建事务持有的上传管理员行锁");
+            releaseCreate.countDown();
+            UserDtos.InitialPasswordDelivered delivered = creation.get(10, TimeUnit.SECONDS);
+            assertEquals(0, cleaning.get(10, TimeUnit.SECONDS));
+            assertTrue(cleanupAcquired.await(10, TimeUnit.SECONDS));
+            verify(attachments, never()).delete(key);
+            assertTrue(contractRepository.existsByAttachmentObjectKey(key));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from employee_contract where user_id=? and attachment_object_key=?",
+                    Integer.class, delivered.userId(), key));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from app_user where user_id=?", Integer.class, delivered.userId()));
+        } finally {
+            releaseCreate.countDown();
+            worker.shutdownNow();
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("待入职清理先删对象后创建锁内拒绝且无残留")
+    void pendingCleanupThenCreateRejectsWithoutResidue() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String key = "employee-contracts/pending/" + admin.id() + "/" + UUID.randomUUID() + ".pdf";
+        var storage = Mockito.mock(OssStorage.class);
+        when(storage.list("employee-contracts/", null, 10)).thenReturn(new OssStorage.Page(
+                List.of(new OssStorage.Entry(key, Instant.now().minus(Duration.ofDays(2)))), null));
+        CountDownLatch deleteEntered = new CountDownLatch(1);
+        CountDownLatch releaseDelete = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            deleteEntered.countDown();
+            if (!releaseDelete.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("等待清理继续超时");
+            }
+            return null;
+        }).when(attachments).delete(key);
+        when(attachments.verifyPending(anyString(), anyLong())).thenReturn(
+                new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
+                        Instant.now().plusSeconds(3600)));
+        doThrow(BusinessException.invalid("uploadReceipt", "上传对象不存在或已被清理"))
+                .when(attachments).requireObjectMatches(any());
+        var cleanup = new EmployeeContractCleanupService(storage, attachments, contractRepository,
+                userRepository, lifecycleLocks, Clock.systemUTC(), null, transactionManager,
+                Duration.ofHours(1), 10, 1);
+        ExecutorService worker = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> cleaning = worker.submit(cleanup::runOnce);
+            assertTrue(deleteEntered.await(10, TimeUnit.SECONDS));
+            String username = "pending-cleaned-" + UUID.randomUUID();
+            UserDtos.CreateRequest request = onboardingRequest(username, "receipt-" + UUID.randomUUID());
+            Future<UserDtos.InitialPasswordDelivered> creation =
+                    worker.submit(() -> userService.create(admin, request));
+            assertThrows(java.util.concurrent.TimeoutException.class,
+                    () -> creation.get(250, TimeUnit.MILLISECONDS),
+                    "创建事务必须等待清理事务持有的上传管理员行锁");
+            releaseDelete.countDown();
+            assertEquals(1, cleaning.get(10, TimeUnit.SECONDS));
+            var failure = assertThrows(java.util.concurrent.ExecutionException.class,
+                    () -> creation.get(10, TimeUnit.SECONDS));
+            BusinessException rejected = (BusinessException) failure.getCause();
+            assertEquals(400, rejected.status());
+            assertTrue(rejected.fields().containsKey("contract.uploadReceipt"));
+            verify(attachments, times(1)).delete(key);
+            assertFalse(contractRepository.existsByAttachmentObjectKey(key));
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from app_user where username=?", Integer.class, username));
+        } finally {
+            releaseDelete.countDown();
+            worker.shutdownNow();
+        }
+    }
+
+    private void cleanupApiUsers(String... usernames) {
+        for (String username : usernames) {
+            List<Long> ids = jdbc.queryForList(
+                    "select user_id from app_user where username=?", Long.class, username);
+            for (Long id : ids) {
+                jdbc.update("delete from business_audit_log where action_code='EMPLOYEE_CONTRACT_CREATE' "
+                        + "and target_type='EMPLOYEE_CONTRACT' and target_id in "
+                        + "(select contract_id from employee_contract where user_id=?)", id);
+                jdbc.update("delete from business_audit_log where action_code='USER_CREATE' and target_id=?", id);
+                jdbc.update("delete from employee_contract where user_id=?", id);
+                jdbc.update("delete from app_user where user_id=?", id);
+            }
+        }
+    }
+
+    private List<AuditAction> auditActions() {
+        return Mockito.mockingDetails(audit).getInvocations().stream()
+                .filter(call -> call.getMethod().getName().equals("record"))
+                .map(call -> call.getArgument(1, AuditAction.class)).toList();
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("首次合同与人员同事务原子提交并写两条成功审计")
+    void createAtomicCommitsUserAndFirstContract() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String username = "atomic-" + UUID.randomUUID();
+        String receipt = "receipt-" + UUID.randomUUID();
+        String key = "employee-contracts/pending/" + admin.id() + "/" + UUID.randomUUID() + ".pdf";
+        when(attachments.verifyPending(anyString(), anyLong())).thenReturn(
+                new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
+                        Instant.now().plusSeconds(3600)));
+        try {
+            var delivered = userService.create(admin, onboardingRequest(username, receipt));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from app_user where user_id=?", Integer.class, delivered.userId()));
+            var contract = jdbc.queryForMap(
+                    "select * from employee_contract where user_id=?", delivered.userId());
+            assertEquals(key, contract.get("attachment_object_key"));
+            assertEquals(0, new java.math.BigDecimal("8888.50").compareTo(
+                    (java.math.BigDecimal) contract.get("salary")));
+            List<AuditAction> actions = auditActions();
+            assertTrue(actions.contains(AuditAction.USER_CREATE));
+            assertTrue(actions.contains(AuditAction.EMPLOYEE_CONTRACT_CREATE));
+            verify(attachments, times(1)).requireObjectMatches(any());
+        } finally {
+            cleanupApiUsers(username);
+            users.cleanupDatabase();
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("对象已清理时整单拒绝且不留人员、合同或成功审计")
+    void createAtomicRollbackLeavesNoUserOrContract() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String username = "rolled-" + UUID.randomUUID();
+        String receipt = "receipt-" + UUID.randomUUID();
+        String key = "employee-contracts/pending/" + admin.id() + "/" + UUID.randomUUID() + ".pdf";
+        when(attachments.verifyPending(anyString(), anyLong())).thenReturn(
+                new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
+                        Instant.now().plusSeconds(3600)));
+        doThrow(BusinessException.invalid("uploadReceipt", "上传对象不存在或已被清理"))
+                .when(attachments).requireObjectMatches(any());
+        try {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> userService.create(admin, onboardingRequest(username, receipt)));
+            assertEquals(400, ex.status());
+            assertTrue(ex.fields().containsKey("contract.uploadReceipt"));
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from app_user where username=?", Integer.class, username));
+            assertFalse(contractRepository.existsByAttachmentObjectKey(key));
+            assertFalse(auditActions().contains(AuditAction.USER_CREATE));
+            assertFalse(auditActions().contains(AuditAction.EMPLOYEE_CONTRACT_CREATE));
+        } finally {
+            cleanupApiUsers(username);
+            users.cleanupDatabase();
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("合同成功审计失败时人员与合同整体回滚")
+    void onboardingAuditFailureRollsBackBoth() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String username = "audit-fail-" + UUID.randomUUID();
+        String receipt = "receipt-" + UUID.randomUUID();
+        String key = "employee-contracts/pending/" + admin.id() + "/" + UUID.randomUUID() + ".pdf";
+        when(attachments.verifyPending(anyString(), anyLong())).thenReturn(
+                new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
+                        Instant.now().plusSeconds(3600)));
+        doAnswer(invocation -> {
+            if (invocation.getArgument(1) == AuditAction.EMPLOYEE_CONTRACT_CREATE) {
+                throw new IllegalStateException("audit down");
+            }
+            return null;
+        }).when(audit).record(anyLong(), any(), any(), any(), any(), any(), any(), any());
+        try {
+            assertThrows(IllegalStateException.class,
+                    () -> userService.create(admin, onboardingRequest(username, receipt)));
+            assertEquals(0, jdbc.queryForObject(
+                    "select count(*) from app_user where username=?", Integer.class, username));
+            assertFalse(contractRepository.existsByAttachmentObjectKey(key));
+        } finally {
+            cleanupApiUsers(username);
+            users.cleanupDatabase();
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("同一凭据并发创建仅一人成功")
+    void sameReceiptConcurrentOnlyOneSucceeds() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String receipt = "receipt-" + UUID.randomUUID();
+        String key = "employee-contracts/pending/" + admin.id() + "/" + UUID.randomUUID() + ".pdf";
+        when(attachments.verifyPending(anyString(), anyLong())).thenReturn(
+                new EmployeeContractAttachments.Uploaded(key, 10, "sha", Instant.now(),
+                        Instant.now().plusSeconds(3600)));
+        String firstUser = "concurrent-a-" + UUID.randomUUID();
+        String secondUser = "concurrent-b-" + UUID.randomUUID();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<UserDtos.InitialPasswordDelivered> first =
+                    pool.submit(() -> userService.create(admin, onboardingRequest(firstUser, receipt)));
+            Future<UserDtos.InitialPasswordDelivered> second =
+                    pool.submit(() -> userService.create(admin, onboardingRequest(secondUser, receipt)));
+            int success = 0;
+            int rejected = 0;
+            for (Future<UserDtos.InitialPasswordDelivered> future : List.of(first, second)) {
+                try {
+                    future.get(20, TimeUnit.SECONDS);
+                    success++;
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    assertTrue(ex.getCause() instanceof BusinessException, ex.getCause().toString());
+                    rejected++;
+                }
+            }
+            assertEquals(1, success);
+            assertEquals(1, rejected);
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from employee_contract where attachment_object_key=?",
+                    Integer.class, key));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from app_user where username in (?,?)",
+                    Integer.class, firstUser, secondUser));
+        } finally {
+            pool.shutdownNow();
+            cleanupApiUsers(firstUser, secondUser);
+            users.cleanupDatabase();
+        }
+    }
+
+    private UserDtos.CreateRequest onboardingRequest(String username, String receipt) {
+        try {
+            return json.readValue("""
+                    {
+                      "username": "%s",
+                      "realName": "李四",
+                      "idCard": "%s",
+                      "email": null,
+                      "phone": "13800138000",
+                      "mbti": "infj",
+                      "contract": {
+                        "contractNo": "HT-%s",
+                        "termType": "FIXED",
+                        "signedOn": "2026-01-01",
+                        "startsOn": "2026-01-01",
+                        "endsOn": "2026-12-31",
+                        "salary": "8888.50",
+                        "uploadReceipt": "%s"
+                      }
+                    }
+                    """.formatted(username, syntheticIdCard(), username, receipt),
+                    UserDtos.CreateRequest.class);
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static String syntheticIdCard() {
+        String prefix = String.format(java.util.Locale.ROOT, "110105%04d%02d%02d%03d",
+                1990, 1, 1, (int) (Math.abs(UUID.randomUUID().getMostSignificantBits()) % 1000));
+        int[] weights = {7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2};
+        int sum = 0;
+        for (int i = 0; i < weights.length; i++) {
+            sum += Character.digit(prefix.charAt(i), 10) * weights[i];
+        }
+        return prefix + "10X98765432".charAt(sum % 11);
     }
 
     private void stubUpload(String key) {

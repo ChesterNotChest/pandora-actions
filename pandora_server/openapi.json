@@ -7299,6 +7299,55 @@
         ]
       }
     },
+    "/api/employee-contract-uploads": {
+      "post": {
+        "operationId": "employeeContractOnboardingUpload",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractUpload"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "上传待入职员工首份劳动合同 PDF",
+        "tags": [
+          "employee-contract-controller"
+        ]
+      }
+    },
     "/api/employee-contracts/expiry-reminders/query": {
       "post": {
         "operationId": "employeeContractExpiryReminders",

@@ -55,26 +55,70 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     return EmployeeContract.fromJson(asJsonMap(data));
   }
 
+  http.MultipartFile _pdfPart(String fileName, List<int> bytes) {
+    if (bytes.isEmpty) {
+      throw AppFailure.validation('请选择 PDF 文件。');
+    }
+    return http.MultipartFile.fromBytes(
+      'file',
+      bytes,
+      filename: fileName,
+      contentType: http.MediaType('application', 'pdf'),
+    );
+  }
+
+  @override
+  Future<EmployeeContractUploadReceipt> uploadOnboardingAttachment({
+    required String fileName,
+    required List<int> bytes,
+  }) async {
+    final data = await _context.api.invoke(
+      (client, authorization) => client.apiEmployeeContractUploadsPost(
+        authorization: authorization,
+        file: _pdfPart(fileName, bytes),
+      ),
+    );
+    return EmployeeContractUploadReceipt.fromJson(asJsonMap(data));
+  }
+
+  @override
+  Future<EmployeeContractRecognition> recognizeOnboardingContract({
+    required String uploadReceipt,
+  }) async {
+    final receipt = uploadReceipt.trim();
+    if (receipt.isEmpty) {
+      throw AppFailure.validation('缺少已上传的附件凭据。');
+    }
+    final data = await _context.api.invoke(
+      (client, authorization) => client.apiEmployeeContractRecognitionsPost(
+        authorization: authorization,
+        body: generated.EmployeeContractRecognitionRequest(
+          uploadReceipt: receipt,
+        ),
+      ),
+      requestTimeout: const Duration(seconds: 180),
+    );
+    try {
+      return EmployeeContractRecognition.fromJson(asJsonMap(data));
+    } on Object {
+      throw AppFailure.malformedResponse(
+        message: '合同识别结果格式不正确。',
+      );
+    }
+  }
+
   @override
   Future<EmployeeContractUploadReceipt> uploadAttachment({
     required String userId,
     required String fileName,
     required List<int> bytes,
   }) async {
-    if (bytes.isEmpty) {
-      throw AppFailure.validation('请选择 PDF 文件。');
-    }
     final data = await _context.api.invoke(
       (client, authorization) =>
           client.apiUsersUserIdEmployeeContractUploadsPost(
             authorization: authorization,
             userId: _id(userId),
-            file: http.MultipartFile.fromBytes(
-              'file',
-              bytes,
-              filename: fileName,
-              contentType: http.MediaType('application', 'pdf'),
-            ),
+            file: _pdfPart(fileName, bytes),
           ),
     );
     // multipart part 已携带真实文件名；未提交表单的展示名取自服务端回执，

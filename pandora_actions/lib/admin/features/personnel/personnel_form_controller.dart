@@ -1,5 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/errors/app_failure.dart';
+import '../../../../core/time/business_time.dart';
+import 'employee_contract_controller.dart';
+import 'employee_contract_models.dart';
+import 'employee_contract_repository.dart';
 import 'personnel_models.dart';
 import 'personnel_repository.dart';
 import 'personnel_validation.dart';
@@ -16,6 +21,9 @@ enum PersonnelFormMode {
 
   final String title;
 }
+
+/// 首份合同识别阶段。
+enum ContractRecognitionPhase { idle, recognizing, succeeded, failed }
 
 /// 表单原始输入（未校验）。
 ///
@@ -101,14 +109,24 @@ class PersonnelFormController extends ChangeNotifier {
   PersonnelFormController({
     required this.repository,
     required this.access,
+    this.contractRepository = const UnavailableEmployeeContractRepository(),
     Personnel? editing,
   }) : _editing = editing,
        _values = editing == null
            ? const PersonnelFormValues(position: PositionName.staff)
-           : PersonnelFormValues.from(editing);
+           : PersonnelFormValues.from(editing) {
+    _contractDraft = _defaultContractDraft();
+  }
+
+  static final RegExp _salaryPattern = RegExp(
+    r'^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$',
+  );
 
   /// 注入的数据端口（只读字段）。
   final AdminPersonnelRepository repository;
+
+  /// 面向待入职首合同上传与识别的端口。
+  final EmployeeContractRepository contractRepository;
 
   /// 页面级权限事实（只读字段；服务端授权不受其影响）。
   final PersonnelAccess access;
@@ -120,6 +138,25 @@ class PersonnelFormController extends ChangeNotifier {
   PersonnelFailure? _failure;
   bool _submitting = false;
   bool _disposed = false;
+
+  late EmployeeContractDraft _contractDraft;
+  Map<EmployeeContractField, String> _contractFieldErrors =
+      <EmployeeContractField, String>{};
+  EmployeeContractUploadReceipt? _contractReceipt;
+  EmployeeContractAttachmentPhase _contractAttachmentPhase =
+      EmployeeContractAttachmentPhase.empty;
+  ContractRecognitionPhase _recognitionPhase = ContractRecognitionPhase.idle;
+  EmployeeContractRecognition? _recognition;
+  String? _recognitionError;
+  EmployeeContractSelectedFile? _selectedContractFile;
+  String? _attachmentError;
+  final Set<EmployeeContractField> _manualContractEdits =
+      <EmployeeContractField>{};
+  final Set<PersonnelField> _manualPersonEdits = <PersonnelField>{};
+  int _fileEpoch = 0;
+  int _uploadEpoch = 0;
+  int _recognitionEpoch = 0;
+  int _userEpoch = 0;
 
   /// 新建 / 编辑。
   PersonnelFormMode get mode =>
@@ -158,6 +195,47 @@ class PersonnelFormController extends ChangeNotifier {
 
   Personnel? get duplicatePerson => isEditing ? null : _failure?.existingPerson;
 
+  EmployeeContractDraft get contractDraft => _contractDraft;
+
+  Map<EmployeeContractField, String> get contractFieldErrors =>
+      Map.unmodifiable(_contractFieldErrors);
+
+  String? contractFieldError(EmployeeContractField field) =>
+      _contractFieldErrors[field];
+
+  EmployeeContractUploadReceipt? get contractReceipt => _contractReceipt;
+
+  EmployeeContractAttachmentPhase get attachmentPhase =>
+      _contractAttachmentPhase;
+
+  EmployeeContractAttachmentPhase get contractAttachmentPhase =>
+      _contractAttachmentPhase;
+
+  ContractRecognitionPhase get recognitionPhase => _recognitionPhase;
+
+  EmployeeContractRecognition? get recognition => _recognition;
+
+  String? get recognitionError => _recognitionError;
+
+  String? get attachmentError => _attachmentError;
+
+  EmployeeContractSelectedFile? get selectedContractFile =>
+      _selectedContractFile;
+
+  Set<EmployeeContractField> get manualContractEdits =>
+      Set.unmodifiable(_manualContractEdits);
+
+  Set<PersonnelField> get manualPersonEdits =>
+      Set.unmodifiable(_manualPersonEdits);
+
+  bool get isContractReceiptExpired {
+    final receipt = _contractReceipt;
+    return receipt != null && !receipt.expiresAt.isAfter(DateTime.now());
+  }
+
+  bool get recognitionEmpty =>
+      _recognition != null && !_recognition!.hasRecognizableFields;
+
   Future<PersonnelFormResult?> reinstateDuplicate() async {
     final person = duplicatePerson;
     if (!access.canManageOthers ||
@@ -193,38 +271,428 @@ class PersonnelFormController extends ChangeNotifier {
   bool get canSubmit => access.canManageOthers;
 
   /// 是否可编辑姓名与身份证号 —— 权限矩阵之外只放行管理员。
-  ///
-  /// 判定依据是操作者是否为管理员（[PersonnelAccess.canManageOthers] 由职位派生），
-  /// **不是**「能否进入人员页」；非管理员看到的是只读文本，没有输入控件。
   bool get canEditIdentity => access.canManageOthers;
 
   /// 变更登录名（仅新增时使用）。
-  void updateUsername(String value) =>
-      _update(_values.copyWith(username: value), PersonnelField.username);
+  void updateUsername(String value) {
+    _manualPersonEdits.add(PersonnelField.username);
+    _update(_values.copyWith(username: value), PersonnelField.username);
+  }
 
   /// 变更姓名（身份字段，仅管理员可改）。
-  void updateName(String value) =>
-      _update(_values.copyWith(name: value), PersonnelField.name);
+  void updateName(String value) {
+    _manualPersonEdits.add(PersonnelField.name);
+    _update(_values.copyWith(name: value), PersonnelField.name);
+  }
 
   /// 变更身份证号（身份字段，仅管理员可改）。留空表示清除登记。
-  void updateIdCard(String value) =>
-      _update(_values.copyWith(idCard: value), PersonnelField.idCard);
+  void updateIdCard(String value) {
+    _manualPersonEdits.add(PersonnelField.idCard);
+    _update(_values.copyWith(idCard: value), PersonnelField.idCard);
+  }
 
   /// 变更邮箱。留空表示清除登记。
-  void updateEmail(String value) =>
-      _update(_values.copyWith(email: value), PersonnelField.email);
+  void updateEmail(String value) {
+    _manualPersonEdits.add(PersonnelField.email);
+    _update(_values.copyWith(email: value), PersonnelField.email);
+  }
 
   /// 变更电话号码（原样文本，不做整数转换）。
-  void updatePhone(String value) =>
-      _update(_values.copyWith(phone: value), PersonnelField.phone);
+  void updatePhone(String value) {
+    _manualPersonEdits.add(PersonnelField.phone);
+    _update(_values.copyWith(phone: value), PersonnelField.phone);
+  }
 
   /// 变更 MBTI；`null` 表示未填写。
-  void updateMbti(MbtiType? value) => _update(
-    value == null
-        ? _values.copyWith(clearMbti: true)
-        : _values.copyWith(mbti: value),
-    PersonnelField.mbti,
+  void updateMbti(MbtiType? value) {
+    _manualPersonEdits.add(PersonnelField.mbti);
+    _update(
+      value == null
+          ? _values.copyWith(clearMbti: true)
+          : _values.copyWith(mbti: value),
+      PersonnelField.mbti,
+    );
+  }
+
+  void _clearContractError(EmployeeContractField field) {
+    if (_contractFieldErrors.containsKey(field)) {
+      final next = Map<EmployeeContractField, String>.from(
+        _contractFieldErrors,
+      )..remove(field);
+      _contractFieldErrors = next;
+    }
+  }
+
+  void _updateContract(
+    EmployeeContractDraft next,
+    EmployeeContractField field,
+  ) {
+    _manualContractEdits.add(field);
+    _contractDraft = next;
+    _clearContractError(field);
+    _failure = null;
+    _notify();
+  }
+
+  void updateContractNo(String value) => _updateContract(
+    _contractDraft.copyWith(contractNo: value),
+    EmployeeContractField.contractNo,
   );
+
+  void updateContractTermType(EmployeeContractTermType value) {
+    final next = EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: value,
+      signedOn: _contractDraft.signedOn,
+      startsOn: _contractDraft.startsOn,
+      endsOn: value == EmployeeContractTermType.indefinite
+          ? null
+          : _contractDraft.endsOn,
+      salary: _contractDraft.salary,
+      uploadReceipt: _contractDraft.uploadReceipt,
+    );
+    _updateContract(next, EmployeeContractField.termType);
+  }
+
+  void updateContractSignedOn(DateTime? value) => _updateContract(
+    EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: value,
+      startsOn: _contractDraft.startsOn,
+      endsOn: _contractDraft.endsOn,
+      salary: _contractDraft.salary,
+      uploadReceipt: _contractDraft.uploadReceipt,
+    ),
+    EmployeeContractField.signedOn,
+  );
+
+  void updateContractStartsOn(DateTime? value) => _updateContract(
+    EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: _contractDraft.signedOn,
+      startsOn: value,
+      endsOn: _contractDraft.endsOn,
+      salary: _contractDraft.salary,
+      uploadReceipt: _contractDraft.uploadReceipt,
+    ),
+    EmployeeContractField.startsOn,
+  );
+
+  void updateContractEndsOn(DateTime? value) => _updateContract(
+    EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: _contractDraft.signedOn,
+      startsOn: _contractDraft.startsOn,
+      endsOn: value,
+      salary: _contractDraft.salary,
+      uploadReceipt: _contractDraft.uploadReceipt,
+    ),
+    EmployeeContractField.endsOn,
+  );
+
+  void updateContractSalary(String value) => _updateContract(
+    EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: _contractDraft.signedOn,
+      startsOn: _contractDraft.startsOn,
+      endsOn: _contractDraft.endsOn,
+      salary: value,
+      uploadReceipt: _contractDraft.uploadReceipt,
+    ),
+    EmployeeContractField.salary,
+  );
+
+  EmployeeContractDraft _defaultContractDraft() {
+    if (isEditing) return EmployeeContractDraft.empty();
+    final wall = BusinessTime.fromEnvironment().toWall(DateTime.now());
+    final today = DateTime(wall.year, wall.month, wall.day);
+    final stamp = DateTime.now().millisecondsSinceEpoch
+        .toRadixString(36)
+        .toUpperCase();
+    return EmployeeContractDraft(
+      contractNo: 'HT-$stamp',
+      termType: EmployeeContractTermType.fixed,
+      signedOn: today,
+      startsOn: null,
+      endsOn: null,
+      salary: '',
+      uploadReceipt: null,
+    );
+  }
+
+  Future<void> selectContractFile({
+    required String fileName,
+    required List<int> bytes,
+  }) async {
+    if (isEditing) return;
+    final fileEpoch = ++_fileEpoch;
+    _uploadEpoch += 1;
+    _recognitionEpoch += 1;
+    final error = EmployeeContractRules.validateFile(
+      fileName: fileName,
+      bytes: bytes,
+    );
+    _selectedContractFile = error == null
+        ? EmployeeContractSelectedFile(
+            fileName: fileName,
+            bytes: List<int>.unmodifiable(bytes),
+            size: bytes.length,
+          )
+        : null;
+    _contractReceipt = null;
+    _recognition = null;
+    _recognitionError = null;
+    _recognitionPhase = ContractRecognitionPhase.idle;
+    _attachmentError = error;
+    _contractAttachmentPhase = error == null
+        ? EmployeeContractAttachmentPhase.selected
+        : EmployeeContractAttachmentPhase.failed;
+    _contractDraft = EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: _contractDraft.signedOn,
+      startsOn: _contractDraft.startsOn,
+      endsOn: _contractDraft.endsOn,
+      salary: _contractDraft.salary,
+      uploadReceipt: null,
+    );
+    if (error != null) {
+      _contractFieldErrors = {
+        ..._contractFieldErrors,
+        EmployeeContractField.attachment: error,
+      };
+    } else {
+      _clearContractError(EmployeeContractField.attachment);
+    }
+    _failure = null;
+    _notify();
+    if (error == null) {
+      await _uploadOnboardingAttachment(fileEpoch: fileEpoch);
+    }
+  }
+
+  Future<void> retryUpload() async {
+    if (isEditing ||
+        _selectedContractFile == null ||
+        _contractAttachmentPhase == EmployeeContractAttachmentPhase.uploading) {
+      return;
+    }
+    final fileEpoch = ++_fileEpoch;
+    _uploadEpoch += 1;
+    _recognitionEpoch += 1;
+    await _uploadOnboardingAttachment(fileEpoch: fileEpoch);
+  }
+
+  Future<void> _uploadOnboardingAttachment({required int fileEpoch}) async {
+    final file = _selectedContractFile;
+    if (file == null || isEditing) return;
+    final uploadEpoch = ++_uploadEpoch;
+    final userEpoch = _userEpoch;
+    _contractAttachmentPhase = EmployeeContractAttachmentPhase.uploading;
+    _contractDraft = EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: _contractDraft.signedOn,
+      startsOn: _contractDraft.startsOn,
+      endsOn: _contractDraft.endsOn,
+      salary: _contractDraft.salary,
+      uploadReceipt: null,
+    );
+    _attachmentError = null;
+    _clearContractError(EmployeeContractField.attachment);
+    _notify();
+    try {
+      final receipt = await contractRepository.uploadOnboardingAttachment(
+        fileName: file.fileName,
+        bytes: file.bytes,
+      );
+      if (_disposed ||
+          fileEpoch != _fileEpoch ||
+          uploadEpoch != _uploadEpoch ||
+          userEpoch != _userEpoch) {
+        return;
+      }
+      _contractReceipt = receipt;
+      _contractAttachmentPhase = EmployeeContractAttachmentPhase.uploaded;
+      _attachmentError = null;
+      _contractDraft = EmployeeContractDraft(
+        contractNo: _contractDraft.contractNo,
+        termType: _contractDraft.termType,
+        signedOn: _contractDraft.signedOn,
+        startsOn: _contractDraft.startsOn,
+        endsOn: _contractDraft.endsOn,
+        salary: _contractDraft.salary,
+        uploadReceipt: receipt.receipt,
+      );
+      _recognition = null;
+      _recognitionError = null;
+      _recognitionPhase = ContractRecognitionPhase.idle;
+      _notify();
+      await _recognizeOnboarding(fileEpoch: fileEpoch, uploadEpoch: uploadEpoch);
+    } on Object catch (failure) {
+      if (_disposed ||
+          fileEpoch != _fileEpoch ||
+          uploadEpoch != _uploadEpoch ||
+          userEpoch != _userEpoch) {
+        return;
+      }
+      _contractReceipt = null;
+      _contractDraft = EmployeeContractDraft(
+        contractNo: _contractDraft.contractNo,
+        termType: _contractDraft.termType,
+        signedOn: _contractDraft.signedOn,
+        startsOn: _contractDraft.startsOn,
+        endsOn: _contractDraft.endsOn,
+        salary: _contractDraft.salary,
+        uploadReceipt: null,
+      );
+      _contractAttachmentPhase = EmployeeContractAttachmentPhase.failed;
+      _attachmentError = _failureMessage(failure, fallback: '合同上传失败，请重试');
+      _contractFieldErrors = {
+        ..._contractFieldErrors,
+        EmployeeContractField.attachment: _attachmentError!,
+      };
+      _handlePermissionFailure(failure);
+      _notify();
+    }
+  }
+
+  Future<void> retryRecognition() async {
+    if (isEditing ||
+        _contractReceipt == null ||
+        isContractReceiptExpired ||
+        _recognitionPhase == ContractRecognitionPhase.recognizing) {
+      return;
+    }
+    await _recognizeOnboarding(
+      fileEpoch: _fileEpoch,
+      uploadEpoch: _uploadEpoch,
+    );
+  }
+
+  Future<void> _recognizeOnboarding({
+    required int fileEpoch,
+    required int uploadEpoch,
+  }) async {
+    final receipt = _contractReceipt;
+    if (receipt == null) return;
+    final token = ++_recognitionEpoch;
+    final userEpoch = _userEpoch;
+    _recognitionPhase = ContractRecognitionPhase.recognizing;
+    _recognitionError = null;
+    _notify();
+    try {
+      final result = await contractRepository.recognizeOnboardingContract(
+        uploadReceipt: receipt.receipt,
+      );
+      if (_disposed ||
+          token != _recognitionEpoch ||
+          fileEpoch != _fileEpoch ||
+          uploadEpoch != _uploadEpoch ||
+          userEpoch != _userEpoch) {
+        return;
+      }
+      _recognition = result;
+      _recognitionError = null;
+      _recognitionPhase = ContractRecognitionPhase.succeeded;
+      if (result.hasRecognizableFields) {
+        _applyRecognition(result);
+      }
+      _notify();
+    } on Object catch (failure) {
+      if (_disposed ||
+          token != _recognitionEpoch ||
+          fileEpoch != _fileEpoch ||
+          uploadEpoch != _uploadEpoch ||
+          userEpoch != _userEpoch) {
+        return;
+      }
+      _recognitionPhase = ContractRecognitionPhase.failed;
+      _recognitionError = _failureMessage(failure, fallback: '识别失败，可重试或手动填写');
+      _handlePermissionFailure(failure);
+      _notify();
+    }
+  }
+
+  void _applyRecognition(EmployeeContractRecognition result) {
+    if (result.name != null && !_manualPersonEdits.contains(PersonnelField.name)) {
+      _values = _values.copyWith(name: result.name!);
+    }
+    if (result.idCard != null &&
+        !_manualPersonEdits.contains(PersonnelField.idCard)) {
+      _values = _values.copyWith(idCard: result.idCard!);
+    }
+    if (result.phone != null &&
+        !_manualPersonEdits.contains(PersonnelField.phone)) {
+      _values = _values.copyWith(phone: result.phone!);
+    }
+    DateTime? startsOn = _contractDraft.startsOn;
+    if (result.startsOn != null &&
+        !_manualContractEdits.contains(EmployeeContractField.startsOn)) {
+      startsOn = result.startsOn;
+    }
+    DateTime? endsOn = _contractDraft.endsOn;
+    if (_contractDraft.termType == EmployeeContractTermType.fixed &&
+        result.endsOn != null &&
+        !_manualContractEdits.contains(EmployeeContractField.endsOn)) {
+      endsOn = result.endsOn;
+    }
+    String salary = _contractDraft.salary;
+    if (result.salary != null &&
+        !_manualContractEdits.contains(EmployeeContractField.salary)) {
+      final normalized = _normalizeSalary(result.salary!);
+      if (normalized != null) salary = normalized;
+    }
+    _contractDraft = EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: _contractDraft.signedOn,
+      startsOn: startsOn,
+      endsOn: endsOn,
+      salary: salary,
+      uploadReceipt: _contractDraft.uploadReceipt,
+    );
+  }
+
+  void clearContractFile() {
+    if (isEditing) return;
+    _fileEpoch += 1;
+    _uploadEpoch += 1;
+    _recognitionEpoch += 1;
+    _selectedContractFile = null;
+    _contractReceipt = null;
+    _contractAttachmentPhase = EmployeeContractAttachmentPhase.empty;
+    _attachmentError = null;
+    _recognition = null;
+    _recognitionError = null;
+    _recognitionPhase = ContractRecognitionPhase.idle;
+    _contractDraft = EmployeeContractDraft(
+      contractNo: _contractDraft.contractNo,
+      termType: _contractDraft.termType,
+      signedOn: _contractDraft.signedOn,
+      startsOn: _contractDraft.startsOn,
+      endsOn: _contractDraft.endsOn,
+      salary: _contractDraft.salary,
+      uploadReceipt: null,
+    );
+    _clearContractError(EmployeeContractField.attachment);
+    _notify();
+  }
+
+  String? _normalizeSalary(String raw) {
+    if (!_salaryPattern.hasMatch(raw.trim())) return null;
+    final parts = raw.trim().split('.');
+    final intPart = parts[0];
+    final frac = parts.length > 1 ? parts[1].padRight(2, '0') : '00';
+    final ok = intPart.length <= 16 && RegExp(r'^[0-9]+$').hasMatch(intPart);
+    if (!ok) return null;
+    final canonical = '$intPart.${frac.substring(0, 2)}';
+    return canonical == '0.00' ? null : canonical;
+  }
 
   /// 本地校验；返回是否通过。
   bool validate() {
@@ -251,9 +719,25 @@ class PersonnelFormController extends ChangeNotifier {
       errors.remove(PersonnelField.name);
     }
     _fieldErrors = errors;
+    if (isEditing) {
+      _contractFieldErrors = <EmployeeContractField, String>{};
+    } else {
+      final contractErrors = Map<EmployeeContractField, String>.from(
+        EmployeeContractRules.validateDraft(_contractDraft),
+      );
+      if (_contractAttachmentPhase != EmployeeContractAttachmentPhase.uploaded ||
+          _contractReceipt == null) {
+        contractErrors[EmployeeContractField.attachment] =
+            _attachmentError ?? '请先上传首份劳动合同 PDF。';
+      } else if (isContractReceiptExpired) {
+        contractErrors[EmployeeContractField.attachment] =
+            '上传凭据已过期，请重新上传同一 PDF。';
+      }
+      _contractFieldErrors = contractErrors;
+    }
     _failure = null;
     _notify();
-    return _fieldErrors.isEmpty;
+    return _fieldErrors.isEmpty && _contractFieldErrors.isEmpty;
   }
 
   /// 提交。
@@ -283,6 +767,24 @@ class PersonnelFormController extends ChangeNotifier {
     final String normalizedName = PersonnelValidation.normalizeName(
       _values.name,
     );
+    EmployeeContractDraft? firstContract;
+    if (!isEditing) {
+      final receipt = _contractReceipt;
+      if (receipt == null) return null;
+      final decimalSalary = _normalizeSalary(_contractDraft.salary);
+      if (decimalSalary == null) return null;
+      firstContract = EmployeeContractDraft(
+        contractNo: _contractDraft.contractNo.trim(),
+        termType: _contractDraft.termType,
+        signedOn: _contractDraft.signedOn,
+        startsOn: _contractDraft.startsOn,
+        endsOn: _contractDraft.termType == EmployeeContractTermType.indefinite
+            ? null
+            : _contractDraft.endsOn,
+        salary: decimalSalary,
+        uploadReceipt: receipt.receipt,
+      );
+    }
     final PersonnelDraft draft = PersonnelDraft(
       username: isEditing ? '' : _values.username.trim(),
       // 编辑时姓名未变则留空：更新请求省略 realName，服务端保留存量原值。
@@ -292,6 +794,7 @@ class PersonnelFormController extends ChangeNotifier {
 
       phone: _values.phone.trim(),
       mbti: _values.mbti,
+      firstContract: firstContract,
     );
 
     _submitting = true;
@@ -308,6 +811,7 @@ class PersonnelFormController extends ChangeNotifier {
       final PersonnelCreation creation = await repository.createPersonnel(
         draft,
       );
+      _clearTransientContractState();
       return PersonnelFormResult.submitted(
         creation.personnel,
         credential: creation.credential,
@@ -316,6 +820,11 @@ class PersonnelFormController extends ChangeNotifier {
       _failure = failure;
       if (failure.fieldErrors.isNotEmpty) {
         _fieldErrors = Map<PersonnelField, String>.from(failure.fieldErrors);
+      }
+      if (failure.contractFieldErrors.isNotEmpty) {
+        _contractFieldErrors = Map<EmployeeContractField, String>.from(
+          failure.contractFieldErrors,
+        );
       }
       return null;
     } on Object catch (_) {
@@ -327,9 +836,51 @@ class PersonnelFormController extends ChangeNotifier {
     }
   }
 
+  void _clearTransientContractState() {
+    _fileEpoch += 1;
+    _uploadEpoch += 1;
+    _recognitionEpoch += 1;
+    _contractDraft = _defaultContractDraft();
+    _contractFieldErrors = <EmployeeContractField, String>{};
+    _contractReceipt = null;
+    _contractAttachmentPhase = EmployeeContractAttachmentPhase.empty;
+    _recognitionPhase = ContractRecognitionPhase.idle;
+    _recognition = null;
+    _recognitionError = null;
+    _selectedContractFile = null;
+    _attachmentError = null;
+    _manualContractEdits.clear();
+    _manualPersonEdits.clear();
+  }
+
+  String _failureMessage(Object failure, {required String fallback}) {
+    if (failure is AppFailure) {
+      final message = failure.userMessage.trim();
+      if (message.isNotEmpty) return message;
+    }
+    return fallback;
+  }
+
+  void _handlePermissionFailure(Object failure) {
+    if (failure is AppFailure &&
+        (failure.kind == FailureKind.forbidden ||
+            failure.kind == FailureKind.unauthorized)) {
+      _failure = PersonnelFailure(
+        failure.kind == FailureKind.unauthorized
+            ? PersonnelFailureKind.unauthenticated
+            : PersonnelFailureKind.forbidden,
+        message: failure.userMessage,
+      );
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _userEpoch += 1;
+    _fileEpoch += 1;
+    _uploadEpoch += 1;
+    _recognitionEpoch += 1;
     super.dispose();
   }
 

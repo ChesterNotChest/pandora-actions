@@ -10,6 +10,8 @@ import com.pandora.server.schema.Role;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,7 +52,7 @@ import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
  * <p>覆盖跨模块事实链：用户事实 → 组织事实（团队服务/用户—部门服务）→ 团队成员端口 →
  * 任务权限与关联人。测试落在专用 MySQL 测试库，事务结束回滚；不做全表删除。
  */
-@SpringBootTest(properties = "spring.config.import=")
+@SpringBootTest(properties = {"spring.config.import=", "pandora.employee-contract.upload-signing-key=0123456789abcdef0123456789abcdef"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
@@ -101,6 +103,9 @@ public class TaskMergeCompositionMysqlTest {
     @MockitoBean
     private CurrentActorPort actors;
 
+    @MockitoBean
+    private EmployeeContractAttachments attachments;
+
     private String suffix;
     private long founder;
     private long admin;
@@ -110,6 +115,7 @@ public class TaskMergeCompositionMysqlTest {
 
     @BeforeEach
     void setUp() {
+        OnboardingContractTestSupport.stubPending(attachments);
         suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         // 单管理员约束：优先接管库中已有管理员，否则落唯一管理员行。
         Long existingAdmin = jdbc.query(
@@ -366,7 +372,8 @@ public class TaskMergeCompositionMysqlTest {
     }
 
     private long createUser(String usernamePart, String realName, String position) {
-        long id=users.create(new UserFact(admin,Role.ADMIN),new UserDtos.CreateRequest("merge_"+usernamePart+"_"+suffix,realName,TestIdCards.next(),null,null,null)).userId();
+        long id=users.create(new UserFact(admin,Role.ADMIN), OnboardingContractTestSupport.createUserRequest(
+                "merge_"+usernamePart+"_"+suffix, realName, TestIdCards.next(), null, null, null)).userId();
         if("管理员".equals(position) || "创始人".equals(position)) {
             jdbc.update("update app_user set position_name=? where user_id=?", position, id);
             entityManager.clear();

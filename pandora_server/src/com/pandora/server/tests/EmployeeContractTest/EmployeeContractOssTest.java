@@ -154,4 +154,34 @@ public class EmployeeContractOssTest {
         properties.setKeyPrefix("test-prefix");
         return properties;
     }
+    @Test
+    void pendingReceiptBindsActorScopeAndExpiry() throws Exception {
+        var receipt = attachments.uploadPending(7L,
+                new MockMultipartFile("file", "first.pdf", "application/pdf", pdf()));
+        assertTrue(receipt.objectKey().startsWith("test-prefix/employee-contracts/pending/7/"));
+        var uploaded = attachments.verifyPending(receipt.token(), 7L);
+        assertEquals(receipt.objectKey(), uploaded.objectKey());
+        assertEquals(receipt.size(), uploaded.size());
+        assertEquals(receipt.sha256(), uploaded.sha256());
+        assertThrows(BusinessException.class, () -> attachments.verifyPending(receipt.token(), 8L));
+        assertThrows(BusinessException.class, () -> attachments.verifyPending("x" + receipt.token(), 7L));
+        var late = new EmployeeContractAttachments(storage, properties(),
+                Clock.fixed(NOW.plusSeconds(3601), ZoneOffset.UTC), KEY, Duration.ofHours(1));
+        assertThrows(BusinessException.class, () -> late.verifyPending(receipt.token(), 7L));
+        org.mockito.Mockito.when(storage.get(uploaded.objectKey())).thenThrow(
+                new OssStorage.OssStorageException(OssStorage.OssStorageException.Reason.NOT_FOUND,
+                        "get", null, "missing"));
+        var missing = assertThrows(BusinessException.class, () -> attachments.requireObjectMatches(uploaded));
+        assertEquals(400, missing.status());
+    }
+
+    @Test
+    void pendingAndUserReceiptsAreNotInterchangeable() throws Exception {
+        var file = new MockMultipartFile("file", "first.pdf", "application/pdf", pdf());
+        var pending = attachments.uploadPending(7L, file);
+        var bound = attachments.upload(7L, 7L, file);
+        assertThrows(BusinessException.class, () -> attachments.verify(pending.token(), 7L, 7L));
+        assertThrows(BusinessException.class, () -> attachments.verifyPending(bound.token(), 7L));
+    }
+
 }

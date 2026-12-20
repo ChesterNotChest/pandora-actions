@@ -40,6 +40,8 @@ public class EmployeeContractAttachments {
     public static final long MAX_PDF_BYTES = 20L * 1024 * 1024;
 
     private static final String RECEIPT_VERSION = "v1";
+    private static final String RECEIPT_VERSION_PENDING = "v2";
+    private static final String PENDING_SCOPE = "NEW_EMPLOYEE";
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final String OBJECT_PREFIX = "employee-contracts";
 
@@ -100,6 +102,14 @@ public class EmployeeContractAttachments {
      * 校验真实 PDF 并写入本员工的对象 Key，返回签名凭据。
      */
     public Receipt upload(long actorId, long userId, MultipartFile file) {
+        return store(actorId, Long.toString(userId), file);
+    }
+
+    public Receipt uploadPending(long actorId, MultipartFile file) {
+        return store(actorId, PENDING_SCOPE, file);
+    }
+
+    private Receipt store(long actorId, String scope, MultipartFile file) {
         requireSigningKey();
         if (file == null || file.isEmpty()) {
             throw com.pandora.server.services.shared.BusinessException.invalid("file", "请选择 PDF 文件");
@@ -121,13 +131,15 @@ public class EmployeeContractAttachments {
         requireRealPdf(bytes);
 
         OssStorage target = requireStorage();
-        String objectKey = objectKey(userId);
+        boolean pending = PENDING_SCOPE.equals(scope);
+        String objectKey = objectPrefix() + (pending ? "pending/" + actorId : scope)
+                + "/" + UUID.randomUUID() + ".pdf";
         target.put(objectKey, bytes, bytes.length, "application/pdf");
         Instant issuedAt = clock.instant();
         Instant expiresAt = issuedAt.plus(receiptTtl);
         String sha256 = sha256(bytes);
-        String payload = String.join("|", RECEIPT_VERSION, Long.toString(actorId),
-                Long.toString(userId), objectKey, Long.toString(bytes.length), sha256,
+        String payload = String.join("|", pending ? RECEIPT_VERSION_PENDING : RECEIPT_VERSION,
+                Long.toString(actorId), scope, objectKey, Long.toString(bytes.length), sha256,
                 Long.toString(issuedAt.getEpochSecond()), Long.toString(expiresAt.getEpochSecond()));
         String token = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(payload.getBytes(StandardCharsets.UTF_8))
@@ -139,6 +151,14 @@ public class EmployeeContractAttachments {
      * 校验凭据的版本、签名、上传者、员工与时效；返回已确认的对象事实。
      */
     public Uploaded verify(String token, long actorId, long userId) {
+        return verifyScope(token, actorId, RECEIPT_VERSION, Long.toString(userId));
+    }
+
+    public Uploaded verifyPending(String token, long actorId) {
+        return verifyScope(token, actorId, RECEIPT_VERSION_PENDING, PENDING_SCOPE);
+    }
+
+    private Uploaded verifyScope(String token, long actorId, String version, String scope) {
         requireSigningKey();
         if (token == null || token.isBlank()) {
             throw com.pandora.server.services.shared.BusinessException.invalid(
@@ -164,17 +184,17 @@ public class EmployeeContractAttachments {
                     "uploadReceipt", "上传凭据无效");
         }
         String[] parts = payload.split("\\|", -1);
-        if (parts.length != 8 || !RECEIPT_VERSION.equals(parts[0])) {
+        if (parts.length != 8 || !version.equals(parts[0])) {
             throw com.pandora.server.services.shared.BusinessException.invalid(
                     "uploadReceipt", "上传凭据无效");
         }
         try {
             long receiptActor = Long.parseLong(parts[1]);
-            long receiptUser = Long.parseLong(parts[2]);
             long size = Long.parseLong(parts[4]);
             long issued = Long.parseLong(parts[6]);
             long expires = Long.parseLong(parts[7]);
-            if (receiptActor != actorId || receiptUser != userId) {
+            if (receiptActor != actorId || !scope.equals(parts[2])
+                    || (PENDING_SCOPE.equals(scope) && !validPendingKey(parts[3], actorId))) {
                 throw com.pandora.server.services.shared.BusinessException.invalid(
                         "uploadReceipt", "上传凭据与当前员工或操作者不匹配");
             }
@@ -209,9 +229,53 @@ public class EmployeeContractAttachments {
                 throw com.pandora.server.services.shared.BusinessException.invalid(
                         "uploadReceipt", "上传对象摘要与凭据不一致");
             }
+        } catch (OssStorage.OssStorageException ex) {
+            if (ex.reason() == OssStorage.OssStorageException.Reason.NOT_FOUND) {
+                throw com.pandora.server.services.shared.BusinessException.invalid(
+                        "uploadReceipt", "上传对象不存在或已被清理");
+            }
+            throw ex;
         } catch (IOException ex) {
             throw ApiErrors.upstreamFailed("读取上传对象失败");
         }
+    }
+
+    /**
+     * 在统一绝对截止时间前完整读取并校验待入职/员工合同对象。
+     * 预算不足、读取超时或上游失败统一为 AI_UPSTREAM_FAILED；大小或摘要不符为凭据校验失败。
+     */
+    public byte[] readVerified(Uploaded uploaded, Instant deadline) {
+        requireStorage();
+        if (uploaded == null || deadline == null || !clock.instant().isBefore(deadline)) {
+            throw ApiErrors.upstreamFailed("合同识别超时");
+        }
+        byte[] bytes;
+        try {
+            bytes = requireStorage().read(uploaded.objectKey(), deadline);
+        } catch (OssStorage.OssStorageException ex) {
+            if (ex.reason() == OssStorage.OssStorageException.Reason.NOT_FOUND) {
+                throw com.pandora.server.services.shared.BusinessException.invalid(
+                        "uploadReceipt", "上传对象不存在或已被清理");
+            }
+            throw ApiErrors.upstreamFailed("读取上传对象失败");
+        } catch (RuntimeException ex) {
+            throw ApiErrors.upstreamFailed("读取上传对象失败");
+        }
+        if (!clock.instant().isBefore(deadline)) {
+            throw ApiErrors.upstreamFailed("合同识别超时");
+        }
+        if (bytes == null) {
+            throw ApiErrors.upstreamFailed("读取上传对象失败");
+        }
+        if (bytes.length != uploaded.size()) {
+            throw com.pandora.server.services.shared.BusinessException.invalid(
+                    "uploadReceipt", "上传对象大小与凭据不一致");
+        }
+        if (!sha256(bytes).equals(uploaded.sha256())) {
+            throw com.pandora.server.services.shared.BusinessException.invalid(
+                    "uploadReceipt", "上传对象摘要与凭据不一致");
+        }
+        return bytes;
     }
 
     public OssStorage.StoredObject open(String objectKey) {
@@ -222,11 +286,24 @@ public class EmployeeContractAttachments {
         requireStorage().delete(objectKey);
     }
 
-    private String objectKey(long userId) {
+    private boolean validPendingKey(String key, long actorId) {
+        String prefix = objectPrefix() + "pending/" + actorId + "/";
+        if (!key.startsWith(prefix) || !key.endsWith(".pdf")) {
+            return false;
+        }
+        String uuid = key.substring(prefix.length(), key.length() - 4);
+        try {
+            return UUID.fromString(uuid).toString().equals(uuid);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private String objectPrefix() {
         String prefix = keyPrefix == null || keyPrefix.isBlank()
                 ? OBJECT_PREFIX
                 : keyPrefix + "/" + OBJECT_PREFIX;
-        return prefix + "/" + userId + "/" + UUID.randomUUID() + ".pdf";
+        return prefix + "/";
     }
 
     private void requireRealPdf(byte[] bytes) {

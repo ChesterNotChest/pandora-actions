@@ -1,9 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/core/errors/app_failure.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_controller.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_form_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 
+import 'support/fake_employee_contract_repository.dart';
 import 'support/fake_personnel_repository.dart';
 
 void main() {
@@ -19,25 +23,80 @@ void main() {
     expect(form.values.position, PositionName.staff);
   });
 
+  const List<int> validPdfBytes = <int>[
+    0x25,
+    0x50,
+    0x44,
+    0x46,
+    0x2d,
+    0x31,
+    0x2e,
+    0x37,
+  ];
+
+  FakeEmployeeContractRepository defaultContractRepository() =>
+      FakeEmployeeContractRepository(
+        receipts: <String, EmployeeContractUploadReceipt>{
+          'contract.pdf': EmployeeContractUploadReceipt(
+            receipt: 'receipt-1',
+            fileName: 'contract.pdf',
+            size: validPdfBytes.length,
+            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+          ),
+        },
+      );
+
   PersonnelFormController buildCreate(
     FakePersonnelRepository repository, {
     PersonnelAccess? access,
+    FakeEmployeeContractRepository? contractRepository,
   }) {
     final form = PersonnelFormController(
       repository: repository,
       access: access ?? PersonnelAccess.forOperator(adminViewer),
+      contractRepository: contractRepository ?? defaultContractRepository(),
     );
     form.updateUsername('li-si');
     return form;
   }
 
-  void fillValid(PersonnelFormController form) {
+  Future<void> prepareContract(
+    PersonnelFormController form, {
+    String fileName = 'contract.pdf',
+    bool fillFields = true,
+  }) async {
+    await form.selectContractFile(fileName: fileName, bytes: validPdfBytes);
+    expect(
+      form.attachmentPhase,
+      EmployeeContractAttachmentPhase.uploaded,
+    );
+    expect(form.recognitionPhase, ContractRecognitionPhase.succeeded);
+    if (!fillFields) return;
+    if (form.contractDraft.startsOn == null) {
+      form.updateContractStartsOn(DateTime(2026, 1, 1));
+    }
+    if (form.contractDraft.termType == EmployeeContractTermType.fixed &&
+        form.contractDraft.endsOn == null) {
+      form.updateContractEndsOn(DateTime(2026, 12, 31));
+    }
+    if (form.contractDraft.salary.trim().isEmpty) {
+      form.updateContractSalary('8000');
+    }
+  }
+
+  Future<void> fillValid(
+    PersonnelFormController form, {
+    bool withContract = true,
+  }) async {
     form.updateName('李四');
     form.updateIdCard('110101199001011237');
     form.updateEmail('lisi@example.com');
 
     form.updatePhone('13800138000');
     form.updateMbti(MbtiType.intj);
+    if (withContract) {
+      await prepareContract(form);
+    }
   }
 
   group('新增人员', () {
@@ -46,7 +105,7 @@ void main() {
         ..generatedPassword = 'Init#9999';
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
 
       final PersonnelFormResult? result = await form.submit();
 
@@ -112,6 +171,7 @@ void main() {
       addTearDown(form.dispose);
       form.updateName('李四');
       form.updateIdCard('110101199001011237');
+      await prepareContract(form);
 
       final PersonnelFormResult? result = await form.submit();
 
@@ -130,7 +190,7 @@ void main() {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
       form.updateIdCard('11010119900101123');
 
       expect(await form.submit(), isNull);
@@ -142,7 +202,7 @@ void main() {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
       form.updateName(List<String>.filled(33, '张').join());
       form.updatePhone(List<String>.filled(33, '1').join());
       form.updateIdCard('110101199001011234');
@@ -182,7 +242,7 @@ void main() {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
       form.updateIdCard('11010519491231002x');
 
       final PersonnelFormResult? result = await form.submit();
@@ -196,7 +256,7 @@ void main() {
       final FakePersonnelRepository repository = FakePersonnelRepository();
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
       form.updateMbti(null);
 
       final PersonnelFormResult? result = await form.submit();
@@ -207,6 +267,22 @@ void main() {
   });
 
   group('变更资料', () {
+    test('编辑资料不要求合同', () async {
+      final person = testPersonnel(id: 'u-9', name: '张三', phone: '13800138000');
+      final repository = FakePersonnelRepository(records: [person]);
+      final form = PersonnelFormController(
+        repository: repository,
+        access: PersonnelAccess.forOperator(adminViewer),
+        editing: person,
+      );
+      addTearDown(form.dispose);
+      form.updateName('张四');
+      expect(await form.submit(), isNotNull);
+      expect(repository.lastUpdateDraft?.name, '张四');
+      expect(repository.lastUpdateDraft?.firstContract, isNull);
+      expect(repository.createCallCount, 0);
+    });
+
     test('更新本人身份证不冲突', () async {
       final Personnel person = testPersonnel(
         id: 'u-7',
@@ -375,7 +451,7 @@ void main() {
         access: PersonnelAccess.forOperator(headViewer),
       );
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
 
       final PersonnelFormResult? result = await form.submit();
 
@@ -391,7 +467,7 @@ void main() {
       repository.createGate = gate;
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
 
       final Future<PersonnelFormResult?> first = form.submit();
       expect(form.isSubmitting, isTrue);
@@ -418,7 +494,7 @@ void main() {
         );
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
 
       expect(await form.submit(), isNull);
       expect(form.fieldError(PersonnelField.phone), '该号码已被占用。');
@@ -442,7 +518,7 @@ void main() {
         );
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
 
       expect(await form.submit(), isNull);
       expect(form.submitError, contains('刷新后重试'));
@@ -456,10 +532,304 @@ void main() {
         );
       final PersonnelFormController form = buildCreate(repository);
       addTearDown(form.dispose);
-      fillValid(form);
+      await fillValid(form);
 
       expect(await form.submit(), isNull);
       expect(form.submitError, contains('暂时无法访问人员数据'));
+    });
+  });
+
+  group('新增人员首份劳动合同', () {
+    test('上传识别后预填人员与首份合同且可修改', () async {
+      final repository = FakePersonnelRepository();
+      final contractRepository = FakeEmployeeContractRepository(
+        receipts: <String, EmployeeContractUploadReceipt>{
+          'recognized.pdf': EmployeeContractUploadReceipt(
+            receipt: 'receipt-recognized',
+            fileName: 'recognized.pdf',
+            size: validPdfBytes.length,
+            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+          ),
+        },
+      )..recognition = EmployeeContractRecognition(
+        name: '王五',
+        idCard: '11010519491231002X',
+        phone: '13900139000',
+        startsOn: DateTime(2026, 2, 1),
+        endsOn: DateTime(2027, 1, 31),
+        salary: '9000.5',
+      );
+      final form = buildCreate(
+        repository,
+        contractRepository: contractRepository,
+      );
+      addTearDown(form.dispose);
+      final String suggestedNo = form.contractDraft.contractNo;
+
+      await form.selectContractFile(
+        fileName: 'recognized.pdf',
+        bytes: validPdfBytes,
+      );
+
+      expect(contractRepository.uploadCallCount, 1);
+      expect(contractRepository.recognitionCallCount, 1);
+      expect(form.values.name, '王五');
+      expect(form.values.idCard, '11010519491231002X');
+      expect(form.values.phone, '13900139000');
+      expect(form.contractDraft.startsOn, DateTime(2026, 2, 1));
+      expect(form.contractDraft.endsOn, DateTime(2027, 1, 31));
+      expect(form.contractDraft.salary, '9000.50');
+      expect(form.contractDraft.contractNo, suggestedNo);
+      expect(form.contractDraft.contractNo, startsWith('HT-'));
+      expect(form.contractDraft.termType, EmployeeContractTermType.fixed);
+      expect(form.contractDraft.signedOn, isNotNull);
+
+      form.updateName('王六');
+      form.updateContractSalary('9100.75');
+      form.updateContractNo('HT-人工');
+      expect(form.values.name, '王六');
+      expect(form.contractDraft.salary, '9100.75');
+      expect(form.contractDraft.contractNo, 'HT-人工');
+    });
+
+    test('识别失败保留附件凭据与表单并可重试或手填提交', () async {
+      final repository = FakePersonnelRepository();
+      final contractRepository = defaultContractRepository()
+        ..nextRecognitionFailure = AppFailure.server(message: '识别超时');
+      final form = buildCreate(
+        repository,
+        contractRepository: contractRepository,
+      );
+      addTearDown(form.dispose);
+      await form.selectContractFile(
+        fileName: 'contract.pdf',
+        bytes: validPdfBytes,
+      );
+
+      expect(form.recognitionPhase, ContractRecognitionPhase.failed);
+      expect(form.recognitionError, '识别超时');
+      expect(form.selectedContractFile?.fileName, 'contract.pdf');
+      expect(form.contractReceipt?.receipt, 'receipt-1');
+      expect(form.attachmentPhase, EmployeeContractAttachmentPhase.uploaded);
+
+      contractRepository.nextRecognitionFailure = null;
+      await form.retryRecognition();
+      expect(form.recognitionPhase, ContractRecognitionPhase.succeeded);
+      expect(form.recognitionEmpty, isTrue);
+      expect(contractRepository.uploadCallCount, 1);
+      expect(contractRepository.recognitionCallCount, 2);
+      expect(
+        contractRepository.recognizedOnboardingReceipts.toSet(),
+        <String>{'receipt-1'},
+      );
+
+      await fillValid(form, withContract: false);
+      form.updateContractStartsOn(DateTime(2026, 1, 1));
+      form.updateContractEndsOn(DateTime(2026, 12, 31));
+      form.updateContractSalary('8500');
+      final result = await form.submit();
+      expect(result, isNotNull);
+      expect(repository.lastCreateDraft!.firstContract?.uploadReceipt, 'receipt-1');
+      expect(repository.lastCreateDraft!.firstContract?.salary, '8500.00');
+    });
+
+    test('新增人员必须上传合法 PDF 才可提交', () async {
+      final repository = FakePersonnelRepository();
+      final contractRepository = defaultContractRepository();
+      final form = buildCreate(
+        repository,
+        contractRepository: contractRepository,
+      );
+      addTearDown(form.dispose);
+      await fillValid(form, withContract: false);
+      form.updateContractStartsOn(DateTime(2026, 1, 1));
+      form.updateContractEndsOn(DateTime(2026, 12, 31));
+      form.updateContractSalary('8000');
+
+      expect(await form.submit(), isNull);
+      expect(form.contractFieldError(EmployeeContractField.attachment), isNotNull);
+      expect(contractRepository.uploadCallCount, 0);
+      expect(repository.createCallCount, 0);
+
+      await form.selectContractFile(fileName: 'not-pdf.txt', bytes: validPdfBytes);
+      expect(form.selectedContractFile, isNull);
+      expect(form.contractFieldError(EmployeeContractField.attachment), isNotNull);
+      expect(contractRepository.uploadCallCount, 0);
+
+      contractRepository.nextUploadFailure = AppFailure.server(message: '上传失败');
+      await form.selectContractFile(
+        fileName: 'contract.pdf',
+        bytes: validPdfBytes,
+      );
+      expect(form.attachmentPhase, EmployeeContractAttachmentPhase.failed);
+      expect(form.contractFieldError(EmployeeContractField.attachment), isNotNull);
+      expect(await form.submit(), isNull);
+      expect(repository.createCallCount, 0);
+    });
+
+    test('提交载荷包含首份合同字段规范化月薪与待入职凭据', () async {
+      final repository = FakePersonnelRepository();
+      final form = buildCreate(repository);
+      addTearDown(form.dispose);
+      await fillValid(form);
+      form.updateContractNo('  HT-HE-01  ');
+      form.updateContractSalary('9000.5');
+
+      final result = await form.submit();
+
+      expect(result, isNotNull);
+      final draft = repository.lastCreateDraft!.firstContract!;
+      expect(draft.contractNo, 'HT-HE-01');
+      expect(draft.termType, EmployeeContractTermType.fixed);
+      expect(draft.signedOn, isNotNull);
+      expect(draft.startsOn, DateTime(2026, 1, 1));
+      expect(draft.endsOn, DateTime(2026, 12, 31));
+      expect(draft.salary, '9000.50');
+      expect(draft.uploadReceipt, 'receipt-1');
+    });
+
+    test('首份合同固定期限日期校验与无固定期限清空', () async {
+      final repository = FakePersonnelRepository();
+      final form = buildCreate(repository);
+      addTearDown(form.dispose);
+      await fillValid(form, withContract: false);
+      await prepareContract(form, fillFields: false);
+      form.updateContractStartsOn(DateTime(2026, 3, 1));
+
+      expect(await form.submit(), isNull);
+      expect(form.contractFieldError(EmployeeContractField.endsOn), isNotNull);
+      form.updateContractEndsOn(DateTime(2026, 2, 1));
+      expect(await form.submit(), isNull);
+      expect(form.contractFieldError(EmployeeContractField.endsOn), isNotNull);
+
+      form.updateContractTermType(EmployeeContractTermType.indefinite);
+      expect(form.contractDraft.endsOn, isNull);
+      form.updateContractSalary('8000');
+      final result = await form.submit();
+
+      expect(result, isNotNull);
+      final draft = repository.lastCreateDraft!.firstContract!;
+      expect(draft.termType, EmployeeContractTermType.indefinite);
+      expect(draft.endsOn, isNull);
+    });
+
+    test('合同字段与凭据错误回填并保留草稿', () async {
+      final repository = FakePersonnelRepository()
+        ..createFailure = const PersonnelFailure(
+          PersonnelFailureKind.validationFailed,
+          fieldErrors: <PersonnelField, String>{
+            PersonnelField.phone: '该号码已被占用。',
+          },
+          contractFieldErrors: <EmployeeContractField, String>{
+            EmployeeContractField.salary: '月薪无效。',
+            EmployeeContractField.attachment: '凭据已失效。',
+          },
+        );
+      final form = buildCreate(repository);
+      addTearDown(form.dispose);
+      await fillValid(form);
+      final previousReceipt = form.contractReceipt;
+      final previousFile = form.selectedContractFile;
+
+      expect(await form.submit(), isNull);
+      expect(form.fieldError(PersonnelField.phone), '该号码已被占用。');
+      expect(form.contractFieldError(EmployeeContractField.salary), '月薪无效。');
+      expect(
+        form.contractFieldError(EmployeeContractField.attachment),
+        '凭据已失效。',
+      );
+      expect(form.contractReceipt, previousReceipt);
+      expect(form.selectedContractFile, previousFile);
+      expect(form.values.name, '李四');
+
+      form.updateContractSalary('8800');
+      expect(form.contractFieldError(EmployeeContractField.salary), isNull);
+      expect(
+        form.contractFieldError(EmployeeContractField.attachment),
+        '凭据已失效。',
+      );
+    });
+
+    test('重复身份证冲突保留表单与附件并展示复职入口', () async {
+      final existing = testPersonnel(
+        id: 'u-departed',
+        name: '张三',
+        status: PersonnelStatus.disabled,
+      );
+      final repository = FakePersonnelRepository(records: [existing])
+        ..createFailure = PersonnelFailure(
+          PersonnelFailureKind.stateConflict,
+          message: '请为其办理复职（已离职）',
+          existingPerson: existing,
+        );
+      final form = buildCreate(repository);
+      addTearDown(form.dispose);
+      await fillValid(form);
+
+      expect(await form.submit(), isNull);
+      expect(form.duplicatePerson?.id, 'u-departed');
+      expect(form.submitError, contains('复职'));
+      expect(form.selectedContractFile, isNotNull);
+      expect(form.contractReceipt?.receipt, 'receipt-1');
+      expect(form.values.name, '李四');
+      expect(form.contractDraft.salary, '8000');
+    });
+
+    test('首份合同本地预览不要求userId且关闭不丢草稿', () async {
+      final repository = FakePersonnelRepository();
+      final form = buildCreate(repository);
+      addTearDown(form.dispose);
+      await fillValid(form);
+      final file = form.selectedContractFile;
+      expect(file, isNotNull);
+      expect(form.contractReceipt, isNotNull);
+      form.updateName('李四改');
+      expect(form.selectedContractFile, same(file));
+      expect(form.contractReceipt?.receipt, 'receipt-1');
+      expect(form.contractDraft.uploadReceipt, 'receipt-1');
+    });
+
+    test('替换或失败后关闭旧预览并清空入口', () async {
+      final repository = FakePersonnelRepository();
+      final contractRepository = FakeEmployeeContractRepository(
+        receipts: <String, EmployeeContractUploadReceipt>{
+          'first.pdf': EmployeeContractUploadReceipt(
+            receipt: 'receipt-first',
+            fileName: 'first.pdf',
+            size: validPdfBytes.length,
+            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+          ),
+          'second.pdf': EmployeeContractUploadReceipt(
+            receipt: 'receipt-second',
+            fileName: 'second.pdf',
+            size: validPdfBytes.length,
+            expiresAt: DateTime.now().add(const Duration(hours: 1)),
+          ),
+        },
+      );
+      final form = buildCreate(
+        repository,
+        contractRepository: contractRepository,
+      );
+      addTearDown(form.dispose);
+      await form.selectContractFile(
+        fileName: 'first.pdf',
+        bytes: validPdfBytes,
+      );
+      final oldFile = form.selectedContractFile;
+      expect(oldFile, isNotNull);
+
+      await form.selectContractFile(
+        fileName: 'second.pdf',
+        bytes: validPdfBytes,
+      );
+      expect(form.selectedContractFile, isNot(same(oldFile)));
+      expect(form.contractReceipt?.receipt, 'receipt-second');
+
+      await form.selectContractFile(fileName: 'bad.txt', bytes: validPdfBytes);
+      expect(form.selectedContractFile, isNull);
+      expect(form.contractReceipt, isNull);
+      expect(form.contractDraft.uploadReceipt, isNull);
     });
   });
 }

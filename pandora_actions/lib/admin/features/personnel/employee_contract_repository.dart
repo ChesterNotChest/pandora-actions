@@ -22,6 +22,17 @@ abstract interface class EmployeeContractRepository {
     required String contractId,
   });
 
+  /// 上传首份合同，凭据仅用于待入职流程。
+  Future<EmployeeContractUploadReceipt> uploadOnboardingAttachment({
+    required String fileName,
+    required List<int> bytes,
+  });
+
+  /// 使用待入职上传凭据识别人员与首份合同候选字段。
+  Future<EmployeeContractRecognition> recognizeOnboardingContract({
+    required String uploadReceipt,
+  });
+
   /// 上传新合同附件；成功才返回可提交的 [EmployeeContractUploadReceipt]。
   Future<EmployeeContractUploadReceipt> uploadAttachment({
     required String userId,
@@ -73,6 +84,17 @@ class UnavailableEmployeeContractRepository
   Future<EmployeeContract> loadContract({
     required String userId,
     required String contractId,
+  }) async => throw failureFor();
+
+  @override
+  Future<EmployeeContractUploadReceipt> uploadOnboardingAttachment({
+    required String fileName,
+    required List<int> bytes,
+  }) async => throw failureFor();
+
+  @override
+  Future<EmployeeContractRecognition> recognizeOnboardingContract({
+    required String uploadReceipt,
   }) async => throw failureFor();
 
   @override

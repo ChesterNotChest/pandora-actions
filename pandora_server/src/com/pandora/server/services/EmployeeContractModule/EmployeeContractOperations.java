@@ -18,6 +18,8 @@ import com.pandora.server.services.shared.BusinessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -88,7 +90,7 @@ public class EmployeeContractOperations {
 
     public EmployeeContract create(UserFact actor, long userId,
                                    EmployeeContractDtos.CreateRequest request) {
-        validateRequest(request);
+        BigDecimal salary = validateCreateRequest(request, "");
         EmployeeContractAttachments.Uploaded uploaded = attachments.verify(
                 request.uploadReceipt(), actor.id(), userId);
 
@@ -100,7 +102,7 @@ public class EmployeeContractOperations {
         List<EmployeeContract> sameObject = contracts.findByAttachmentObjectKey(uploaded.objectKey());
         if (!sameObject.isEmpty()) {
             EmployeeContract first = sameObject.get(0);
-            if (sameFacts(first, request)) {
+            if (sameFacts(first, request, salary)) {
                 return first;
             }
             throw BusinessException.conflict();
@@ -114,7 +116,36 @@ public class EmployeeContractOperations {
             }
         }
         EmployeeContract contract = contracts.save(new EmployeeContract(userId, uploaded.objectKey(),
-                request.contractNo().trim(), request.termType(), request.signedOn(), startsOn, endsOn));
+                request.contractNo().trim(), request.termType(), request.signedOn(), startsOn, endsOn,
+                salary));
+        audit.record(actor.id(), AuditAction.EMPLOYEE_CONTRACT_CREATE,
+                com.pandora.server.schema.AuditTargetType.EMPLOYEE_CONTRACT, contract.getId(),
+                null, null, AuditSnapshot.empty(), AuditSnapshots.employeeContract(contract));
+        return contract;
+    }
+
+    /**
+     * 管理员新增员工时在同一事务内写入首份合同；对象已在锁内由调用方复核，
+     * 不再读取 OSS，不重复锁定既有目标用户。
+     */
+    public EmployeeContract createForNewUser(UserFact actor, long userId,
+                                             EmployeeContractDtos.CreateRequest request,
+                                             EmployeeContractAttachments.Uploaded uploaded) {
+        BigDecimal salary = validateCreateRequest(request, "");
+        requireUser(userId);
+        if (!contracts.findByAttachmentObjectKey(uploaded.objectKey()).isEmpty()) {
+            throw BusinessException.conflict();
+        }
+        LocalDate startsOn = request.startsOn();
+        LocalDate endsOn = request.endsOn();
+        for (EmployeeContract existing : contracts.findByUserIdAndDisabledAtIsNull(userId)) {
+            if (overlaps(existing.getStartsOn(), existing.getEndsOn(), startsOn, endsOn)) {
+                throw BusinessException.conflict();
+            }
+        }
+        EmployeeContract contract = contracts.save(new EmployeeContract(userId, uploaded.objectKey(),
+                request.contractNo().trim(), request.termType(), request.signedOn(), startsOn, endsOn,
+                salary));
         audit.record(actor.id(), AuditAction.EMPLOYEE_CONTRACT_CREATE,
                 com.pandora.server.schema.AuditTargetType.EMPLOYEE_CONTRACT, contract.getId(),
                 null, null, AuditSnapshot.empty(), AuditSnapshots.employeeContract(contract));
@@ -178,33 +209,54 @@ public class EmployeeContractOperations {
         users.findById(userId).orElseThrow(() -> BusinessException.notFound());
     }
 
-    private static void validateRequest(EmployeeContractDtos.CreateRequest request) {
+    /** 校验合同创建字段并返回规范化两位小数月薪；fieldPrefix 用于首份合同的 contract. 定位。 */
+    public static BigDecimal validateCreateRequest(EmployeeContractDtos.CreateRequest request,
+                                                   String fieldPrefix) {
+        String prefix = fieldPrefix == null ? "" : fieldPrefix;
+        String bodyField = prefix.isEmpty() ? "body" : "contract";
         if (request == null) {
-            throw BusinessException.invalid("body", "请求体不能为空");
+            throw BusinessException.invalid(bodyField, prefix.isEmpty() ? "请求体不能为空" : "首份劳动合同不能为空");
         }
         String no = request.contractNo() == null ? "" : request.contractNo().trim();
         if (no.isEmpty()) {
-            throw BusinessException.invalid("contractNo", "合同编号不能为空");
+            throw BusinessException.invalid(prefix + "contractNo", "合同编号不能为空");
         }
         if (no.codePointCount(0, no.length()) > 64) {
-            throw BusinessException.invalid("contractNo", "合同编号最多 64 个字符");
+            throw BusinessException.invalid(prefix + "contractNo", "合同编号最多 64 个字符");
         }
         if (request.signedOn() == null || request.startsOn() == null) {
-            throw BusinessException.invalid("signedOn", "签订与开始日期不能为空");
+            throw BusinessException.invalid(prefix + "signedOn", "签订与开始日期不能为空");
         }
         String term = request.termType();
         if (!"FIXED".equals(term) && !"INDEFINITE".equals(term)) {
-            throw BusinessException.invalid("termType", "期限只能是 FIXED 或 INDEFINITE");
+            throw BusinessException.invalid(prefix + "termType", "期限只能是 FIXED 或 INDEFINITE");
         }
         if ("FIXED".equals(term)) {
             if (request.endsOn() == null) {
-                throw BusinessException.invalid("endsOn", "固定期限必须填写结束日期");
+                throw BusinessException.invalid(prefix + "endsOn", "固定期限必须填写结束日期");
             }
             if (request.endsOn().isBefore(request.startsOn())) {
-                throw BusinessException.invalid("endsOn", "结束日期不能早于开始日期");
+                throw BusinessException.invalid(prefix + "endsOn", "结束日期不能早于开始日期");
             }
         } else if (request.endsOn() != null) {
-            throw BusinessException.invalid("endsOn", "无固定期限不能填写结束日期");
+            throw BusinessException.invalid(prefix + "endsOn", "无固定期限不能填写结束日期");
+        }
+        return normalizeSalary(request.salary(), prefix + "salary");
+    }
+
+    public static BigDecimal normalizeSalary(String raw, String field) {
+        if (raw == null || raw.isBlank()
+                || !raw.matches("^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$")) {
+            throw BusinessException.invalid(field, "月薪必须大于 0，最多 16 位整数和 2 位小数");
+        }
+        try {
+            BigDecimal value = new BigDecimal(raw).setScale(2, RoundingMode.UNNECESSARY);
+            if (value.signum() <= 0) {
+                throw BusinessException.invalid(field, "月薪必须大于 0，最多 16 位整数和 2 位小数");
+            }
+            return value;
+        } catch (ArithmeticException | NumberFormatException ex) {
+            throw BusinessException.invalid(field, "月薪必须大于 0，最多 16 位整数和 2 位小数");
         }
     }
 
@@ -216,12 +268,14 @@ public class EmployeeContractOperations {
     }
 
     private static boolean sameFacts(EmployeeContract existing,
-                                     EmployeeContractDtos.CreateRequest request) {
+                                     EmployeeContractDtos.CreateRequest request,
+                                     BigDecimal salary) {
         return existing.getContractNo().equals(request.contractNo().trim())
                 && existing.getTermType().equals(request.termType())
                 && existing.getSignedOn().equals(request.signedOn())
                 && existing.getStartsOn().equals(request.startsOn())
-                && java.util.Objects.equals(existing.getEndsOn(), request.endsOn());
+                && java.util.Objects.equals(existing.getEndsOn(), request.endsOn())
+                && existing.getSalary().compareTo(salary) == 0;
     }
 
     private EmployeeContractDtos.Item item(EmployeeContract contract, LocalDate today) {
@@ -230,7 +284,8 @@ public class EmployeeContractOperations {
         return new EmployeeContractDtos.Item(
                 contract.getId(), contract.getUserId(), contract.getContractNo(),
                 contract.getTermType(), contract.getSignedOn(), contract.getStartsOn(),
-                contract.getEndsOn(), status.name(),
+                contract.getEndsOn(), contract.getSalary().setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString(),
+                status.name(),
                 EmployeeContractStatus.daysUntilExpiry(contract.getDisabledAt(),
                         contract.getStartsOn(), contract.getEndsOn(), today),
                 EmployeeContractStatus.safePdfFileName(contract.getContractNo()),

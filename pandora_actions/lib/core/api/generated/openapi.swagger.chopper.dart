@@ -1965,6 +1965,44 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseEmployeeContractUpload>>
+  _apiEmployeeContractUploadsPost({
+    String? authorization,
+    required MultipartFile file,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '上传待入职员工首份劳动合同 PDF',
+      operationId: 'employeeContractOnboardingUpload',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/employee-contract-uploads');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final List<PartValue> $parts = <PartValue>[
+      PartValueFile<MultipartFile>('file', file),
+    ];
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      parts: $parts,
+      multipart: true,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseEmployeeContractUpload,
+      ApiResponseEmployeeContractUpload
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseEmployeeContractReminderResponse>>
   _apiEmployeeContractsExpiryRemindersQueryPost({
     String? authorization,

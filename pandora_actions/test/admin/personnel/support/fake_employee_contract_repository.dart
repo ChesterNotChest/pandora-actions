@@ -48,6 +48,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   AppFailure? nextDisableFailure;
   AppFailure? nextDownloadFailure;
   AppFailure? nextRemindersFailure;
+  AppFailure? nextRecognitionFailure;
 
   /// 延迟门：让列表响应可以在测试断言后再完成，验证代数丢弃。
   Completer<void>? listGate;
@@ -57,6 +58,16 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
 
   /// 上传延迟门：挂起上传响应，验证迟到响应按文件代数丢弃。
   Completer<void>? uploadGate;
+
+  /// 识别延迟门：挂起待入职识别响应，验证迟到响应按代次丢弃。
+  Completer<void>? recognitionGate;
+
+  /// 待入职识别脚本；未配置为全空字段成功。
+  EmployeeContractRecognition recognition =
+      const EmployeeContractRecognition();
+
+  /// 每次待入职识别收到的凭据。
+  final List<String> recognizedOnboardingReceipts = <String>[];
 
   /// 详情延迟门：挂起详情响应，验证并发的合同选择按代数丢弃旧响应。
   Completer<void>? loadGate;
@@ -75,6 +86,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   int listCallCount = 0;
   int loadCallCount = 0;
   int uploadCallCount = 0;
+  int recognitionCallCount = 0;
   int createCallCount = 0;
   int disableCallCount = 0;
   int downloadCallCount = 0;
@@ -130,11 +142,42 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }
 
   @override
+  Future<EmployeeContractUploadReceipt> uploadOnboardingAttachment({
+    required String fileName,
+    required List<int> bytes,
+  }) => _upload(fileName, bytes);
+
+  @override
+  Future<EmployeeContractRecognition> recognizeOnboardingContract({
+    required String uploadReceipt,
+  }) async {
+    recognitionCallCount += 1;
+    recognizedOnboardingReceipts.add(uploadReceipt);
+    final gate = recognitionGate;
+    if (gate != null) {
+      await gate.future;
+    }
+    if (nextRecognitionFailure != null) throw nextRecognitionFailure!;
+    return recognition;
+  }
+
+  /// 既有员工识别端口（基础变更）共用同一识别脚本。
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) => recognizeOnboardingContract(uploadReceipt: uploadReceipt);
+
+  @override
   Future<EmployeeContractUploadReceipt> uploadAttachment({
     required String userId,
     required String fileName,
     required List<int> bytes,
-  }) async {
+  }) => _upload(fileName, bytes);
+
+  Future<EmployeeContractUploadReceipt> _upload(
+    String fileName,
+    List<int> bytes,
+  ) async {
     uploadCallCount += 1;
     final gate = uploadGate;
     if (gate != null) {

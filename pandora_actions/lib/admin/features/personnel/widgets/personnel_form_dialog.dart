@@ -1,12 +1,18 @@
 import 'personnel_confirm_dialog.dart';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
+import '../contract_file_picker.dart';
+import '../employee_contract_controller.dart';
+import '../employee_contract_models.dart';
 import '../personnel_form_controller.dart';
 import '../personnel_models.dart';
+import 'employee_contract_attachment_preview.dart';
 
 /// 打开人员表单（新增 / 变更资料）。
 ///
@@ -16,6 +22,7 @@ Future<PersonnelFormResult?> showPersonnelFormDialog(
   BuildContext context, {
   required PersonnelFormController controller,
   VoidCallback? onOpenOrganization,
+  Future<EmployeeContractFilePick?> Function()? onPickPdf,
 }) {
   return showDialog<PersonnelFormResult>(
     context: context,
@@ -23,6 +30,7 @@ Future<PersonnelFormResult?> showPersonnelFormDialog(
     builder: (BuildContext context) => _PersonnelFormDialog(
       controller: controller,
       onOpenOrganization: onOpenOrganization,
+      onPickPdf: onPickPdf ?? pickPdfFile,
     ),
   );
 }
@@ -31,9 +39,11 @@ class _PersonnelFormDialog extends StatefulWidget {
   const _PersonnelFormDialog({
     required this.controller,
     this.onOpenOrganization,
+    required this.onPickPdf,
   });
 
   final VoidCallback? onOpenOrganization;
+  final Future<EmployeeContractFilePick?> Function() onPickPdf;
 
   final PersonnelFormController controller;
 
@@ -57,15 +67,85 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
   late final TextEditingController _phone = TextEditingController(
     text: widget.controller.values.phone,
   );
+  late final TextEditingController _contractNo = TextEditingController(
+    text: widget.controller.contractDraft.contractNo,
+  );
+  late final TextEditingController _contractSalary = TextEditingController(
+    text: widget.controller.contractDraft.salary,
+  );
+  bool _previewOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_syncTextControllers);
+    _syncTextControllers();
+  }
+
+  void _syncTextControllers() {
+    void sync(TextEditingController c, String value) {
+      if (c.text != value) c.text = value;
+    }
+
+    final controller = widget.controller;
+    sync(_username, controller.values.username);
+    sync(_name, controller.values.name);
+    sync(_idCard, controller.values.idCard);
+    sync(_email, controller.values.email);
+    sync(_phone, controller.values.phone);
+    if (controller.mode == PersonnelFormMode.create) {
+      sync(_contractNo, controller.contractDraft.contractNo);
+      sync(_contractSalary, controller.contractDraft.salary);
+    }
+  }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_syncTextControllers);
+    if (_previewOpen) {
+      widget.controller.clearContractFile();
+    }
     _username.dispose();
     _name.dispose();
     _idCard.dispose();
     _email.dispose();
     _phone.dispose();
+    _contractNo.dispose();
+    _contractSalary.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickContractFile() async {
+    final picked = await widget.onPickPdf();
+    if (picked == null || !mounted) return;
+    await widget.controller.selectContractFile(
+      fileName: picked.fileName,
+      bytes: picked.bytes,
+    );
+  }
+
+  Future<void> _openContractPreview() async {
+    final controller = widget.controller;
+    final file = controller.selectedContractFile;
+    if (file == null) return;
+    _previewOpen = true;
+    try {
+      await showEmployeeContractAttachmentPreview(
+        context,
+        file.fileName,
+        bytes: file.bytes,
+        closeSignal: controller,
+        isCurrent: () =>
+            mounted &&
+            identical(widget.controller, controller) &&
+            controller.mode == PersonnelFormMode.create &&
+            identical(controller.selectedContractFile, file) &&
+            controller.attachmentPhase ==
+                EmployeeContractAttachmentPhase.uploaded,
+      );
+    } finally {
+      _previewOpen = false;
+    }
   }
 
   Future<void> _submit() async {
@@ -86,6 +166,133 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
     if (!confirmed || !mounted) return;
     final result = await widget.controller.reinstateDuplicate();
     if (result != null && mounted) Navigator.pop(context, result);
+  }
+
+  Widget _buildContractAttachment(
+    BuildContext context,
+    AppTextStyles text,
+    AppColors colors,
+    PersonnelFormController controller,
+  ) {
+    final file = controller.selectedContractFile;
+    final phase = controller.attachmentPhase;
+    final expired = controller.isContractReceiptExpired;
+    final attachmentError = controller.contractFieldErrors[
+      EmployeeContractField.attachment
+    ];
+    final canPreview =
+        phase == EmployeeContractAttachmentPhase.uploaded && file != null;
+    final canRetryUpload =
+        file != null &&
+        (phase == EmployeeContractAttachmentPhase.failed || expired);
+    final canRetryRecognition =
+        controller.contractReceipt != null &&
+        !expired &&
+        controller.recognitionPhase != ContractRecognitionPhase.recognizing &&
+        (controller.recognitionPhase == ContractRecognitionPhase.failed ||
+            controller.recognitionEmpty);
+    final String stateText;
+    if (phase == EmployeeContractAttachmentPhase.empty) {
+      stateText = '尚未选择合同 PDF';
+    } else if (phase == EmployeeContractAttachmentPhase.selected) {
+      stateText = '已选择，准备上传';
+    } else if (phase == EmployeeContractAttachmentPhase.uploading) {
+      stateText = '正在上传合同 PDF…';
+    } else if (phase == EmployeeContractAttachmentPhase.uploaded) {
+      stateText = expired ? '上传凭据已过期，请重新上传' : '合同 PDF 已上传';
+    } else {
+      stateText = controller.attachmentError ?? '合同 PDF 上传失败';
+    }
+    final String recognitionText;
+    switch (controller.recognitionPhase) {
+      case ContractRecognitionPhase.idle:
+        recognitionText = '';
+      case ContractRecognitionPhase.recognizing:
+        recognitionText = '正在识别合同字段…';
+      case ContractRecognitionPhase.succeeded:
+        recognitionText = controller.recognitionEmpty
+            ? '未识别到可填写字段，可重试或手动填写。'
+            : '已识别并预填，请核对后提交。';
+      case ContractRecognitionPhase.failed:
+        recognitionText = controller.recognitionError ?? '合同识别失败，可重试或手动填写。';
+    }
+    return Container(
+      key: const Key('personnel-form-contract-attachment-state'),
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.hairline),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('劳动合同 PDF', style: text.nav),
+          const SizedBox(height: AppSpace.xxs),
+          if (canPreview)
+            TextButton(
+              key: const Key('personnel-form-contract-preview'),
+              onPressed: () => unawaited(_openContractPreview()),
+              child: Text(file.fileName),
+            )
+          else if (file != null)
+            Text(file.fileName, style: text.dense),
+          Text(stateText, style: text.dense),
+          if (attachmentError != null && phase != EmployeeContractAttachmentPhase.failed)
+            Text(
+              attachmentError,
+              style: text.dense.copyWith(color: colors.danger),
+            ),
+          if (recognitionText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.xxs),
+              child: Text(
+                recognitionText,
+                key: const Key('personnel-form-contract-recognition-state'),
+                style: text.dense.copyWith(
+                  color: controller.recognitionPhase == ContractRecognitionPhase.failed
+                      ? colors.danger
+                      : null,
+                ),
+              ),
+            ),
+          const SizedBox(height: AppSpace.xs),
+          Wrap(
+            spacing: AppSpace.sm,
+            children: <Widget>[
+              PaperButton(
+                key: const Key('personnel-form-contract-select-file'),
+                label: file == null ? '选择合同 PDF' : '更换合同 PDF',
+                variant: PaperButtonVariant.secondary,
+                height: 32,
+                onPressed: controller.isSubmitting
+                    ? null
+                    : () => unawaited(_pickContractFile()),
+              ),
+              if (canRetryUpload)
+                PaperButton(
+                  key: const Key('personnel-form-contract-retry-upload'),
+                  label: '重新上传',
+                  variant: PaperButtonVariant.secondary,
+                  height: 32,
+                  onPressed: controller.isSubmitting
+                      ? null
+                      : () => unawaited(controller.retryUpload()),
+                ),
+              if (canRetryRecognition)
+                PaperButton(
+                  key: const Key('personnel-form-contract-retry-recognition'),
+                  label: '重试识别',
+                  variant: PaperButtonVariant.secondary,
+                  height: 32,
+                  onPressed: controller.isSubmitting
+                      ? null
+                      : () => unawaited(controller.retryRecognition()),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -245,6 +452,90 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       );
                     },
                   ),
+                  if (controller.mode == PersonnelFormMode.create) ...[
+                    const SizedBox(height: AppSpace.md),
+                    Text('首份劳动合同', style: text.section),
+                    const SizedBox(height: AppSpace.xs),
+                    _buildContractAttachment(context, text, colors, controller),
+                    const SizedBox(height: AppSpace.sm),
+                    PaperTextField(
+                      key: const Key('personnel-form-contract-no'),
+                      label: '合同编号',
+                      controller: _contractNo,
+                      errorText: controller.contractFieldError(
+                        EmployeeContractField.contractNo,
+                      ),
+                      onChanged: controller.updateContractNo,
+                    ),
+                    const SizedBox(height: AppSpace.formRow),
+                    PaperDropdownField<EmployeeContractTermType>(
+                      key: const Key('personnel-form-contract-term-type'),
+                      label: '期限类型',
+                      value: controller.contractDraft.termType,
+                      items: <PaperDropdownItem<EmployeeContractTermType>>[
+                        for (final term in EmployeeContractTermType.values)
+                          PaperDropdownItem<EmployeeContractTermType>(
+                            value: term,
+                            label: term.label,
+                          ),
+                      ],
+                      errorText: controller.contractFieldError(
+                        EmployeeContractField.termType,
+                      ),
+                      onChanged: (value) {
+                        if (value != null) {
+                          controller.updateContractTermType(value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: AppSpace.formRow),
+                    PaperDateField(
+                      key: const Key('personnel-form-contract-signed-on'),
+                      label: '签订日期',
+                      date: controller.contractDraft.signedOn,
+                      errorText: controller.contractFieldError(
+                        EmployeeContractField.signedOn,
+                      ),
+                      onChanged: controller.updateContractSignedOn,
+                    ),
+                    const SizedBox(height: AppSpace.formRow),
+                    PaperOptionalDateField(
+                      key: const Key('personnel-form-contract-starts-on'),
+                      label: '开始日期',
+                      date: controller.contractDraft.startsOn,
+                      errorText: controller.contractFieldError(
+                        EmployeeContractField.startsOn,
+                      ),
+                      onChanged: controller.updateContractStartsOn,
+                    ),
+                    if (controller.contractDraft.termType ==
+                        EmployeeContractTermType.fixed) ...[
+                      const SizedBox(height: AppSpace.formRow),
+                      PaperOptionalDateField(
+                        key: const Key('personnel-form-contract-ends-on'),
+                        label: '结束日期',
+                        date: controller.contractDraft.endsOn,
+                        errorText: controller.contractFieldError(
+                          EmployeeContractField.endsOn,
+                        ),
+                        onChanged: controller.updateContractEndsOn,
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.formRow),
+                    PaperTextField(
+                      key: const Key('personnel-form-contract-salary'),
+                      label: '月薪（人民币元）',
+                      controller: _contractSalary,
+                      helperText: '必填；大于 0，最多 16 位整数和 2 位小数',
+                      errorText: controller.contractFieldError(
+                        EmployeeContractField.salary,
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: controller.updateContractSalary,
+                    ),
+                  ],
                   if (controller.duplicatePerson != null) ...[
                     Text(
                       controller.duplicatePerson!.isDisabled

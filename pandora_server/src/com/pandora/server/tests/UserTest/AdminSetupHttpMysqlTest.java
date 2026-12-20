@@ -67,6 +67,10 @@ class AdminSetupHttpMysqlTest {
 
         mvc.perform(post(SETUP_PATH).contentType(MediaType.APPLICATION_JSON).content(registration("yuyebuhuiting_012")))
                 .andExpect(status().isOk());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM employee_contract", Integer.class));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM business_audit_log WHERE action_code='EMPLOYEE_CONTRACT_CREATE'",
+                Integer.class));
         mvc.perform(get(SETUP_PATH))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.pending").value(false));
         mvc.perform(post(LOGIN_PATH).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(

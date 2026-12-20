@@ -4189,6 +4189,15 @@ UpdateTeamRequest _$UpdateTeamRequestFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$UpdateTeamRequestToJson(UpdateTeamRequest instance) =>
     <String, dynamic>{'teamName': instance.teamName};
 
+ApiEmployeeContractUploadsPost$RequestBody
+_$ApiEmployeeContractUploadsPost$RequestBodyFromJson(
+  Map<String, dynamic> json,
+) => ApiEmployeeContractUploadsPost$RequestBody(file: json['file'] as String);
+
+Map<String, dynamic> _$ApiEmployeeContractUploadsPost$RequestBodyToJson(
+  ApiEmployeeContractUploadsPost$RequestBody instance,
+) => <String, dynamic>{'file': instance.file};
+
 ApiProfileAvatarPost$RequestBody _$ApiProfileAvatarPost$RequestBodyFromJson(
   Map<String, dynamic> json,
 ) => ApiProfileAvatarPost$RequestBody(file: json['file'] as String);

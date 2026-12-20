@@ -1,6 +1,7 @@
 package com.pandora.server.tests.AdminAuditLogTest;
 import com.pandora.server.services.JournalWriteService;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
 import com.pandora.server.tests.TaskTest.TaskFixture;
@@ -19,6 +20,7 @@ import com.pandora.server.services.JournalModule.JournalWriter;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TaskService;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
@@ -58,6 +61,12 @@ public class AuditRedactionTest {
     @Autowired BusinessDate dates;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
+    @MockitoBean EmployeeContractAttachments attachments;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubOnboarding() {
+        OnboardingContractTestSupport.stubPending(attachments);
+    }
 
     @Test void rawRequestAndSensitiveFieldsAreAbsent() throws Exception {
         var admin = users.create(Role.ADMIN);
@@ -69,7 +78,8 @@ public class AuditRedactionTest {
         String longJournal = "前".repeat(140) + secret;
         String longComment = "评".repeat(140) + secret;
 
-        var created = userService.create(admin, new UserDtos.CreateRequest("redact-" + UUID.randomUUID(), "脱敏姓名", idCard, email, phone, null));
+        var created = userService.create(admin, OnboardingContractTestSupport.createUserRequest(
+                "redact-" + UUID.randomUUID(), "脱敏姓名", idCard, email, phone, null));
         tagService.create(founder, new TagWrite("标签名-" + UUID.randomUUID(), "#ABCDEF"));
         long journal = journalWriter.save(admin, admin.id(), dates.today(), longJournal).id();
         taskService.create(admin.id(), users.inDepartment(admin.id(), createRequest("任务名-" + UUID.randomUUID(),
@@ -108,7 +118,8 @@ public class AuditRedactionTest {
 
     @Test void snapshotsOmitSecretsAndRawPayload() throws Exception {
         var admin = users.create(Role.ADMIN);
-        var target = userService.create(admin, new UserDtos.CreateRequest("mask-" + UUID.randomUUID(), "脱敏目标", TestIdCards.next(), null, null, null));
+        var target = userService.create(admin, OnboardingContractTestSupport.createUserRequest(
+                "mask-" + UUID.randomUUID(), "脱敏目标", TestIdCards.next(), null, null, null));
         String email = "mask-" + UUID.randomUUID() + "@example.com";
         String phone = "13800138000";
         userService.update(admin, target.userId(), new UserDtos.UpdateRequest(null, null, email, phone, null));

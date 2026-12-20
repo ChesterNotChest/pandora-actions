@@ -254,6 +254,92 @@ void main() {
     expect(receipt.fileName, 'contract.pdf');
   });
 
+  test('待入职上传走 multipart 单 file', () async {
+    final client = _MultipartCapturingClient();
+    final adapter = BackendEmployeeContractRepository(
+      AdminApiContext(api: TestAdminApi(httpClient: client)),
+    );
+    const bytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
+
+    final receipt = await adapter.uploadOnboardingAttachment(
+      fileName: 'contract.pdf',
+      bytes: bytes,
+    );
+
+    final request = client.requests.single as http.MultipartRequest;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/employee-contract-uploads');
+    expect(request.headers['Authorization'], 'Bearer test-token');
+    final file = request.files.single;
+    expect(file.field, 'file');
+    expect(file.filename, 'contract.pdf');
+    expect(file.contentType.mimeType, 'application/pdf');
+    expect(file.contentType.parameters, isEmpty);
+    expect(file.length, bytes.length);
+    expect(_containsSublist(client.sentBody, bytes), isTrue);
+    expect(receipt.receipt, 'receipt-wire');
+    expect(receipt.fileName, 'contract.pdf');
+  });
+
+  test('待入职识别发送凭据并解析六字段空值', () async {
+    backend.handler = (http.Request request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/employee-contract-recognitions');
+      expect(requestJson(request), <String, dynamic>{
+        'uploadReceipt': 'receipt-1',
+      });
+      return ok(<String, dynamic>{
+        'name': '王五',
+        'idCard': null,
+        'phone': null,
+        'startsOn': '2026-02-01',
+        'endsOn': null,
+        'salary': '9000.50',
+      });
+    };
+
+    final recognized = await repository.recognizeOnboardingContract(
+      uploadReceipt: ' receipt-1 ',
+    );
+
+    expect(recognized.name, '王五');
+    expect(recognized.idCard, isNull);
+    expect(recognized.phone, isNull);
+    expect(recognized.startsOn, DateTime(2026, 2, 1));
+    expect(recognized.endsOn, isNull);
+    expect(recognized.salary, '9000.50');
+    expect(recognized.hasRecognizableFields, isTrue);
+    expect(backend.requests.single.headers['Authorization'], 'Bearer test-token');
+  });
+
+  test('待入职识别拒绝空凭据且不请求；畸形响应报损坏', () async {
+    await expectLater(
+      repository.recognizeOnboardingContract(uploadReceipt: '   '),
+      throwsA(
+        isA<AppFailure>().having(
+          (AppFailure failure) => failure.kind,
+          'kind',
+          FailureKind.validation,
+        ),
+      ),
+    );
+    expect(backend.requests, isEmpty);
+
+    backend.handler = (_) async => ok(<String, dynamic>{
+      'name': 123,
+    });
+    await expectLater(
+      repository.recognizeOnboardingContract(uploadReceipt: 'receipt-1'),
+      throwsA(
+        isA<AppFailure>().having(
+          (AppFailure failure) => failure.kind,
+          'kind',
+          FailureKind.malformedResponse,
+        ),
+      ),
+    );
+  });
+
   test('上传走 multipart 端点并携带授权', () async {
     backend.handler = (http.Request request) async => ok(<String, dynamic>{
       'uploadReceipt': 'receipt-1',

@@ -6,6 +6,7 @@ import com.pandora.server.requests.TaskEditRequest;
 import java.time.OffsetDateTime;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
 import com.pandora.server.tests.TaskTest.TaskFixture;
@@ -37,6 +38,7 @@ import com.pandora.server.services.TaskService;
 import com.pandora.server.services.TaskUserService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -48,6 +50,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.Clock;
@@ -110,9 +113,15 @@ public class AuditTrailMysqlTest {
     @Autowired InsightRetryService insightRetryService;
     @Autowired com.pandora.server.services.AuditLogService auditLogService;
     @MockitoSpyBean com.pandora.server.repositories.TagRepository.TagRepository tagRepository;
+    @MockitoBean EmployeeContractAttachments attachments;
 
     private final AtomicLong unique = new AtomicLong(System.nanoTime());
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubOnboarding() {
+        OnboardingContractTestSupport.stubPending(attachments);
+    }
 
     @AfterEach
     void clearActorAndFixture() {
@@ -159,6 +168,7 @@ public class AuditTrailMysqlTest {
                 + "(select id from task where creator_id in (" + placeholders + "))", ids);
         jdbc.update("delete from task where creator_id in (" + placeholders + ")", ids);
         jdbc.update("delete from journal where creator_id in (" + placeholders + ")", ids);
+        jdbc.update("delete from employee_contract where user_id in (" + placeholders + ")", ids);
         jdbc.update("delete from business_audit_log where actor_user_id in (" + placeholders + ")", ids);
         jdbc.update("delete from app_user where user_id in (" + placeholders + ")", ids);
         fixtureUsers.clear();
@@ -261,14 +271,19 @@ public class AuditTrailMysqlTest {
 
         var tag = tagService.create(founder, new TagWrite("审计标签-" + unique.incrementAndGet(), "#112233"));
         long journal = journalWriter.save(employee, employee.id(), dates.today(), "审计原文").id();
-        var created = userService.create(admin, new UserDtos.CreateRequest("audit-user-" + unique.incrementAndGet(), "审计用户", TestIdCards.next(), null, null, null));
+        var created = userService.create(admin, OnboardingContractTestSupport.createUserRequest(
+                "audit-user-" + unique.incrementAndGet(), "审计用户", TestIdCards.next(), null, null, null));
+        long contractId = jdbc.queryForObject(
+                "select contract_id from employee_contract where user_id=?", Long.class, created.userId());
 
         assertEvent(AuditAction.TAG_CREATE, tag.tagId(), founder.id());
         assertEvent(AuditAction.JOURNAL_CREATE, journal, employee.id());
         assertEvent(AuditAction.USER_CREATE, created.userId(), admin.id());
+        assertEvent(AuditAction.EMPLOYEE_CONTRACT_CREATE, contractId, admin.id());
         assertEquals(1, count(AuditAction.TAG_CREATE, tag.tagId()));
         assertEquals(1, count(AuditAction.JOURNAL_CREATE, journal));
         assertEquals(1, count(AuditAction.USER_CREATE, created.userId()));
+        assertEquals(1, count(AuditAction.EMPLOYEE_CONTRACT_CREATE, contractId));
     }
 
     @Test void actorSnapshotAndOccurredAtRemainHistorical() {
@@ -329,7 +344,8 @@ public class AuditTrailMysqlTest {
         var employee = user(Role.EMPLOYEE);
         users.actAs(admin);
 
-        var created = userService.create(admin, new UserDtos.CreateRequest("audit-profile-" + unique.incrementAndGet(), "资料用户", TestIdCards.next(), null, null, null));
+        var created = userService.create(admin, OnboardingContractTestSupport.createUserRequest(
+                "audit-profile-" + unique.incrementAndGet(), "资料用户", TestIdCards.next(), null, null, null));
         userService.update(admin, created.userId(), new UserDtos.UpdateRequest("资料用户二", null, null, null, null));
         var reset = userService.resetPassword(admin, created.userId());
         var target = new PermissionEvaluator.UserFact(created.userId(), Role.EMPLOYEE);
