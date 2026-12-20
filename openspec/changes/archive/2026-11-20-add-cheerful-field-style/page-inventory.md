@@ -92,3 +92,5 @@
 ## 我的页原地主题开关补充
 
 `lib/field/features/profile/profile_theme_switch.dart` 复用 ProfileActionRow，位于修改密码下方；`lib/main_field.dart` 生产根恢复独立本机偏好。未新增路由。实际截图 `outputs/style-review/theme-switch/` 覆盖两主题浅深和320宽大字，已查看；真机持久化与用户审阅待完成。
+
+- `lib/field/pages/field_customer_directory_page.dart`：新增生产页面入口，具体风格与状态覆盖沿用对应页面渲染记录核对。

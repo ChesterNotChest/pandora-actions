@@ -100,8 +100,12 @@ public class GoalMysqlTest {
         assertEquals(archived, service.get(user(Role.EMPLOYEE), goal.id()));
         assertTrue(service.page(admin, GoalState.IN_PROGRESS, 0, 100).items().stream()
                 .noneMatch(view -> view.id() == archived.id()));
-        assertTrue(service.page(admin, GoalState.ARCHIVED, 0, 100).items().stream()
-                .anyMatch(view -> view.id() == archived.id()));
+        PageResult<GoalView> archivedPage = service.page(admin, GoalState.ARCHIVED, 0, 100);
+        while (!archivedPage.last() && archivedPage.items().stream()
+                .noneMatch(view -> view.id() == archived.id())) {
+            archivedPage = service.page(admin, GoalState.ARCHIVED, archivedPage.page() + 1, 100);
+        }
+        assertTrue(archivedPage.items().stream().anyMatch(view -> view.id() == archived.id()));
         code(400, () -> service.edit(admin, goal.id(), " "));
         assertEquals(archived, service.get(admin, goal.id()));
         service.disable(admin, goal.id(), revision(admin));

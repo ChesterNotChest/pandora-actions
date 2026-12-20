@@ -8,98 +8,149 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractStatusTest.java::adminReminderTargetDatesCoverToday30And60
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderBatchesTargetDatesAndFiltersIneligibleContracts
-- Assertion scope: 拟断言业务今天 T 精确匹配 T、T+30、T+60，对应剩余天数 0、30、60，邻近的 T-1、T+29、T+31、T+59、T+61 不匹配；仓储按三个日期集合一次 `findByEndsOnIn` 批量读取，不逐人查询；已停用与无固定期限记录被排除，不写入状态或剩余天数。
-- Coverage note: 计划扩展现有 `EmployeeContractTest` 文件并新增上述方法，尚未创建或确认，保持未勾选；不新增 SPEC 检查器或 CI。
+- Assertion scope: 输入为存在结束日为 T、T+30、T+60 及相邻日期的合同；断言本轮一次批量读取三个目标结束日，剩余天数为 0、30、60；T-1、T+29、T+31、T+59、T+61 排除，合同字段保持原样。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 离职员工与已停用合同排除
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderExcludesDepartedEmployeeAndDisabledContract
-- Assertion scope: 拟断言候选合同属于已离职（`User.status=DISABLED`）员工或合同自身 `disabled_at` 非空时均不生成提醒；在职员工的未停用固定合同不受影响。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+- Assertion scope: 输入为候选合同属于离职或缺失用户，或合同已停用、无固定期限、结束日期为空；断言上述合同排除，当前在职员工的未停用固定合同进入汇总。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 未来合同与已续签合同不抑制
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderDoesNotSuppressFutureOrRenewedContracts
-- Assertion scope: 拟断言在职员工的未停用固定合同即使 `starts_on` 晚于业务今天（尚未生效），或员工另有后续已续签合同，只要 `ends_on` 命中 T/T+30/T+60 仍生成提醒；不额外按生效状态或已续签抑制。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+- Assertion scope: 输入为命中合同尚未生效，或员工已有后续续签合同；断言该命中的未停用固定合同仍进入汇总。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 员工姓名批量读取
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::employeeNamesBatchReadFromCandidateUserIds
-- Assertion scope: 拟断言候选合同 userId 去重集合只调用一次 `UserRepository.findByIdIn` 批量读取当前用户；使用当前 `User.getRealName()` 填入 `reminder.employeeName`，在职用户进入提醒，非在职或缺失用户不进入提醒；不调用 `UserNamesAdapter`、不逐合同查询。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+- Assertion scope: 输入为本轮需要解析候选合同的姓名及在职状态；断言按去重候选员工 ID 调用现有 findByIdInAndStatus(ids,AccountStatus.ENABLED) 一次；多份合同共用当前姓名与状态结果，离职或缺失用户排除。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 北京时间09:00与业务日一致
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractBusinessDateTest.java::dailyReminderUsesBusinessDateAcrossMidnight
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractBusinessDateTest.java::scheduledReminderDelegatesOnceWithAsiaShanghaiCron
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderBatchesTargetDatesAndFiltersIneligibleContracts
-- Assertion scope: 拟断言注入时钟在 `+08:00` 业务午夜两侧分别得到当天的 T、T+30、T+60，目标日期随 `BusinessDate.today()` 切换而不随 UTC 或 JVM 默认日期切换；单次触发只取一次业务今天；在现有 `AdjustableClock` 注入下直接调用薄门户 `scheduled()`，断言只委托 `EmployeeContractExpiryReminderOperations.runDaily()` 一次，并读取 `scheduled` 的 `@Scheduled` 元数据断言 cron 为 `0 0 9 * * *`、zone 为 `Asia/Shanghai`。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；cron/zone 元数据断言放在现有业务日测试文件方法中，不新增独立 SPEC 检查器或 CI；`BUSINESS_ZONE` 被覆盖时的错位风险按设计说明处理，不在本测试静默修正。
+- Assertion scope: 输入为北京时间09:00触发，且注入时钟跨过 +08:00 业务午夜；直接调用 scheduled 验证仅委托 runDaily 一次，并核对 cron=0 0 9 * * *、zone=Asia/Shanghai；注入时钟跨午夜验证每轮一次 BusinessDate.today 和 T/T+30/T+60 切换。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 现有页面 0–30 天提醒不变
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderClassifierTest.java::webReminderWindowRemainsZeroToThirty
-- Assertion scope: 拟断言现有 `EmployeeContractReminderClassifier` 对 0、1、30 天仍返回即将到期及准确天数，31 和 60 天不返回页面即将到期；`EmployeeContractStatus.REMINDER_WINDOW_DAYS` 与 `daysUntilExpiry` 的 0–30 天语义保持不改为 60 天。
-- Coverage note: 现有相关用例已覆盖部分 0/1/30/31 边界；拟新增方法补 60 天回归，尚未创建，保持未勾选。
+- Assertion scope: 输入为读取剩余 0、30、31、60 天合同的 Web 提醒；断言0–30 天继续采用既有即将到期分类与天数，31 和 60 天采用原有分类，接口与合同字段保持原样。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
+
+### Requirement: 管理员网站登录触发提醒
+
+#### Scenario: 管理员网站登录成功
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::adminWebLoginSchedulesContractDigestAfterSessionCommit
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractBusinessDateTest.java::reminderPortalUsesControlledSchedulerInTestProfile
+- Assertion scope: 使用真实 loginAdminConsole 成功结果并断言其 user.position 为 Position.ADMIN.label()（管理员）；用可控 TaskScheduler 捕获 Runnable，断言投递前会话已提交、登录已得到原会话结果，任务未执行时合同查询和发送次数为零；执行任务后使用本次管理员 ID 调用 runForAdmin 一次。SpringBootTest 引入既有 tests/shared/ModuleTestConfiguration 的可控 TaskScheduler bean，验证 test profile 关闭假日远程源和生产 OSS 装配时提醒门户仍能装配，捕获任务仅由测试显式执行。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
+
+#### Scenario: APP登录与会话恢复保持原行为
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::fieldLoginAndSessionOperationsDoNotScheduleContractDigest
+- Assertion scope: 输入为管理员通过 APP 登录，或客户端校验、恢复、刷新已有会话；断言请求按现有会话流程完成，合同提醒任务投递次数为零。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
+
+#### Scenario: 失败登录保持原行为
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::failedAdminLoginDoesNotScheduleContractDigest
+- Assertion scope: 输入为网站登录因凭据错误、停用状态或职位准入被拒绝；断言返回既有失败响应，合同提醒任务投递次数为零。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
+
+#### Scenario: 发送等待或失败与登录分离
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::contractDigestFailureOrPendingTaskKeepsLoginSuccessful
+- Assertion scope: 输入为提醒任务尚未执行、渠道响应较慢、发送失败或任务投递失败；断言登录返回已签发的成功会话；后台任务可在登录请求结束后执行，提醒失败由提醒处理记录。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
+
+#### Scenario: 每次登录分别触发
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::dailyAndEachLoginRunIndependentDigests
+- Assertion scope: 输入为同一管理员当日多次成功登录，或当天已有09:00提醒；断言每次登录分别按当前合同事实触发汇总，先前触发结果保持原样。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 ### Requirement: 管理员联系方式读取
 
 #### Scenario: 管理员当前联系方式
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminRecipientsUseCurrentPositionAndContacts
-- Assertion scope: 拟断言收件人通过 `UserRepository.findByPosition(Position.ADMIN)` 读取，只含 `Position.ADMIN` 而不含创始人或其他职位；读取当前 `User.getPhone()`、`User.getEmail()` 值，不读取配置快照、不使用逐人附加查询。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::dailyAndLoginRecipientsUseCurrentAdminContacts
+- Assertion scope: 输入为每日或登录入口确定收件人及联系方式；断言使用当前在职 ADMIN 的手机号和邮箱；登录以本次登录者为目标；创始人及其他职位、已离职或缺失目标排除。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
+
+### Requirement: 合同到期提醒聚合发送
+
+#### Scenario: 多份合同聚合为一次发送
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::multipleContractsProduceOneDigestPerChannel
+- Assertion scope: 输入为一轮命中不同员工或同一员工的多份合同，覆盖0/30/60天节点；断言每个目标管理员每个可用渠道接收一次汇总；全部合同各占一行，数量、日期、字段和排序正确。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
+
+#### Scenario: 空结果结束本轮
+
+- Test/check:
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::emptyContractDigestDoesNotSend
+- Assertion scope: 输入为筛选后没有合资格合同；断言本轮邮件和短信发送次数均为零。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 ### Requirement: 短信与邮件发送对接公共能力
 
 #### Scenario: 短信模板与结果转交
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::smsSenderBuildsReminderTextAndForwardsPublicResult
-- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，直接调用 `EmployeeContractExpiryReminderSender.sendSms(Reminder, phone)` 或经批次触发，断言 `sendSms(phone, text)` 被调用一次；正文含 Pandora、员工姓名、合同编号、到期日、剩余天数；公共 bean 分别返回 `UNCONFIGURED`/`ACCEPTED`/`FAILED` 时方法原样转交同一公共 `MessageDelivery.SendResult`；`Reminder` 仅含合同 id、员工 id、姓名、合同编号、到期日、剩余天数 0/30/60，不新增本地同名结果 enum 或接口类层次；不写 outbox、队列、去重、补偿或合同数据。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；Mockito 只 mock 公共发送 bean，不 mock 发送器；公共能力真实 HTTP/SMTP 协议由新 change `add-textbelt-smtp-delivery` 测试覆盖。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::smsSenderBuildsDigestAndForwardsPublicResult
+- Assertion scope: 输入为向目标管理员发送非空合同汇总短信；断言文本包含Pandora、业务日期、合同总数和全部明细，公共短信能力调用一次，分别返回UNCONFIGURED/ACCEPTED/FAILED时原样转交；Mockito仅mock公共MessageDelivery，直接调用真实Sender。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
-#### Scenario: 邮件主题与 UTF-8 纯文本模板
+#### Scenario: 邮件主题与UTF-8纯文本模板
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::emailSenderBuildsSubjectAndPlainTextAndForwardsPublicResult
-- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，调用 `EmployeeContractExpiryReminderSender.sendEmail(Reminder, email)` 或经批次触发，断言 `sendEmail(email, subject, text)` 被调用一次；主题精确为 `Pandora 劳动合同到期提醒`，纯文本正文含 Pandora、员工姓名、合同编号、到期日、剩余天数（UTF-8 语义）；公共 bean 返回的 `MessageDelivery.SendResult` 原样转交；不新增本地同名结果 enum 或外部协议实现。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；真实 MIME 编码与 SMTP 协议由新 change `add-textbelt-smtp-delivery` 测试覆盖。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::emailSenderBuildsDigestAndForwardsPublicResult
+- Assertion scope: 输入为向目标管理员发送非空合同汇总邮件；断言主题为Pandora 劳动合同到期提醒；UTF-8正文含业务日期、总数及全部明细；公共邮件能力调用一次，分别返回UNCONFIGURED/ACCEPTED/FAILED时原样转交；Mockito仅mock公共MessageDelivery，真实MIME/SMTP由公共发送change覆盖。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 ### Requirement: 管理员短信与邮件分别触发
 
 #### Scenario: 两渠道均有联系方式
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::reminderPassesMinimalFieldsAndChannelTargets
-- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，断言管理员同时有手机号与邮箱时，同一 `Reminder` 经发送器分别以 `sendSms(phone, text)` 与 `sendEmail(email, subject, text)` 委托公共 bean，当前手机号/邮箱及 `Reminder` 字段（合同 id、员工 id 与姓名、合同编号、到期日、剩余天数 0/30/60）正确；公共返回结果被转交，不写 outbox、队列、去重或补偿。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；Mockito 只 mock 公共发送 bean，模板与结果转交细节由本需求前两项及新 change 协议测试覆盖。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::digestCallsBothAvailableChannelsOnce
+- Assertion scope: 输入为管理员同时有手机号和邮箱，且存在合资格合同；断言同一汇总分别发送一条短信及一封邮件，各调用一次公共能力。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 缺少任一联系方式跳过对应渠道
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderSkipsMissingChannelContact
-- Assertion scope: 拟断言管理员只有手机号时只调用 `sendSms(reminder, phone)` 且不调用 `sendEmail`；只有邮箱时只调用 `sendEmail(reminder, email)` 且不调用 `sendSms`；空白联系方式按缺失跳过对应渠道；公共 bean 只 mock 发送能力。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::digestSkipsMissingChannelContact
+- Assertion scope: 输入为管理员仅有手机号或仅有邮箱；断言现有联系方式对应渠道发送一次汇总，缺失渠道发送次数为零。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 两渠道均无联系方式
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::adminExpiryReminderNoContactsCallsNoSender
-- Assertion scope: 拟断言管理员手机号与邮箱均为空或空白时不调用 `sendSms` 也不调用 `sendEmail`，公共发送 bean 无交互，不产生实际发送或错误。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::digestNoContactsCallsNoSender
+- Assertion scope: 输入为管理员的手机号和邮箱均为空或空白；断言两渠道发送次数均为零。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
 
 #### Scenario: 单渠道失败仍继续其他渠道与收件人
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::failedChannelDoesNotBlockOtherChannelOrNextRecipient
-- Assertion scope: 拟以 Mockito mock 公共 `MessageDelivery`，令一个渠道返回 `FAILED`，断言另一渠道（同一管理员或同一合同的另一联系方式）仍被调用，下一管理员/下一合同的渠道也仍被调用；不自动重试、不入队、不写去重或补偿记录。
-- Coverage note: 计划方法尚未创建或确认，保持未勾选；公开能力真实失败路径由新 change `add-textbelt-smtp-delivery` 覆盖。
+  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::failedDigestChannelDoesNotBlockRemainingTargets
+- Assertion scope: 输入为一个渠道返回FAILED或抛出发送异常；断言记录失败并继续另一渠道和后续目标，保持认证结果及合同事实。
+- Coverage note: 扩展现有测试文件；计划方法和断言待实施核对。
