@@ -1,9 +1,0 @@
-scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content
-journal-write,warmup,chain,chain,0,0,warmup:0:0,2026-12-17,203,journal,chain,200,1,108,1797515744566,1797515744674,,,
-journal-write,warmup,step,journal-create,0,0,warmup:0:0,2026-12-17,203,journal,create,200,1,37,1797515744570,1797515744607,,204,create-warmup:0:0-0
-journal-write,warmup,step,journal-update,0,0,warmup:0:0,2026-12-17,203,journal,update,200,1,31,1797515744619,1797515744650,,204,update-warmup:0:0-0
-journal-write,warmup,step,journal-readback,0,0,warmup:0:0,2026-12-17,203,journal,readback,200,1,20,1797515744652,1797515744672,,204,update-warmup:0:0-0
-journal-write,sample,chain,chain,0,0,sample:0:0,2026-12-17,204,journal,chain,200,1,89,1797515745682,1797515745771,,,
-journal-write,sample,step,journal-create,0,0,sample:0:0,2026-12-17,204,journal,create,200,1,35,1797515745683,1797515745719,,205,create-sample:0:0-0
-journal-write,sample,step,journal-update,0,0,sample:0:0,2026-12-17,204,journal,update,200,1,32,1797515745719,1797515745752,,205,update-sample:0:0-0
-journal-write,sample,step,journal-readback,0,0,sample:0:0,2026-12-17,204,journal,readback,200,1,17,1797515745753,1797515745770,,205,update-sample:0:0-0

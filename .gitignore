@@ -21,9 +21,10 @@ LOCAL-NOTES.md
 /.codex/
 /.tmp-*
 
-# 性能采集的本机工作目录：每档的原始 docker 输出留在这里，只把允许发布的
-# 子集复制到 performance/evidence/ 后入库。
+# 性能采集与原始证据保留在运行机器，仓库维护脚本、报告和轻量索引。
 /performance/.database/
+/performance/evidence/
+/performance/archive/*/raw.zip
 
 # ── 原始需求与 Q&A（暂不入库） ────────────────────────────────
 # 需求过程资料，尚未定稿。过早入库会让过程稿被当成结论，

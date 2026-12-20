@@ -1,4 +1,0 @@
-window,phase,vu,start_ms,end_ms,duration_s,task_fetch,exit
-journal-create,journal-create,30,1797347154617,1797347163943,9.326,0,0
-journal-update,journal-update,30,1797347164005,1797347172942,8.937,0,0
-journal-readback,journal-readback,30,1797347173029,1797347180514,7.485,0,0

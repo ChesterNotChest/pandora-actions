@@ -1,2 +1,0 @@
-{"inventory": {"app_user": 0, "department": 0, "team": 0, "user_department": 0, "user_team": 0, "task": 0, "task_user": 0, "notification": 0, "notification_user": 0, "task_version": 0, "department_enabled_rows": 0, "team_enabled_rows": 0}}
-{"ready": true, "issues": []}

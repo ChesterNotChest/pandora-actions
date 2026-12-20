@@ -1,4 +1,0 @@
-Tomcat:type=ThreadPool,name="http-nio-127.0.0.1-8080"
-Tomcat:type=GlobalRequestProcessor,name="http-nio-127.0.0.1-8080"
-[java.lang:name=G1 Young Generation,type=GarbageCollector, java.lang:name=G1 Old Generation,type=GarbageCollector]
-cores=32 memoryBytes=8174370816
