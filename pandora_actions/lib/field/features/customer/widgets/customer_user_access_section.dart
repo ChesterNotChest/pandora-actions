@@ -9,6 +9,32 @@ import '../../../../core/people_lookup/people_lookup_repository.dart';
 import '../customer_detail_controller.dart';
 import '../customer_models.dart';
 
+const List<String> _accessLabels = [
+  '联系方式',
+  '地址',
+  '备注',
+  '会员权益',
+  '活动参与次数',
+  '未中奖次数',
+];
+
+CustomerUserAccess _accessFrom(List<bool> enabled) => CustomerUserAccess(
+  canViewContact: enabled[0],
+  canViewAddress: enabled[1],
+  canViewNotes: enabled[2],
+  canViewMembership: enabled[3],
+  canViewActivityParticipationCount: enabled[4],
+  canViewNoWinCount: enabled[5],
+);
+
+class _BulkPerson {
+  const _BulkPerson(this.person, this.userId);
+
+  final LookupPerson person;
+  final int userId;
+  String get name => person.name;
+}
+
 class CustomerUserAccessSection extends StatefulWidget {
   const CustomerUserAccessSection({
     super.key,
@@ -42,59 +68,68 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
     unawaited(_users.loadNext());
   }
 
+  bool _sameScope(int generation, int customerId) =>
+      widget.customer.generation == generation &&
+      widget.customer.customerId == customerId &&
+      widget.customer.canManage;
+
   Future<void> _edit([CustomerUser? existing]) async {
     if (_busy || !widget.customer.canManage) return;
     final customerId = widget.customer.customerId!;
+    final generation = widget.customer.generation;
     setState(() {
       _busy = true;
       _notice = null;
     });
     try {
-      CustomerUser? user = existing;
-      if (user == null) {
+      if (existing == null) {
         final directory = widget.directory;
-        if (directory != null) {
-          final picked = await showPeoplePicker(
-            context,
-            repository: directory,
-            selected: const [],
-            multiple: false,
-            title: '选择授权员工',
-          );
-          if (!mounted ||
-              !widget.customer.canManage ||
-              widget.customer.customerId != customerId ||
-              picked == null ||
-              picked.isEmpty) {
-            return;
-          }
-          final person = picked.single;
-          final id = int.tryParse(person.id);
-          if (id == null) return;
-          user = (
-            userId: id,
-            name: person.name,
-            access: const CustomerUserAccess(),
-            createdAt: DateTime.now(),
-            revokeAt: null,
-          );
+        if (directory == null) return;
+        final picked = await showPeoplePicker(
+          context,
+          repository: directory,
+          selected: const [],
+          multiple: true,
+          title: '选择授权员工',
+        );
+        if (!mounted ||
+            picked == null ||
+            picked.isEmpty ||
+            !_sameScope(generation, customerId)) {
+          return;
         }
-      }
-      if (user == null ||
-          !mounted ||
-          !widget.customer.canManage ||
-          widget.customer.customerId != customerId) {
+        final people = <_BulkPerson>[];
+        for (final person in picked) {
+          final id = int.tryParse(person.id);
+          if (id != null) people.add(_BulkPerson(person, id));
+        }
+        if (people.isEmpty || !mounted || !_sameScope(generation, customerId)) {
+          return;
+        }
+        final changed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _BulkAccessDialog(
+            customer: widget.customer,
+            customerId: customerId,
+            generation: generation,
+            directory: directory,
+            people: people,
+          ),
+        );
+        if (!mounted || !_sameScope(generation, customerId)) return;
+        if (changed == true) await _refresh();
         return;
       }
-      final selected = user;
+      if (!_sameScope(generation, customerId)) return;
       // 404（授权已收回）/409（已有授权）由弹窗分流后带回提示，关闭失效编辑。
       final notice = await showDialog<String>(
         context: context,
         builder: (_) => _AccessDialog(
           customer: widget.customer,
           customerId: customerId,
-          user: selected,
-          creating: existing == null,
+          user: existing,
+          creating: false,
         ),
       );
       if (!mounted) return;
@@ -194,6 +229,400 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
   }
 }
 
+class _BulkAccessDialog extends StatefulWidget {
+  const _BulkAccessDialog({
+    required this.customer,
+    required this.customerId,
+    required this.generation,
+    required this.directory,
+    required this.people,
+  });
+
+  final CustomerDetailController customer;
+  final int customerId;
+  final int generation;
+  final PeopleLookupRepository directory;
+  final List<_BulkPerson> people;
+
+  @override
+  State<_BulkAccessDialog> createState() => _BulkAccessDialogState();
+}
+
+class _BulkAccessDialogState extends State<_BulkAccessDialog> {
+  final List<bool> _enabled = List<bool>.filled(_accessLabels.length, false);
+  DateTime? _revokeAt;
+  bool _saving = false;
+  bool _locked = false;
+  List<bool>? _fixedEnabled;
+  DateTime? _fixedRevokeAt;
+  final List<_BulkPerson> _people = [];
+  final List<_BulkPerson> _remaining = [];
+  final List<_BulkPerson> _succeeded = [];
+  final List<({_BulkPerson person, String reason})> _failed = [];
+  bool _showResult = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _people.addAll(widget.people);
+    _remaining.addAll(widget.people);
+  }
+
+  bool get _eligible =>
+      widget.customer.canManage &&
+      widget.customer.customerId == widget.customerId &&
+      widget.customer.generation == widget.generation;
+
+  CustomerUserAccess _currentAccess() =>
+      _accessFrom(_locked ? _fixedEnabled! : _enabled);
+
+  DateTime? _currentRevokeAt() => _locked ? _fixedRevokeAt : _revokeAt;
+
+  Future<void> _pickRevokeAt() async {
+    if (_saving || _locked) return;
+    final minimum = earliestRevokeMinute(DateTime.now());
+    final picked = await showPaperDateTimePicker(
+      context: context,
+      initialDateTime: _revokeAt ?? minimum,
+      helpText: '收回时刻',
+      minimumDateTime: minimum,
+    );
+    if (!mounted || _saving || _locked || picked == null) return;
+    if (_revokeAt != null &&
+        picked.year == _revokeAt!.year &&
+        picked.month == _revokeAt!.month &&
+        picked.day == _revokeAt!.day &&
+        picked.hour == _revokeAt!.hour &&
+        picked.minute == _revokeAt!.minute) {
+      return;
+    }
+    setState(() => _revokeAt = picked);
+  }
+
+  void _clearRevokeAt() {
+    if (_saving || _locked) return;
+    setState(() => _revokeAt = null);
+  }
+
+  bool get _canEditPeople => !_saving && !_locked && _eligible;
+
+  void _replacePeople(List<_BulkPerson> people) {
+    setState(() {
+      _people
+        ..clear()
+        ..addAll(people);
+      _remaining
+        ..clear()
+        ..addAll(people);
+      _failed.clear();
+      _showResult = false;
+    });
+  }
+
+  void _removePerson(_BulkPerson person) {
+    if (!_canEditPeople) return;
+    _replacePeople([
+      for (final candidate in _people)
+        if (candidate.userId != person.userId) candidate,
+    ]);
+  }
+
+  Future<void> _pickMorePeople() async {
+    if (!_canEditPeople) return;
+    final picked = await showPeoplePicker(
+      context,
+      repository: widget.directory,
+      selected: [for (final person in _people) person.person],
+      multiple: true,
+      title: '选择授权员工',
+    );
+    if (!mounted ||
+        !_canEditPeople ||
+        widget.customer.generation != widget.generation ||
+        widget.customer.customerId != widget.customerId ||
+        picked == null) {
+      return;
+    }
+    final next = <_BulkPerson>[];
+    for (final person in picked) {
+      final id = int.tryParse(person.id);
+      if (id != null && !next.any((candidate) => candidate.userId == id)) {
+        next.add(_BulkPerson(person, id));
+      }
+    }
+    _replacePeople(next);
+  }
+
+  String _failureMessage(Object failure, {bool updating = false}) {
+    final status = failure is AppFailure ? failure.statusCode : null;
+    if (updating && status == 404) return '授权状态已变化，重试将重新创建';
+    return revokeWriteFailureMessage(failure) ?? '授权保存失败，请重试';
+  }
+
+  void _recordSuccess(
+    _BulkPerson person,
+    CustomerUserAccess access,
+    DateTime? revokeAt,
+  ) {
+    if (!_locked) {
+      _locked = true;
+      _fixedEnabled = List<bool>.from(_enabled);
+      _fixedRevokeAt = revokeAt;
+    }
+    _succeeded.add(person);
+    _remaining.removeWhere((candidate) => candidate.userId == person.userId);
+  }
+
+  void _stopOnAccessDenied(
+    Object failure,
+    List<_BulkPerson> targets,
+    int index,
+  ) {
+    final unsubmitted = targets.sublist(index);
+    final succeededNames = _succeeded.map((person) => person.name).join('、');
+    final unsubmittedNames = unsubmitted.map((person) => person.name).join('、');
+    final message =
+        '本次成功：${succeededNames.isEmpty ? '无' : succeededNames}；'
+        '未提交：${unsubmittedNames.isEmpty ? '无' : unsubmittedNames}';
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
+    widget.customer.handleFailure(failure);
+    if (mounted) Navigator.of(context).pop(_succeeded.isNotEmpty);
+  }
+
+  Future<void> _submit() async {
+    if (_saving || _remaining.isEmpty) return;
+    final access = _currentAccess();
+    final revokeAt = _currentRevokeAt();
+    final targets = List<_BulkPerson>.from(_remaining);
+    setState(() {
+      _saving = true;
+      _failed.clear();
+      _showResult = false;
+    });
+    for (var index = 0; index < targets.length; index++) {
+      if (!mounted) return;
+      if (!_eligible) {
+        Navigator.of(context).maybePop();
+        return;
+      }
+      final person = targets[index];
+      try {
+        await widget.customer.repository.createCustomerUser(
+          widget.customerId,
+          person.userId,
+          access,
+          revokeAt: revokeAt?.toUtc(),
+        );
+        if (!mounted) return;
+        if (!_eligible) {
+          Navigator.of(context).maybePop();
+          return;
+        }
+        _recordSuccess(person, access, revokeAt);
+      } catch (failure) {
+        if (!mounted) return;
+        if (!_eligible) {
+          Navigator.of(context).maybePop();
+          return;
+        }
+        if (widget.customer.isAccessDenied(failure)) {
+          _stopOnAccessDenied(failure, targets, index);
+          return;
+        }
+        final status = failure is AppFailure ? failure.statusCode : null;
+        if (status == 409) {
+          try {
+            await widget.customer.repository.setCustomerUser(
+              widget.customerId,
+              person.userId,
+              access,
+              keepRevokeAt: false,
+              revokeAt: revokeAt?.toUtc(),
+            );
+            if (!mounted) return;
+            if (!_eligible) {
+              Navigator.of(context).maybePop();
+              return;
+            }
+            _recordSuccess(person, access, revokeAt);
+          } catch (putFailure) {
+            if (!mounted) return;
+            if (!_eligible) {
+              Navigator.of(context).maybePop();
+              return;
+            }
+            if (widget.customer.isAccessDenied(putFailure)) {
+              _stopOnAccessDenied(putFailure, targets, index);
+              return;
+            }
+            _failed.add((
+              person: person,
+              reason: _failureMessage(putFailure, updating: true),
+            ));
+          }
+        } else {
+          _failed.add((person: person, reason: _failureMessage(failure)));
+        }
+      }
+    }
+    if (!mounted) return;
+    if (_remaining.isEmpty) {
+      if (_eligible) {
+        Navigator.of(context).pop(true);
+      } else {
+        Navigator.of(context).maybePop();
+      }
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _showResult = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.customer,
+    builder: (context, _) {
+      final locked = _saving || _locked;
+      return AlertDialog(
+        key: const Key('customer-user-bulk-dialog'),
+        title: Text('批量授权（${_people.length} 人）'),
+        scrollable: true,
+        content: !_eligible
+            ? const Text('客户授权维护权限已失效')
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final person in _people)
+                              InputChip(
+                                key: ValueKey(
+                                  'customer-user-bulk-selected-${person.userId}',
+                                ),
+                                label: Text(person.name),
+                                deleteButtonTooltipMessage: '移除 ${person.name}',
+                                onDeleted: _canEditPeople
+                                    ? () => _removePerson(person)
+                                    : null,
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '继续选择授权人员',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _canEditPeople ? _pickMorePeople : null,
+                        icon: const Icon(Icons.person_add_outlined),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (var index = 0; index < _accessLabels.length; index++)
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      title: Text(_accessLabels[index]),
+                      value: _enabled[index],
+                      onChanged: locked
+                          ? null
+                          : (value) => setState(() => _enabled[index] = value),
+                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('收回时刻')),
+                      if (_revokeAt != null)
+                        IconButton(
+                          tooltip: '长期有效',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: locked ? null : _clearRevokeAt,
+                          icon: const Icon(Icons.clear_rounded, size: 20),
+                        ),
+                    ],
+                  ),
+                  InkWell(
+                    key: const Key('customer-user-bulk-revoke-at'),
+                    onTap: locked ? null : _pickRevokeAt,
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        suffixIcon: Icon(
+                          Icons.calendar_month_outlined,
+                          size: 20,
+                        ),
+                      ),
+                      child: Text(
+                        _revokeAt == null
+                            ? '长期有效'
+                            : formatMinute(_revokeAt!).replaceAll('-', '.'),
+                      ),
+                    ),
+                  ),
+                  if (_saving) const LinearProgressIndicator(),
+                  if (_showResult) ...[
+                    const Divider(),
+                    if (_succeeded.isNotEmpty)
+                      Text(
+                        '成功：${_succeeded.map((person) => person.name).join('、')}',
+                      ),
+                    for (final failed in _failed)
+                      Text('失败：${failed.person.name} — ${failed.reason}'),
+                  ],
+                ],
+              ),
+        actions: !_eligible
+            ? [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('关闭'),
+                ),
+              ]
+            : _showResult
+            ? [
+                TextButton(
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).pop(_succeeded.isNotEmpty),
+                  child: const Text('关闭'),
+                ),
+                if (_remaining.isNotEmpty)
+                  TextButton(
+                    onPressed: _saving ? null : _submit,
+                    child: Text('重试失败人员（${_remaining.length} 人）'),
+                  ),
+              ]
+            : [
+                TextButton(
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                  child: const Text('取消'),
+                ),
+                TextButton(
+                  onPressed: _saving || _people.isEmpty ? null : _submit,
+                  child: const Text('保存'),
+                ),
+              ],
+      );
+    },
+  );
+}
+
 class _AccessDialog extends StatefulWidget {
   const _AccessDialog({
     required this.customer,
@@ -220,7 +649,6 @@ class _AccessDialogState extends State<_AccessDialog> {
     widget.user.access.canViewActivityParticipationCount,
     widget.user.access.canViewNoWinCount,
   ];
-  static const _labels = ['联系方式', '地址', '备注', '会员权益', '活动参与次数', '未中奖次数'];
   DateTime? _revokeAt;
   bool _revokeTouched = false;
   bool _saving = false;
@@ -289,14 +717,7 @@ class _AccessDialogState extends State<_AccessDialog> {
       _saving = true;
       _failedMessage = null;
     });
-    final access = CustomerUserAccess(
-      canViewContact: _enabled[0],
-      canViewAddress: _enabled[1],
-      canViewNotes: _enabled[2],
-      canViewMembership: _enabled[3],
-      canViewActivityParticipationCount: _enabled[4],
-      canViewNoWinCount: _enabled[5],
-    );
+    final access = _accessFrom(_enabled);
     final repository = widget.customer.repository;
     try {
       if (widget.creating) {
@@ -351,12 +772,12 @@ class _AccessDialogState extends State<_AccessDialog> {
               children: [
                 Text(_displayName(widget.user)),
                 Text('创建 ${formatMinute(_createdAt)}'),
-                for (var index = 0; index < _labels.length; index++)
+                for (var index = 0; index < _accessLabels.length; index++)
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
-                    title: Text(_labels[index]),
+                    title: Text(_accessLabels[index]),
                     value: _enabled[index],
                     onChanged: _saving
                         ? null

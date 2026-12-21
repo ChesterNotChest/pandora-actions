@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
@@ -8,21 +10,26 @@ import 'package:pandora_actions/field/features/customer/customer_repository.dart
 import 'package:pandora_actions/field/features/customer/widgets/customer_user_access_section.dart';
 
 class _People implements PeopleLookupRepository {
+  _People([List<LookupPerson>? people])
+    : people =
+          people ??
+          const [
+            LookupPerson(
+              id: '8',
+              name: '授权测试员工',
+              username: 'u8',
+              position: '员工',
+            ),
+          ];
+
+  final List<LookupPerson> people;
+
   @override
   Future<List<PeopleLookupRow>> load(
     PeopleLookupLocation location, {
     required String keyword,
     required PeopleLookupScope scope,
-  }) async => [
-    PeopleLookupRow.person(
-      const LookupPerson(
-        id: '8',
-        name: '授权测试员工',
-        username: 'u8',
-        position: '员工',
-      ),
-    ),
-  ];
+  }) async => [for (final person in people) PeopleLookupRow.person(person)];
 
   @override
   void invalidate() {}
@@ -48,6 +55,30 @@ class _Repository implements CustomerRepository {
   List<CustomerUser> users = [];
   final calls = <String>[];
   final pages = <(int, int, int)>[];
+  final createCalls =
+      <
+        ({
+          int customerId,
+          int userId,
+          CustomerUserAccess access,
+          DateTime? revokeAt,
+        })
+      >[];
+  final updateCalls =
+      <
+        ({
+          int customerId,
+          int userId,
+          CustomerUserAccess access,
+          bool keepRevokeAt,
+          DateTime? revokeAt,
+        })
+      >[];
+  final Map<int, String> names = {};
+  final Map<int, Object> createFailures = {};
+  final Set<int> conflictOnCreate = {};
+  final Map<int, Object> updateFailures = {};
+  final Map<int, Completer<void>> createGates = {};
   Object? listFailure;
   Object? writeFailure;
   bool paginate = false;
@@ -99,8 +130,30 @@ class _Repository implements CustomerRepository {
     DateTime? revokeAt,
   }) async {
     calls.add('create');
+    createCalls.add((
+      customerId: customerId,
+      userId: userId,
+      access: access,
+      revokeAt: revokeAt,
+    ));
+    final scripted = createFailures[userId];
+    if (scripted != null) throw scripted;
+    if (conflictOnCreate.contains(userId)) {
+      throw AppFailure.conflict(statusCode: 409);
+    }
     _throwIfSet();
-    users = [_user(userId: userId, access: access, revokeAt: revokeAt)];
+    final gate = createGates[userId];
+    if (gate != null) await gate.future;
+    users = [
+      for (final user in users)
+        if (user.userId != userId) user,
+      _user(
+        userId: userId,
+        name: names[userId] ?? _defaultName,
+        access: access,
+        revokeAt: revokeAt,
+      ),
+    ];
   }
 
   @override
@@ -114,6 +167,15 @@ class _Repository implements CustomerRepository {
     calls.add('update');
     lastKeepRevokeAt = keepRevokeAt;
     lastRevokeAt = revokeAt;
+    updateCalls.add((
+      customerId: customerId,
+      userId: userId,
+      access: access,
+      keepRevokeAt: keepRevokeAt,
+      revokeAt: revokeAt,
+    ));
+    final scripted = updateFailures[userId];
+    if (scripted != null) throw scripted;
     _throwIfSet();
     users = [
       for (final user in users)
@@ -148,17 +210,19 @@ Future<CustomerDetailController> _open(
   _Repository repository, {
   bool scrollable = false,
   bool denied = false,
+  bool Function(Object)? accessDenied,
+  PeopleLookupRepository? directory,
 }) async {
   final customer = CustomerDetailController(
     repository,
-    isAccessDenied: (_) => denied,
+    isAccessDenied: accessDenied ?? (_) => denied,
   );
   addTearDown(customer.dispose);
   await customer.open(4, isFounder: true);
   Widget section() => CustomerUserAccessSection(
     key: ObjectKey(customer),
     customer: customer,
-    directory: _People(),
+    directory: directory ?? _People(),
   );
   await tester.pumpWidget(
     MaterialApp(
@@ -216,7 +280,7 @@ void main() {
     );
     expect(switches.map((tile) => tile.value), List.filled(6, false));
     expect(find.text('合同信息'), findsNothing);
-    expect(find.text('新增授权'), findsOneWidget);
+    expect(find.text('批量授权（1 人）'), findsOneWidget);
     expect(find.text('活动参与次数'), findsOneWidget);
     expect(find.text('未中奖次数'), findsOneWidget);
     await tester.tap(find.widgetWithText(SwitchListTile, '会员权益'));
@@ -225,6 +289,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.calls, ['create'], reason: '新增必须走创建，不得调用更新');
+    expect(repository.createCalls.single.revokeAt, isNull);
     expect(repository.users.single.userId, 8);
     expect(repository.users.single.name, '授权测试员工');
     expect(repository.users.single.access.canViewMembership, isTrue);
@@ -302,7 +367,7 @@ void main() {
     await tester.tap(find.text('授权测试员工'));
     await tester.tap(find.text('确认'));
     await tester.pumpAndSettle();
-    expect(find.text('新增授权'), findsOneWidget);
+    expect(find.text('批量授权（1 人）'), findsOneWidget);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(repository.calls, ['remove', 'create']);
@@ -453,5 +518,677 @@ void main() {
     expect(customer.view, isNull);
     expect(customer.draft, isNull);
     expect(customer.error, isA<AppFailure>());
+  });
+
+  testWidgets('多选选择器初始为空显示本次选择且叉除生效', (tester) async {
+    final repository = _Repository()
+      ..users = [_user(userId: 1, name: '已有授权员工')];
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 0 人'), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-1')), findsNothing);
+
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.pump();
+    expect(find.text('已选 2 人'), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-8')), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-9')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('移除 甲员工'));
+    await tester.pump();
+    expect(find.text('已选 1 人'), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-8')), findsNothing);
+    expect(find.byKey(const ValueKey('people-selected-9')), findsOneWidget);
+
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+    expect(find.text('批量授权（1 人）'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('customer-user-bulk-dialog')),
+        matching: find.text('乙员工'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.calls, isEmpty);
+
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.calls, isEmpty);
+
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.calls, isEmpty);
+  });
+
+  testWidgets('选择返回校验详情代次并丢弃旧结果', (tester) async {
+    final repository = _Repository();
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+    ]);
+    final customer = await _open(tester, repository, directory: directory);
+
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await customer.open(5, isFounder: true);
+    await tester.pump();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.calls, isEmpty);
+    expect(repository.pages.where((page) => page.$1 == 5), isEmpty);
+  });
+
+  testWidgets('统一配置多人共用六项开关与同一收回时刻', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工';
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('批量授权（2 人）'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNWidgets(6));
+    expect(
+      tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .map((tile) => tile.value),
+      List.filled(6, false),
+    );
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SwitchListTile, '会员权益'));
+    await tester.tap(find.widgetWithText(SwitchListTile, '活动参与次数'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('customer-user-bulk-revoke-at')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('paper-date-time-picker')), findsOneWidget);
+    final lower = earliestRevokeMinute(DateTime.now());
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.createCalls.map((call) => call.userId), [8, 9]);
+    for (final call in repository.createCalls) {
+      expect(call.access.canViewContact, isFalse);
+      expect(call.access.canViewAddress, isFalse);
+      expect(call.access.canViewNotes, isFalse);
+      expect(call.access.canViewMembership, isTrue);
+      expect(call.access.canViewActivityParticipationCount, isTrue);
+      expect(call.access.canViewNoWinCount, isFalse);
+      expect(call.revokeAt, isNotNull);
+      expect(call.revokeAt, repository.createCalls.first.revokeAt);
+      final local = call.revokeAt!.toLocal();
+      expect(local.second, 0);
+      expect(local.millisecond, 0);
+      expect(local.isBefore(lower), isFalse);
+    }
+  });
+
+  testWidgets('批量提交无关系先创建且409转更新显式覆盖', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..users = [
+        _user(
+          userId: 9,
+          name: '乙员工',
+          access: const CustomerUserAccess(canViewContact: true),
+          revokeAt: DateTime(2027, 1, 1, 8, 0),
+          createdAt: DateTime(2026, 12, 1, 10, 23),
+        ),
+      ]
+      ..conflictOnCreate.add(9);
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, '联系方式'));
+    await tester.tap(find.widgetWithText(SwitchListTile, '未中奖次数'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(repository.createCalls.map((call) => call.userId), [8, 9]);
+    expect(repository.updateCalls, hasLength(1));
+    final update = repository.updateCalls.single;
+    expect(update.userId, 9);
+    expect(update.keepRevokeAt, isFalse);
+    expect(update.revokeAt, isNull);
+    expect(update.access.canViewContact, isTrue);
+    expect(update.access.canViewNoWinCount, isTrue);
+    expect(update.access.canViewMembership, isFalse);
+    expect(repository.calls, ['create', 'create', 'update']);
+    final updated = repository.users.firstWhere((user) => user.userId == 9);
+    expect(updated.revokeAt, isNull);
+    expect(updated.createdAt, DateTime(2026, 12, 1, 10, 23));
+    expect(updated.name, '乙员工');
+  });
+
+  testWidgets('批量部分失败明示成功与失败并仅重试剩余', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[10] = '丙员工'
+      ..createFailures[9] = AppFailure.validation(
+        '收回时间不得早于创建时间',
+        fieldName: 'revokeAt',
+        statusCode: 400,
+      )
+      ..conflictOnCreate.add(10)
+      ..updateFailures[10] = AppFailure.notFound(statusCode: 404);
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '10', name: '丙员工', username: 'u10', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('丙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, '会员权益'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+    expect(find.text('成功：甲员工'), findsOneWidget);
+    expect(find.text('失败：乙员工 — 收回时间无效'), findsOneWidget);
+    expect(find.text('失败：丙员工 — 授权状态已变化，重试将重新创建'), findsOneWidget);
+    expect(find.text('重试失败人员（2 人）'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .every((tile) => tile.onChanged == null),
+      isTrue,
+    );
+
+    repository.createFailures.remove(9);
+    repository.conflictOnCreate.remove(10);
+    repository.updateFailures.remove(10);
+    await tester.tap(find.text('重试失败人员（2 人）'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(
+      repository.createCalls.where((call) => call.userId == 8),
+      hasLength(1),
+    );
+    expect(
+      repository.createCalls.where((call) => call.userId == 9),
+      hasLength(2),
+    );
+    expect(
+      repository.createCalls.where((call) => call.userId == 10),
+      hasLength(2),
+    );
+    expect(repository.updateCalls, hasLength(1));
+    for (final userId in [9, 10]) {
+      final retried = repository.createCalls.lastWhere(
+        (call) => call.userId == userId,
+      );
+      expect(retried.access.canViewMembership, isTrue);
+      expect(retried.revokeAt, isNull);
+    }
+    expect(
+      repository.users.where(
+        (user) => user.userId == 8 || user.userId == 9 || user.userId == 10,
+      ),
+      hasLength(3),
+    );
+  });
+
+  testWidgets('批量零成功400可改配置后重试', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..createFailures[8] = AppFailure.validation(
+        '收回时间不得早于创建时间',
+        fieldName: 'revokeAt',
+        statusCode: 400,
+      )
+      ..createFailures[9] = AppFailure.validation(
+        '收回时间不得早于创建时间',
+        fieldName: 'revokeAt',
+        statusCode: 400,
+      );
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('失败：甲员工 — 收回时间无效'), findsOneWidget);
+    expect(find.text('失败：乙员工 — 收回时间无效'), findsOneWidget);
+    expect(find.text('重试失败人员（2 人）'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .every((tile) => tile.onChanged != null),
+      isTrue,
+    );
+
+    await tester.tap(find.widgetWithText(SwitchListTile, '联系方式'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('customer-user-bulk-revoke-at')));
+    await tester.pumpAndSettle();
+    final lower = earliestRevokeMinute(DateTime.now());
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+    await tester.pumpAndSettle();
+    repository.createFailures.clear();
+    await tester.tap(find.text('重试失败人员（2 人）'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.createCalls, hasLength(4));
+    final retried = repository.createCalls.sublist(2);
+    expect(retried.map((call) => call.userId), [8, 9]);
+    for (final call in retried) {
+      expect(call.access.canViewContact, isTrue);
+      expect(call.revokeAt, isNotNull);
+      expect(call.revokeAt, retried.first.revokeAt);
+      expect(call.revokeAt!.toLocal().isBefore(lower), isFalse);
+    }
+  });
+
+  testWidgets('批量提交失权中止与切换隔离迟到结果', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[10] = '丙员工'
+      ..createFailures[9] = const AppFailure(
+        FailureKind.forbidden,
+        statusCode: 403,
+      );
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '10', name: '丙员工', username: 'u10', position: '员工'),
+    ]);
+    final customer = await _open(
+      tester,
+      repository,
+      directory: directory,
+      accessDenied: (failure) =>
+          failure is AppFailure && failure.statusCode == 403,
+    );
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('丙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(customer.accessLost, isTrue);
+    expect(repository.calls, ['create', 'create']);
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(find.text('本次成功：甲员工；未提交：乙员工、丙员工'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    final gateRepository = _Repository()..names[8] = '甲员工';
+    final gate = Completer<void>();
+    gateRepository.createGates[8] = gate;
+    final gateDirectory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+    ]);
+    final switched = await _open(
+      tester,
+      gateRepository,
+      directory: gateDirectory,
+      accessDenied: (failure) =>
+          failure is AppFailure && failure.statusCode == 403,
+    );
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await switched.open(5, isFounder: true);
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(switched.view?.id, 5);
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(gateRepository.calls, ['create']);
+    expect(gateRepository.pages.where((page) => page.$1 == 5), isEmpty);
+  });
+
+  testWidgets('批量弹窗叉除标签不收回旧授权且同步提交名单', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..users = [
+        _user(
+          userId: 8,
+          name: '甲员工',
+          access: const CustomerUserAccess(canViewContact: true),
+          revokeAt: DateTime(2027, 1, 1, 8, 0),
+        ),
+      ];
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('批量授权（2 人）'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('移除 甲员工'));
+    await tester.pump();
+    expect(find.text('批量授权（1 人）'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-8')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-9')),
+      findsOneWidget,
+    );
+    expect(repository.calls, isEmpty, reason: '弹窗叉除不是收回旧授权');
+    expect(repository.users.single.userId, 8);
+
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.createCalls.map((call) => call.userId), [9]);
+    expect(repository.updateCalls, isEmpty);
+    expect(repository.calls, ['create']);
+    final preserved = repository.users.firstWhere((user) => user.userId == 8);
+    expect(preserved.revokeAt, DateTime(2027, 1, 1, 8, 0));
+    expect(preserved.access.canViewContact, isTrue);
+  });
+
+  testWidgets('批量弹窗继续选人回显当前选择并保留配置', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[1] = '历史授权员工'
+      ..users = [_user(userId: 1, name: '历史授权员工')];
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '1', name: '历史授权员工', username: 'u1', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, '会员权益'));
+    await tester.tap(find.byKey(const Key('customer-user-bulk-revoke-at')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+    await tester.pumpAndSettle();
+    final revokeText = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(const Key('customer-user-bulk-revoke-at')),
+            matching: find.byType(Text),
+          ),
+        )
+        .first
+        .data;
+    expect(revokeText, isNot('长期有效'));
+
+    await tester.tap(find.byTooltip('继续选择授权人员'));
+    await tester.pumpAndSettle();
+    final picker = find.byKey(const Key('people-lookup-page'));
+    expect(picker, findsOneWidget);
+    expect(find.text('已选 1 人'), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-8')), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-1')), findsNothing);
+    await tester.tap(find.descendant(of: picker, matching: find.text('乙员工')));
+    await tester.pump();
+    expect(find.text('已选 2 人'), findsOneWidget);
+    await tester.tap(find.descendant(of: picker, matching: find.text('确认')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('批量授权（2 人）'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-8')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-9')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-1')),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '会员权益'))
+          .value,
+      isTrue,
+    );
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byKey(const Key('customer-user-bulk-revoke-at')),
+              matching: find.byType(Text),
+            ),
+          )
+          .first
+          .data,
+      revokeText,
+    );
+
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.createCalls.map((call) => call.userId), [8, 9]);
+    for (final call in repository.createCalls) {
+      expect(call.access.canViewMembership, isTrue);
+      expect(call.revokeAt, isNotNull);
+      expect(call.revokeAt, repository.createCalls.first.revokeAt);
+    }
+  });
+
+  testWidgets('批量弹窗继续选人取消无变化', (tester) async {
+    final repository = _Repository()..names[8] = '甲员工';
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SwitchListTile, '联系方式'));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('继续选择授权人员'));
+    await tester.pumpAndSettle();
+    final picker = find.byKey(const Key('people-lookup-page'));
+    await tester.tap(find.descendant(of: picker, matching: find.text('乙员工')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: picker, matching: find.text('取消')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('批量授权（1 人）'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-8')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-9')),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '联系方式'))
+          .value,
+      isTrue,
+    );
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.createCalls.map((call) => call.userId), [8]);
+    expect(repository.createCalls.single.access.canViewContact, isTrue);
+  });
+
+  testWidgets('批量弹窗移除全部禁用保存且可继续加人', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工';
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('移除 甲员工'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('移除 乙员工'));
+    await tester.pump();
+    expect(find.text('批量授权（0 人）'), findsOneWidget);
+    final save = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, '保存'),
+    );
+    expect(save.onPressed, isNull);
+
+    await tester.tap(find.byTooltip('继续选择授权人员'));
+    await tester.pumpAndSettle();
+    expect(find.text('已选 0 人'), findsOneWidget);
+    final picker = find.byKey(const Key('people-lookup-page'));
+    await tester.tap(find.descendant(of: picker, matching: find.text('甲员工')));
+    await tester.tap(find.descendant(of: picker, matching: find.text('确认')));
+    await tester.pumpAndSettle();
+    expect(find.text('批量授权（1 人）'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.createCalls.map((call) => call.userId), [8]);
+  });
+
+  testWidgets('批量零成功可改名单后保存', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[10] = '丙员工'
+      ..createFailures[8] = AppFailure.validation(
+        '收回时间不得早于创建时间',
+        fieldName: 'revokeAt',
+        statusCode: 400,
+      )
+      ..createFailures[9] = AppFailure.validation(
+        '收回时间不得早于创建时间',
+        fieldName: 'revokeAt',
+        statusCode: 400,
+      );
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '10', name: '丙员工', username: 'u10', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('失败：甲员工 — 收回时间无效'), findsOneWidget);
+    expect(find.text('失败：乙员工 — 收回时间无效'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('移除 乙员工'));
+    await tester.pump();
+    expect(find.text('批量授权（1 人）'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('customer-user-bulk-selected-9')),
+      findsNothing,
+    );
+    await tester.tap(find.byTooltip('继续选择授权人员'));
+    await tester.pumpAndSettle();
+    final picker = find.byKey(const Key('people-lookup-page'));
+    expect(find.text('已选 1 人'), findsOneWidget);
+    expect(find.byKey(const ValueKey('people-selected-8')), findsOneWidget);
+    await tester.tap(find.descendant(of: picker, matching: find.text('丙员工')));
+    await tester.tap(find.descendant(of: picker, matching: find.text('确认')));
+    await tester.pumpAndSettle();
+    expect(find.text('批量授权（2 人）'), findsOneWidget);
+    repository.createFailures.clear();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.createCalls.map((call) => call.userId), [8, 9, 8, 10]);
   });
 }
