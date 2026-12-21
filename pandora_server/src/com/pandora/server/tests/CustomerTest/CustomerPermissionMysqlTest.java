@@ -190,8 +190,8 @@ public class CustomerPermissionMysqlTest {
         assertEquals(0, read.get("noWinCount"));
 
         Map<String, Object> ordinary = customers.create(founder, new CustomerDtos.CreateRequest(
-                " 普通客户 ", "ORDINARY", "  ", " ", null, "   "));
-        assertEquals(CustomerType.ORDINARY, ordinary.get("customerType"));
+                " 普通客户 ", "PERSONAL", "  ", " ", null, "   "));
+        assertEquals(CustomerType.PERSONAL, ordinary.get("customerType"));
         assertEquals("普通客户", ordinary.get("name"));
         assertTrue(ordinary.containsKey("contact"));
         assertNull(((CustomerDtos.Contact) ordinary.get("contact")).contactName());
@@ -283,7 +283,7 @@ public class CustomerPermissionMysqlTest {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
         PermissionEvaluator.UserFact admin = users.create(Role.ADMIN);
         Map<String, Object> first = create(founder, "关联客户", "ENTERPRISE", null, null, null, null);
-        Map<String, Object> second = create(founder, "未关联客户", "ORDINARY", null, null, null, null);
+        Map<String, Object> second = create(founder, "未关联客户", "PERSONAL", null, null, null, null);
         long firstId = ((Number) first.get("id")).longValue();
         long secondId = ((Number) second.get("id")).longValue();
         customerUsers.create(founder, firstId, new CustomerDtos.CustomerUserCreateRequest(admin.id(), false, false, false, false, null));

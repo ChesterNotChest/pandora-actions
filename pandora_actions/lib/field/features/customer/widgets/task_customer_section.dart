@@ -172,7 +172,7 @@ class _TaskCustomerSectionState extends State<TaskCustomerSection> {
                   key: ValueKey(customer.id),
                   title: Text(customer.name),
                   subtitle: Text(
-                    customer.type == CustomerType.enterprise ? '企业' : '普通',
+                    customer.type == CustomerType.enterprise ? '企业' : '个人',
                   ),
                   onTap: () => _openCustomer(customer.id),
                   trailing: widget.canEdit

@@ -91,7 +91,7 @@ const _enterprise = CustomerView(
 const _ordinary = CustomerView(
   id: 2,
   name: '个人客户乙',
-  type: CustomerType.ordinary,
+  type: CustomerType.personal,
 );
 
 Widget _directory(_Directory repository, {required bool founder}) =>
@@ -165,7 +165,7 @@ void main() {
   testWidgets('列表失败分页与搜索', (tester) async {
     final repository = _Directory([
       for (var id = 1; id <= 21; id++)
-        CustomerView(id: id, name: '客户 $id', type: CustomerType.ordinary),
+        CustomerView(id: id, name: '客户 $id', type: CustomerType.personal),
     ])..failNextPage = true;
     final controller = customerListController(repository);
     addTearDown(controller.dispose);

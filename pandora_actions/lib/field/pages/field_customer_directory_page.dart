@@ -419,7 +419,7 @@ class _FieldCustomerDirectoryPageState
       );
     }
     final phone = customer.contact?.value?.contactPhone;
-    final typeLabel = customer.type == CustomerType.enterprise ? '企业' : '普通';
+    final typeLabel = customer.type == CustomerType.enterprise ? '企业' : '个人';
     return SizedBox(
       height: layout.rowExtent,
       child: Padding(

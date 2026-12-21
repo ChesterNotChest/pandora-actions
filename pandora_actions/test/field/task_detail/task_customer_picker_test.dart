@@ -16,7 +16,7 @@ void main() {
       (index) => CustomerView(
         id: index + 1,
         name: '候选 ${index + 1}',
-        type: CustomerType.ordinary,
+        type: CustomerType.personal,
       ),
     );
     final repository = FakeCustomerCandidates(customers: candidates)

@@ -241,8 +241,8 @@ final class CustomerApiRepository implements CustomerRepository {
         customerType: switch (input.customerType) {
           CustomerType.enterprise =>
             enums.CustomerCreateRequestCustomerType.enterprise,
-          CustomerType.ordinary =>
-            enums.CustomerCreateRequestCustomerType.ordinary,
+          CustomerType.personal =>
+            enums.CustomerCreateRequestCustomerType.personal,
         },
         contactName: _optional(input.contactName),
         contactPhone: _optional(input.contactPhone),
@@ -268,8 +268,8 @@ final class CustomerApiRepository implements CustomerRepository {
           customerType: switch (input.customerType) {
             CustomerType.enterprise =>
               enums.CustomerUpdateRequestCustomerType.enterprise,
-            CustomerType.ordinary =>
-              enums.CustomerUpdateRequestCustomerType.ordinary,
+            CustomerType.personal =>
+              enums.CustomerUpdateRequestCustomerType.personal,
           },
           contactName: _optional(input.contactName),
           contactPhone: _optional(input.contactPhone),

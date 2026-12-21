@@ -67,11 +67,13 @@ public interface CustomerRepository extends Repository<Customer, Long> {
 
     @Query("select count(c) from Customer c where "
             + "(:pattern is null or c.name like :pattern escape '!') and "
+            + "(:customerType is null or c.customerType = :customerType) and "
             + "(:visibleUserId is null or exists (select cu.id from CustomerUser cu "
             + "where cu.customerId=c.id and cu.userId=:visibleUserId and (cu.revokeAt is null or :now < cu.revokeAt)))")
     long countSearch(@Param("pattern") String pattern,
                      @Param("visibleUserId") Long visibleUserId,
-                     @Param("now") java.time.Instant now);
+                     @Param("now") java.time.Instant now,
+                     @Param("customerType") com.pandora.server.schema.CustomerType customerType);
 
     /**
      * 目录有序分页：按 (分组, 目录键, 原名字节, 标识) 全列排序，
@@ -79,12 +81,14 @@ public interface CustomerRepository extends Repository<Customer, Long> {
      */
     @Query("select c from Customer c where "
             + "(:pattern is null or c.name like :pattern escape '!') and "
+            + "(:customerType is null or c.customerType = :customerType) and "
             + "(:visibleUserId is null or exists (select cu.id from CustomerUser cu "
             + "where cu.customerId=c.id and cu.userId=:visibleUserId and (cu.revokeAt is null or :now < cu.revokeAt))) "
             + "order by c.directoryGroup asc, c.directoryKey asc, c.directoryNameBytes asc, c.id asc")
     List<Customer> searchDirectoryPage(@Param("pattern") String pattern,
                                        @Param("visibleUserId") Long visibleUserId,
                                        @Param("now") java.time.Instant now,
+                                       @Param("customerType") com.pandora.server.schema.CustomerType customerType,
                                        Pageable pageable);
 
     /**
@@ -99,6 +103,7 @@ public interface CustomerRepository extends Repository<Customer, Long> {
             + "       directory_name_bytes, id) as rn"
             + "   from customer c"
             + "   where (:pattern is null or c.name like :pattern escape '!') and "
+            + "(:customerType is null or c.customer_type = :customerType) and "
             + "(:visibleUserId is null or exists (select 1 from customer_user cu "
             + "where cu.customer_id=c.id and cu.user_id=:visibleUserId "
             + "and (cu.revoke_at is null or :now < cu.revoke_at)))"
@@ -109,7 +114,8 @@ public interface CustomerRepository extends Repository<Customer, Long> {
             nativeQuery = true)
     List<Object[]> aggregateDirectorySections(@Param("pattern") String pattern,
                                               @Param("visibleUserId") Long visibleUserId,
-                                              @Param("now") java.time.Instant now);
+                                              @Param("now") java.time.Instant now,
+                                              @Param("customerType") com.pandora.server.schema.CustomerType customerType);
 
     /**
      * 任务候选：只以本人当前有效 customer_user 关系为入口，再按名称字面包含过滤。

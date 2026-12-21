@@ -82,7 +82,7 @@ class _LiaisonCustomerRepository implements CustomerRepository {
 
   @override
   Future<CustomerView> loadCustomer(int id) async =>
-      CustomerView(id: id, name: '客户 $id', type: CustomerType.ordinary);
+      CustomerView(id: id, name: '客户 $id', type: CustomerType.personal);
 
   @override
   Future<CustomerLiaisonLocation> locateCustomerLiaison(

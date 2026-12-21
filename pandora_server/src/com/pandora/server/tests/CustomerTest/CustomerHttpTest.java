@@ -88,7 +88,7 @@ public class CustomerHttpTest {
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"过期会员客户","customerType":"ORDINARY",
+                                {"name":"过期会员客户","customerType":"PERSONAL",
                                  "membershipExpiresOn":"2020-01-01",
                                  "benefitsReturnedAmount":"0.00"}
                                 """))
@@ -359,7 +359,7 @@ public class CustomerHttpTest {
         mvc.perform(post("/api/customers").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"携带源时间","customerType":"ORDINARY","sourceOrderAt":1790814600000}
+                                {"name":"携带源时间","customerType":"PERSONAL","sourceOrderAt":1790814600000}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.sourceOrderAt").exists());

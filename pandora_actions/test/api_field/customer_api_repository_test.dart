@@ -8,10 +8,10 @@ import 'package:pandora_actions/field/features/customer/customer_models.dart';
 
 import 'support.dart';
 
-const _base = {'id': 9, 'name': '客户', 'customerType': 'ORDINARY'};
+const _base = {'id': 9, 'name': '客户', 'customerType': 'PERSONAL'};
 final _input = (
   name: '客户',
-  customerType: CustomerType.ordinary,
+  customerType: CustomerType.personal,
   contactName: null,
   contactPhone: null,
   address: '',
@@ -66,7 +66,7 @@ void main() {
           case 'POST /api/customers':
             expect(
               jsonDecode(request.body),
-              containsPair('customerType', 'ORDINARY'),
+              containsPair('customerType', 'PERSONAL'),
             );
             expect(
               jsonDecode(request.body),
@@ -433,7 +433,7 @@ void main() {
       'activityParticipationCount': 0,
       'noWinCount': 2,
     });
-    expect(view.type, CustomerType.ordinary);
+    expect(view.type, CustomerType.personal);
     expect(view.contact, isNull);
     expect(view.address, isNotNull);
     expect(view.address!.value, isNull);
@@ -571,7 +571,7 @@ void main() {
               'customerType': 'ENTERPRISE',
               'address': '杭州',
             },
-            {'id': 22, 'name': '浙江商贸二店', 'customerType': 'ORDINARY'},
+            {'id': 22, 'name': '浙江商贸二店', 'customerType': 'PERSONAL'},
           ],
           'page': 1,
           'size': 2,

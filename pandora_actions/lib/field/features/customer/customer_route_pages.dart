@@ -192,7 +192,7 @@ class _CreateCustomerDialogState extends State<_CreateCustomerDialog> {
   final _form = GlobalKey<FormState>();
   static const CustomerInput _initial = (
     name: '',
-    customerType: CustomerType.ordinary,
+    customerType: CustomerType.personal,
     contactName: null,
     contactPhone: null,
     address: null,

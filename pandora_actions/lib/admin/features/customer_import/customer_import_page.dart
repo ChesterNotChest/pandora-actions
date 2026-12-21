@@ -722,9 +722,9 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                 DropdownButton<String>(
                   isDense: true,
                   isExpanded: true,
-                  value: edits?.type ?? initialType ?? 'ORDINARY',
+                  value: edits?.type ?? initialType ?? 'PERSONAL',
                   items: const [
-                    DropdownMenuItem(value: 'ORDINARY', child: Text('普通')),
+                    DropdownMenuItem(value: 'PERSONAL', child: Text('个人')),
                     DropdownMenuItem(value: 'ENTERPRISE', child: Text('企业')),
                   ],
                   onChanged: editable

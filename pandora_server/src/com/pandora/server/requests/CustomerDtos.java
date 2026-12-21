@@ -40,7 +40,7 @@ public final class CustomerDtos {
             String name,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                     implementation = CustomerType.class,
-                    description = "ENTERPRISE 或 ORDINARY")
+                    description = "ENTERPRISE 或 PERSONAL")
             String customerType,
             @Schema(maxLength = 64) String contactName,
             @Schema(maxLength = 11, pattern = "^1[3-9][0-9]{9}$",

@@ -77,7 +77,7 @@ class FieldCustomerListPage extends StatelessWidget {
                             [
                               customer.type == CustomerType.enterprise
                                   ? '企业'
-                                  : '普通',
+                                  : '个人',
                               if (phone != null && phone.isNotEmpty) phone,
                             ].join(' · '),
                           ),

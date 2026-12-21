@@ -74,7 +74,7 @@ class _Repository implements CustomerRepository {
         (index) => CustomerView(
           id: index + 1,
           name: '候选 ${index + 1}',
-          type: CustomerType.ordinary,
+          type: CustomerType.personal,
         ),
       );
       return CustomerPage(

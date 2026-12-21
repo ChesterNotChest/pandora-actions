@@ -173,7 +173,7 @@ void main() {
       _view(
         2,
         name: '只读客户',
-        type: CustomerType.ordinary,
+        type: CustomerType.personal,
         expiresOn: DateTime.utc(2025, 12, 31),
         amount: '0.00',
         activity: 0,
@@ -287,7 +287,7 @@ void main() {
     CustomerView member(DateTime? expiresOn) => CustomerView(
       id: 1,
       name: '派生客户',
-      type: CustomerType.ordinary,
+      type: CustomerType.personal,
       membershipExpiresOn: CustomerProjection(expiresOn),
       benefitsReturnedAmount: const CustomerProjection(null),
     );

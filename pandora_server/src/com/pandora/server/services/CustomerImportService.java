@@ -107,7 +107,7 @@ public class CustomerImportService {
                     case SKIP -> skipped.add(new CustomerImportSkippedRow(row.row(), input.name(),
                             compare(input, existing) < 0 ? "OLDER" : "UNCHANGED"));
                     case CREATE -> {
-                        Customer createdCustomer = new Customer(input.name(), CustomerType.ORDINARY);
+                        Customer createdCustomer = new Customer(input.name(), CustomerType.PERSONAL);
                         write(createdCustomer, input);
                         created++;
                     }

@@ -64,7 +64,7 @@ class CustomerImportHttpTest {
         var viewer = users.create(Role.EMPLOYEE);
         String name = "denied-" + UUID.randomUUID();
         var customer = customers.create(founder, new CustomerDtos.CreateRequest(
-                name, "ORDINARY", null, null, null, null));
+                name, "PERSONAL", null, null, null, null));
         customerUsers.create(founder, ((Number) customer.get("id")).longValue(),
                 new CustomerDtos.CustomerUserCreateRequest(viewer.id(), true, false, false, false, null));
         var before = counts();
@@ -141,7 +141,7 @@ class CustomerImportHttpTest {
         mvc.perform(post("/api/customers").header("Authorization", users.authorization(users.create(Role.FOUNDER)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"普通写不得携带源时间","customerType":"ORDINARY","sourceOrderAt":0}
+                                {"name":"普通写不得携带源时间","customerType":"PERSONAL","sourceOrderAt":0}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.sourceOrderAt").exists());

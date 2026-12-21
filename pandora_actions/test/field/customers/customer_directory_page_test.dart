@@ -24,7 +24,7 @@ class _Entry {
   final int order;
 
   CustomerView toView() =>
-      CustomerView(id: id, name: name, type: CustomerType.ordinary);
+      CustomerView(id: id, name: name, type: CustomerType.personal);
 }
 
 int _keyOrder(String key) => key == '#' ? 26 : key.codeUnitAt(0) - 65;
@@ -548,7 +548,7 @@ void main() {
           const CustomerView(
             id: 1,
             name: '冲突重复客户',
-            type: CustomerType.ordinary,
+            type: CustomerType.personal,
           ),
           ...normal.result.items.skip(2),
         ].take(20).toList();
@@ -596,7 +596,7 @@ void main() {
               const CustomerView(
                 id: 1,
                 name: '冲突重复客户',
-                type: CustomerType.ordinary,
+                type: CustomerType.personal,
               ),
               ...normal.result.items.take(19),
             ],
