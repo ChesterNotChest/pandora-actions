@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'editorial_icon.dart';
 
 /// 图标主题 —— 全应用同一系列的手绘轮廓语言。
 ///
@@ -121,6 +122,48 @@ class PaperIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final Color stroke = color ?? colors.ink;
+    if (colors.isAdminLight) {
+      final symbol = switch (glyph) {
+        PaperGlyph.back => EditorialGlyph.back,
+        PaperGlyph.close => EditorialGlyph.close,
+        PaperGlyph.more => EditorialGlyph.more,
+        PaperGlyph.check => EditorialGlyph.check,
+        PaperGlyph.plus => EditorialGlyph.plus,
+        PaperGlyph.minus => EditorialGlyph.minus,
+        PaperGlyph.remove => EditorialGlyph.close,
+        PaperGlyph.dragHandle => EditorialGlyph.handle,
+        PaperGlyph.search => EditorialGlyph.search,
+        PaperGlyph.calendar => EditorialGlyph.calendar,
+        PaperGlyph.chevronLeft => EditorialGlyph.left,
+        PaperGlyph.chevronRight => EditorialGlyph.right,
+        PaperGlyph.chevronDown => EditorialGlyph.down,
+        PaperGlyph.person => EditorialGlyph.person,
+        PaperGlyph.bell => EditorialGlyph.bell,
+        PaperGlyph.filter => EditorialGlyph.filter,
+        PaperGlyph.sort => EditorialGlyph.sort,
+        PaperGlyph.refreshHint => EditorialGlyph.refresh,
+        PaperGlyph.overflowVertical => EditorialGlyph.vertical,
+        PaperGlyph.overflowHorizontal => EditorialGlyph.more,
+        PaperGlyph.warning => EditorialGlyph.warning,
+        PaperGlyph.info => EditorialGlyph.info,
+        PaperGlyph.journal => EditorialGlyph.document,
+        PaperGlyph.tasks => EditorialGlyph.check,
+        PaperGlyph.ai => EditorialGlyph.spark,
+        PaperGlyph.home => EditorialGlyph.home,
+        PaperGlyph.list => EditorialGlyph.list,
+        PaperGlyph.edit => EditorialGlyph.edit,
+        PaperGlyph.save => EditorialGlyph.save,
+        PaperGlyph.lock => EditorialGlyph.lock,
+        PaperGlyph.logout => EditorialGlyph.logout,
+        PaperGlyph.visibilityOff => EditorialGlyph.eyeOff,
+      };
+      return EditorialIcon(
+        symbol,
+        size: size,
+        color: stroke,
+        semanticLabel: semanticLabel,
+      );
+    }
     final Color resolvedFill =
         fill ??
         (usesPastelFill(glyph)

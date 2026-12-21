@@ -102,7 +102,12 @@ class PersonnelRootSection extends StatelessWidget {
 }
 
 class PersonnelTableHeader extends StatelessWidget {
-  const PersonnelTableHeader({super.key, required this.controller});
+  const PersonnelTableHeader({
+    super.key,
+    required this.controller,
+    this.showContractStatus = false,
+  });
+  final bool showContractStatus;
   final PersonnelListController controller;
   @override
   Widget build(BuildContext context) => Row(
@@ -124,14 +129,22 @@ class PersonnelTableHeader extends StatelessWidget {
             ),
           ),
         ),
-      const Expanded(child: SizedBox.shrink()),
+      Expanded(
+        child: showContractStatus
+            ? Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Text('合同状态', style: AppTheme.text(context).nav),
+              )
+            : const SizedBox.shrink(),
+      ),
     ],
   );
 }
 
 /// 行级合同提示；读取中和失败不冒充无合同。
 class _ContractReminderChip extends StatelessWidget {
-  const _ContractReminderChip({required this.label});
+  const _ContractReminderChip({required this.label, required this.kind});
+  final EmployeeContractReminderKind? kind;
   final String label;
 
   static Widget forPerson(
@@ -161,7 +174,10 @@ class _ContractReminderChip extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: _ContractReminderChip(label: label),
+        child: _ContractReminderChip(
+          label: label,
+          kind: state == ContractReminderState.ready ? reminder?.kind : null,
+        ),
       ),
     );
   }
@@ -170,6 +186,28 @@ class _ContractReminderChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors colors = AppTheme.colors(context);
     final AppTextStyles text = AppTheme.text(context);
+    final (background, marker) = switch (kind) {
+      EmployeeContractReminderKind.expired => (colors.coral, colors.redMark),
+      EmployeeContractReminderKind.expiring => (
+        colors.butter,
+        colors.ochreMark,
+      ),
+      EmployeeContractReminderKind.noValidContract => (
+        colors.lilac,
+        colors.violetMark,
+      ),
+      _ => (colors.paper, colors.inkMuted),
+    };
+    if (colors.isAdminLight) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: background,
+          border: Border(left: BorderSide(color: marker, width: 2)),
+        ),
+        child: Text(label, style: text.dense.copyWith(color: colors.ink)),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -177,7 +215,7 @@ class _ContractReminderChip extends StatelessWidget {
           colors.butter.withValues(alpha: 0.6),
           colors.surface,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: colors.panelRadius(BorderRadius.circular(20)),
         border: Border.all(color: colors.hairline, width: AppStroke.hair),
       ),
       child: Text(label, style: text.nav),
@@ -445,6 +483,7 @@ class _PersonnelRowState extends State<_PersonnelRow> {
   Widget build(BuildContext context) {
     final person = widget.person;
     final selected = widget.selected;
+    final colors = AppTheme.colors(context);
     return Semantics(
       key: Key('personnel-row-${person.id}'),
       selected: selected,
@@ -464,8 +503,16 @@ class _PersonnelRowState extends State<_PersonnelRow> {
           return KeyEventResult.ignored;
         },
         child: Material(
+          shape: colors.isAdminLight && (selected || focused)
+              ? Border(
+                  left: BorderSide(
+                    color: focused ? colors.ink : colors.blueMark,
+                    width: 3,
+                  ),
+                )
+              : null,
           color: selected || focused
-              ? AppTheme.colors(context).lilac
+              ? (colors.isAdminLight ? colors.sky : colors.lilac)
               : Colors.transparent,
           child: InkWell(
             canRequestFocus: false,
@@ -483,8 +530,42 @@ class _PersonnelRowState extends State<_PersonnelRow> {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: AdminOverflowText(
-                          text: value.isEmpty ? '—' : value,
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final label = AdminOverflowText(
+                              text: value.isEmpty ? '—' : value,
+                            );
+                            if (!colors.isAdminLight ||
+                                value != person.name ||
+                                value.isEmpty ||
+                                box.maxWidth < 88 ||
+                                MediaQuery.textScalerOf(context).scale(1) >
+                                    1.3) {
+                              return label;
+                            }
+                            return Row(
+                              children: [
+                                Container(
+                                  color: colors.ink,
+                                  width: 26,
+                                  height: 26,
+                                  alignment: Alignment.center,
+                                  child: ExcludeSemantics(
+                                    child: Text(
+                                      value.characters.first,
+                                      style: AppTheme.text(context).dense
+                                          .copyWith(
+                                            color: colors.surface,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(child: label),
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ),

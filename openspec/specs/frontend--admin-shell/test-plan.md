@@ -28,21 +28,32 @@ Spec: [spec.md](spec.md)
 #### Scenario: 目标管理入口可达
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
-- Assertion scope: 存在可进入目标管理页的入口，目标管理页仍可打开
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::目标管理入口可达
+- Assertion scope: 逐组断言概览的目标管理、客户导入，组织与人事的人员管理、组织架构，系统与运行时的系统日志、任务历史。共六项，无首页、空组或归档入口，打开目标页且高亮。
 
 #### Scenario: 不保留任务管理导航
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
-- Assertion scope: 不存在「任务管理」条目、普通 `/tasks` 路径或继续暗示任务管理的分组文案，也不保留置灰占位项；组织归档树的任务只读查阅不生成导航项
+  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::不保留任务管理导航
+- Assertion scope: 无任务管理分组、条目或占位，/tasks 显示未找到，部门归档只读查看不增加入口。
 
 #### Scenario: 不扩大操作权限
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
-- Assertion scope: 页面内各项操作仍按 `backend--goal` 与职位权限矩阵判定，不因入口可达而放行
-- Coverage note: 导航测试只确认入口不添加授权；目标操作的真实服务端权限不是本导航用例的断言，保留该部分集成覆盖缺口。
+  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::不扩大操作权限
+- Assertion scope: 模拟目标只读权限并直达和点击目标页，确认不能执行写操作，服务端拒绝时无成功提示或越权更新。
+
+#### Scenario: 登录成功默认落点
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::登录成功默认落点
+- Assertion scope: 分别完成登录、已准入直达 /login，最终均为 /goals，标题、面包屑和选中项为目标管理，返回无循环。以构建与请求探针断言无首页帧、导入计数或绿墙调用。
+
+#### Scenario: 业务深链和准入
+
+- Test/check:
+  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::业务深链和准入
+- Assertion scope: 恢复会话中隐藏工作区，未准入访问根或深链回登录。已准入刷新含查询串的人员、导入和目标归档链接，路径与参数不丢，归档高亮目标，未知路径仍未找到。
 
 ### Requirement: 管理端侧栏提供登出入口
 
@@ -149,7 +160,7 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [ ] pandora_actions/test/admin/shell/admin_routes_test.dart::归档任务只读例外与普通tasks路由隔离
   - [ ] pandora_actions/test/admin/shell/admin_nav_test.dart::归档任务只读不恢复任务导航
-- Assertion scope: 显示工作区内的页面不存在状态，不显示任务内容，也不跳回首页冒充成功
+- Assertion scope: 显示工作区内的页面不存在状态，不显示任务内容，也不跳回目标管理冒充成功
 
 #### Scenario: 手机端任务能力保留
 
@@ -191,8 +202,8 @@ Spec: [spec.md](spec.md)
 #### Scenario: 管理员导航
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::七个条目包含客户导入与任务历史入口，顺序与路径固定
-  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::五个基础项对四类非管理员职位恰为五条，管理员另含系统日志与任务历史共七项
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::六个条目包含客户导入与任务历史入口，顺序与路径固定
+  - [X] pandora_actions/test/admin/shell/admin_nav_test.dart::非管理员四项，管理员另含系统日志与任务历史共六项
   - [X] pandora_actions/test/admin/ui_audit/task_history_behavior_test.dart::恢复中禁用重复提交，权限失败清除敏感数据
   - [ ] 覆盖缺口：未以非管理员深链进入 `/task-history` 断言页面不显示历史数据；无权限断言来自注入的 forbidden 失败。
 - Assertion scope: 导航含独立任务历史条目；仅管理员可见该入口与系统日志；权限失败显示无权限文案并清除敏感数据。
@@ -217,10 +228,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 标题区域压缩
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::工作区按视觉基线保留 24 边距并公布自身矩形
+  - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::工作区按视觉基线保留 44 横向边距并公布自身矩形
   - [X] pandora_actions/test/admin/shell/admin_shell_layout_test.dart::文字放大后工作区仍可用且无溢出异常
 - Assertion scope: 内容上边距从旧基线压缩，保持工作区矩形约定及放大文字后的可用性。
-- Coverage note: 全部页面标题与下方内容的实际视觉效果等待用户本机审核。
+- Coverage note: 外壳布局用例覆盖两种侧栏宽度，标题与下方内容另由截图复核。
 
 ### Requirement: 管理端品牌首字母大写
 
@@ -274,33 +285,35 @@ Spec: [spec.md](spec.md)
 #### Scenario: 登出与明暗切换同行常驻
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_logout_test.dart::登出与明暗切换同行且窄栏可用
-- Assertion scope: 拟建断言登出按钮与明暗切换控件在同一 Row，登出 `PaperButton` 保留 `expand: true`，两者不启用 cartoon、视觉高度 28、命中至少 44，显示切换目标“夜间/白天”并有准确语义；200 宽侧栏下不重叠、不溢出，也不使用 Material `Switch`。
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::登出与明暗切换同行常驻
+- Assertion scope: 测量 200 宽及常规侧栏两控件同行，切换位于右侧，命中区互不重叠，检查可见状态、提示、读屏名称和键盘激活。
 
 #### Scenario: 切换明暗保留页面状态
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::切换明暗保留人员筛选分页与合同草稿
-- Assertion scope: 拟建断言切换后人员页筛选/分页、所选员工、合同草稿、路由和会话快照不变，只改变现有 adminLight/dark 主题模式；不产生业务请求。
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::切换明暗保留页面状态
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::切换明暗保留人员查询和合同草稿且不重读
+- Assertion scope: 记录切换前后路由、会话和准入快照、人员筛选、页码、选择、已加载行、滚动位置和合同草稿。仅亮度改变，请求计数不变。
 
 #### Scenario: 管理端没有风格切换
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端保留adminLight与深色且无风格开关
-- Assertion scope: 拟建断言侧栏和设置入口没有办公/卡通风格切换；管理端不读取员工风格键，不出现新主题、`cartoon: true` 或平行组件；现有 adminLight/dark 颜色与导航/工作区视觉保持。
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端没有风格切换
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::浅色导航与账户区保持参考图取色
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::浅色工作区使用平实中性色背景
+- Assertion scope: 遍历侧栏与设置，仅有明暗切换。记录偏好读取键，无员工风格读取及 cartoon 控件。核对 adminLight 浅灰导航、黑色选中项、账户边框及白色工作面，深色沿用原角色。
 
 #### Scenario: 加载、登录、准备和工作区主题连贯
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/loading/admin_app_font_theme_test.dart::字体加载登录准备工作区同一明暗源
-- Assertion scope: 拟建断言字体加载、登录、准备门和工作区都由同一明暗 controller 驱动，使用现有 adminLight/dark 主题源，不出现中途闪回其他主题或第二套局部主题。
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::加载、登录、准备和工作区主题连贯
+- Assertion scope: 逐帧推进字体加载、登录、准备与工作区，验证相同亮度控制器、浅色 adminLight 与原深色的实际颜色和无额外局部主题覆盖。
 
 #### Scenario: 已准入用户可见并可用
 
 - Test/check:
-  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::窄侧栏已准入管理员可切换明暗且保留页面
-- Assertion scope: 已准入管理员在窄侧栏看到并使用明暗切换，切换保留页面且不触发登出。
-
+  - [X] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::已准入用户可见并可用
+- Assertion scope: 在职管理员准入后能操作切换，权限快照和受限操作集合不变。
 
 ### Requirement: 管理端全Web紧凑操作控件
 
@@ -310,7 +323,6 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/core/ui/paper_components_test.dart::管理端密度下PaperButton与字段28且无cartoon
   - [ ] pandora_actions/test/core/ui/paper_components_test.dart::PaperIconButton视觉28命中44且默认保持旧行为
   - [ ] pandora_actions/test/core/ui/paper_density_test.dart::无PaperDensityScope时APP默认高度与label不变
-  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页控件28
   - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::人员右栏控件28
   - [X] pandora_actions/test/admin/personnel/personnel_table_query_test.dart::表头筛选图标使用共享密度且命中足够
   - [X] pandora_actions/test/admin/organization/organization_dense_tabs_test.dart::默认目录层级树线箭头独立展开及删除回退
@@ -347,7 +359,6 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::大字字段错误局部扩展
-  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::大字首页可滚动控件自然增高
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::大字组织弹窗可滚动
   - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::大字审计筛选与表格可滚动
 - Assertion scope: 拟建断言系统字级放大后控件/行可自然增高，错误只在当前行展开，页面可滚动到达动作与完整文字；不裁切、不重叠、不把内容压回 28。
@@ -355,7 +366,6 @@ Spec: [spec.md](spec.md)
 #### Scenario: 不使用全局缩放
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页无Transform或整页缩放
   - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端无整页缩放且现有视觉保持
 - Assertion scope: 拟建断言全 Web 页面/工作区不存在整页 `Transform`、整页 `FittedBox` 或 browser zoom 式缩放；现有 logo 的局部品牌缩放不作为控件尺寸依据；紧凑尺寸来自共享密度 scope、dense 字段和局部布局。
 
@@ -365,7 +375,6 @@ Spec: [spec.md](spec.md)
 #### Scenario: 每页字号不超过本页实际标题
 
 - Test/check:
-  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页字号不超本页36标题
   - [ ] pandora_actions/test/admin/personnel/personnel_inline_edit_test.dart::人员页字号不超本页实际标题
   - [ ] pandora_actions/test/admin/organization/admin_organization_page_test.dart::组织页字号不超本页实际标题
   - [ ] pandora_actions/test/admin/audit/admin_audit_page_test.dart::审计页字号不超本页实际标题
@@ -375,49 +384,47 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端登录字号不超现有标题
   - [ ] pandora_actions/test/admin/loading/admin_loading_flow_test.dart::加载准备页字号不超现有正文层级
   - [ ] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::人员弹窗字号不超所在页面标题
-- Assertion scope: 拟建逐页比较本页最大正文/控件文字与当前实际标题字号，断言不超过；首页/外壳 36、登录现有 `headlineMedium`、加载/准备现有正文层级、弹窗不超过所在页面标题；不新增更大字号。
+- Assertion scope: 拟建逐页比较本页最大正文/控件文字与当前实际标题字号，断言不超过；工作区 36、登录现有 `headlineMedium`、加载/准备现有正文层级、弹窗不超过所在页面标题；不新增更大字号。
 
 #### Scenario: 不通过调大标题规避
 
 - Test/check:
   - [ ] pandora_actions/test/admin/shell/admin_shell_theme_test.dart::管理端页面标题字号保持基线
-  - [ ] pandora_actions/test/admin/home/admin_home_page_test.dart::首页标题保持36
 - Assertion scope: 拟建断言各页标题字号与本变更基线一致，未被调大；无标题页面未新增更大标题来容纳内容。
+
+### Requirement: 管理端登录输入框一致
+
+#### Scenario: 登录表单
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端共享登录布局
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_regression_test.dart::登录与客户导入
+- Assertion scope: 浅深色下账号和密码框等高，通过“显示密码”控件切换显隐并检查操作提示。
 
 ### Requirement: 管理端导航提供客户导入入口与直接路由授权
 
 #### Scenario: 导入入口可达
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::七个条目包含客户导入与任务历史入口，顺序与路径固定`
-  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::五个基础项对四类非管理员职位恰为五条，管理员另含系统日志与任务历史共七项`
-  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::每个分组对应一条业务闭环而不是页面类型`
-  - [X] `pandora_actions/test/admin/shell/admin_nav_test.dart::客户导入入口可进入页面`
-  - [X] `pandora_actions/test/admin/shell/admin_page_bindings_test.dart::production 绑定覆盖全部业务路径`
-  - [X] `pandora_actions/test/admin/shell/admin_shell_layout_test.dart::八条业务路由都渲染在同一个外壳里`
-  - [X] `pandora_actions/test/admin/shell/admin_page_dependencies_wiring_test.dart::客户导入生产页面绑定使用注入的导入端口`
-- Assertion scope: 概览分组中客户导入紧随首页，点击进入 /customer-import 并高亮。四类非管理员测试会话各有五个基础项，管理员另有系统日志、任务历史共七项。八条业务路径共用外壳，生产绑定取到注入的导入端口，首屏无 API 请求。
+  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::导入入口可达
+- Assertion scope: 点击概览组目标管理后的客户导入，核对 /customer-import、选中项和标题。
 
 #### Scenario: 管理员直达与非管理员回登录
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/shell/admin_routes_test.dart::客户导入直达在准入后进入且未准入回登录页`
-  - [X] `pandora_actions/test/admin/shell/admin_admission_test.dart::服务端明确拒绝准入后清除管理端登录态并返回登录页`
-  - [X] `pandora_actions/test/admin/shell/admin_routes_test.dart::管理端路由不含员工端路径`
-  - [X] `pandora_server/src/com/pandora/server/tests/RolePermissionTest/PermissionEvaluatorTest.java::adminAdmissionAndCompanyConfigurationAreDistinct`
-- Assertion scope: 业务路径共八条。已准入管理员直达客户导入页，未认证或准入被拒绝时回登录页。服务端逐一验证五个角色中仅管理员获准进入管理端。
-- Coverage note: 模拟已准入会话只验证外壳渲染，生产职位准入由服务端权限测试验证。
+  - [X] pandora_actions/test/admin/shell/admin_routes_test.dart::管理员直达与非管理员回登录
+- Assertion scope: 管理员直达显示导入区，非管理员回登录且无导入和计数请求。
 
 #### Scenario: 已准入会话的预览提交无权态
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/customers/customer_import_page_test.dart::预览提交FORBIDDEN清空草稿与匹配`
-  - [X] `pandora_actions/test/admin/shell/admin_admission_test.dart::客户导入FORBIDDEN不触发退出管理端`
-- Assertion scope: 页面用例注入 `AppFailure.forbidden` 后断言显示无权态，`_rows`、匹配、预览、编辑、排除、结果均清空，不显示客户名称/数量/摘要；管理端用例断言不调用 `reportAdmissionDenied`、不清管理端会话、不跳登录页。
+  - [X] pandora_actions/test/admin/customers/customer_import_metrics_test.dart::已准入会话的预览提交无权态
+  - [X] pandora_actions/test/admin/customers/customer_import_page_test.dart::预览提交FORBIDDEN清空草稿与匹配
+- Assertion scope: 分别拒绝预览或提交，草稿、匹配、编辑、排除、摘要、数量和指标清空；只显示无权态且会话未退出。
 
 #### Scenario: 管理端会话切换
 
 - Test/check:
-  - [X] `pandora_actions/test/admin/customers/customer_import_page_test.dart::管理端会话切换清空草稿与迟到结果`
-  - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::管理端会话切换清空草稿与迟到结果`
-- Assertion scope: 切换用户、职位变化或退出准入时清空旧草稿、匹配、编辑、排除、结果及跳过详情。旧文件选择、预览和提交的迟到结果不会显示给新会话。
+  - [X] pandora_actions/test/admin/customers/customer_import_metrics_test.dart::管理端会话切换
+  - [X] pandora_actions/test/admin/customers/customer_import_page_test.dart::管理端会话切换清空草稿与迟到结果
+- Assertion scope: 注入延迟计数、文件选择、预览及提交，换账号或退出准入后草稿、编辑、排除、匹配和指标均清空，迟到结果不回填。

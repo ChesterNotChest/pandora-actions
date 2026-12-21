@@ -60,7 +60,7 @@ class TaskStatusChip extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: AppRadius.chipBorder,
+          borderRadius: colors.panelRadius(AppRadius.chipBorder),
           // 半透明叠加后仍以细轮廓区分彼此，不靠色相深浅。
           border: Border.all(
             color: colors.taskBorder.withValues(alpha: 0.35),

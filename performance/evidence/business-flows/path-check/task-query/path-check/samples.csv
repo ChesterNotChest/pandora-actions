@@ -1,4 +1,0 @@
-scenario,window,sample_type,step,thread,iteration,key,business_date,user_id,role,operation,code,success,elapsed_ms,started_ms,ended_ms,error,record_id,content
-task-query,sample,chain,chain,0,0,,2026-12-17,1,head,chain,200,1,3054,1797518645679,1797518648733,,,
-task-query,sample,step,task-list,0,0,,2026-12-17,1,head,list,200,1,2972,1797518645686,1797518648659,,31,
-task-query,sample,step,task-detail,0,0,,2026-12-17,1,head,detail,200,1,61,1797518648671,1797518648732,,31,

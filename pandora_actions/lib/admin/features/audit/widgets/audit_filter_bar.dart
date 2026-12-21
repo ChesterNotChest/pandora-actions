@@ -204,11 +204,19 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
           return Tooltip(
             key: AuditFilterBar.pageSizeKey,
             message: '每页条数自动适配窗口高度',
-            child: Center(
-              child: Text(
-                '${_controller.pageSize}条/页',
-                style: AppTheme.text(context).dense.copyWith(fontSize: 12),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '每页',
+                  style: AppTheme.text(context).dense
+                      .copyWith(color: AppTheme.colors(context).inkMuted),
+                ),
+                Text(
+                  '${_controller.pageSize}条/页',
+                  style: AppTheme.text(context).dense.copyWith(fontSize: 12),
+                ),
+              ],
             ),
           );
         }
@@ -238,12 +246,11 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
       filled: true,
       fillColor: Theme.of(context).colorScheme.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     );
     return PaperCard(
       outerBorder: true,
       color: AppTheme.colors(context).isAdminLight
-          ? const Color(0xFFE8F3FF)
+          ? Theme.of(context).colorScheme.surface
           : null,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Theme(
@@ -275,7 +282,9 @@ class _AuditFilterBarState extends State<AuditFilterBar> {
                               label: i == 7
                                   ? AuditTexts.resetLabel
                                   : AuditTexts.applyLabel,
-                              variant: PaperButtonVariant.secondary,
+                              variant: i == 7
+                                  ? PaperButtonVariant.secondary
+                                  : PaperButtonVariant.primary,
                               onPressed: () => unawaited(
                                 i == 7
                                     ? _controller.resetFilters()

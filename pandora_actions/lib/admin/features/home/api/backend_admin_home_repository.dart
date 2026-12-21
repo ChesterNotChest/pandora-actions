@@ -6,7 +6,7 @@ import '../../api/admin_api_context.dart';
 import '../admin_home_models.dart';
 import '../admin_home_repository.dart';
 
-/// 管理端首页五项指标的真实适配器。
+/// 管理端计数和日志聚合的后端适配器。
 ///
 /// 全部数据来自服务端已有的只读接口：
 /// - 在岗人数：`GET /api/users/active-count`（服务端排除 DISABLED）；

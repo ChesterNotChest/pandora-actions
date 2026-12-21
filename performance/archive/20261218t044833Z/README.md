@@ -1,5 +1,7 @@
 # 2026-12-18 补测归档（20261218t044833Z）
 
+原始 `raw.zip` 保留在运行机器，已加入 Git 忽略规则；此目录的说明、清单与汇总继续随仓库维护。
+
 - 运行入口：`outputs/load-test/selective/20261218t044833Z` 的 `selective.jmx`，源计划来自 `performance/gui/完整性能测试.jmx`，基线提交 `c8480b1d`。
 - 本归档仅保存脱敏 raw（`raw.zip`），沿用主归档范围：JTL、请求 CSV、日志、JVM/主机/MySQL/Hikari 采集和推送 sink；运行配置、令牌状态及夹具 JSON 不归档。
 - `samples-summary.csv`：按源阶段 JTL 和请求标签统计样本数、失败数、错误率、平均耗时与 P95。

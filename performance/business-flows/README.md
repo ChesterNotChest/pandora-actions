@@ -1,6 +1,6 @@
 # 业务链独立与混合压测
 
-本目录实现 `openspec/changes/add-load-test-business-flows`：在统一 GUI 压测会话提供的同一套后端与 MySQL 上，提供六条独立业务链入口（单次路径核对）以及统一原生计划中的持续混合档。
+本目录实现 `openspec/changes/archive/2026-12-20-add-load-test-business-flows`：在统一 GUI 压测会话提供的同一套后端与 MySQL 上，提供六条独立业务链入口（单次路径核对）以及统一原生计划中的持续混合档。
 
 ## 文件
 

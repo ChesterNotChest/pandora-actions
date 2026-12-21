@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/home/admin_home_controller.dart';
 import 'package:pandora_actions/admin/features/home/admin_home_models.dart';
 import 'package:pandora_actions/admin/features/home/admin_home_repository.dart';
-import 'package:pandora_actions/admin/features/home/journal_wall.dart';
 
 import 'fake_admin_home_repository.dart';
 
@@ -12,12 +11,12 @@ import 'fake_admin_home_repository.dart';
 DateTime _clockSeptemberFirst() => DateTime.utc(2026, 9, 1, 3);
 
 void main() {
-  group('五项独立读取与失败隔离', () {
-    test('默认未连接：五项都报暂不可用，绝不显示 0', () async {
+  group('四项独立读取与失败隔离', () {
+    test('默认未连接：四项都报暂不可用，绝不显示 0', () async {
       final AdminHomeController controller = AdminHomeController();
       await controller.load();
 
-      for (final HomeMetricId id in HomeMetricId.values) {
+      for (final HomeMetricId id in HomeMetricId.countMetrics) {
         final MetricState<Object?> state = controller.stateOf(id);
         expect(state.phase, MetricPhase.failed, reason: '${id.label}不应为就绪');
         expect(state.failure!.kind, MetricFailureKind.unavailable);
@@ -28,7 +27,7 @@ void main() {
       controller.dispose();
     });
 
-    test('五项各自读取一次，真实零显示 0 而不是暂不可用', () async {
+    test('四项各自读取一次，真实零显示 0 而不是暂不可用', () async {
       final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
         activeHeadcount: 12,
         departmentCount: 0,
@@ -47,14 +46,14 @@ void main() {
       expect(controller.departmentCount.isReady, isTrue);
       expect(controller.teamCount.requireValue, 4);
       expect(controller.goalCount.requireValue, 42);
-      expect(controller.journalWall.isReady, isTrue);
-      for (final HomeMetricId id in HomeMetricId.values) {
+      expect(fake.callCounts[HomeMetricId.journalWall], isNull);
+      for (final HomeMetricId id in HomeMetricId.countMetrics) {
         expect(fake.callCountOf(id), 1, reason: '${id.label}应只请求一次');
       }
 
       // 幂等：再次 load 不重复请求已就绪的指标。
       await controller.load();
-      for (final HomeMetricId id in HomeMetricId.values) {
+      for (final HomeMetricId id in HomeMetricId.countMetrics) {
         expect(fake.callCountOf(id), 1);
       }
       controller.dispose();
@@ -79,29 +78,7 @@ void main() {
       expect(controller.activeHeadcount.requireValue, 7);
       expect(controller.departmentCount.requireValue, 2);
       expect(controller.goalCount.requireValue, 9);
-      expect(controller.journalWall.isReady, isTrue);
-      controller.dispose();
-    });
-
-    test('绿墙被权限拒绝时只影响绿墙，其余指标照常', () async {
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
-        activeHeadcount: 3,
-        departmentCount: 1,
-        teamCount: 1,
-        goalCount: 1,
-      );
-      fake.errors[HomeMetricId.journalWall] = const MetricDenied();
-
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: _clockSeptemberFirst,
-      );
-      await controller.load();
-
-      expect(controller.journalWall.isDenied, isTrue);
-      expect(controller.journalWall.value, isNull);
-      expect(controller.activeHeadcount.requireValue, 3);
-      expect(controller.teamCount.requireValue, 1);
+      expect(fake.callCounts[HomeMetricId.journalWall], isNull);
       controller.dispose();
     });
 
@@ -135,186 +112,6 @@ void main() {
       fake.goalCount = 43;
       await controller.refresh();
       expect(controller.goalCount.requireValue, 43);
-      controller.dispose();
-    });
-  });
-
-  group('绿墙读取窗口与按日聚合', () {
-    test('默认窗口为包含当前月的八个自然月', () async {
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository();
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: _clockSeptemberFirst,
-      );
-      await controller.load();
-
-      expect(controller.readTimeout, const Duration(seconds: 10));
-      expect(controller.businessToday(), DateTime.utc(2026, 9, 1));
-      expect(controller.greenWallWindowStart(), DateTime.utc(2026, 2, 1));
-      expect(fake.lastWallFrom, DateTime.utc(2026, 2, 1));
-      expect(fake.lastWallTo, DateTime.utc(2026, 9, 1));
-
-      final JournalWallData data = controller.journalWall.requireValue;
-      expect(data.dayCount, 213);
-      expect(data.maxCount, 0);
-      expect(data.hasCoverageGap, isFalse);
-      for (final JournalDayCount day in data.days) {
-        expect(day.count, 0, reason: '未返回的日期在声明覆盖范围内按真实 0 条');
-      }
-      controller.dispose();
-    });
-
-    test('八个月窗口跨年仍从七个月前的月初开始', () async {
-      final fake = FakeAdminHomeRepository();
-      final controller = AdminHomeController(
-        repository: fake,
-        clock: () => DateTime.utc(2026, 1, 15, 4),
-      );
-      addTearDown(controller.dispose);
-      await controller.load();
-
-      expect(fake.lastWallFrom, DateTime.utc(2025, 6, 1));
-      expect(fake.lastWallTo, DateTime.utc(2026, 1, 15));
-      expect(
-        controller.journalWall.requireValue.days.last.businessDate,
-        DateTime.utc(2026, 1, 15),
-      );
-    });
-
-    test('业务日期按东八区换算：UTC 前一天晚上属于次日业务日期', () async {
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository();
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: () => DateTime.utc(2026, 8, 31, 20, 30),
-      );
-      await controller.load();
-
-      expect(fake.lastWallTo, DateTime.utc(2026, 9, 1));
-      expect(fake.lastWallFrom, DateTime.utc(2026, 2, 1));
-      controller.dispose();
-    });
-
-    test('窗口月数可配置并夹在允许范围内', () async {
-      expect(AdminHomeController.defaultGreenWallMonths, 8);
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository();
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: _clockSeptemberFirst,
-        greenWallMonths: 0,
-      );
-      await controller.load();
-      expect(
-        controller.greenWallMonths,
-        AdminHomeController.minGreenWallMonths,
-      );
-      expect(fake.lastWallFrom, DateTime.utc(2026, 9, 1));
-      controller.dispose();
-    });
-
-    test('服务端覆盖更窄时只显示交集，不为未覆盖日期补 0', () async {
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
-        wallBuilder: (DateTime from, DateTime to) => JournalWallRead(
-          from: DateTime.utc(2026, 8, 1),
-          to: DateTime.utc(2026, 9, 1),
-          days: <JournalDayCount>[
-            JournalDayCount(businessDate: DateTime.utc(2026, 8, 1), count: 3),
-          ],
-        ),
-      );
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: _clockSeptemberFirst,
-      );
-      await controller.load();
-
-      final JournalWallData data = controller.journalWall.requireValue;
-      expect(data.displayStart, DateTime.utc(2026, 8, 1));
-      expect(data.displayEnd, DateTime.utc(2026, 9, 1));
-      expect(data.hasCoverageGap, isTrue);
-      expect(data.dayCount, 32);
-      expect(data.countOn(DateTime.utc(2026, 8, 1)), 3);
-      expect(data.countOn(DateTime.utc(2026, 8, 2)), 0);
-      expect(
-        data.countOn(DateTime.utc(2026, 7, 15)),
-        isNull,
-        reason: '服务端未声明的范围不显示为 0',
-      );
-      controller.dispose();
-    });
-
-    test('同一业务日期出现多个值按不可信处理：不求和、不重复计数', () async {
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
-        wallBuilder: (DateTime from, DateTime to) => JournalWallRead(
-          from: from,
-          to: to,
-          days: <JournalDayCount>[
-            JournalDayCount(businessDate: DateTime.utc(2026, 9, 1), count: 1),
-            JournalDayCount(businessDate: DateTime.utc(2026, 9, 1), count: 1),
-          ],
-        ),
-      );
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: _clockSeptemberFirst,
-      );
-      await controller.load();
-
-      expect(controller.journalWall.isFailed, isTrue);
-      expect(
-        controller.journalWall.failure!.kind,
-        MetricFailureKind.invalidRead,
-      );
-      expect(controller.journalWall.value, isNull);
-      controller.dispose();
-    });
-
-    test('读数超出服务端声明范围按不可信处理', () async {
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
-        wallBuilder: (DateTime from, DateTime to) => JournalWallRead(
-          from: DateTime.utc(2026, 8, 1),
-          to: DateTime.utc(2026, 9, 1),
-          days: <JournalDayCount>[
-            JournalDayCount(businessDate: DateTime.utc(2026, 7, 31), count: 2),
-          ],
-        ),
-      );
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: _clockSeptemberFirst,
-      );
-      await controller.load();
-
-      expect(
-        controller.journalWall.failure!.kind,
-        MetricFailureKind.invalidRead,
-      );
-      controller.dispose();
-    });
-
-    test('按日条数换算成展示数据：最大值为最深，深浅随条数单调', () async {
-      final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
-        wallBuilder: (DateTime from, DateTime to) => JournalWallRead(
-          from: from,
-          to: to,
-          days: <JournalDayCount>[
-            JournalDayCount(businessDate: DateTime.utc(2026, 8, 20), count: 1),
-            JournalDayCount(businessDate: DateTime.utc(2026, 8, 21), count: 5),
-          ],
-        ),
-      );
-      final AdminHomeController controller = AdminHomeController(
-        repository: fake,
-        clock: _clockSeptemberFirst,
-      );
-      await controller.load();
-
-      final JournalWallData data = controller.journalWall.requireValue;
-      expect(data.maxCount, 5);
-      final JournalWallScale scale = JournalWallScale(data.maxCount);
-      expect(scale.shadeFor(0), 0);
-      expect(scale.shadeFor(1), greaterThan(0));
-      expect(scale.shadeFor(1), lessThan(scale.shadeFor(5)));
-      expect(scale.shadeFor(5), 1);
       controller.dispose();
     });
   });
@@ -389,7 +186,7 @@ void main() {
       expect(controller.teamCount.isFailed, isTrue);
 
       final Map<HomeMetricId, int> before = <HomeMetricId, int>{
-        for (final HomeMetricId id in HomeMetricId.values)
+        for (final HomeMetricId id in HomeMetricId.countMetrics)
           id: fake.callCountOf(id),
       };
 
@@ -401,7 +198,7 @@ void main() {
         fake.callCountOf(HomeMetricId.teamCount),
         before[HomeMetricId.teamCount]! + 1,
       );
-      for (final HomeMetricId id in HomeMetricId.values) {
+      for (final HomeMetricId id in HomeMetricId.countMetrics) {
         if (id == HomeMetricId.teamCount) {
           continue;
         }
@@ -466,7 +263,7 @@ void main() {
       final FakeAdminHomeRepository fake = FakeAdminHomeRepository(
         teamCount: 6,
       );
-      for (final HomeMetricId id in HomeMetricId.values) {
+      for (final HomeMetricId id in HomeMetricId.countMetrics) {
         fake.gates[id] = Completer<void>();
       }
       final AdminHomeController controller = AdminHomeController(
@@ -480,7 +277,7 @@ void main() {
 
       controller.setVisible(false);
       expect(controller.isAnyLoading, isFalse, reason: '不留常驻加载态');
-      for (final HomeMetricId id in HomeMetricId.values) {
+      for (final HomeMetricId id in HomeMetricId.countMetrics) {
         expect(
           controller.stateOf(id).failure!.kind,
           MetricFailureKind.cancelled,

@@ -124,21 +124,30 @@ Spec: [spec.md](spec.md)
 #### Scenario: 常规竖屏上方留白
 
 - Test/check:
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::常规竖屏上方留白
   - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::classic登录仍保留上方连续留白
-- Assertion scope: 显式 classic 时常规竖屏品牌区和卡片下移均大于200逻辑像素，不出现卡通图案或Logo占位文字。
+- Assertion scope: classic 常规竖屏键盘收起时检查卡片下移、连续留白且没有占位图片、框或文字。
 
 #### Scenario: 键盘与小屏适配
 
 - Test/check:
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::键盘与小屏适配
   - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::双风格小屏大字键盘下字段错误和提交均可达
-- Assertion scope: 两风格在320宽、1.5/2倍字和模拟键盘下可滚动访问账号、密码与提交，空表单错误明确，装饰隐藏且无渲染异常。
+- Assertion scope: 两种员工风格用小屏、大字及键盘组合，验证品牌可收缩，滚动可操作账号、密码、错误提示与提交。
 
 #### Scenario: 新风格登录装饰与共享逻辑
 
 - Test/check:
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::新风格登录装饰与共享逻辑
   - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::cheerful员工登录装饰与管理端隔离且失败关闭
-- Assertion scope: cheerful 员工登录显示卡通图案并仍为 SharedLoginPage；认证失败只保留错误，无成功回调。管理端同一登录类不出现卡通图案，品牌区域保持紧凑位置。
-- Coverage note: 管理端具体组件外观另由隔离用例核验，未执行两套独立原生产物登录。
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端变体不套用员工端下移位置
+- Assertion scope: 确认同一 SharedLoginPage 和表单实现，cheerful 员工端有原创装饰，管理端无装饰或下移留白。两端认证失败不调用成功回调。
+
+#### Scenario: 管理端共享登录布局
+
+- Test/check:
+  - [X] pandora_actions/test/core/auth/shared_login_page_test.dart::管理端共享登录布局
+- Assertion scope: 检查两端唯一表单与管理端双栏、浅色品牌及深色同布局，窄屏上下重排并滚动。大字两字段等高，通过键盘切换密码明文与遮蔽、错误和提交可达，连击只请求一次，认证或准入失败不进入工作区。
 
 ### Requirement: 管理端以发布构建加载当前页面所需资源
 

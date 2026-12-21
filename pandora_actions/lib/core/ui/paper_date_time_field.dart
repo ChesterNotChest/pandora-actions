@@ -381,7 +381,9 @@ class _PaperDateTimePickerDialogState
         vertical: AppSpace.lg,
       ),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardBorder),
+      shape: RoundedRectangleBorder(
+        borderRadius: colors.panelRadius(AppRadius.cardBorder),
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 360, maxHeight: maxHeight),
         child: SizedBox(
@@ -571,7 +573,7 @@ class _PaperDateTimePickerDialogState
               child: InkWell(
                 key: const Key('paper-date-time-picker-year-toggle'),
                 onTap: _toggleYearPicker,
-                borderRadius: AppRadius.fieldBorder,
+                borderRadius: colors.panelRadius(AppRadius.fieldBorder),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpace.xxs,
@@ -723,7 +725,7 @@ class _PaperDateTimePickerDialogState
                     height: _kWheelRowHeight,
                     decoration: BoxDecoration(
                       color: colors.butter.withValues(alpha: 0.55),
-                      borderRadius: AppRadius.fieldBorder,
+                      borderRadius: colors.panelRadius(AppRadius.fieldBorder),
                     ),
                   ),
                 ),

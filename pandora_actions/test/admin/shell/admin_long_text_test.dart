@@ -238,7 +238,7 @@ void main() {
         tester,
         session: admittedSession(),
         bindings: AdminPageBindings(
-          home: (context, state) => longTextPage(text),
+          goals: (context, state) => longTextPage(text),
         ),
       );
 

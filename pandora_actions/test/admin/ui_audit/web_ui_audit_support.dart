@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import 'package:pandora_actions/core/theme/visual_brightness.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -108,7 +111,13 @@ Future<void> loadAuditFont() async {
 }
 
 /// 已通过管理端准入的会话替身（测试专用）。
-class AuditSessionPort implements AdminSessionPort {
+class AuditSessionPort implements AdminSessionPort, AdminLogoutPort {
+  @override
+  Future<bool> logout() async {
+    await clearAdminSession();
+    return true;
+  }
+
   AuditSessionPort({
     AdminPosition position = AdminPosition.administrator,
     String displayName = '安管·管理员甲',
@@ -190,6 +199,7 @@ Future<void> pumpAuditPage(
   double textScale = 1.0,
   Brightness brightness = Brightness.light,
   bool adminDensity = false,
+  bool standalone = false,
 }) async {
   await tester.runAsync(loadAuditFont);
   tester.view.physicalSize = viewport;
@@ -198,11 +208,17 @@ Future<void> pumpAuditPage(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
+  final mode = VisualBrightnessController(
+    brightness == Brightness.light
+        ? VisualBrightness.light
+        : VisualBrightness.dark,
+  );
+  addTearDown(mode.dispose);
   final Widget app = MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: brightness == Brightness.light
         ? AppTheme.of(Brightness.light, palette: AppColors.adminLight)
-        : AppTheme.dark(),
+        : AppTheme.dark(admin: true),
     builder: (BuildContext context, Widget? child) {
       final MediaQueryData media = MediaQuery.of(context);
       // builder 包住 Navigator/Overlay：截图因此包含对话框等浮层，
@@ -220,11 +236,16 @@ Future<void> pumpAuditPage(
         ),
       );
     },
-    home: AuditHarness(
-      location: location,
-      page: page,
-      session: AuditSessionPort(),
-    ),
+    home: standalone
+        ? page
+        : VisualBrightnessScope(
+            controller: mode,
+            child: AuditHarness(
+              location: location,
+              page: page,
+              session: AuditSessionPort(),
+            ),
+          ),
   );
   await tester.pumpWidget(app);
   // 首屏读取都是有限异步。给假动画一个明确上限，避免某个常驻进度动画

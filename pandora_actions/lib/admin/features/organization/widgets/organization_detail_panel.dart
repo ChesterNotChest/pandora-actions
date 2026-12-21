@@ -588,10 +588,7 @@ class _DetailHeader extends StatelessWidget {
     final text = AppTheme.text(context);
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: colors.sky,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: colors.sky),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

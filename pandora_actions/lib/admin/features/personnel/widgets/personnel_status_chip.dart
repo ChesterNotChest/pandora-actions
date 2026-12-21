@@ -19,6 +19,21 @@ class PersonnelStatusChip extends StatelessWidget {
     final AppTextStyles text = AppTheme.text(context);
     final bool disabled = status == PersonnelStatus.disabled;
 
+    if (colors.isAdminLight) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 6,
+            child: ColoredBox(
+              color: disabled ? colors.redMark : colors.greenMark,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(child: Text(status.label, style: text.nav)),
+        ],
+      );
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
@@ -31,9 +46,6 @@ class PersonnelStatusChip extends StatelessWidget {
             (disabled ? colors.coral : colors.mint).withValues(alpha: 0.6),
             colors.surface,
           ),
-          borderRadius: colors.isAdminLight
-              ? BorderRadius.circular(20)
-              : AppRadius.chipBorder,
           border: Border.all(color: colors.hairline, width: AppStroke.hair),
         ),
         child: Row(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
@@ -35,10 +36,8 @@ class GoalColumnFrame extends StatelessWidget {
     final text = AppTheme.text(context);
     return PaperCard(
       outerBorder: true,
-      color: title == '目标池'
+      color: !colors.isAdminLight && title == '目标池'
           ? colors.butter
-          : colors.isAdminLight
-          ? const Color(0xFFFEFEFE)
           : colors.surface,
       clip: true,
       padding: const EdgeInsets.all(AppSpace.md),
@@ -58,6 +57,15 @@ class GoalColumnFrame extends StatelessWidget {
                 runSpacing: AppSpace.xxs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
+                  if (colors.isAdminLight)
+                    EditorialIcon(
+                      title == '目标池'
+                          ? EditorialGlyph.list
+                          : EditorialGlyph.target,
+                      color: title == '目标池'
+                          ? colors.ochreMark
+                          : colors.blueMark,
+                    ),
                   Semantics(
                     header: true,
                     child: Text(title, style: text.section),
@@ -77,10 +85,10 @@ class GoalColumnFrame extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpace.sm),
+          Divider(height: AppSpace.sm, color: colors.hairline),
           Expanded(child: body),
           if (footer != null) ...<Widget>[
-            const SizedBox(height: AppSpace.sm),
+            Divider(height: AppSpace.sm, color: colors.hairline),
             footer!,
           ],
         ],

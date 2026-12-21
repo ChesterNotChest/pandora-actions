@@ -72,11 +72,8 @@ class _ReviewRepository implements CustomerRepository {
     int customerId,
     int liaisonId, {
     int positionSize = 20,
-  }) async => CustomerLiaisonLocation(
-    liaison: item,
-    positionPage: 0,
-    positionIndex: 0,
-  );
+  }) async =>
+      CustomerLiaisonLocation(liaison: item, positionPage: 0, positionIndex: 0);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

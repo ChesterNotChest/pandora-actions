@@ -37,39 +37,38 @@ Spec: [spec.md](spec.md)
 #### Scenario: 应用筛选与翻页
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::applyFiltersThenPageKeepsConditions
-- Assertion scope: 应用后第一页读取，翻页携带同条件，按服务端顺序展示，不重复页。
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::应用筛选与翻页
+- Assertion scope: 合法输入后核对请求带相同条件、稳定顺序和连续页无重复遗漏。
 
 #### Scenario: 非法日期区间
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::rejectsPartialReversedOrOver31DayRange
-- Assertion scope: 只填一端、逆序、超过 31 日即就地提示，不发请求。
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::非法日期区间
+- Assertion scope: 单端、逆序和超过 31 日逐项验证原位提示和不发请求。
 
 #### Scenario: 重置筛选
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::resetRestoresSevenDaysAndAllFilters
-- Assertion scope: 恢复最近七个业务日、空关键词、全部动作/目标/结果，从第一页读取。
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::重置筛选
+- Assertion scope: 检查最近七个业务日、空关键词、全部选项、保持当前容量和请求第一页。
 
 #### Scenario: 按结果筛选
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::resultFilterMapsToOptionalSuccessAndResetsPage
-- Assertion scope: 全部省略 `success`，成功发送 `success=true`，失败发送 `success=false`；应用结果筛选回第一页并保留其他条件。
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::按结果筛选
+- Assertion scope: 分别断言 success 省略、true、false，无 onlyFailed，保留其他条件从第一页读。
 
 #### Scenario: 切换每页条数
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_controller_test.dart::pageSizeChangeKeepsFiltersAndRequestsFirstPage
-  - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::pageSizeSelectorOffers20_50_100
-- Assertion scope: 切换 20/50/100 时保留筛选、请求 `page=0`、新 size 生效，后续翻页沿用，末页仍由服务端 `last` 判定。
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::切换每页条数
+- Assertion scope: 从零基页 3 容量 20 改为容量 50 请求页 1，沿用筛选，翻页仍为 50，last 截止。验证容量上下限 1 和 100。
 
 #### Scenario: 紧凑筛选保留应用语义
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_page_test.dart::filtersShowFullDatesAndKeepExplicitApplyAt$width
-- Assertion scope: 宽屏筛选压缩为单行/自然换行，仍保留“应用筛选/重置”，不变成选择即查；窄屏不裁掉筛选字段。
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::紧凑筛选保留应用语义
+- Assertion scope: 宽屏同排，窄屏可访问全部条件，选择不立即查询，应用及重置可用。
 
 ### Requirement: 系统日志页面呈现真实加载空态与失败态
 
@@ -149,38 +148,39 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::renders52WeeksWithMonthAndWeekdayLabels
-- Assertion scope: 52 列×7 行、周一开始含本周；月份标签与周一/三/五标签存在；未来日期不渲染格子。
+- Assertion scope: 检查热力图为 52 列×7 行、周一开始并含本周；显示月份标签与周一/三/五标签，未来日期不渲染格子
 
 #### Scenario: 颜色分级与空/失败/混合
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::mapsSuccessFailureEmptyAndMixedCellStyles
-- Assertion scope: 空日 #f0f0f0；成功绿四级、失败红四级；同日成功+失败为红/绿斜线；级别按当日计数/最大值分四档；失败/空日不显示绿色。
+- Assertion scope: 检查分别显示中性灰、绿色四级、红色四级、红/绿斜线混合；级别按当日计数相对最大值分四级，不把空日或失败日显示为绿色
 
 #### Scenario: tooltip 与读屏语义
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::tooltipAndSemanticsExposeCounts
-- Assertion scope: tooltip/读屏包含业务日期、成功数、失败数、总数、状态；图例为无操作/成功/失败/好坏参半；不出现“服务器存活/运行状态”措辞。
+- Assertion scope: 检查文案包含业务日期、成功数、失败数、总数和状态（无操作/成功/失败/好坏参半）；不把绿/红说成服务器存活或运行状态
 
 #### Scenario: 宽屏布局与窄 Web 滚动
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::wideLayoutKeepsWallAndSummarySideBySide
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::narrowWebScrollsWallWithoutShrinkingCells
-- Assertion scope: 宽屏墙与汇总并排；窄 Web 墙横向滚动，格子尺寸不压缩/不换行，图例仍可读。
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::桌面首屏可见分页并向下滚动查看独立统计
+- Assertion scope: 检查统计卡独立位于列表下方，首屏可见统计标题和分页，宽屏墙与汇总并排；窄 Web 墙横向滚动且格子不压缩、不换行，图例仍可读
 
 #### Scenario: 汇总与列表总数分开
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::wallTotalsAre52WeekAndSeparateFromListTotal
-- Assertion scope: 墙汇总标注最近52周总操作/成功/失败；列表总数标注当前筛选范围；墙不随列表筛选/分页改变。
+- Assertion scope: 检查墙汇总仍标注“最近52周”总量，列表总数标注当前筛选范围；两者不混用，墙不随列表筛选/分页改变
 
 #### Scenario: 日格不联动列表
 
 - Test/check:
   - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::dayCellDoesNotChangeListFilters
-- Assertion scope: 点击日格不改变列表筛选/页码、不导航；日格仅展示与 tooltip/读屏。
+- Assertion scope: 检查不改变列表筛选/页码，不导航到新路由；日格仅用于展示与 tooltip/读屏（参考交互无日格点击）
 
 ### Requirement: 热力图加载、失败与权限状态
 
@@ -272,8 +272,38 @@ Spec: [spec.md](spec.md)
 #### Scenario: 汇总卡扩大并对齐
 
 - Test/check:
-  - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::renders52WeeksWithMonthAndWeekdayLabels
-  - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::wallTotalsAre52WeekAndSeparateFromListTotal
-  - [X] pandora_actions/test/admin/audit/admin_audit_stats_test.dart::narrowWebScrollsWallWithoutShrinkingCells
-- Assertion scope: 放大汇总后 52 周格子、准确数值和窄屏可达性保留。
-- Coverage note: 蓝色卡宽高、顶部对齐和字号由本机截图及用户审核确认。
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_regression_test.dart::汇总卡扩大并对齐
+- Assertion scope: 测量统计卡右侧中性汇总区不小于现有宽高、顶部与墙对齐、标题和汇总字号保留放大档位，深色角色不变，窄屏堆叠无溢出且数字完整。
+
+### Requirement: 日志详情使用可理解的文字与差异标记
+
+#### Scenario: 字段新增、删除和修改
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::字段新增、删除和修改
+- Assertion scope: 比较前后快照中对象、数组与标量，核对增删标识、变化颜色和不变值，检查嵌套字段名以及空对象、空数组变化标记。
+- Coverage note: 检查可比较的安全快照。
+
+#### Scenario: 部分或缺失快照
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::truncationMarkersAreVisibleForBothSnapshots
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::triggerOperationShowsBadgeAndEmptyAfterState
+- Assertion scope: 截断与缺失快照显示提示，无虚假增删。
+- Coverage note: 使用截断和触发式动作夹具，两例均核对无虚假增删。
+
+#### Scenario: 同页查看与切换日志
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/admin_audit_responsive_layout_test.dart::同页查看与切换日志
+  - [X] pandora_actions/test/admin/ui_audit/industrial_editorial_regression_test.dart::展开日志
+- Assertion scope: 验证宽屏右侧独立滚动、切换记录更新和关闭前后列表滚动位置一致，无额外请求或详情弹窗。窄屏原位返回保留条件页码，筛选、翻页或失权时清除旧详情。
+- Coverage note: 06 采集右侧打开状态，另测窄屏返回。
+
+#### Scenario: 安全快照字段中文释义
+
+- Test/check:
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::安全快照字段中文释义
+  - [X] pandora_actions/test/admin/audit/admin_audit_detail_test.dart::copyProducesRedactedJsonSnapshotText
+- Assertion scope: 对照后端快照键集合，核对中文释义、嵌套、未知键、原值、空值与复制文本，字段释义不改变差异标记，不追加网络查询。
+- Coverage note: 仅解释安全字段，不改变复制协议。

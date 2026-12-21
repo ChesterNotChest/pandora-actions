@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
-/// Shared circular X; removes from this display configuration only.
+/// Shared X; removes from this display configuration only.
 class GoalRemoveButton extends StatelessWidget {
   const GoalRemoveButton({
     super.key,
@@ -21,6 +22,9 @@ class GoalRemoveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PaperIconButton(
     glyph: PaperGlyph.remove,
+    color: AppTheme.colors(context).isAdminLight
+        ? AppTheme.colors(context).redIcon
+        : null,
     semanticLabel: '$actionLabel：$goalText',
     tooltip: actionLabel,
     onPressed: onPressed,

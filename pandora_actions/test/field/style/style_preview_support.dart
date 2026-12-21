@@ -204,6 +204,13 @@ class PreviewCustomers implements CustomerRepository {
   }) async {}
 
   @override
+  Future<CustomerLiaisonLocation> locateCustomerLiaison(
+    int customerId,
+    int liaisonId, {
+    int positionSize = 20,
+  }) async => throw StateError('预览数据中没有对接记录');
+
+  @override
   Future<CustomerLiaison> loadCustomerLiaison(
     int customerId,
     int liaisonId,

@@ -53,6 +53,13 @@ class AdminShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final route = AdminNav.contextFor(location);
+    final archive = location == AdminRoutes.goalArchive;
+    final title = archive
+        ? "已归档目标"
+        : route.isMatched
+        ? route.label
+        : "未找到";
     final compact = MediaQuery.sizeOf(context).width < 760;
     final scope = AdminSessionScope.maybeOf(context);
     final snapshot = scope?.session.snapshot.value;
@@ -118,7 +125,9 @@ class AdminShell extends StatelessWidget {
                               ),
                             Expanded(
                               child: Text(
-                                '管理后台 / ${location.contains('archive') ? '目标管理 / 已归档目标' : AdminNav.items.where((item) => item.matches(location)).map((item) => item.label).firstOrNull ?? '首页'}',
+                                archive
+                                    ? '管理后台 / 目标管理 / $title'
+                                    : '管理后台 / $title',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: scheme.onSurfaceVariant,
@@ -128,43 +137,40 @@ class AdminShell extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        if (location != AdminRoutes.home)
-                          Row(
-                            children: <Widget>[
-                              if (location.contains('archive')) ...<Widget>[
-                                PaperIconButton(
-                                  tooltip: '返回目标管理',
-                                  semanticLabel: '返回目标管理',
-                                  glyph: PaperGlyph.chevronLeft,
-                                  onPressed: () =>
-                                      _handleSelect(context, AdminRoutes.goals),
-                                ),
-                                const SizedBox(width: 12),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  location.contains('archive')
-                                      ? '已归档目标'
-                                      : AdminNav.items
-                                                .where(
-                                                  (item) =>
-                                                      item.matches(location),
-                                                )
-                                                .map((item) => item.label)
-                                                .firstOrNull ??
-                                            '首页',
-                                  style: TextStyle(
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.1,
-                                    color: scheme.onSurface,
-                                  ),
+
+                        Row(
+                          children: <Widget>[
+                            if (archive) ...<Widget>[
+                              PaperIconButton(
+                                tooltip: '返回目标管理',
+                                semanticLabel: '返回目标管理',
+                                glyph: PaperGlyph.chevronLeft,
+                                onPressed: () =>
+                                    GoRouter.maybeOf(context)?.canPop() == true
+                                    ? context.pop()
+                                    : _handleSelect(context, AdminRoutes.goals),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: TextStyle(
+                                  fontSize: 36,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.1,
+                                  color: scheme.onSurface,
                                 ),
                               ),
-                            ],
-                          ),
-                        if (location != AdminRoutes.home)
-                          const SizedBox(height: 10),
+                            ),
+                          ],
+                        ),
+
+                        Divider(
+                          height: constraints.maxHeight >= 960 ? 40 : 16,
+                          thickness: 1.4,
+                          color: scheme.onSurface.withValues(alpha: .92),
+                        ),
                         Expanded(child: child),
                         const SizedBox(height: 20),
                         Text(

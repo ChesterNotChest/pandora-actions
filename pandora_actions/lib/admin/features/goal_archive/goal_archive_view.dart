@@ -3,6 +3,7 @@ import '../../shell/admin_work_area.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
 
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
@@ -285,12 +286,26 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
               spacing: AppSpace.sm,
               runSpacing: AppSpace.xs,
               children: <Widget>[
-                Text(
-                  GoalArchiveTexts.countSummary(
-                    total: _controller.total,
-                    loaded: _controller.loadedCount,
-                  ),
-                  style: styles.dense,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (AppTheme.colors(context).isAdminLight)
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpace.xs),
+                        child: EditorialIcon(
+                          EditorialGlyph.archive,
+                          color: AppTheme.colors(context).ochreIcon,
+                          size: 18,
+                        ),
+                      ),
+                    Text(
+                      GoalArchiveTexts.countSummary(
+                        total: _controller.total,
+                        loaded: _controller.loadedCount,
+                      ),
+                      style: styles.nav,
+                    ),
+                  ],
                 ),
                 // 管理端为鼠标键盘语境：刷新入口放在数据区（页眉不放刷新按钮）。
                 PaperButton(
@@ -321,6 +336,7 @@ class _GoalArchiveViewState extends State<GoalArchiveView> {
             ),
           const SizedBox(height: AppSpace.sm),
           _ColumnHeader(styles: styles),
+          Divider(height: AppSpace.sm, color: AppTheme.colors(context).rule),
         ],
       ),
     );

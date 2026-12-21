@@ -52,9 +52,9 @@ class LoginLayoutSpec {
     horizontalPadding: 24,
   );
 
-  /// 管理端：不套用移动端下移位置，紧凑居中。
+  /// 管理端表单留出左右各 24，桌面可用宽度 488。
   static const LoginLayoutSpec admin = LoginLayoutSpec(
-    maxCardWidth: 420,
+    maxCardWidth: 536,
     brandSpaceFactor: 0.06,
     brandSpaceMax: 72,
     horizontalPadding: 24,
@@ -259,7 +259,9 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
       ),
       child: CheerfulPaper(
         child: Scaffold(
-          backgroundColor: CheerfulSkin.enabled(context) || colors.isFieldLight
+          backgroundColor: widget.variant == LoginVariant.admin
+              ? colors.surface
+              : CheerfulSkin.enabled(context) || colors.isFieldLight
               ? Colors.transparent
               : Theme.of(context).scaffoldBackgroundColor,
           body: SafeArea(
@@ -273,6 +275,102 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
                     ? constraints.maxHeight
                     : media.size.height;
                 // 小屏 / 文字放大 / 软键盘展开时收缩品牌留白，让表单可滚动。
+                if (widget.variant == LoginVariant.admin) {
+                  final wide = constraints.maxWidth >= 900 && textScale <= 1.5;
+                  final brand = Column(
+                    key: LoginKeys.brandWhitespace,
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        wide ? 'PANDORA\nACTIONS' : 'PANDORA  /  ACTIONS',
+                        style:
+                            (wide
+                                    ? Theme.of(context).textTheme.headlineMedium
+                                    : Theme.of(context).textTheme.labelLarge)
+                                ?.copyWith(
+                                  height: 1.05,
+                                  letterSpacing: wide ? 4 : 2,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                      ),
+                      if (wide) Divider(height: 36, color: colors.ink),
+                      SizedBox(height: wide ? 8 : 12),
+                      Text(
+                        '管理后台',
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      if (wide) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          '组织、人员、目标与运行记录的统一工作台',
+                          style: TextStyle(color: colors.inkMuted),
+                        ),
+                        const SizedBox(height: 24),
+                        Row(
+                          children: [
+                            for (final swatch in [
+                              colors.blueMark,
+                              colors.greenMark,
+                              colors.ochreMark,
+                              colors.violetMark,
+                            ])
+                              Container(
+                                width: 22,
+                                height: 5,
+                                margin: const EdgeInsets.only(right: 4),
+                                color: swatch,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  );
+                  final form = ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: spec.maxCardWidth),
+                    child: _buildCard(context, failure),
+                  );
+                  return SingleChildScrollView(
+                    key: LoginKeys.formScroll,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: availableHeight),
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(wide ? 48 : 20),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1472),
+                            child: wide
+                                ? Row(
+                                    children: [
+                                      Expanded(child: brand),
+                                      Container(
+                                        height: availableHeight * .85,
+                                        width: 1,
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 48,
+                                        ),
+                                        color: colors.rule,
+                                      ),
+                                      form,
+                                    ],
+                                  )
+                                : Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      brand,
+                                      const SizedBox(height: 24),
+                                      form,
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 final compact =
                     keyboardInset > 0 ||
                     availableHeight < 560 ||
@@ -351,6 +449,9 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
     // 本页不复制配色、字级与图标（见 standard--frontend-visual-style）。
     return PaperCard(
       key: LoginKeys.card,
+      hairline:
+          widget.variant != LoginVariant.admin ||
+          !AppTheme.colors(context).isAdminLight,
       padding: const EdgeInsets.all(24),
       child: Form(
         key: _formKey,
@@ -362,11 +463,15 @@ class _SharedLoginPageState extends State<SharedLoginPage> {
             children: [
               Text(
                 _title,
-                textAlign: TextAlign.center,
+                textAlign: widget.variant == LoginVariant.admin
+                    ? TextAlign.start
+                    : TextAlign.center,
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              if (widget.variant == LoginVariant.admin)
+                Divider(height: 28, color: AppTheme.colors(context).hairline),
               if (widget.subtitle != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -502,7 +607,8 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppTheme.colors(context)
+            .panelRadius(BorderRadius.circular(12)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

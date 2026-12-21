@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:pandora_actions/core/theme/app_theme.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
+
 import 'package:flutter/material.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 import 'package:pandora_actions/core/theme/visual_brightness.dart';
@@ -10,10 +13,7 @@ import 'admin_page_dependencies.dart';
 import 'admin_password_dialog.dart';
 import 'admin_session.dart';
 
-/// 左侧导航栏：纸面底色、主文字色、同系列轮廓图标；浅色选中项沿用参考图的
-/// 浅蓝底，深色回落到主题的柔和黄底，并始终保留明确的形状标记（左侧竖条 +
-/// 加粗文字），不靠颜色单独表意。
-///
+/// 浅色导航使用单色选中条与分组线，深色保留原主题标记。
 /// 导航文字标签始终可见（重要导航不以图标替代）；窄屏只收窄栏宽，
 /// 条目文字仍完整展示。
 class AdminNavRail extends StatelessWidget {
@@ -31,10 +31,6 @@ class AdminNavRail extends StatelessWidget {
   static const Key surfaceKey = ValueKey<String>('admin-nav-rail-surface');
 
   /// 浅色导航引用图的取色；深色由当前主题角色推导，见 [build]。
-  static const Color lightSurface = Color(0xFFF9FCFF);
-  static const Color lightSelectedSurface = Color(0xFFDDEDFC);
-  static const Color lightSelectedMarker = Color(0xFF79B5EB);
-  static const Color lightLogoMuted = Color(0xFF5A6678);
 
   /// 当前地址，用于高亮。
   final String location;
@@ -52,9 +48,9 @@ class AdminNavRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final bool isDark = scheme.brightness == Brightness.dark;
-    final Color surface = isDark ? scheme.surfaceContainerLowest : lightSurface;
-    final Color logoMuted = isDark ? scheme.onSurfaceVariant : lightLogoMuted;
+    final colors = AppTheme.colors(context);
+    final surface = scheme.surfaceContainerLowest;
+    final logoMuted = scheme.onSurfaceVariant;
     // 仅管理员展示“系统日志”；这只是入口可见性，服务端 audt 授权仍为准。
     final snapshot = AdminSessionScope.maybeOf(context)?.session.snapshot.value;
     final bool isAdministrator =
@@ -68,6 +64,13 @@ class AdminNavRail extends StatelessWidget {
         key: surfaceKey,
         width: widthFor(narrow: narrow),
         color: surface,
+        foregroundDecoration: colors.isAdminLight
+            ? BoxDecoration(
+                border: Border(
+                  right: BorderSide(color: colors.ink.withValues(alpha: .45)),
+                ),
+              )
+            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -77,14 +80,16 @@ class AdminNavRail extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(30, 28, 20, 28),
+                      padding: const EdgeInsets.fromLTRB(24, 22, 20, 16),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Row(
                           children: <Widget>[
-                            const Icon(Icons.motion_photos_on, size: 44),
-                            const SizedBox(width: 12),
+                            if (!colors.isAdminLight) ...[
+                              const Icon(Icons.motion_photos_on, size: 44),
+                              const SizedBox(width: 12),
+                            ],
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
@@ -92,7 +97,8 @@ class AdminNavRail extends StatelessWidget {
                                   'Pandora',
                                   style: TextStyle(
                                     fontSize: 24,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.2,
                                     color: scheme.onSurface,
                                   ),
                                 ),
@@ -110,31 +116,55 @@ class AdminNavRail extends StatelessWidget {
                         ),
                       ),
                     ),
-                    for (final group in AdminNav.groups) ...<Widget>[
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          narrow ? 12 : 16,
-                          12,
-                          narrow ? 12 : 16,
-                          4,
-                        ),
-                        child: Text(
-                          group.label,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                    if (colors.isAdminLight)
+                      Divider(
+                        height: 1,
+                        indent: 24,
+                        endIndent: 24,
+                        color: colors.rule,
+                      ),
+                    for (final group in AdminNav.groups)
+                      if (grouped[group]!.isNotEmpty) ...<Widget>[
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            narrow ? 12 : 16,
+                            12,
+                            narrow ? 12 : 16,
+                            4,
+                          ),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                flex: 2,
+                                child: Text(
+                                  group.label,
+                                  style: textTheme.labelMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              if (colors.isAdminLight) ...[
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Divider(
+                                    height: 1,
+                                    color: colors.hairline,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                      ),
-                      for (final item
-                          in grouped[group] ?? const <AdminNavItem>[])
-                        AdminNavTile(
-                          key: ValueKey<String>('admin-nav-${item.id}'),
-                          item: item,
-                          selected: item.matches(location),
-                          onSelect: onSelect,
-                          narrow: narrow,
-                        ),
-                    ],
+                        for (final item
+                            in grouped[group] ?? const <AdminNavItem>[])
+                          AdminNavTile(
+                            key: ValueKey<String>('admin-nav-${item.id}'),
+                            item: item,
+                            selected: item.matches(location),
+                            onSelect: onSelect,
+                            narrow: narrow,
+                          ),
+                      ],
                     const SizedBox(height: 12),
                   ],
                 ),
@@ -169,17 +199,26 @@ class AdminNavTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final bool isDark = scheme.brightness == Brightness.dark;
+    final colors = AppTheme.colors(context);
+    final (symbol, accent) = switch (item.id) {
+      'goals' => (EditorialGlyph.target, colors.blueIcon),
+      'customer-import' => (EditorialGlyph.upload, colors.greenIcon),
+      'personnel' => (EditorialGlyph.people, colors.violetIcon),
+      'organization' => (EditorialGlyph.organization, colors.ochreIcon),
+      'task-history' => (EditorialGlyph.history, colors.ochreIcon),
+      _ => (EditorialGlyph.document, colors.blueIcon),
+    };
     final background = selected
-        ? (isDark ? scheme.primaryContainer : AdminNavRail.lightSelectedSurface)
+        ? (isDark ? scheme.primaryContainer : scheme.primary)
         : Colors.transparent;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    final foreground = selected
+        ? (isDark ? scheme.onPrimaryContainer : scheme.onPrimary)
+        : scheme.onSurface;
     final marker = selected
-        ? (isDark
-              ? scheme.onPrimaryContainer
-              : AdminNavRail.lightSelectedMarker)
+        ? (isDark ? scheme.onPrimaryContainer : Colors.transparent)
         : Colors.transparent;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : 8, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 14, vertical: 1),
       child: Semantics(
         // 每个条目是独立的语义节点：导航项的名称、说明与选中态各自可读，
         // 不与导航栏容器的名称合并。
@@ -192,14 +231,14 @@ class AdminNavTile extends StatelessWidget {
         child: ExcludeSemantics(
           child: Material(
             color: background,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.zero,
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.zero,
               onTap: () => onSelect(item.path),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: narrow ? 10 : 12,
-                  vertical: 10,
+                  horizontal: narrow ? 8 : 10,
+                  vertical: 5,
                 ),
                 child: Row(
                   children: <Widget>[
@@ -212,13 +251,19 @@ class AdminNavTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                    const SizedBox(width: 9),
-                    Icon(item.icon, size: 18, color: foreground),
+                    SizedBox(width: isDark ? 9 : 0),
+                    if (colors.isAdminLight)
+                      EditorialIcon(
+                        symbol,
+                        color: selected ? foreground : accent,
+                      )
+                    else
+                      Icon(item.icon, size: 18, color: foreground),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         item.label,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.labelLarge?.copyWith(
                           color: foreground,
@@ -319,10 +364,10 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
     final brightness = VisualBrightnessScope.maybeOf(context);
     final textTheme = Theme.of(context).textTheme;
     final bool isDark = scheme.brightness == Brightness.dark;
-    final Color accountSurface = isDark ? scheme.surface : Colors.white;
-    final Color accountBorder = isDark
-        ? scheme.outlineVariant
-        : const Color(0xFFE5EDF6);
+    final accountSurface = isDark
+        ? scheme.surface
+        : scheme.surfaceContainerLowest;
+    final accountBorder = scheme.outlineVariant;
     final principal = snapshot.principal;
     final IconData icon;
     final String text;
@@ -359,13 +404,30 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
             decoration: BoxDecoration(
               color: accountSurface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: accountBorder),
+              borderRadius: BorderRadius.zero,
+              border: isDark ? Border.all(color: accountBorder) : null,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                if (!isDark &&
+                    principal != null &&
+                    principal.displayName.trim().isNotEmpty)
+                  Container(
+                    width: 30,
+                    height: 30,
+                    color: scheme.onSurface,
+                    alignment: Alignment.center,
+                    child: Text(
+                      principal.displayName.trim().characters.first,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: scheme.surface,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(icon, size: 20, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 8),
                 Expanded(
                   child: AdminOverflowText(
@@ -419,14 +481,17 @@ class _AdminSessionFooterState extends State<AdminSessionFooter> {
                 ),
                 if (brightness != null) ...[
                   const SizedBox(width: 4),
-                  PaperButton(
-                    key: AdminSessionFooter.brightnessButtonKey,
-                    label: isDark ? '白天' : '夜间',
-                    variant: PaperButtonVariant.secondary,
-                    semanticHint: isDark ? '切换到白天模式' : '切换到夜间模式',
-                    onPressed: brightness.isSaving
-                        ? null
-                        : () => brightness.toggle(scheme.brightness),
+                  Tooltip(
+                    message: isDark ? '切换到白天模式' : '切换到夜间模式',
+                    child: PaperButton(
+                      key: AdminSessionFooter.brightnessButtonKey,
+                      label: isDark ? '白天' : '夜间',
+                      variant: PaperButtonVariant.secondary,
+                      semanticHint: isDark ? '切换到白天模式' : '切换到夜间模式',
+                      onPressed: brightness.isSaving
+                          ? null
+                          : () => brightness.toggle(scheme.brightness),
+                    ),
                   ),
                 ],
               ],

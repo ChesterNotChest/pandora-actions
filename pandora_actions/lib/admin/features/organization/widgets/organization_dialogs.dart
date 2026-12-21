@@ -239,9 +239,6 @@ class _OrganizationFormDialogState extends State<OrganizationFormDialog> {
       key: OrganizationKeys.dialog,
       backgroundColor: colors.paper,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: OrganizationFormDialog.maxWidth,
@@ -567,9 +564,6 @@ class _DepartmentJoinConfirmDialogState
       key: OrganizationKeys.joinDepartmentDialog,
       backgroundColor: colors.paper,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: OrganizationFormDialog.maxWidth,
@@ -709,9 +703,6 @@ class _OrganizationConfirmDialogState extends State<OrganizationConfirmDialog> {
       key: OrganizationKeys.dialog,
       backgroundColor: colors.paper,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: OrganizationConfirmDialog.maxWidth,

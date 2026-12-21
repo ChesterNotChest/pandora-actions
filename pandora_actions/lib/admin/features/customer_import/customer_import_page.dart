@@ -1,14 +1,21 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:pandora_actions/core/ui/editorial_icon.dart';
 
 import '../../../core/errors/app_failure.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../shell/admin_session.dart';
+import '../../../core/ui/paper_ui.dart';
+import '../home/admin_home_repository.dart';
+import '../home/admin_home_controller.dart';
+import 'customer_import_metrics.dart';
 import 'customer_import.dart';
 
 class CustomerImportPage extends StatefulWidget {
   const CustomerImportPage({
     super.key,
+    this.metrics,
     this.pickFile = openCustomerImportFile,
     this.parseFile = parseCustomerImportInBackground,
     this.gateway = const UnavailableCustomerImportGateway(),
@@ -17,6 +24,7 @@ class CustomerImportPage extends StatefulWidget {
   final Future<XFile?> Function() pickFile;
   final Future<List<CustomerImportRow>> Function(Uint8List) parseFile;
   final CustomerImportGateway gateway;
+  final AdminHomeRepository? metrics;
 
   @override
   State<CustomerImportPage> createState() => _CustomerImportPageState();
@@ -58,12 +66,38 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
   (String?, AdminAdmissionStatus?, AdminPosition?)? _identity;
   int _generation = 0;
   bool _forbidden = false;
+  AdminHomeController? _metrics;
+  bool _visible = true;
+
+  void _bindMetrics() {
+    _metrics?.dispose();
+    _metrics = null;
+    if (_forbidden ||
+        _session?.snapshot.value.isAdmitted != true ||
+        widget.metrics == null) {
+      return;
+    }
+    _metrics = AdminHomeController(repository: widget.metrics)
+      ..setVisible(_visible)
+      ..load();
+  }
+
+  @override
+  void didUpdateWidget(CustomerImportPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.metrics != widget.metrics) _bindMetrics();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
     final session = AdminSessionScope.maybeOf(context)?.session;
-    if (identical(session, _session)) return;
+    _visible = visible;
+    if (identical(session, _session)) {
+      _metrics?.setVisible(visible);
+      return;
+    }
     _session?.snapshot.removeListener(_sessionChanged);
     _session = session;
     session?.snapshot.addListener(_sessionChanged);
@@ -73,6 +107,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
   @override
   void dispose() {
     _session?.snapshot.removeListener(_sessionChanged);
+    _metrics?.dispose();
     _horizontal.dispose();
     super.dispose();
   }
@@ -90,11 +125,12 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
     if (_identity != _currentIdentity) setState(_resetSession);
   }
 
-  void _resetSession() {
+  void _resetSession({bool denied = false}) {
     _identity = _currentIdentity;
     _generation++;
     _busy = false;
-    _forbidden = false;
+    _forbidden = denied;
+    _bindMetrics();
     _result = null;
     _skippedDetails = const [];
     _clearDraft();
@@ -239,8 +275,7 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
       if (!_current(generation)) return;
       setState(() {
         if (failure is AppFailure && failure.kind == FailureKind.forbidden) {
-          _resetSession();
-          _forbidden = true;
+          _resetSession(denied: true);
           return;
         }
         _error = failure is AppFailure ? failure.userMessage : '无法完成导入请求，请重试';
@@ -292,111 +327,140 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
         child: Text('当前账号无权导入客户。'),
       );
     }
+    final metrics = _metrics != null
+        ? CustomerImportMetrics(controller: _metrics!)
+        : const SizedBox.shrink();
     if (rows == null && _result == null) {
       return SingleChildScrollView(
-        child: Material(
-          color: theme.colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: theme.dividerColor),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '从 Excel 导入客户',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            metrics,
+            Material(
+              color: theme.colorScheme.surface,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: theme.dividerColor),
+                borderRadius: AppTheme.colors(context)
+                    .panelRadius(BorderRadius.circular(16)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '从 Excel 导入客户',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '请选择不超过 5 MiB 的 .xlsx 文件。浏览器只读取第一个工作表，确认导入后才会写入客户资料。',
+                    ),
+                    const SizedBox(height: 20),
+                    PaperButton(
+                      onPressed: _busy ? null : _choose,
+                      label: '选择 Excel',
+                    ),
+                    if (_busy) const LinearProgressIndicator(),
+                    if (_error case final error?)
+                      Text(
+                        error,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  '请选择不超过 5 MiB 的 .xlsx 文件。浏览器只读取第一个工作表，确认导入后才会写入客户资料。',
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: _busy ? null : _choose,
-                  icon: const Icon(Icons.upload_file_outlined),
-                  label: const Text('选择 Excel'),
-                ),
-                if (_busy) const LinearProgressIndicator(),
-                if (_error case final error?)
-                  Text(error, style: TextStyle(color: theme.colorScheme.error)),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       );
     }
     return Material(
       color: Colors.transparent,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _choose,
-                icon: const Icon(Icons.folder_open),
-                label: Text(rows == null ? '选择 Excel' : '重新选择 Excel'),
-              ),
-              if (rows != null) ...[
-                OutlinedButton(
-                  onPressed: canPreview ? () => _send(selection) : null,
-                  child: const Text('预览'),
-                ),
-                FilledButton(
-                  onPressed: canCommit
-                      ? () => _send(selection, commit: true)
-                      : null,
-                  child: const Text('确认导入'),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_busy) const LinearProgressIndicator(),
-          if (_result case final result?) Text(result),
-          if (_skippedDetails.isNotEmpty)
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: _skippedDetails.length,
-                itemBuilder: (_, index) => Text(_skippedDetails[index]),
-              ),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .36,
             ),
-          if (_error case final error?)
-            Text(
-              error,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (rows != null) ...[
-            Wrap(
-              spacing: 16,
-              children: [
-                Text(
-                  _filename ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
-                ),
-                Text(
-                  '共 ${rows.length} 行，错误 ${rows.where((row) => row.errors.isNotEmpty).length} 行',
-                ),
-              ],
-            ),
-            if (_preview.isNotEmpty)
-              Text(
-                '预览：新建 ${_statusCount('CREATE')}，更新 ${_statusCount('UPDATE')}，'
-                '跳过 ${_statusCount('SKIP')}，冲突 ${_statusCount('CONFLICT')}',
-              ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  metrics,
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      PaperButton(
+                        variant: PaperButtonVariant.secondary,
+                        onPressed: _busy ? null : _choose,
+                        label: rows == null ? '选择 Excel' : '重新选择 Excel',
+                      ),
+                      if (rows != null) ...[
+                        PaperButton(
+                          variant: PaperButtonVariant.secondary,
+                          onPressed: canPreview ? () => _send(selection) : null,
+                          label: '预览',
+                        ),
+                        PaperButton(
+                          onPressed: canCommit
+                              ? () => _send(selection, commit: true)
+                              : null,
+                          label: '确认导入',
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_busy) const LinearProgressIndicator(),
+                  if (_result case final result?) Text(result),
+                  if (_skippedDetails.isNotEmpty)
+                    ListView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      shrinkWrap: true,
+                      itemCount: _skippedDetails.length,
+                      itemBuilder: (_, index) => Text(_skippedDetails[index]),
+                    ),
+                  if (_error case final error?)
+                    Text(
+                      error,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  if (rows != null) ...[
+                    Wrap(
+                      spacing: 16,
+                      children: [
+                        Text(
+                          _filename ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          '共 ${rows.length} 行，错误 ${rows.where((row) => row.errors.isNotEmpty).length} 行',
+                        ),
+                      ],
+                    ),
+                    if (_preview.isNotEmpty)
+                      Text(
+                        '预览：新建 ${_statusCount('CREATE')}，更新 ${_statusCount('UPDATE')}，'
+                        '跳过 ${_statusCount('SKIP')}，冲突 ${_statusCount('CONFLICT')}',
+                      ),
 
-            const SizedBox(height: 8),
+                    const SizedBox(height: 8),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (rows != null) ...[
             Expanded(
               child: rows.isEmpty
                   ? const Center(child: Text('未发现可导入的数据行'))
@@ -449,7 +513,14 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
 
   static const _widths = <double>[44, 114, 156, 88, 170, 128, 128, 106, 106];
 
-  Widget _cell(int column, Widget child) => SizedBox(
+  Widget _cell(int column, Widget child) => column == 0
+      ? _fixedCell(column, child)
+      : Expanded(
+          flex: _widths[column].toInt(),
+          child: _fixedCell(column, child),
+        );
+
+  Widget _fixedCell(int column, Widget child) => SizedBox(
     width: _widths[column],
     child: Padding(padding: const EdgeInsets.all(4), child: child),
   );
@@ -462,12 +533,25 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
       controller: _horizontal,
       scrollDirection: Axis.horizontal,
       child: SizedBox(
-        width: _widths.reduce((total, width) => total + width),
+        width: _widths
+            .reduce((total, width) => total + width)
+            .clamp(constraints.maxWidth, double.infinity),
         height: constraints.maxHeight,
         child: Column(
           children: [
-            ColoredBox(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            Container(
+              decoration: BoxDecoration(
+                color: AppTheme.colors(context).isAdminLight
+                    ? Theme.of(context).colorScheme.surface
+                    : Theme.of(context).colorScheme.surfaceContainerLow,
+                border: Border(
+                  top: BorderSide(
+                    color: AppTheme.colors(context).ink,
+                    width: 1.4,
+                  ),
+                  bottom: BorderSide(color: AppTheme.colors(context).rule),
+                ),
+              ),
               child: Row(
                 children: [
                   for (final (index, title) in const [
@@ -618,7 +702,14 @@ class _CustomerImportPageState extends State<CustomerImportPage> {
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.all(4),
                   tooltip: excluded ? '恢复第 $number 行' : '排除第 $number 行',
-                  icon: Icon(excluded ? Icons.undo : Icons.close),
+                  icon: AppTheme.colors(context).isAdminLight
+                      ? EditorialIcon(
+                          excluded ? EditorialGlyph.back : EditorialGlyph.close,
+                          color: excluded
+                              ? AppTheme.colors(context).blueIcon
+                              : AppTheme.colors(context).redIcon,
+                        )
+                      : Icon(excluded ? Icons.undo : Icons.close),
                 ),
               ),
               _cell(

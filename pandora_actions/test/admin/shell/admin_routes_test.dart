@@ -8,12 +8,78 @@ import 'package:pandora_actions/admin/shell/admin_routes.dart';
 import 'package:pandora_actions/admin/shell/admin_session.dart';
 import 'package:pandora_actions/admin/shell/admin_work_area.dart';
 
+import 'package:go_router/go_router.dart';
+import 'package:pandora_actions/admin/pages/admin_goal_page.dart';
+
+import '../goal/fake_goal_repository.dart';
 import 'support/admin_shell_test_support.dart';
 
 /// 管理端路由的深链、准入重定向与边界验证。
 void main() {
   group('管理端路由', () {
-    testWidgets('客户导入直达在准入后进入且未准入回登录页', (tester) async {
+    testWidgets('业务深链和准入', (tester) async {
+      for (final path in AdminRoutes.businessPaths) {
+        if (path == AdminRoutes.home) continue;
+        final location = '$path?source=bookmark';
+        final context = await pumpAdminAppAndCaptureContext(
+          tester,
+          session: admittedSession(),
+          initialLocation: location,
+        );
+        expect(GoRouterState.of(context).uri.toString(), location);
+        await pumpAdminApp(
+          tester,
+          session: FakeAdminSessionPort(
+            initial: AdminSessionSnapshot.signedOut,
+          ),
+          initialLocation: location,
+        );
+        expect(find.byType(AdminLoginGate), findsOneWidget);
+        expect(find.byType(AdminWorkArea), findsNothing);
+      }
+    });
+    testWidgets('导入入口可达', (tester) async {
+      await pumpAdminApp(tester, session: admittedSession());
+      final tile = find.byKey(const Key('admin-nav-customer-import'));
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(tester.widget<AdminNavTile>(tile).selected, isTrue);
+      expect(
+        GoRouterState.of(tester.element(find.byType(ShellTestPage))).uri.path,
+        AdminRoutes.customerImport,
+      );
+    });
+    testWidgets('不扩大操作权限', (tester) async {
+      final repo = FakeAdminGoalRepository(
+        access: const AdminGoalAccess(
+          role: AdminGoalRole.departmentHead,
+          canView: true,
+          canEdit: false,
+        ),
+        ongoing: [fakeGoal('g1', text: '只读目标')],
+        configIds: ['g1'],
+      );
+      for (final start in [AdminRoutes.goals, AdminRoutes.personnel]) {
+        await pumpAdminApp(
+          tester,
+          session: admittedSession(position: AdminPosition.departmentHead),
+          initialLocation: start,
+          bindings: AdminPageBindings(
+            goals: (_, state) => AdminGoalPage(repository: repo),
+            personnel: shellTestBindings().personnel,
+          ),
+        );
+        if (start != AdminRoutes.goals) {
+          await tester.tap(find.byKey(const Key('admin-nav-goals')));
+          await tester.pumpAndSettle();
+        }
+        expect(find.text('只读目标'), findsWidgets);
+        expect(find.text('保存配置'), findsNothing);
+        expect(find.text('新建目标'), findsNothing);
+        expect(find.byKey(const Key('goal-pool-edit-g1')), findsNothing);
+      }
+    });
+    testWidgets('管理员直达与非管理员回登录', (tester) async {
       await tester.runAsync(() => AdminPageBindings.loadAllBusinessCode());
       await pumpAdminApp(
         tester,
@@ -59,18 +125,18 @@ void main() {
       expect(find.text('测试页面：人员'), findsNothing);
     });
 
-    testWidgets('已准入时访问 /login 回到首页', (tester) async {
+    testWidgets('已准入时访问 /login 回到目标管理', (tester) async {
       await pumpAdminApp(
         tester,
         session: admittedSession(),
         initialLocation: AdminRoutes.login,
       );
 
-      expect(find.text('测试页面：首页'), findsOneWidget);
+      expect(find.text('测试页面：目标'), findsOneWidget);
       expect(find.byType(AdminNavRail), findsOneWidget);
     });
 
-    testWidgets('登录成功后从登录页进入首页', (tester) async {
+    testWidgets('登录成功默认落点', (tester) async {
       final session = FakeAdminSessionPort(
         initial: const AdminSessionSnapshot(
           status: AdminAdmissionStatus.unauthenticated,
@@ -97,7 +163,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AdminLoginGate), findsNothing);
-      expect(find.text('测试页面：首页'), findsOneWidget);
+      expect(find.text('测试页面：目标'), findsOneWidget);
     });
 
     testWidgets('已准入时未知路径在工作区内显示未找到页面', (tester) async {
@@ -174,7 +240,7 @@ void main() {
       expect(find.text('系统信息'), findsNothing);
     });
 
-    testWidgets('归档任务只读例外与普通tasks路由隔离', (tester) async {
+    testWidgets('不保留任务管理导航', (tester) async {
       await pumpAdminApp(
         tester,
         session: admittedSession(),
@@ -185,7 +251,7 @@ void main() {
       expect(find.byType(AdminWorkArea), findsOneWidget);
       expect(find.text('找不到该页面'), findsOneWidget);
       // 不渲染任务页面，也不静默跳回首页冒充成功。
-      expect(find.text('测试页面：首页'), findsNothing);
+      expect(find.text('测试页面：目标'), findsNothing);
       expect(find.text('测试页面：任务'), findsNothing);
     });
 
@@ -200,7 +266,7 @@ void main() {
       for (final path in AdminRoutes.businessPaths) {
         expect(fieldPaths.contains(path), isFalse, reason: '$path 属于员工端');
       }
-      expect(AdminRoutes.businessPaths.length, 8);
+      expect(AdminRoutes.businessPaths.length, 7);
       expect(
         AdminRoutes.capabilities.keys.toSet(),
         AdminRoutes.businessPaths.toSet(),
