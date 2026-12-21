@@ -17,6 +17,10 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 /**
@@ -80,9 +84,18 @@ public class MessageDelivery {
             return result(Status.FAILED, "invalid textbelt request");
         }
 
+        CompletableFuture<HttpResponse<String>> future = null;
         try {
-            HttpResponse<String> response = httpClient.send(
+            long deadlineNanos = System.nanoTime()
+                    + Duration.ofMillis(properties.getTextbelt().getRequestTimeoutMs()).toNanos();
+            future = httpClient.sendAsync(
                     request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            long remainingNanos = deadlineNanos - System.nanoTime();
+            if (remainingNanos <= 0) {
+                future.cancel(true);
+                return result(Status.FAILED, "request timed out");
+            }
+            HttpResponse<String> response = future.get(remainingNanos, TimeUnit.NANOSECONDS);
             int status = response.statusCode();
             JsonNode root = parse(response.body());
             if (status < 200 || status >= 300) {
@@ -98,13 +111,26 @@ public class MessageDelivery {
                         failureDetail("provider rejected", root, apiKey));
             }
             return result(Status.ACCEPTED, "accepted by provider");
-        } catch (HttpTimeoutException ex) {
+        } catch (TimeoutException ex) {
+            if (future != null) {
+                future.cancel(true);
+            }
             return result(Status.FAILED, "request timed out");
         } catch (InterruptedException ex) {
+            if (future != null) {
+                future.cancel(true);
+            }
             Thread.currentThread().interrupt();
             return result(Status.FAILED, "request interrupted");
-        } catch (IOException ex) {
-            return result(Status.FAILED, "provider unavailable");
+        } catch (ExecutionException ex) {
+            Throwable cause = ex.getCause();
+            if (cause instanceof HttpTimeoutException) {
+                return result(Status.FAILED, "request timed out");
+            }
+            if (cause instanceof IOException) {
+                return result(Status.FAILED, "provider unavailable");
+            }
+            return result(Status.FAILED, "request failed");
         } catch (RuntimeException ex) {
             return result(Status.FAILED, "request failed");
         }

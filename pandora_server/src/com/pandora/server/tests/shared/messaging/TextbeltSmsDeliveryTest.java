@@ -75,7 +75,7 @@ public class TextbeltSmsDeliveryTest {
     @DisplayName("successFalseHttpErrorsMalformedJsonAndTimeoutReturnFailedWithoutRetry")
     void successFalseHttpErrorsMalformedJsonAndTimeoutReturnFailedWithoutRetry() throws Exception {
         try (LocalTextbeltServer server = new LocalTextbeltServer()) {
-            MessageDelivery delivery = delivery(server, "secret-key", 150);
+            MessageDelivery delivery = delivery(server, "secret-key", 500);
 
             server.setResponse(200,
                     "{\"success\":false,\"error\":\"Out of quota\",\"quotaRemaining\":0}");
@@ -100,13 +100,33 @@ public class TextbeltSmsDeliveryTest {
             assertEquals(1, server.requestCount());
 
             server.resetRequests();
-            server.setDelayMs(800);
+            server.setDelayMs(1500);
             server.setResponse(200, "{\"success\":true}");
             long started = System.nanoTime();
             SendResult timedOut = delivery.sendSms("13800138000", "提醒");
             long elapsedMs = (System.nanoTime() - started) / 1_000_000;
             assertEquals(Status.FAILED, timedOut.status());
-            assertTrue(elapsedMs < 700, "timeout must be bounded, elapsed=" + elapsedMs);
+            assertEquals("request timed out", timedOut.detail());
+            assertTrue(elapsedMs < 1200, "timeout must be bounded, elapsed=" + elapsedMs);
+            assertEquals(1, server.requestCount());
+        }
+    }
+
+    @Test
+    @DisplayName("headersFirstThenDelayedBodyStillTimesOutBounded")
+    void headersFirstThenDelayedBodyStillTimesOutBounded() throws Exception {
+        try (LocalTextbeltServer server = new LocalTextbeltServer()) {
+            MessageDelivery delivery = delivery(server, "secret-key", 500);
+            server.setResponse(200, "{\"success\":true}");
+            server.setBodyDelayMs(1500);
+
+            long started = System.nanoTime();
+            SendResult result = delivery.sendSms("13800138000", "提醒");
+            long elapsedMs = (System.nanoTime() - started) / 1_000_000;
+
+            assertEquals(Status.FAILED, result.status());
+            assertEquals("request timed out", result.detail());
+            assertTrue(elapsedMs < 1200, "body timeout must be bounded, elapsed=" + elapsedMs);
             assertEquals(1, server.requestCount());
         }
     }

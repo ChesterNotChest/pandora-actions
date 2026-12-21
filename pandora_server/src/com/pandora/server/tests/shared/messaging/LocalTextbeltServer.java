@@ -28,6 +28,7 @@ final class LocalTextbeltServer implements AutoCloseable {
     private volatile int responseStatus = 200;
     private volatile String responseBody = "{\"success\":true,\"textId\":\"test\"}";
     private volatile long delayMs;
+    private volatile long bodyDelayMs;
 
     LocalTextbeltServer() throws IOException {
         this.server = HttpServer.create(
@@ -53,6 +54,10 @@ final class LocalTextbeltServer implements AutoCloseable {
 
     void setDelayMs(long delayMs) {
         this.delayMs = delayMs;
+    }
+
+    void setBodyDelayMs(long bodyDelayMs) {
+        this.bodyDelayMs = bodyDelayMs;
     }
 
     List<Request> requests() {
@@ -86,6 +91,13 @@ final class LocalTextbeltServer implements AutoCloseable {
         byte[] content = responseBody.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
         exchange.sendResponseHeaders(responseStatus, content.length);
+        if (bodyDelayMs > 0) {
+            try {
+                Thread.sleep(bodyDelayMs);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
         try (OutputStream output = exchange.getResponseBody()) {
             output.write(content);
         }

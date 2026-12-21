@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -91,6 +92,55 @@ public class SmtpEmailDeliveryTest {
             assertEquals(Status.FAILED, timeoutResult.status());
             assertTrue(elapsedMs < 900, "timeout must be bounded, elapsed=" + elapsedMs);
             assertEquals(1, server.connectionCount());
+        }
+    }
+
+    @Test
+    @DisplayName("startTlsRequiredFailsWithoutAuthOrMessageWhenUpgradeUnavailable")
+    void startTlsRequiredFailsWithoutAuthOrMessageWhenUpgradeUnavailable() throws Exception {
+        try (LocalSmtpServer server = new LocalSmtpServer()) {
+            server.setAdvertiseAuth(true);
+            JavaMailSenderImpl sender = sender("127.0.0.1", server.port(), 1000);
+            sender.setUsername("mail-user");
+            sender.setPassword("mail-pass");
+            sender.getJavaMailProperties().setProperty("mail.smtp.auth", "true");
+            sender.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "true");
+            sender.getJavaMailProperties().setProperty("mail.smtp.starttls.required", "true");
+            MessageDelivery delivery = new MessageDelivery(
+                    properties("sender@example.com"), sender);
+
+            SendResult result = delivery.sendEmail("admin@example.com", "主题", "正文");
+
+            assertEquals(Status.FAILED, result.status());
+            assertEquals(1, server.connectionCount());
+            assertEquals(0, server.authAttempts());
+            assertNull(server.lastMailFrom());
+            assertNull(server.lastRcptTo());
+            assertNull(server.lastMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("plainSmtpWithTlsExplicitlyDisabledStillAuthenticatesAndSends")
+    void plainSmtpWithTlsExplicitlyDisabledStillAuthenticatesAndSends() throws Exception {
+        try (LocalSmtpServer server = new LocalSmtpServer()) {
+            server.setAdvertiseAuth(true);
+            JavaMailSenderImpl sender = sender("127.0.0.1", server.port(), 1000);
+            sender.setUsername("mail-user");
+            sender.setPassword("mail-pass");
+            sender.getJavaMailProperties().setProperty("mail.smtp.auth", "true");
+            sender.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "false");
+            sender.getJavaMailProperties().setProperty("mail.smtp.starttls.required", "false");
+            sender.getJavaMailProperties().setProperty("mail.smtp.ssl.enable", "false");
+            MessageDelivery delivery = new MessageDelivery(
+                    properties("sender@example.com"), sender);
+
+            SendResult result = delivery.sendEmail("admin@example.com", "主题", "正文");
+
+            assertEquals(Status.ACCEPTED, result.status());
+            assertEquals(1, server.connectionCount());
+            assertEquals(1, server.authAttempts());
+            assertNotNull(server.lastMessage());
         }
     }
 

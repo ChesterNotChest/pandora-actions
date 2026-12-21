@@ -41,7 +41,7 @@
 
 ### Requirement: Textbelt 短信协议与号码规范化
 
-已配置的短信发送 SHALL 向 `https://textbelt.com/text` 发送 UTF-8 表单 POST，字段为 `phone`、`message`、`key`。`TEXTBELT_API_KEY` 默认 MUST 为空，官方测试 key `textbelt` 仅显式配置时使用。中国 11 位手机号（含 `86`/`+86` 前缀）SHALL 规范化为 E.164 `+86` 号，合法 `+` 国际号保留，非法号码 MUST 在请求前返回 `FAILED`。响应 SHALL 用项目现有 `tools.jackson` 解析；仅 HTTP 2xx 且 `success=true` 为 `ACCEPTED`，失败时 `detail` 保留上游可读原因（如 quota、unsupported）但 MUST NOT 含密钥。连接/请求超时有限且不自动重试，凭据、号码与正文 MUST NOT 写日志。
+已配置的短信发送 SHALL 向 `https://textbelt.com/text` 发送 UTF-8 表单 POST，字段为 `phone`、`message`、`key`。`TEXTBELT_API_KEY` 默认 MUST 为空，官方测试 key `textbelt` 仅显式配置时使用。中国 11 位手机号（含 `86`/`+86` 前缀）SHALL 规范化为 E.164 `+86` 号，合法 `+` 国际号保留，非法号码 MUST 在请求前返回 `FAILED`。响应 SHALL 用项目现有 `tools.jackson` 解析；仅 HTTP 2xx 且 `success=true` 为 `ACCEPTED`，失败时 `detail` 保留上游可读原因（如 quota、unsupported）但 MUST NOT 含密钥。连接/请求超时有限且不自动重试，请求超时 SHALL 覆盖响应头与完整响应正文读取，响应头先到而正文迟到时也必须在时限内返回 `FAILED`；凭据、号码与正文 MUST NOT 写日志。
 
 #### Scenario: 表单字段与真实端点
 
@@ -55,8 +55,8 @@
 
 #### Scenario: success=false、非 2xx、畸形 JSON 与超时均失败
 
-- **WHEN** 本机接收器分别返回 HTTP 200 且 `success=false`（含 quota/unsupported 等原因）、HTTP 500、畸形 JSON 或延迟超过请求超时
-- **THEN** 每次调用均返回 `FAILED`，`success=false` 不得误判为成功且不自动重试；`success=false` 的上游原因保留在 `SendResult.detail` 或等价内部诊断中，且不包含配置密钥
+- **WHEN** 本机接收器分别返回 HTTP 200 且 `success=false`（含 quota/unsupported 等原因）、HTTP 500、畸形 JSON、延迟响应头，或先返回响应头再延迟正文超过请求超时
+- **THEN** 每次调用均返回 `FAILED`，`success=false` 不得误判为成功且不自动重试，响应正文迟到时按请求时限失败；`success=false` 的上游原因保留在 `SendResult.detail` 或等价内部诊断中，且不包含配置密钥
 
 #### Scenario: 默认空密钥与显式测试密钥
 
@@ -65,7 +65,7 @@
 
 ### Requirement: SMTP 邮件协议与配置
 
-邮件发送 SHALL 使用 Spring Boot 管理的 JavaMailSender 发送 UTF-8 纯文本标题与正文，收发件人来自调用方与配置。配置 SHALL 接受 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USERNAME`、`SMTP_PASSWORD`、`SMTP_FROM`、`SMTP_AUTH`、`SMTP_STARTTLS_ENABLED`、`SMTP_SSL_ENABLED` 及连接/读取/写入超时键。系统 SHALL 能配置 587 STARTTLS、465 SSL，以及带认证的 25 普通 SMTP（无 TLS/SSL），也支持本机无认证无 TLS 接收配置；主机或发件人为空时 MUST 返回 `UNCONFIGURED`。连接拒绝、SMTP 拒收、超时 MUST 返回 `FAILED`，不得自行实现 SMTP 协议或引入额外 HTTP SDK，不自动重试。
+邮件发送 SHALL 使用 Spring Boot 管理的 JavaMailSender 发送 UTF-8 纯文本标题与正文，收发件人来自调用方与配置。开启 STARTTLS 时 MUST 强制升级成功，显式关闭 TLS/SSL 时保持普通 SMTP。配置 SHALL 接受 `SMTP_HOST`、`SMTP_PORT`、`SMTP_USERNAME`、`SMTP_PASSWORD`、`SMTP_FROM`、`SMTP_AUTH`、`SMTP_STARTTLS_ENABLED`、`SMTP_SSL_ENABLED` 及连接/读取/写入超时键。系统 SHALL 能配置 587 STARTTLS、465 SSL，以及带认证的 25 普通 SMTP（无 TLS/SSL），也支持本机无认证无 TLS 接收配置；主机或发件人为空时 MUST 返回 `UNCONFIGURED`。连接拒绝、SMTP 拒收、超时 MUST 返回 `FAILED`，不得自行实现 SMTP 协议或引入额外 HTTP SDK，不自动重试。
 
 #### Scenario: UTF-8 纯文本 MIME 与收发件人
 
@@ -75,7 +75,17 @@
 #### Scenario: STARTTLS、SSL 与普通认证 SMTP 配置绑定
 
 - **WHEN** 分别以端口 587 加 `SMTP_STARTTLS_ENABLED=true`、端口 465 加 `SMTP_SSL_ENABLED=true`、端口 25 加 `SMTP_AUTH=true` 且关闭 TLS/SSL，以及超时值装配配置
-- **THEN** Spring Boot 管理的邮件发送器绑定对应主机、端口、用户名/口令、认证及 `mail.smtp.starttls.enable`/`mail.smtp.ssl.enable` 与连接/读取/写入超时属性
+- **THEN** Spring Boot 管理的邮件发送器绑定对应主机、端口、用户名/口令、认证及 `mail.smtp.starttls.enable`/`mail.smtp.starttls.required`/`mail.smtp.ssl.enable` 与连接/读取/写入超时属性；开启 STARTTLS 时 `required` 同为 `true`，关闭时同为 `false`
+
+#### Scenario: STARTTLS 开启但升级不可用时失败且不泄露认证与正文
+
+- **WHEN** SMTP 服务器声明认证能力但不支持 STARTTLS 升级，且配置开启 `SMTP_STARTTLS_ENABLED=true`
+- **THEN** 邮件发送返回 `FAILED`，服务器连接数为一次且未收到认证命令、发件人、收件人或邮件正文
+
+#### Scenario: 显式关闭 TLS 与 SSL 时普通认证 SMTP 仍发送
+
+- **WHEN** 以 `SMTP_STARTTLS_ENABLED=false`、`SMTP_SSL_ENABLED=false`、`SMTP_AUTH=true` 配置连接支持认证的本机 SMTP 服务器
+- **THEN** 客户端完成认证与邮件提交并返回 `ACCEPTED`
 
 #### Scenario: 连接拒绝、SMTP 拒收与超时失败
 

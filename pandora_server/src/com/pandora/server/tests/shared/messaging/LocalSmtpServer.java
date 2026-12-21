@@ -23,7 +23,9 @@ final class LocalSmtpServer implements AutoCloseable {
     private final List<Socket> sockets = Collections.synchronizedList(new ArrayList<>());
     private final AtomicInteger connections = new AtomicInteger();
     private volatile boolean rejectRcp;
+    private volatile boolean advertiseAuth;
     private volatile long responseDelayMs;
+    private final AtomicInteger authAttempts = new AtomicInteger();
     private volatile String lastMessage;
     private volatile String lastMailFrom;
     private volatile String lastRcptTo;
@@ -48,6 +50,14 @@ final class LocalSmtpServer implements AutoCloseable {
 
     void setResponseDelayMs(long responseDelayMs) {
         this.responseDelayMs = responseDelayMs;
+    }
+
+    void setAdvertiseAuth(boolean advertiseAuth) {
+        this.advertiseAuth = advertiseAuth;
+    }
+
+    int authAttempts() {
+        return authAttempts.get();
     }
 
     int connectionCount() {
@@ -105,7 +115,14 @@ final class LocalSmtpServer implements AutoCloseable {
                 String upper = line.toUpperCase();
                 if (upper.startsWith("EHLO") || upper.startsWith("HELO")) {
                     delay();
-                    send(output, "250-localhost\r\n250 OK\r\n");
+                    if (advertiseAuth && upper.startsWith("EHLO")) {
+                        send(output, "250-localhost\r\n250-AUTH PLAIN\r\n250 OK\r\n");
+                    } else {
+                        send(output, "250-localhost\r\n250 OK\r\n");
+                    }
+                } else if (upper.startsWith("AUTH ")) {
+                    authAttempts.incrementAndGet();
+                    send(output, "235 2.7.0 Authentication successful\r\n");
                 } else if (upper.startsWith("MAIL FROM:")) {
                     lastMailFrom = line.substring("MAIL FROM:".length()).trim();
                     send(output, "250 OK\r\n");

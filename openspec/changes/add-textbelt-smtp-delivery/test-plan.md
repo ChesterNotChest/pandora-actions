@@ -42,11 +42,12 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/TextbeltSmsDeliveryTest.java::successFalseHttpErrorsMalformedJsonAndTimeoutReturnFailedWithoutRetry
+  - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/TextbeltSmsDeliveryTest.java::headersFirstThenDelayedBodyStillTimesOutBounded
   - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/TextbeltSmsDeliveryTest.java::invalidPhoneOrContentReturnsFailedWithoutRequest
   - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/SmtpEmailDeliveryTest.java::connectionRefusedSmtpRejectionAndReadTimeoutReturnFailedWithoutRetry
   - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/SmtpEmailDeliveryTest.java::invalidRecipientOrContentReturnsFailedWithoutConnection
-- Assertion scope: Textbelt HTTP 200 `success=false`、HTTP 500、畸形 JSON、请求超时、非法手机号/正文均返回 `FAILED` 且外部请求次数不超过一次；`success=false` 的上游原因（如 quota、unsupported）保留在 `SendResult.detail` 中且不含配置 key；SMTP 拒绝连接、550 拒收、读超时、非法邮箱/内容均返回 `FAILED` 且不重试、不抛出未分类异常。
-- Coverage note: 连接超时通过有限配置与失败路径验证，未单独制造慢连接超时。
+- Assertion scope: Textbelt HTTP 200 `success=false`、HTTP 500、畸形 JSON、请求超时（含响应头先到、正文延迟超过时限）、非法手机号/正文均返回 `FAILED` 且外部请求次数不超过一次，超时 `detail` 为 `request timed out`；`success=false` 的上游原因（如 quota、unsupported）保留在 `SendResult.detail` 中且不含配置 key；SMTP 拒绝连接、550 拒收、读超时、非法邮箱/内容均返回 `FAILED` 且不重试、不抛出未分类异常。
+- Coverage note: 连接超时通过有限配置与失败路径验证，未单独制造慢连接超时；响应正文超时由 `headersFirstThenDelayedBodyStillTimesOutBounded` 在 500ms 请求时限下对首部后延迟 1500ms 正文验证按 1200ms 内失败返回。
 
 ### Requirement: Textbelt 短信协议与号码规范化
 
@@ -67,7 +68,8 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/TextbeltSmsDeliveryTest.java::successFalseHttpErrorsMalformedJsonAndTimeoutReturnFailedWithoutRetry
-- Assertion scope: 分别返回 HTTP 200 且 `success=false`（响应 `error` 字段含 quota/unsupported 等上游原因，兼容 `message` 回退）、HTTP 500、截断/畸形 JSON、延迟超过配置请求超时时结果均为 `FAILED`；每个用例接收器只收到一次请求，`success=false` 不返回 `ACCEPTED`，其 `detail` 保留上游可读原因且不包含配置 key。
+  - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/TextbeltSmsDeliveryTest.java::headersFirstThenDelayedBodyStillTimesOutBounded
+- Assertion scope: 分别返回 HTTP 200 且 `success=false`（响应 `error` 字段含 quota/unsupported 等上游原因，兼容 `message` 回退）、HTTP 500、截断/畸形 JSON、响应头延迟超过配置请求超时、先返回响应头再延迟正文超过配置请求超时时结果均为 `FAILED`；每个用例接收器只收到一次请求，`success=false` 不返回 `ACCEPTED`，其 `detail` 保留上游可读原因且不包含配置 key，超时 `detail` 为 `request timed out` 且总耗时受时限约束。
 
 #### Scenario: 默认空密钥与显式测试密钥
 
@@ -89,8 +91,22 @@
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/MessageDeliveryConfigurationTest.java::bindsStartTlsSslAndPlainAuthSmtpForBootMailSender
-- Assertion scope: 以端口 587 与 `SMTP_STARTTLS_ENABLED=true` 装配后 `JavaMailSenderImpl` 端口为 587、`mail.smtp.starttls.enable` 为 `true`；以端口 465 与 `SMTP_SSL_ENABLED=true` 装配后端口为 465、`mail.smtp.ssl.enable` 为 `true`；以端口 25、`SMTP_AUTH=true`、`SMTP_STARTTLS_ENABLED=false`、`SMTP_SSL_ENABLED=false` 装配后绑定用户名/口令且认证为 `true`、TLS/SSL 为 `false`；同时断言连接/读取/写入超时属性绑定。
-- Coverage note: 只验证 Spring Boot 管理的邮件发送器属性，不进行真实 TLS 证书握手。
+  - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/MessageDeliveryConfigurationTest.java::applicationYmlCouplesStartTlsRequiredToEnabledSwitch
+- Assertion scope: 以端口 587 与 `SMTP_STARTTLS_ENABLED=true` 装配后 `JavaMailSenderImpl` 端口为 587、`mail.smtp.starttls.enable` 与 `mail.smtp.starttls.required` 均为 `true`；以端口 465 与 `SMTP_SSL_ENABLED=true` 装配后端口为 465、`mail.smtp.ssl.enable` 为 `true` 且 STARTTLS `enable`/`required` 为 `false`；以端口 25、`SMTP_AUTH=true`、`SMTP_STARTTLS_ENABLED=false`、`SMTP_SSL_ENABLED=false` 装配后绑定用户名/口令且认证为 `true`、TLS/SSL 为 `false`、`required` 为 `false`；同时断言连接/读取/写入超时属性绑定；`application.yml` 的 `starttls.enable` 与 `starttls.required` 均绑定到 `${SMTP_STARTTLS_ENABLED:false}`。
+- Coverage note: 属性绑定不进行真实 TLS 证书握手；真实协议行为由下方 STARTTLS 升级不可用与普通认证 SMTP 用例覆盖。
+
+#### Scenario: STARTTLS 开启但升级不可用时失败且不泄露认证与正文
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/SmtpEmailDeliveryTest.java::startTlsRequiredFailsWithoutAuthOrMessageWhenUpgradeUnavailable
+- Assertion scope: 本机 SMTP 接收器声明 `AUTH PLAIN` 但不声明 STARTTLS；客户端配置认证、`mail.smtp.starttls.enable=true` 与 `mail.smtp.starttls.required=true` 后发送返回 `FAILED`；连接数为一次，接收器认证尝试次数为零，且未收到 `MAIL FROM`、`RCPT TO` 或邮件正文。
+- Coverage note: 以真实本机 SMTP 对话验证升级不可用时不会退化到明文认证或投递，不进行真实 TLS 证书握手。
+
+#### Scenario: 显式关闭 TLS 与 SSL 时普通认证 SMTP 仍发送
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/shared/messaging/SmtpEmailDeliveryTest.java::plainSmtpWithTlsExplicitlyDisabledStillAuthenticatesAndSends
+- Assertion scope: 本机 SMTP 接收器声明 `AUTH PLAIN`；客户端配置认证且 `mail.smtp.starttls.enable=false`、`mail.smtp.starttls.required=false`、`mail.smtp.ssl.enable=false` 后完成认证并收到邮件正文，返回 `ACCEPTED`，连接与认证尝试各一次。
 
 #### Scenario: 连接拒绝、SMTP 拒收与超时失败
 

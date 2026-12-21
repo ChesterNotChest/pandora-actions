@@ -8,10 +8,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -103,6 +107,7 @@ public class MessageDeliveryConfigurationTest {
                         "spring.mail.password=mail-pass",
                         "spring.mail.properties.mail.smtp.auth=true",
                         "spring.mail.properties.mail.smtp.starttls.enable=true",
+                        "spring.mail.properties.mail.smtp.starttls.required=true",
                         "spring.mail.properties.mail.smtp.ssl.enable=false",
                         "spring.mail.properties.mail.smtp.connectiontimeout=101",
                         "spring.mail.properties.mail.smtp.timeout=202",
@@ -113,6 +118,8 @@ public class MessageDeliveryConfigurationTest {
                     assertEquals(587, sender.getPort());
                     assertEquals("true", sender.getJavaMailProperties()
                             .getProperty("mail.smtp.starttls.enable"));
+                    assertEquals("true", sender.getJavaMailProperties()
+                            .getProperty("mail.smtp.starttls.required"));
                     assertEquals("false", sender.getJavaMailProperties()
                             .getProperty("mail.smtp.ssl.enable"));
                     assertEquals("101", sender.getJavaMailProperties()
@@ -130,6 +137,7 @@ public class MessageDeliveryConfigurationTest {
                         "spring.mail.password=mail-pass",
                         "spring.mail.properties.mail.smtp.auth=true",
                         "spring.mail.properties.mail.smtp.starttls.enable=false",
+                        "spring.mail.properties.mail.smtp.starttls.required=false",
                         "spring.mail.properties.mail.smtp.ssl.enable=true",
                         "pandora.messaging.mail.from=sender@example.com")
                 .run(context -> {
@@ -137,6 +145,8 @@ public class MessageDeliveryConfigurationTest {
                     assertEquals(465, sender.getPort());
                     assertEquals("false", sender.getJavaMailProperties()
                             .getProperty("mail.smtp.starttls.enable"));
+                    assertEquals("false", sender.getJavaMailProperties()
+                            .getProperty("mail.smtp.starttls.required"));
                     assertEquals("true", sender.getJavaMailProperties()
                             .getProperty("mail.smtp.ssl.enable"));
                     assertEquals("mail-user", sender.getUsername());
@@ -150,6 +160,7 @@ public class MessageDeliveryConfigurationTest {
                         "spring.mail.password=mail-pass",
                         "spring.mail.properties.mail.smtp.auth=true",
                         "spring.mail.properties.mail.smtp.starttls.enable=false",
+                        "spring.mail.properties.mail.smtp.starttls.required=false",
                         "spring.mail.properties.mail.smtp.ssl.enable=false",
                         "pandora.messaging.mail.from=sender@example.com")
                 .run(context -> {
@@ -160,10 +171,29 @@ public class MessageDeliveryConfigurationTest {
                     assertEquals("false", sender.getJavaMailProperties()
                             .getProperty("mail.smtp.starttls.enable"));
                     assertEquals("false", sender.getJavaMailProperties()
+                            .getProperty("mail.smtp.starttls.required"));
+                    assertEquals("false", sender.getJavaMailProperties()
                             .getProperty("mail.smtp.ssl.enable"));
                     assertEquals("mail-user", sender.getUsername());
                     assertEquals("mail-pass", sender.getPassword());
                 });
+    }
+
+    @Test
+    @DisplayName("applicationYmlCouplesStartTlsRequiredToEnabledSwitch")
+    void applicationYmlCouplesStartTlsRequiredToEnabledSwitch() throws Exception {
+        assertEquals("${SMTP_STARTTLS_ENABLED:false}",
+                yamlProperty("src/resources/application.yml",
+                        "spring.mail.properties.mail.smtp.starttls.enable"));
+        assertEquals("${SMTP_STARTTLS_ENABLED:false}",
+                yamlProperty("src/resources/application.yml",
+                        "spring.mail.properties.mail.smtp.starttls.required"));
+    }
+
+    private static Object yamlProperty(String path, String key) throws Exception {
+        return new YamlPropertySourceLoader()
+                .load("contract", new FileSystemResource(Path.of(path)))
+                .get(0).getProperty(key);
     }
 
     private static JavaMailSenderImpl mailSender(JavaMailSender sender) {
