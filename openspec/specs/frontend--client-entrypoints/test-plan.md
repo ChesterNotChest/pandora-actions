@@ -34,8 +34,10 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::服务端确认之前不读业务，确认后开屏内预加载，进入首页不重复请求
   - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::开屏并行启动首屏四项，首页首次读取复用，刷新重新请求
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::每日事项预加载覆盖首周跨上月时的前邻月，周一开局不额外预取
+  - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::首页进入后不补发未预载的每日事项月份请求
   - [X] pandora_actions/test/field/splash/field_home_preload_test.dart::首屏请求未完成时复用同一在途结果
-- Assertion scope: 校验前业务读取为零、只校验一次；成功后开屏内发起公司目标、公司任务、每日事项当前及相邻月份、未读数，真实首页首次读取复用；刷新重读。
+- Assertion scope: 校验前业务读取为零、只校验一次；成功后开屏内发起公司目标、公司任务、每日事项首屏月份窗口（当前月及相邻月，首周跨上月时含前邻月；当月1日为周一时不额外预取更早月份）与未读数，真实首页首次读取复用且进入首页后不补发月份请求；刷新重读。
 
 #### Scenario: 未登录或未确认不预加载
 

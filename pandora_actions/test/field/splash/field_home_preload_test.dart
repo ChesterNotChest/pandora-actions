@@ -82,24 +82,34 @@ Future<void> _frames(WidgetTester tester, int count) async {
   }
 }
 
+Set<({DateTime start, DateTime end})> _initialDailyRanges(
+  BusinessTime time,
+  DateTime day,
+) {
+  final int firstDelta =
+      DateTime.utc(day.year, day.month).weekday == DateTime.monday ? -1 : -2;
+  return {
+    for (var delta = firstDelta; delta <= 1; delta++)
+      DailyPlanTimes.monthRange(
+        time,
+        DateTime.utc(day.year, day.month + delta),
+      ),
+  };
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const time = BusinessTime.defaults;
   final now = DateTime.now().toUtc();
   final day = time.dateOfInstant(now);
   final range = DailyPlanTimes.monthRange(time, day);
+  final initialDailyRanges = _initialDailyRanges(time, day);
   test('开屏并行启动首屏四项，首页首次读取复用，刷新重新请求', () async {
     final f = _Fixture();
     final warm = FieldHomePreload(f.sources, time, now: () => now);
     addTearDown(warm.dispose);
     f.expectCalls(1);
-    expect(f.daily.reads.toSet(), {
-      for (final delta in [-1, 0, 1])
-        DailyPlanTimes.monthRange(
-          time,
-          DateTime.utc(day.year, day.month + delta),
-        ),
-    });
+    expect(f.daily.reads.toSet(), initialDailyRanges);
     final s = warm.sources;
     expect(await s.homeRepository.loadCompanyGoals(), f.home.goals);
     await s.homeRepository.loadCompanyTopTasks();
@@ -152,7 +162,7 @@ void main() {
       )).single.content,
       '新事项',
     );
-    expect(f.daily.reads.length, 4);
+    expect(f.daily.reads.length, initialDailyRanges.length + 1);
     f.notifications.count = 3;
     f.notifications.notifyListeners();
     expect(await warm.sources.notificationRepository!.unreadCount(), 3);
@@ -171,7 +181,54 @@ void main() {
       end: next.end,
     );
     expect(f.daily.reads.last.start, next.start);
-    expect(f.daily.reads.length, 4);
+    expect(f.daily.reads.length, initialDailyRanges.length + 1);
+  });
+  test('每日事项预加载覆盖首周跨上月时的前邻月，周一开局不额外预取', () async {
+    final cross = DateTime.utc(2026, 11, 5, 2);
+    final crossFixture = _Fixture();
+    final crossWarm = FieldHomePreload(
+      crossFixture.sources,
+      time,
+      now: () => cross,
+    );
+    addTearDown(crossWarm.dispose);
+    expect(crossFixture.daily.reads.toSet(), {
+      for (final month in [9, 10, 11, 12])
+        DailyPlanTimes.monthRange(time, DateTime.utc(2026, month)),
+    });
+    final monday = DateTime.utc(2026, 6, 1, 2);
+    final mondayFixture = _Fixture();
+    final mondayWarm = FieldHomePreload(
+      mondayFixture.sources,
+      time,
+      now: () => monday,
+    );
+    addTearDown(mondayWarm.dispose);
+    expect(mondayFixture.daily.reads.toSet(), {
+      for (final month in [5, 6, 7])
+        DailyPlanTimes.monthRange(time, DateTime.utc(2026, month)),
+    });
+  });
+  testWidgets('首页进入后不补发未预载的每日事项月份请求', (tester) async {
+    final auth = _GatedAuth();
+    final initial = fakeSession();
+    final f = _Fixture();
+    final runtime = await app.startFieldRuntime(
+      repositoryFactory: (_) => auth,
+      sessionStore: FailingSessionStore(initial: initial),
+    );
+    addTearDown(runtime.dispose);
+    await tester.pumpWidget(
+      app.fieldAppRoot(runtime, dataSourcesFactory: (_) => f.sources),
+    );
+    await _frames(tester, 1);
+    auth.confirmation.complete(initial);
+    await _frames(tester, 34);
+    await tester.pumpAndSettle();
+    expect(find.byType(FieldApp), findsOneWidget);
+    expect(f.daily.reads.toSet(), initialDailyRanges);
+    expect(f.daily.reads.length, initialDailyRanges.length);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
   const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   setUp(
