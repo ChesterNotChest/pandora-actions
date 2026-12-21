@@ -11,6 +11,7 @@ import '../attachment_downloader.dart';
 import '../contract_file_picker.dart';
 import '../employee_contract_controller.dart';
 import '../employee_contract_models.dart';
+import 'employee_contract_attachment_preview.dart';
 
 /// 离开新建合同草稿时的三种决策（窗格内确认，宿主只接收最终 onBack）。
 enum _ContractsLeaveDecision { save, discard, cancel }
@@ -69,6 +70,9 @@ class EmployeeContractPane extends StatefulWidget {
 class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   final TextEditingController _contractNoController = TextEditingController();
 
+  /// 本窗格当前是否打开了附件预览；防止叠加多个预览窗。
+  bool _previewOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +85,8 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   void didUpdateWidget(EmployeeContractPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      // 控制器被替换：旧预览已失效，兜底关闭本窗格打开的预览路由。
+      _closeOwnPreview();
       oldWidget.controller.removeListener(_handleChanged);
       widget.controller.addListener(_handleChanged);
       _syncControllerText();
@@ -94,8 +100,69 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     unawaited(widget.controller.load(widget.userId));
   }
 
+  /// 兜底关闭本窗格打开的预览路由；只 pop 一次，不误关其它弹窗。
+  void _closeOwnPreview() {
+    if (!_previewOpen) return;
+    _previewOpen = false;
+    if (mounted && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// 打开已保存合同的受控附件预览。
+  Future<void> _openSavedPreview(EmployeeContract contract) async {
+    if (_previewOpen) return;
+    final EmployeeContractController controller = widget.controller;
+    final String? userId = controller.userId;
+    final int? contractId = controller.selectedContractId;
+    _previewOpen = true;
+    try {
+      await showEmployeeContractAttachmentPreview(
+        context,
+        contract.attachmentName,
+        loadBytes: () => controller.loadSelectedAttachmentForPreview(),
+        closeSignal: controller,
+        isCurrent: () =>
+            mounted &&
+            identical(widget.controller, controller) &&
+            controller.userId == userId &&
+            controller.selectedContractId == contractId &&
+            controller.selectedContract?.contractId == contractId &&
+            controller.mode == EmployeeContractPaneMode.list,
+      );
+    } finally {
+      _previewOpen = false;
+    }
+  }
+
+  /// 打开上传成功但未提交草稿的本地字节预览。
+  Future<void> _openDraftPreview(EmployeeContractSelectedFile file) async {
+    if (_previewOpen) return;
+    final EmployeeContractController controller = widget.controller;
+    final String? userId = controller.userId;
+    _previewOpen = true;
+    try {
+      await showEmployeeContractAttachmentPreview(
+        context,
+        file.fileName,
+        bytes: file.bytes,
+        closeSignal: controller,
+        isCurrent: () =>
+            mounted &&
+            identical(widget.controller, controller) &&
+            controller.userId == userId &&
+            controller.mode == EmployeeContractPaneMode.create &&
+            identical(controller.selectedFile, file) &&
+            controller.attachmentPhase == EmployeeContractAttachmentPhase.uploaded,
+      );
+    } finally {
+      _previewOpen = false;
+    }
+  }
+
   @override
   void dispose() {
+    _previewOpen = false;
     widget.controller.removeListener(_handleChanged);
     _contractNoController.dispose();
     super.dispose();
@@ -396,10 +463,17 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                 Text('附件', style: text.dense),
                 const SizedBox(width: AppSpace.xs),
                 Expanded(
-                  child: AdminOverflowText(
-                    text: contract.attachmentName,
-                    style: text.body,
-                    semanticsLabel: '附件 ${contract.attachmentName}',
+                  child: InkWell(
+                    key: const Key('employee-contract-attachment-preview'),
+                    onTap: () => unawaited(_openSavedPreview(contract)),
+                    child: AdminOverflowText(
+                      text: contract.attachmentName,
+                      style: text.body.copyWith(
+                        color: colors.focus,
+                        decoration: TextDecoration.underline,
+                      ),
+                      semanticsLabel: '附件 ${contract.attachmentName}，点击预览',
+                    ),
                   ),
                 ),
               ],
@@ -634,6 +708,22 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
               color: receiptExpired ? colors.danger : null,
             ),
           ),
+          // 上传成功即可预览本地草稿字节；凭据过期不阻止本地预览。
+          if (phase == EmployeeContractAttachmentPhase.uploaded && file != null)
+            InkWell(
+              key: const Key('employee-contract-draft-preview'),
+              onTap: () => unawaited(_openDraftPreview(file)),
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xxs),
+                child: Text(
+                  '预览 ${file.fileName}',
+                  style: text.dense.copyWith(
+                    color: colors.focus,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -511,6 +511,77 @@ void main() {
       expect(attachment, isNull);
       expect(controller.downloadFailure, isNotNull);
     });
+
+    test('预览受控读取返回真实字节且不改变下载状态与提示', () async {
+      final selected = contractFixture(
+        contractId: 7,
+        attachmentName: 'server-name.pdf',
+      );
+      final repository = buildRepository(
+        firstPage: [selected],
+        defaultContract: selected,
+        contracts: {7: selected},
+      );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+
+      final bytes = await controller.loadSelectedAttachmentForPreview();
+
+      expect(repository.downloadedContractIds, ['7']);
+      expect(bytes, hasLength(4));
+      expect(controller.isDownloading, isFalse);
+      expect(controller.downloadFailure, isNull);
+      expect(controller.actionMessage, isNull);
+      expect(controller.downloadFailure, isNull);
+    });
+
+    test('预览受控读取失败与权限撤销隔离且不落地旧附件', () async {
+      final selected = contractFixture(contractId: 7);
+      final repository =
+          buildRepository(
+              firstPage: [selected],
+              defaultContract: selected,
+              contracts: {7: selected},
+            )
+            ..nextDownloadFailure = AppFailure.forbidden();
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+
+      expect(
+        () => controller.loadSelectedAttachmentForPreview(),
+        throwsA(isA<AppFailure>()),
+      );
+      await pumpEventQueue();
+      expect(controller.selectedContractId, isNull);
+      expect(controller.phase, AsyncPhase.denied);
+      expect(controller.actionMessage, isNull);
+    });
+
+    test('预览读取结果与所选合同不一致时报失败而非返回', () async {
+      final selected = contractFixture(contractId: 7);
+      final repository =
+          buildRepository(
+              firstPage: [selected],
+              defaultContract: selected,
+              contracts: {7: selected},
+            )
+            ..attachments[7] = EmployeeContractAttachment(
+              contractId: 8,
+              fileName: 'wrong.pdf',
+              bytes: <int>[1],
+            );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+
+      expect(
+        () => controller.loadSelectedAttachmentForPreview(),
+        throwsA(isA<AppFailure>()),
+      );
+      expect(controller.isDownloading, isFalse);
+    });
   });
 
   group('失权与并发门槛', () {

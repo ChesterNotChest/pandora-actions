@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/employee_contract_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
+import 'package:pandora_actions/admin/features/personnel/widgets/employee_contract_attachment_preview_stub.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/employee_contract_pane.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_field_grid.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
@@ -601,6 +602,145 @@ void main() {
     expect(backCalled, 1);
     expect(controller.mode, EmployeeContractPaneMode.list);
     expect(controller.draft.isBlank, isTrue);
+  });
+
+  testWidgets('保存合同附件名称打开同页预览，不跳转或下载', (tester) async {
+    final selected = contractFixture(
+      contractId: 7,
+      attachmentName: 'server-7.pdf',
+    );
+    final repository = buildSingleContractRepository(selected);
+    final controller = await openPane(tester, repository);
+
+    await tester.tap(find.byKey(const Key('employee-contract-attachment-preview')));
+    await pumpFrames(tester);
+
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
+    expect(find.byType(EmployeeContractPdfView), findsOneWidget);
+    expect(repository.downloadCallCount, 1);
+    expect(controller.actionMessage, isNull);
+    expect(controller.selectedContractId, 7);
+  });
+
+  testWidgets('预览与下载按钮互不替代', (tester) async {
+    final selected = contractFixture(contractId: 7);
+    final repository = buildSingleContractRepository(selected);
+    final controller = await openPane(tester, repository);
+
+    // 预览只读取字节，不触发浏览器下载，也不改变下载状态。
+    await tester.tap(find.byKey(const Key('employee-contract-attachment-preview')));
+    await pumpFrames(tester);
+    expect(controller.isDownloading, isFalse);
+    expect(controller.actionMessage, isNull);
+    await tester.tap(find.byKey(const Key('employee-contract-preview-close')));
+    await pumpFrames(tester);
+
+    // 下载按钮保持独立行为，不打开预览。
+    await tester.tap(find.byKey(const Key('employee-contract-download')));
+    await pumpFrames(tester);
+    expect(controller.actionMessage, isNotNull);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('上传成功后未提交草稿附件可预览且关闭不丢文件', (tester) async {
+    final selected = contractFixture(contractId: 7);
+    final repository = buildSingleContractRepository(selected)
+      ..receipts['contract.pdf'] = EmployeeContractUploadReceipt(
+        receipt: 'receipt-draft',
+        fileName: 'contract.pdf',
+        size: 6,
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
+      );
+    final controller = await openPane(tester, repository);
+    controller.startCreate();
+    await controller.selectFile(
+      fileName: 'contract.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+    );
+    await pumpFrames(tester);
+    expect(controller.attachmentPhase, EmployeeContractAttachmentPhase.uploaded);
+
+    final downloadsBefore = repository.downloadCallCount;
+    await tester.tap(find.byKey(const Key('employee-contract-draft-preview')));
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
+    expect(find.byType(EmployeeContractPdfView), findsOneWidget);
+    expect(repository.downloadCallCount, downloadsBefore);
+
+    await tester.tap(find.byKey(const Key('employee-contract-preview-close')));
+    await pumpFrames(tester);
+    expect(controller.selectedFile, isNotNull);
+    expect(controller.attachmentPhase, EmployeeContractAttachmentPhase.uploaded);
+    expect(controller.canSubmit, isTrue);
+  });
+
+  testWidgets('草稿清除替换经closeSignal关闭旧预览', (tester) async {
+    final selected = contractFixture(contractId: 7);
+    final repository = buildSingleContractRepository(selected)
+      ..receipts['contract.pdf'] = EmployeeContractUploadReceipt(
+        receipt: 'receipt-draft',
+        fileName: 'contract.pdf',
+        size: 6,
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
+      );
+    final controller = await openPane(tester, repository);
+    controller.startCreate();
+    await controller.selectFile(
+      fileName: 'contract.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+    );
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('employee-contract-draft-preview')));
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
+
+    // 清除文件使 isCurrent() 变假，closeSignal 通知关闭预览。
+    controller.clearFile();
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('识别或字段普通通知不关闭草稿预览', (tester) async {
+    final selected = contractFixture(contractId: 7);
+    final repository = buildSingleContractRepository(selected)
+      ..receipts['contract.pdf'] = EmployeeContractUploadReceipt(
+        receipt: 'receipt-draft',
+        fileName: 'contract.pdf',
+        size: 6,
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
+      );
+    final controller = await openPane(tester, repository);
+    controller.startCreate();
+    await controller.selectFile(
+      fileName: 'contract.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+    );
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('employee-contract-draft-preview')));
+    await pumpFrames(tester);
+
+    // 普通字段编辑触发 controller 通知，isCurrent() 仍为真，预览保持。
+    controller.updateContractNo('HT-EDIT');
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
   });
 }
 
