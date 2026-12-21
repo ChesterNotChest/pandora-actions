@@ -9,9 +9,11 @@ import 'package:pandora_actions/admin/shell/admin_page_bindings.dart';
 
 import '../shell/support/admin_shell_test_support.dart';
 
+import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/pages/admin_personnel_page.dart';
 import 'package:pandora_actions/admin/shell/admin_routes.dart';
 
+import '../personnel/support/fake_personnel_repository.dart';
 import 'web_final_audit_fixtures.dart';
 import 'web_ui_audit_support.dart';
 
@@ -54,6 +56,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AdminNavRail), findsOneWidget);
     expect(find.byType(AdminPersonnelPage), findsOneWidget);
+  });
+
+  testWidgets('管理员空身份证编辑态真实截图', (tester) async {
+    final repository = FakePersonnelRepository(
+      records: <Personnel>[
+        const Personnel(
+          id: '28',
+          username: 'admin',
+          name: '管理员甲',
+          idCard: '',
+          email: 'admin@example.com',
+          position: PositionName.admin,
+          phone: '13800138000',
+          mbti: MbtiType.intj,
+        ),
+      ],
+    );
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(1366, 768),
+      location: AdminRoutes.personnel,
+      page: AdminPersonnelPage(
+        repository: repository,
+        viewer: auditAdminViewer,
+      ),
+    );
+    await tester.tap(find.text('管理员甲 · 管理员'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await tester.tap(find.text('编辑资料'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(drainLayoutExceptions(tester), isEmpty);
+    expect(find.byKey(const Key('personnel-inline-idCard')), findsOneWidget);
+    expect(find.text('管理合同'), findsNothing);
+    final Directory output = Directory(
+      '../outputs/screenshots/admin-profile-20261221',
+    )..createSync(recursive: true);
+    final String path = await captureAuditPng(
+      tester,
+      'admin-edit-empty-idcard',
+      directory: output,
+    );
+    auditNote('admin edit screenshot -> $path');
   });
 
   for (final width in [1200, 960, 800]) {

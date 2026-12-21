@@ -335,12 +335,12 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
 - Assertion scope: 该字段旁呈现位数提示，不发起请求
 
-#### Scenario: 身份证号必填
+#### Scenario: 创建或原非空时身份证号不可留空
 
 - Test/check:
   - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
   - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
-- Assertion scope: 该字段旁呈现必填提示，不发起请求
+- Assertion scope: 创建人员或编辑原有非空身份证时留空，在字段旁提示并阻止请求。
 
 #### Scenario: 身份证日期或校验位无效
 
@@ -384,6 +384,25 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/admin/personnel/personnel_validation_test.dart::身份证与字段错误
   - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::更新本人身份证不冲突
 - Assertion scope: 表单不显示重复提示、不发起冲突跳转，允许保存其它字段；查重排除当前人员
+
+#### Scenario: 空身份证账号仅改普通资料
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::原身份证为空的管理员仅改邮箱/电话/MBTI 成功且草稿保留空证件
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::编辑空身份证账号保持原值，显式填重复仍由后端返回 409
+- Assertion scope: 原空身份证账号可更新其他资料，生成接口的 idCard 为 null 并保持原值。
+
+#### Scenario: 原身份证号不可清空
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::原有身份证号不可清空；空证件主动填非法同样本地拦截
+- Assertion scope: 原非空证件清空和主动填写非法证件均在本地拦截，不调用更新接口。
+
+#### Scenario: 空身份证账号主动填入重复号码
+
+- Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_personnel_repository_test.dart::编辑空身份证账号保持原值，显式填重复仍由后端返回 409
+- Assertion scope: 主动填写合法号码时原样提交，服务端重复号码409被映射为保存失败。
 
 ### Requirement: 人员表单登记身份证号邮箱与生日
 
@@ -740,6 +759,26 @@ Spec: [spec.md](spec.md)
   - [ ] pandora_actions/test/admin/personnel/employee_contract_reminder_test.dart::行末读取中与失败状态
   - [ ] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::加载和失败时行末不显示无合同
 - Assertion scope: 拟建断言在途未查员工行末显示“合同信息读取中”，失败未查员工显示“合同信息读取失败”并可重试；两种状态都不出现“无合同”“无有效合同”“合同已到期”，人员表仍可用。
+### Requirement: 管理员与创始人目标不展示合同状态与合同入口
+
+#### Scenario: 顶层管理员与创始人无合同信息
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员与创始人目标不显示合同状态与合同入口，资料编辑仍可用
+- Assertion scope: 根人员不显示合同状态，提醒请求排除其人员ID。
+
+#### Scenario: 管理员与创始人详情无合同入口
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::管理员与创始人目标不显示合同状态与合同入口，资料编辑仍可用
+- Assertion scope: 根人员详情无合同入口，资料编辑和保存仍有效。
+
+#### Scenario: 普通员工合同能力保持不变
+
+- Test/check:
+  - [X] pandora_actions/test/admin/personnel/admin_personnel_page_test.dart::命中提醒的员工行显示到期 chip；详情提供合同入口
+- Assertion scope: 普通员工仍显示适用的合同提醒和管理合同入口。
+
 ### Requirement: 默认合同跨页及规范文件名
 
 #### Scenario: 跨页默认与历史下载名

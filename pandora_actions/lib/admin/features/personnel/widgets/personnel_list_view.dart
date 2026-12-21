@@ -151,7 +151,7 @@ class _ContractReminderChip extends StatelessWidget {
     Personnel person,
     EmployeeContractReminderController? controller,
   ) {
-    if (controller == null) return const SizedBox.shrink();
+    if (person.isRoot || controller == null) return const SizedBox.shrink();
     final state = controller.stateFor(person.id);
     final reminder = controller.reminderFor(person.id);
     final String? label = switch (state) {

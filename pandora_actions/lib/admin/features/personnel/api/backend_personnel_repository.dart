@@ -226,20 +226,15 @@ class BackendAdminPersonnelRepository
     required PersonnelDraft draft,
   }) async {
     try {
+      final String idCard = draft.idCard.trim();
       final data = await _context.api.invoke(
         (client, authorization) => client.apiUsersUserIdPut(
           authorization: authorization,
           userId: _id(userId),
           body: UpdateRequest(
-            // 编辑时姓名未改写则留空：省略 realName，服务端保留存量原值，
-            // 避免历史上不符合新字符集的姓名阻断无关字段的保存。
             realName: draft.name.trim().isEmpty ? null : draft.name.trim(),
-            // 身份证号由表单按必填校验；邮箱仍允许用空串清除。
-            idCard: draft.idCard.trim(),
+            idCard: idCard.isEmpty ? null : idCard,
             email: draft.email.trim(),
-            // 生日只能从身份证推导，变更请求不提交独立 birthday。
-            // 职位由组织任命派生，资料写入口不再提交 position。
-            // 服务端以 null 表示「不修改」，因此清除电话/MBTI 必须发空串。
             phone: draft.phone.trim(),
             mbti: draft.mbti?.label ?? '',
           ),

@@ -304,15 +304,27 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     return controller;
   }
 
-  /// 把当前可见人员（含顶层管理员）交给提醒控制器；已查过的 id 不重发，
-  /// 正常刷新时由控制器用第一批探针核对服务器业务日。
+  /// 把当前可见员工交给提醒控制器；管理员与创始人不展示合同状态，不进入
+  /// 提醒请求。已查过的 id 不重发，正常刷新时由控制器用第一批探针核对业务日。
   void _syncReminders({bool verify = false}) {
     final List<String> ids = <String>[
-      for (final Personnel person in _controller.rootPersonnel) person.id,
-      for (final Personnel person in _controller.items) person.id,
+      for (final Personnel person in _controller.rootPersonnel)
+        if (!person.isRoot) person.id,
+      for (final Personnel person in _controller.items)
+        if (!person.isRoot) person.id,
     ];
     if (ids.isEmpty) return;
     unawaited(_reminderController.syncVisible(ids, verify: verify));
+  }
+
+  bool _isRootUser(String userId) {
+    for (final Personnel person in _controller.rootPersonnel) {
+      if (person.id == userId) return person.isRoot;
+    }
+    for (final Personnel person in _controller.items) {
+      if (person.id == userId) return person.isRoot;
+    }
+    return false;
   }
 
   /// 所有成功创建/停用路径共用：作废旧提醒批次并重查该员工。
@@ -617,6 +629,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     final PersonnelContractsPaneBuilder? contractsPane =
         widget.contractsPaneBuilder ??
         (_access.canManageOthers ? _buildContractsPane : null);
+    final bool selectedIsRoot =
+        _selectedUserId != null && _isRootUser(_selectedUserId!);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
@@ -690,7 +704,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
           padding: EdgeInsets.zero,
           child: _selectedUserId == null
               ? const Center(child: Text('请选择人员查看资料'))
-              : _showContracts && contractsPane != null
+              : _showContracts && contractsPane != null && !selectedIsRoot
               ? contractsPane(
                   context,
                   _selectedUserId!,
@@ -703,7 +717,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                   access: _access,
                   organizationRepository: widget.organizationRepository,
                   onOpenOrganization: widget.onOpenOrganization,
-                  onOpenContracts: contractsPane == null
+                  onOpenContracts: contractsPane == null || selectedIsRoot
                       ? null
                       : () => setState(() => _showContracts = true),
                   onChanged: _controller.refresh,
