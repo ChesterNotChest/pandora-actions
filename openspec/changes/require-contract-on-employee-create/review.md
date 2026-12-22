@@ -1,5 +1,14 @@
 # Plan Review
 
+## 2026-12-22 dev 同步与共享预览对接
+
+- 已正常合并 dev 至本分支（`2d8af5d1`），保留原实现提交。
+- 新员工表单沿用 #163 的共享入口，补充自身预览路由引用与重复打开保护；表单销毁后精确移除自身预览，保留其它弹窗及待提交文件、凭据。
+- 在既有表单测试文件补入两项共享预览消费端用例：清除/替换/关闭表单时关闭旧预览；识别中、失败、重试成功及普通字段变化保持同一 PDF 视图。
+- DSH 会话 `e3caa587-3058-422f-9865-126e3c69652a` 已只读核对本次两个文件的修复及 design D5，未发现明确逻辑错误；父代理复核路由移除、通知判断和文件留存路径。
+- 实测现状：四个相关前端测试文件在加载阶段因缺少 `EmployeeContractDraft.salary`、`EmployeeContractRecognition`、`EmployeeContractField.salary`、`AdminApi.requestTimeout` 等基础契约而停止，新增用例待基础能力接入后执行。任务 3.2 保持未完成。
+- 后端同样缺少基础 `EmployeeContractRecognition` 类、实体月薪字段及相关 DTO；DSH 核对当前全部本地 refs 后确认尚无可直接集成的完整基础实现。`add-contract-recognition-and-salary` 接入后继续完整验证、主规格同步及归档。
+
 ## Review Record
 
 - Change: require-contract-on-employee-create

@@ -8,6 +8,7 @@ import 'package:pandora_actions/admin/features/personnel/employee_contract_model
 import 'package:pandora_actions/admin/features/personnel/personnel_form_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_form_dialog.dart';
+import 'package:pandora_actions/admin/features/personnel/widgets/employee_contract_attachment_preview_stub.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
@@ -453,10 +454,7 @@ void main() {
       find.byKey(const Key('personnel-form-contract-attachment-state')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const Key('personnel-form-contract-no')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('personnel-form-contract-no')), findsOneWidget);
     expect(
       find.byKey(const Key('personnel-form-contract-starts-on')),
       findsOneWidget,
@@ -518,12 +516,17 @@ void main() {
     );
 
     contractRepository.nextUploadFailure = null;
-    contractRepository.nextRecognitionFailure = AppFailure.server(message: '识别超时');
+    contractRepository.nextRecognitionFailure = AppFailure.server(
+      message: '识别超时',
+    );
     await tester.tap(
       find.byKey(const Key('personnel-form-contract-retry-upload')),
     );
     await pumpFrames(tester);
-    expect(controller.attachmentPhase, EmployeeContractAttachmentPhase.uploaded);
+    expect(
+      controller.attachmentPhase,
+      EmployeeContractAttachmentPhase.uploaded,
+    );
     expect(controller.recognitionPhase, ContractRecognitionPhase.failed);
     expect(controller.recognitionError, '识别超时');
     expect(
@@ -555,7 +558,10 @@ void main() {
     await tester.tap(find.text('创建人员'));
     await pumpFrames(tester);
 
-    expect(controller.contractFieldError(EmployeeContractField.salary), isNotNull);
+    expect(
+      controller.contractFieldError(EmployeeContractField.salary),
+      isNotNull,
+    );
     expect(find.textContaining('月薪必须大于 0'), findsOneWidget);
     expect(controller.values.name, '李四');
     expect(controller.selectedContractFile, isNotNull);
@@ -563,9 +569,7 @@ void main() {
     expect(repository.createCallCount, 0);
   });
 
-  testWidgets('上传成功首份合同附件名可打开共享预览且不发附件请求', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('上传成功首份合同附件名可打开共享预览且不发附件请求', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -581,7 +585,10 @@ void main() {
 
     final preview = find.byKey(const Key('personnel-form-contract-preview'));
     expect(preview, findsOneWidget);
-    expect(find.descendant(of: preview, matching: find.text('contract.pdf')), findsOneWidget);
+    expect(
+      find.descendant(of: preview, matching: find.text('contract.pdf')),
+      findsOneWidget,
+    );
 
     await tester.tap(preview);
     await pumpFrames(tester);
@@ -595,8 +602,106 @@ void main() {
 
     controller.clearContractFile();
     await pumpFrames(tester);
-    expect(find.byKey(const Key('personnel-form-contract-preview')), findsNothing);
+    expect(
+      find.byKey(const Key('personnel-form-contract-preview')),
+      findsNothing,
+    );
     expect(controller.selectedContractFile, isNull);
     expect(controller.contractReceipt, isNull);
+  });
+
+  testWidgets('首份合同清除替换切换经closeSignal关闭旧预览', (tester) async {
+    tester.view.physicalSize = const Size(1400, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = await openForm(tester, FakePersonnelRepository());
+    await prepareContractForUi(tester, controller);
+    final formContext = tester.element(
+      find.byKey(const Key('personnel-form-username')),
+    );
+    final formRoute = ModalRoute.of(formContext)!;
+    final navigator = Navigator.of(formContext);
+    final preview = find.byKey(const Key('personnel-form-contract-preview'));
+    final previewDialog = find.byKey(
+      const Key('employee-contract-preview-dialog'),
+    );
+    await tester.tap(preview);
+    await pumpFrames(tester);
+    expect(previewDialog, findsOneWidget);
+    controller.clearContractFile();
+    await pumpFrames(tester);
+    expect(previewDialog, findsNothing);
+    await controller.selectContractFile(
+      fileName: 'second.pdf',
+      bytes: validPdfBytes,
+    );
+    await pumpFrames(tester);
+    await tester.tap(preview);
+    await pumpFrames(tester);
+    expect(previewDialog, findsOneWidget);
+    expect(find.text('second.pdf'), findsWidgets);
+
+    unawaited(
+      showDialog<void>(
+        context: formContext,
+        builder: (_) => const AlertDialog(content: Text('上层弹窗')),
+      ),
+    );
+    await pumpFrames(tester);
+    navigator.removeRoute(formRoute);
+    await pumpFrames(tester);
+    expect(previewDialog, findsNothing);
+    expect(find.text('上层弹窗'), findsOneWidget);
+    expect(controller.selectedContractFile?.fileName, 'second.pdf');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('识别状态和字段普通变动不关闭首合同预览', (tester) async {
+    tester.view.physicalSize = const Size(1400, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final gate = Completer<void>();
+    final contracts = defaultContractRepository()..recognitionGate = gate;
+    final controller = await openForm(
+      tester,
+      FakePersonnelRepository(),
+      contractRepository: contracts,
+    );
+    final upload = controller.selectContractFile(
+      fileName: 'contract.pdf',
+      bytes: validPdfBytes,
+    );
+    await pumpFrames(tester);
+    await tester.tap(find.byKey(const Key('personnel-form-contract-preview')));
+    await pumpFrames(tester);
+    final pdfView = tester.widget<EmployeeContractPdfView>(
+      find.byType(EmployeeContractPdfView),
+    );
+    expect(controller.recognitionPhase, ContractRecognitionPhase.recognizing);
+    contracts.nextRecognitionFailure = AppFailure.server();
+    gate.complete();
+    await upload;
+    await pumpFrames(tester);
+    expect(controller.recognitionPhase, ContractRecognitionPhase.failed);
+    expect(tester.widget(find.byType(EmployeeContractPdfView)), same(pdfView));
+    contracts.recognitionGate = null;
+    contracts.nextRecognitionFailure = null;
+    contracts.recognition = const EmployeeContractRecognition(
+      salary: '8100.25',
+    );
+    await controller.retryRecognition();
+    await pumpFrames(tester);
+    expect(controller.recognitionPhase, ContractRecognitionPhase.succeeded);
+    controller.updateContractSalary('9000.00');
+    await pumpFrames(tester);
+    expect(tester.widget(find.byType(EmployeeContractPdfView)), same(pdfView));
+    await tester.tap(find.byKey(const Key('employee-contract-preview-close')));
+    await pumpFrames(tester);
+    expect(controller.contractReceipt?.receipt, 'receipt-1');
+    expect(controller.contractDraft.salary, '9000.00');
+    expect(controller.selectedContractFile, isNotNull);
+    expect(contracts.downloadCallCount, 0);
   });
 }

@@ -74,6 +74,9 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
     text: widget.controller.contractDraft.salary,
   );
   bool _previewOpen = false;
+  final ValueNotifier<Route<void>?> _previewRoute = ValueNotifier<Route<void>?>(
+    null,
+  );
 
   @override
   void initState() {
@@ -102,9 +105,15 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
   @override
   void dispose() {
     widget.controller.removeListener(_syncTextControllers);
-    if (_previewOpen) {
-      widget.controller.clearContractFile();
+    final route = _previewRoute.value;
+    _previewRoute.value = null;
+    if (route != null) {
+      // 所属表单可能正由 Navigator 销毁，下一帧精确移除其预览。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator!.removeRoute(route);
+      });
     }
+    _previewRoute.dispose();
     _username.dispose();
     _name.dispose();
     _idCard.dispose();
@@ -125,6 +134,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
   }
 
   Future<void> _openContractPreview() async {
+    if (_previewOpen) return;
     final controller = widget.controller;
     final file = controller.selectedContractFile;
     if (file == null) return;
@@ -135,6 +145,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
         file.fileName,
         bytes: file.bytes,
         closeSignal: controller,
+        routeRef: _previewRoute,
         isCurrent: () =>
             mounted &&
             identical(widget.controller, controller) &&
@@ -177,9 +188,8 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
     final file = controller.selectedContractFile;
     final phase = controller.attachmentPhase;
     final expired = controller.isContractReceiptExpired;
-    final attachmentError = controller.contractFieldErrors[
-      EmployeeContractField.attachment
-    ];
+    final attachmentError =
+        controller.contractFieldErrors[EmployeeContractField.attachment];
     final canPreview =
         phase == EmployeeContractAttachmentPhase.uploaded && file != null;
     final canRetryUpload =
@@ -237,7 +247,8 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
           else if (file != null)
             Text(file.fileName, style: text.dense),
           Text(stateText, style: text.dense),
-          if (attachmentError != null && phase != EmployeeContractAttachmentPhase.failed)
+          if (attachmentError != null &&
+              phase != EmployeeContractAttachmentPhase.failed)
             Text(
               attachmentError,
               style: text.dense.copyWith(color: colors.danger),
@@ -249,7 +260,9 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                 recognitionText,
                 key: const Key('personnel-form-contract-recognition-state'),
                 style: text.dense.copyWith(
-                  color: controller.recognitionPhase == ContractRecognitionPhase.failed
+                  color:
+                      controller.recognitionPhase ==
+                          ContractRecognitionPhase.failed
                       ? colors.danger
                       : null,
                 ),
