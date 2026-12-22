@@ -67,12 +67,18 @@ final class CustomerApiRepository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) => _decode(
     (client, auth) => client.apiCustomersDirectoryGet(
       authorization: auth,
       keyword: keyword,
       page: page,
       size: size,
+      customerType: switch (customerType) {
+        'PERSONAL' => enums.ApiCustomersDirectoryGetCustomerType.personal,
+        'ENTERPRISE' => enums.ApiCustomersDirectoryGetCustomerType.enterprise,
+        _ => null,
+      },
     ),
     CustomerProjectionCodec.directory,
   );
@@ -241,8 +247,8 @@ final class CustomerApiRepository implements CustomerRepository {
         customerType: switch (input.customerType) {
           CustomerType.enterprise =>
             enums.CustomerCreateRequestCustomerType.enterprise,
-          CustomerType.ordinary =>
-            enums.CustomerCreateRequestCustomerType.ordinary,
+          CustomerType.personal =>
+            enums.CustomerCreateRequestCustomerType.personal,
         },
         contactName: _optional(input.contactName),
         contactPhone: _optional(input.contactPhone),
@@ -268,8 +274,8 @@ final class CustomerApiRepository implements CustomerRepository {
           customerType: switch (input.customerType) {
             CustomerType.enterprise =>
               enums.CustomerUpdateRequestCustomerType.enterprise,
-            CustomerType.ordinary =>
-              enums.CustomerUpdateRequestCustomerType.ordinary,
+            CustomerType.personal =>
+              enums.CustomerUpdateRequestCustomerType.personal,
           },
           contactName: _optional(input.contactName),
           contactPhone: _optional(input.contactPhone),

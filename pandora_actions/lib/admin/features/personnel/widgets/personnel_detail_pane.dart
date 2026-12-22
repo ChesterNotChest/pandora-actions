@@ -48,6 +48,8 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
     repository: widget.repository,
     access: widget.access,
   );
+  Personnel? get personnel => _controller.personnel;
+
   PersonnelFormController? _form;
   TextEditingController? _name, _idCard, _email, _phone;
   String? _message;
@@ -761,7 +763,7 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
           variant: PaperButtonVariant.secondary,
           onPressed: mutating ? null : () => _openEdit(person),
         ),
-        if (widget.onOpenContracts != null)
+        if (widget.onOpenContracts != null && !person.isRoot)
           PaperButton(
             label: '管理合同',
             variant: PaperButtonVariant.secondary,

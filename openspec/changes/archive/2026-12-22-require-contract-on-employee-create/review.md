@@ -75,3 +75,4 @@ VERDICT: APPROVE
 - 通过现有 scripts/ci/check_contract.py --refresh 刷新 OpenAPI（含待入职上传/识别端点）与生成客户端。
 - 验证：相关前端测试文件 128 项通过，全量 lutter test --no-pub 4168 项通过（2 项既定跳过），lutter analyze --no-pub 无问题，Dart 格式检查通过；相关后端套件通过（EmployeeContractHttpTest 26 项新流程/回归用例通过，真实 native OCR 用例在无 /opt 运行包的 Windows 本机不可执行，已由 #165 容器验收；EmployeeContractMysqlTest、EmployeeContractCleanupTest、EmployeeContractOssTest、用户/审计/ConditionalReadRevision 相关测试类全部通过）；openspec validate --specs 79 项全部通过。
 - 任务与测试清单全部完成，主规格已同步，ackend--user、ackend--employee-contract、rontend--admin-personnel Anvil sidecar 已按本变更更新，按流程归档本 change。无遗留阻塞项。
+- 追加同步最新 origin/dev（`8286083a`，含 #159/#162/#164 归档与客户类型改动）：解决主规格/侧车与 #159 已有员工识别需求并存冲突，合并后再次去除测试合同替身重复的 `recognizeContract` 定义；重新执行相关前端测试 134 项、Dart 静态分析与格式检查均通过，主规格 `openspec validate --specs` 79 项通过。

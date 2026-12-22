@@ -355,6 +355,85 @@ void main() {
       expect(repository.lastUpdateDraft!.phone, '13900139000');
     });
 
+    test('原身份证为空的管理员仅改邮箱/电话/MBTI 成功且草稿保留空证件', () async {
+      final Personnel person = testPersonnel(
+        id: 'u-admin',
+        name: '管理员甲',
+        position: PositionName.admin,
+        idCard: '',
+        email: '',
+        phone: '',
+      );
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[person],
+      );
+      final PersonnelFormController form = PersonnelFormController(
+        repository: repository,
+        access: PersonnelAccess.forOperator(adminViewer),
+        editing: person,
+      );
+      addTearDown(form.dispose);
+
+      form.updateEmail('admin@example.com');
+      form.updatePhone('13800138000');
+      form.updateMbti(MbtiType.intj);
+      expect(form.validate(), isTrue);
+      expect(form.fieldError(PersonnelField.idCard), isNull);
+
+      final PersonnelFormResult? result = await form.submit();
+
+      expect(result, isNotNull);
+      expect(repository.updateCallCount, 1);
+      expect(repository.lastUpdateDraft!.idCard, isEmpty);
+      expect(repository.lastUpdateDraft!.email, 'admin@example.com');
+      expect(repository.lastUpdateDraft!.phone, '13800138000');
+      expect(repository.lastUpdateDraft!.mbti, MbtiType.intj);
+    });
+
+    test('原有身份证号不可清空；空证件主动填非法同样本地拦截', () async {
+      final Personnel existing = testPersonnel(
+        id: 'u-has-id',
+        idCard: '110101199001011237',
+        phone: '13800138000',
+      );
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[existing],
+      );
+      final PersonnelFormController form = PersonnelFormController(
+        repository: repository,
+        access: PersonnelAccess.forOperator(adminViewer),
+        editing: existing,
+      );
+      addTearDown(form.dispose);
+
+      form.updateIdCard('');
+      expect(await form.submit(), isNull);
+      expect(form.fieldError(PersonnelField.idCard), isNotNull);
+      expect(repository.updateCallCount, 0);
+
+      final Personnel empty = testPersonnel(
+        id: 'u-empty',
+        name: '管理员乙',
+        position: PositionName.admin,
+        idCard: '',
+        phone: '',
+      );
+      final FakePersonnelRepository emptyRepository = FakePersonnelRepository(
+        records: <Personnel>[empty],
+      );
+      final PersonnelFormController emptyForm = PersonnelFormController(
+        repository: emptyRepository,
+        access: PersonnelAccess.forOperator(adminViewer),
+        editing: empty,
+      );
+      addTearDown(emptyForm.dispose);
+
+      emptyForm.updateIdCard('x');
+      expect(await emptyForm.submit(), isNull);
+      expect(emptyForm.fieldError(PersonnelField.idCard), isNotNull);
+      expect(emptyRepository.updateCallCount, 0);
+    });
+
     test('清空 MBTI 会写回未填写', () async {
       final Personnel person = testPersonnel(
         id: 'u-8',

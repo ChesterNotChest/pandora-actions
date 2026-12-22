@@ -210,8 +210,8 @@ enum CustomerCreateRequestCustomerType {
 
   @JsonValue('ENTERPRISE')
   enterprise('ENTERPRISE'),
-  @JsonValue('ORDINARY')
-  ordinary('ORDINARY');
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
 
   final String? value;
 
@@ -224,8 +224,8 @@ enum CustomerDetailCustomerType {
 
   @JsonValue('ENTERPRISE')
   enterprise('ENTERPRISE'),
-  @JsonValue('ORDINARY')
-  ordinary('ORDINARY');
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
 
   final String? value;
 
@@ -238,8 +238,8 @@ enum CustomerImportExistingCustomerType {
 
   @JsonValue('ENTERPRISE')
   enterprise('ENTERPRISE'),
-  @JsonValue('ORDINARY')
-  ordinary('ORDINARY');
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
 
   final String? value;
 
@@ -252,8 +252,8 @@ enum CustomerImportFieldsCustomerType {
 
   @JsonValue('ENTERPRISE')
   enterprise('ENTERPRISE'),
-  @JsonValue('ORDINARY')
-  ordinary('ORDINARY');
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
 
   final String? value;
 
@@ -314,8 +314,8 @@ enum CustomerSummaryCustomerType {
 
   @JsonValue('ENTERPRISE')
   enterprise('ENTERPRISE'),
-  @JsonValue('ORDINARY')
-  ordinary('ORDINARY');
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
 
   final String? value;
 
@@ -328,8 +328,8 @@ enum CustomerUpdateRequestCustomerType {
 
   @JsonValue('ENTERPRISE')
   enterprise('ENTERPRISE'),
-  @JsonValue('ORDINARY')
-  ordinary('ORDINARY');
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
 
   final String? value;
 
@@ -586,6 +586,20 @@ enum ApiCommentsGetTargetType {
   final String? value;
 
   const ApiCommentsGetTargetType(this.value);
+}
+
+enum ApiCustomersDirectoryGetCustomerType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('ENTERPRISE')
+  enterprise('ENTERPRISE'),
+  @JsonValue('PERSONAL')
+  personal('PERSONAL');
+
+  final String? value;
+
+  const ApiCustomersDirectoryGetCustomerType(this.value);
 }
 
 enum ApiGoalsGetState {

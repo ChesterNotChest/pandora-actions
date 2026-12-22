@@ -731,4 +731,31 @@ public class CustomerDirectoryMigrationMysqlTest {
             return value;
         }
     }
+
+    @Test
+    @DisplayName("V70：旧值 ORDINARY 单向迁移为 PERSONAL，updated_at 不变，旧值写入被 CHECK 拒绝")
+    void personalTypeMigrationRewritesOrdinaryAndRejectsOldValue() throws Exception {
+        Config config = Config.require();
+        recreateSchema(config);
+        migrateTo(config, "48");
+        runOrganizationPreflight(config);
+        migrateTo(config, "67.1");
+        try (Connection connection = connect(config)) {
+            execute(connection,
+                    "insert into customer(id,name,customer_type,updated_at) values "
+                            + "(901,'个人客户','ORDINARY','2024-05-06 07:08:09.123')");
+        }
+
+        migrateTo(config, null);
+
+        try (Connection connection = connect(config)) {
+            assertEquals("PERSONAL",
+                    queryString(connection, "select customer_type from customer where id=901"));
+            assertEquals("2024-05-06 07:08:09.123",
+                    queryTimestamp(connection, "select updated_at from customer where id=901").toString());
+            assertThrows(SQLException.class, () -> execute(connection,
+                    "insert into customer(id,name,customer_type) values (902,'旧值客户','ORDINARY')"));
+        }
+    }
+
 }

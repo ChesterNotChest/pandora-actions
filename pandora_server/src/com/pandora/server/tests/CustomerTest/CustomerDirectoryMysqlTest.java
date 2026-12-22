@@ -1,6 +1,7 @@
 package com.pandora.server.tests.CustomerTest;
 
 import com.pandora.server.requests.CustomerDtos;
+import com.pandora.server.schema.CustomerType;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.CustomerModule.CustomerDirectoryKeys;
 import com.pandora.server.services.CustomerService;
@@ -265,11 +266,98 @@ public class CustomerDirectoryMysqlTest {
         assertNull(customers.page(founder, token, 0, 2).items().get(0).get("sections"));
     }
 
+    @Test
+    @DisplayName("目录按客户类型筛选时 sections、分页 total 与权限关键词同源")
+    void filtersSectionsAndPagesByCustomerType() {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact admin = users.create(Role.ADMIN);
+        String token = "TYPE" + System.nanoTime();
+        long personalA = createId(founder, "阿明P" + token, "PERSONAL", null, null);
+        long enterpriseA = createId(founder, "阿明E" + token, "ENTERPRISE", null, null);
+        long personalB = createId(founder, "白雪P" + token, "PERSONAL", null, null);
+        long enterpriseB = createId(founder, "白雪E" + token, "ENTERPRISE", null, null);
+        customerUsers.create(founder, personalA, new CustomerDtos.CustomerUserCreateRequest(
+                admin.id(), true, false, false, false, false, false, null));
+        customerUsers.create(founder, enterpriseA, new CustomerDtos.CustomerUserCreateRequest(
+                admin.id(), false, true, false, false, false, false, null));
+
+        CustomerDtos.DirectoryView all = customers.directory(founder, token, 0, 20);
+        assertEquals(4, all.result().total());
+        assertEquals(List.of("A:2:0", "B:2:2"), sectionSummary(all));
+        assertEquals(all.result().total(), sectionSum(all));
+
+        CustomerDtos.DirectoryView personal =
+                customers.directory(founder, token, "PERSONAL", 0, 20);
+        assertEquals(2, personal.result().total());
+        assertEquals(List.of("A:1:0", "B:1:1"), sectionSummary(personal));
+        assertEquals(personal.result().total(), sectionSum(personal));
+        assertEquals(List.of(personalA, personalB), ids(personal));
+        assertEquals(CustomerType.PERSONAL,
+                personal.result().items().get(0).getCustomerType());
+
+        CustomerDtos.DirectoryView enterprise =
+                customers.directory(founder, token, "ENTERPRISE", 0, 20);
+        assertEquals(2, enterprise.result().total());
+        assertEquals(List.of(enterpriseA, enterpriseB), ids(enterprise));
+        assertEquals(enterprise.result().total(), sectionSum(enterprise));
+
+        CustomerDtos.DirectoryView keywordAndType =
+                customers.directory(founder, "P" + token, "PERSONAL", 0, 20);
+        assertEquals(2, keywordAndType.result().total());
+        assertEquals(List.of(personalA, personalB), ids(keywordAndType));
+        CustomerDtos.DirectoryView none =
+                customers.directory(founder, "P" + token, "ENTERPRISE", 0, 20);
+        assertEquals(0, none.result().total());
+        assertTrue(none.sections().isEmpty());
+
+        CustomerDtos.DirectoryView adminPersonal =
+                customers.directory(admin, token, "PERSONAL", 0, 20);
+        assertEquals(1, adminPersonal.result().total());
+        assertEquals(List.of(personalA), ids(adminPersonal));
+        CustomerDtos.Detail adminItem = adminPersonal.result().items().get(0);
+        assertNotNull(adminItem.getContact());
+        assertNull(adminItem.getAddress());
+        assertNull(adminItem.getNotes());
+        assertNull(adminItem.getMembershipExpiresOn());
+        assertNull(adminItem.getActivityParticipationCount());
+        assertNull(adminItem.getNoWinCount());
+        CustomerDtos.DirectoryView adminEnterprise =
+                customers.directory(admin, token, "ENTERPRISE", 0, 20);
+        assertEquals(1, adminEnterprise.result().total());
+        assertEquals(List.of(enterpriseA), ids(adminEnterprise));
+
+        for (String invalid : new String[]{"ORDINARY", "BAD", "personal"}) {
+            BusinessException failure = assertThrows(BusinessException.class,
+                    () -> customers.directory(founder, token, invalid, 0, 20));
+            assertEquals("VALIDATION_FAILED", failure.code());
+            assertTrue(failure.fields().containsKey("customerType"));
+        }
+    }
+
     private long createId(PermissionEvaluator.UserFact founder, String name,
                           String contactName, String contactPhone) {
+        return createId(founder, name, "ENTERPRISE", contactName, contactPhone);
+    }
+
+    private long createId(PermissionEvaluator.UserFact founder, String name, String type,
+                          String contactName, String contactPhone) {
         Map<String, Object> created = customers.create(founder, new CustomerDtos.CreateRequest(
-                name, "ENTERPRISE", contactName, contactPhone, null, null,
+                name, type, contactName, contactPhone, null, null,
                 LocalDate.of(2028, 1, 1), "12.34", 2, 1));
         return ((Number) created.get("id")).longValue();
+    }
+
+    private static List<String> sectionSummary(CustomerDtos.DirectoryView view) {
+        return view.sections().stream()
+                .map(section -> section.key() + ":" + section.count() + ":" + section.firstOffset())
+                .toList();
+    }
+
+    private static long sectionSum(CustomerDtos.DirectoryView view) {
+        return view.sections().stream().mapToLong(CustomerDtos.DirectorySection::count).sum();
+    }
+
+    private static List<Long> ids(CustomerDtos.DirectoryView view) {
+        return view.result().items().stream().map(CustomerDtos.Detail::getId).toList();
     }
 }

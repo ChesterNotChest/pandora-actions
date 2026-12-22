@@ -699,6 +699,9 @@ class PersonnelFormController extends ChangeNotifier {
 
   /// 本地校验；返回是否通过。
   bool validate() {
+    final bool editingEmptyIdCard =
+        isEditing &&
+        PersonnelValidation.normalizeIdCard(_editing!.idCard).isEmpty;
     final errors = PersonnelValidation.validateForm(
       name: _values.name,
       idCard: _values.idCard,
@@ -706,6 +709,7 @@ class PersonnelFormController extends ChangeNotifier {
       position: _values.position,
       phone: _values.phone,
       mbti: _values.mbti,
+      allowEmptyIdCard: editingEmptyIdCard,
     );
     if (!isEditing) {
       final usernameError = PersonnelValidation.validateUsername(
@@ -761,7 +765,9 @@ class PersonnelFormController extends ChangeNotifier {
       return null;
     }
 
-    // 身份证号已校验为必填；邮箱仍以空串表示清除。生日不在提交形状里。
+    // 创建必须有合法证件号；编辑原有空证件时保留空串，更新请求传 null
+    // 由服务端保持原值。原有非空证件不能清空，主动填写仍按合法/唯一规则校验。
+    // 邮箱仍以空串表示清除。生日不在提交形状里。
     // 职位是记录的身份事实，由 validate() 保证非空。
     final PositionName? position = _values.position;
     if (position == null) {

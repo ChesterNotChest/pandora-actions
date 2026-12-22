@@ -438,6 +438,57 @@ class EmployeeContractRecognition {
       salary != null;
 }
 
+enum EmployeeContractIdentityField {
+  idCard('身份证号'),
+  name('姓名'),
+  phone('手机号');
+
+  const EmployeeContractIdentityField(this.label);
+  final String label;
+}
+
+@immutable
+class EmployeeContractIdentityMismatch {
+  const EmployeeContractIdentityMismatch(
+    this.field,
+    this.recognizedValue,
+    this.employeeValue,
+  );
+
+  final EmployeeContractIdentityField field;
+  final String recognizedValue;
+  final String employeeValue;
+}
+
+List<EmployeeContractIdentityMismatch> identityMismatches(
+  EmployeeContractRecognition recognition, {
+  required String idCard,
+  required String name,
+  required String phone,
+}) {
+  final result = <EmployeeContractIdentityMismatch>[];
+  void compare(
+    EmployeeContractIdentityField field,
+    String? value,
+    String employee,
+  ) {
+    final recognized = value?.trim() ?? '';
+    if (recognized.isEmpty) return;
+    final current = employee.trim();
+    final matches = field == EmployeeContractIdentityField.idCard
+        ? recognized.toUpperCase() == current.toUpperCase()
+        : recognized == current;
+    if (!matches) {
+      result.add(EmployeeContractIdentityMismatch(field, recognized, current));
+    }
+  }
+
+  compare(EmployeeContractIdentityField.idCard, recognition.idCard, idCard);
+  compare(EmployeeContractIdentityField.name, recognition.name, name);
+  compare(EmployeeContractIdentityField.phone, recognition.phone, phone);
+  return result;
+}
+
 /// 未提交新合同的输入；`receipt` 只在本次附件上传成功后出现。
 @immutable
 class EmployeeContractDraft {

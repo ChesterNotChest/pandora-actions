@@ -102,7 +102,7 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::回填资料不受其他格编辑影响且需要重新预览`
   - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::单元格编辑只改本行不影响其他行`
   - [X] `pandora_actions/test/admin/customers/customer_import_test.dart::不展示下单时间且无会员名称列`
-- Assertion scope: 默认类型普通/备注空、既有类型/备注回填、无联系方式/地址列；编辑金额后同一行类型/备注不变且确认按钮禁用；用例断言只改当前行、另一行值不变；不展示下单时间且无会员名称列断言不显示下单时间表头/值及会员名称/用户名称/序号等无关列名。
+- Assertion scope: 默认类型个人/备注空、既有类型/备注回填、无联系方式/地址列；编辑金额后同一行类型/备注不变且确认按钮禁用；用例断言只改当前行、另一行值不变；不展示下单时间且无会员名称列断言不显示下单时间表头/值及会员名称/用户名称/序号等无关列名。
 
 #### Scenario: 会员备注不落入客户备注列
 

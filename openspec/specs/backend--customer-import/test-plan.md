@@ -42,7 +42,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] `pandora_server/src/com/pandora/server/tests/CustomerImportTest/CustomerImportMysqlTest.java::新客户默认与既有联系方式保留`
-- Assertion scope: 新客户以正常服务端 ID 创建，类型普通、备注/联系方式/地址为空；既有客户未编辑时联系方式、电话、地址、备注、类型保留。
+- Assertion scope: 新客户以正常服务端 ID 创建，类型个人（PERSONAL）、备注/联系方式/地址为空；既有客户未编辑时联系方式、电话、地址、备注、类型保留。
 
 #### Scenario: 同名歧义与精确比较
 

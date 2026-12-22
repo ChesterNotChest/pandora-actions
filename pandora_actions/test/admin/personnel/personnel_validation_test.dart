@@ -327,6 +327,30 @@ void main() {
             );
         expect(errors.keys, <PersonnelField>[PersonnelField.idCard]);
       });
+
+      test('编辑原空身份证可留空，主动填写非法仍拒绝', () {
+        final Map<PersonnelField, String> emptyAllowed =
+            PersonnelValidation.validateForm(
+              name: '管理员',
+              idCard: '   ',
+              email: '',
+              position: PositionName.admin,
+              phone: '',
+              allowEmptyIdCard: true,
+            );
+        expect(emptyAllowed, isEmpty);
+
+        final Map<PersonnelField, String> invalidFilled =
+            PersonnelValidation.validateForm(
+              name: '管理员',
+              idCard: 'x',
+              email: '',
+              position: PositionName.admin,
+              phone: '',
+              allowEmptyIdCard: true,
+            );
+        expect(invalidFilled.keys, <PersonnelField>[PersonnelField.idCard]);
+      });
     });
   });
 }

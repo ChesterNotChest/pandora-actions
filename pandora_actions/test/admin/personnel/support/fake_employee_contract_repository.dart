@@ -84,6 +84,20 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
       <int, EmployeeContractReminderPage>{};
   final Map<int, AppFailure> reminderFailuresByCall = <int, AppFailure>{};
 
+  final recognitionCalls = <({String userId, String uploadReceipt})>[];
+  Future<EmployeeContractRecognition> Function()? onRecognize;
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) {
+    recognitionCalls.add((userId: userId, uploadReceipt: uploadReceipt));
+    final recognize = onRecognize;
+    if (recognize != null) return recognize();
+    return recognizeOnboardingContract(uploadReceipt: uploadReceipt);
+  }
+
   int listCallCount = 0;
   int loadCallCount = 0;
   int uploadCallCount = 0;
@@ -161,13 +175,6 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
     if (nextRecognitionFailure != null) throw nextRecognitionFailure!;
     return recognition;
   }
-
-  /// 既有员工识别端口（基础变更）共用同一识别脚本。
-  @override
-  Future<EmployeeContractRecognition> recognizeContract({
-    required String userId,
-    required String uploadReceipt,
-  }) => recognizeOnboardingContract(uploadReceipt: uploadReceipt);
 
   @override
   Future<EmployeeContractUploadReceipt> uploadAttachment({

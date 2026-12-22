@@ -724,6 +724,52 @@ void main() {
       expect(find.text('13900139000'), findsWidgets);
     });
 
+    testWidgets('空身份证管理员仅改邮箱/电话/MBTI 成功，不发送空证件号', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(
+            id: '28',
+            name: '管理员甲',
+            position: PositionName.admin,
+            idCard: '',
+            email: '',
+            phone: '',
+          ),
+        ],
+      );
+      await pumpPage(tester, repository: repository, viewer: adminViewer);
+
+      await tester.tap(find.text('管理员甲 · 管理员'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('编辑资料'));
+      await pumpFrames(tester);
+
+      expect(find.byKey(const Key('personnel-inline-idCard')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('personnel-inline-email')),
+        'admin@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('personnel-inline-phone')),
+        '13800138000',
+      );
+      await reveal(tester, find.byKey(const Key('personnel-inline-mbti')));
+      await tester.tap(find.byKey(const Key('personnel-inline-mbti')));
+      await pumpFrames(tester);
+      await tester.tap(find.text('INTJ').hitTestable().last);
+      await pumpFrames(tester);
+      await tester.tap(find.text('保存'));
+      await pumpFrames(tester);
+
+      expect(repository.updateCallCount, 1);
+      expect(repository.lastUpdateDraft!.idCard, isEmpty);
+      expect(repository.lastUpdateDraft!.email, 'admin@example.com');
+      expect(repository.lastUpdateDraft!.phone, '13800138000');
+      expect(repository.lastUpdateDraft!.mbti, MbtiType.intj);
+      expect(find.text('资料已保存。'), findsOneWidget);
+      expect(find.text('管理合同'), findsNothing);
+    });
+
     testWidgets('留空电话/MBTI 清除，生日以身份证推导展示且不单独提交', (WidgetTester tester) async {
       final FakePersonnelRepository repository = FakePersonnelRepository(
         records: <Personnel>[
@@ -1197,6 +1243,98 @@ void main() {
       expect(find.text('合同管理 · 张三'), findsOneWidget);
     });
 
+    testWidgets('管理员与创始人目标不显示合同状态与合同入口，资料编辑仍可用', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository(
+        records: <Personnel>[
+          testPersonnel(id: '1', name: '员工甲', phone: '13800138000'),
+          testPersonnel(
+            id: '8',
+            name: '管理员甲',
+            position: PositionName.admin,
+            phone: '13800138000',
+          ),
+          testPersonnel(
+            id: '9',
+            name: '创始人甲',
+            position: PositionName.founder,
+            phone: '13800138000',
+          ),
+        ],
+      );
+      final FakeEmployeeContractRepository contracts =
+          FakeEmployeeContractRepository(
+            reminders: EmployeeContractReminderPage(
+              asOfDate: DateTime(2026, 6, 1),
+              items: <EmployeeContractReminder>[
+                EmployeeContractReminder(
+                  userId: 1,
+                  contractId: 7,
+                  daysRemaining: 1,
+                ),
+                EmployeeContractReminder(
+                  userId: 8,
+                  contractId: 8,
+                  daysRemaining: 0,
+                ),
+                EmployeeContractReminder(
+                  userId: 9,
+                  contractId: 9,
+                  daysRemaining: 0,
+                ),
+              ],
+            ),
+          );
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        contractRepository: contracts,
+      );
+
+      // 普通员工既有状态与入口保持不变。
+      expect(find.text('合同将在1天后到期'), findsOneWidget);
+      expect(find.text('管理合同'), findsOneWidget);
+      final Set<String> requested = <String>{
+        for (final List<String> ids in contracts.remindersUserIds) ...ids,
+      };
+      expect(requested, contains('1'));
+      expect(requested, isNot(contains('8')));
+      expect(requested, isNot(contains('9')));
+
+      // 顶层管理员/创始人行无任何合同状态。
+      expect(
+        find.ancestor(
+          of: find.text('管理员甲 · 管理员'),
+          matching: find.byType(PersonnelRootSection),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('合同已到期'), findsNothing);
+
+      for (final String rootLabel in <String>['管理员甲 · 管理员', '创始人甲 · 创始人']) {
+        await tester.tap(find.text(rootLabel));
+        await pumpFrames(tester);
+        expect(find.text('编辑资料'), findsOneWidget);
+        expect(find.text('管理合同'), findsNothing);
+      }
+
+      // 管理员资料编辑仍可进入并保存。
+      await tester.tap(find.text('管理员甲 · 管理员'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('编辑资料'));
+      await pumpFrames(tester);
+      expect(find.byKey(const Key('personnel-inline-phone')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('personnel-inline-phone')),
+        '13900139000',
+      );
+      await tester.tap(find.text('保存'));
+      await pumpFrames(tester);
+      expect(repository.lastUpdateUserId, '8');
+      expect(find.text('管理合同'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     /// 实际人员页使用的合同端口替身：空/有历史、上传凭据、创建结果与提醒。
     FakeEmployeeContractRepository buildContracts({
       List<EmployeeContract> items = const <EmployeeContract>[],
@@ -1242,6 +1380,10 @@ void main() {
 
     /// 走真实表单填出一份可提交草稿（日期选与初值不同的日期才会写回）。
     Future<void> fillDraft(WidgetTester tester) async {
+      await tester.enterText(
+        find.byKey(const Key('employee-contract-salary')),
+        '8500',
+      );
       await tester.enterText(
         find.byKey(const Key('employee-contract-no')),
         'HT-NEW',
@@ -1414,7 +1556,11 @@ void main() {
       await pumpFrames(tester);
       await tester.tap(find.byKey(const Key('employee-contract-empty-create')));
       await pumpFrames(tester);
+      contracts.onRecognize = () async =>
+          const EmployeeContractRecognition(name: '李明', idCard: '5678X');
       await fillDraft(tester);
+      expect(find.text('姓名与当前员工不一致：识别值 李明，员工值 张三'), findsOneWidget);
+      expect(find.textContaining('员工值 110101199001011237'), findsOneWidget);
 
       contracts.reminders = EmployeeContractReminderPage(
         asOfDate: DateTime(2026, 6, 1),
@@ -1428,6 +1574,7 @@ void main() {
       await pumpFrames(tester, frames: 40);
 
       expect(contracts.createCallCount, 1);
+      expect(repository.updateCallCount, 0);
       expect(find.text('合同将在5天后到期'), findsOneWidget);
       expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
     });

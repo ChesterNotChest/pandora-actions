@@ -137,7 +137,7 @@ class _TaskCustomerPickerDialogState extends State<TaskCustomerPickerDialog> {
                                 subtitle: Text(
                                   item.type == CustomerType.enterprise
                                       ? '企业'
-                                      : '普通',
+                                      : '个人',
                                 ),
                                 selected: _selected.contains(item.id),
                                 onTap: () => _toggle(item),
@@ -318,7 +318,7 @@ class _TaskCustomerSelectionState extends State<TaskCustomerSelection> {
                           Text(
                             customer.type == CustomerType.enterprise
                                 ? '企业'
-                                : '普通',
+                                : '个人',
                             style: text.dense,
                           ),
                         ],

@@ -1570,10 +1570,10 @@
             "type": "string"
           },
           "customerType": {
-            "description": "ENTERPRISE 或 ORDINARY",
+            "description": "ENTERPRISE 或 PERSONAL",
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -1642,7 +1642,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -1741,7 +1741,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -1775,7 +1775,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -2069,7 +2069,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -2122,7 +2122,7 @@
             "description": "缺省保持；显式 null 拒绝",
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -6100,6 +6100,18 @@
               "default": 20,
               "format": "int32",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customerType",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ENTERPRISE",
+                "PERSONAL"
+              ]
             }
           }
         ],

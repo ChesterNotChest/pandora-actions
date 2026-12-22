@@ -132,6 +132,7 @@ class _PreviewRepository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async => _page(keyword, page, size);
 
   @override
