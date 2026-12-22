@@ -35,3 +35,12 @@ VERDICT: APPROVE
   - 前端：`flutter test --no-pub test/field/customers test/admin/customers test/field/task_detail/task_customer_picker_test.dart test/field/task_detail/task_customer_section_test.dart` 通过（157 通过，2 个既有跳过）；`flutter analyze --no-pub` 覆盖改动目录无问题。
   - 后端：`./mvnw.cmd -o -q test-compile -DskipTests` 通过。
   - 环境限制：本机无 MySQL 服务且未配置 `PANDORA_MYSQL_TEST`，MySQL/HTTP/迁移用例仅完成编译与静态核对，未在本机执行；需在具备隔离 MySQL 的环境运行对应测试类验证。
+
+## dev 同步与复审记录（2026-12-22，PR #162）
+
+- 同步基线：在隔离 worktree 合并最新 `origin/dev` `f9374241`（merge commit `0a4bd9d9`），无文本冲突；未合并到 dev。
+- 语义冲突处理：最新 dev 已新增 `V69__employee_contract_salary.sql`，与本分支原 `V69__customer_personal_type.sql` 存在 Flyway 版本冲突；已将客户类型迁移重命名为 `V70__customer_personal_type.sql`，同步更新迁移测试中的版本断言（先迁移到 dev 的 V69，再执行 V70）、change design/tasks 引用；OpenAPI 与生成客户端自动合并保留 dev 新增接口及本分支客户类型枚举/筛选参数。
+- 复审验证：
+  - 前端：`flutter test --no-pub test/field/customers test/admin/customers test/api_field/customer_api_repository_test.dart test/field/task_detail/task_customer_picker_test.dart test/field/task_detail/task_customer_section_test.dart` 通过（174 通过，2 个既有跳过）；修改文件 `dart format --set-exit-if-changed` 无变更。
+  - 后端：`./mvnw.cmd -o -q test-compile -DskipTests`（合并 dev 后）通过；MySQL 测试仍因本机无 MySQL 未执行。
+  - OpenSpec 严格校验：`openspec validate align-customer-personal-type-and-mobile-entry --strict` 通过；`openspec validate --all --strict` 通过（86 passed, 0 failed）。

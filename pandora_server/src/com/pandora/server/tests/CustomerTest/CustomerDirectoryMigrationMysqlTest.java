@@ -733,7 +733,7 @@ public class CustomerDirectoryMigrationMysqlTest {
     }
 
     @Test
-    @DisplayName("V69：旧值 ORDINARY 单向迁移为 PERSONAL，updated_at 不变，旧值写入被 CHECK 拒绝")
+    @DisplayName("V70：旧值 ORDINARY 单向迁移为 PERSONAL，updated_at 不变，旧值写入被 CHECK 拒绝")
     void personalTypeMigrationRewritesOrdinaryAndRejectsOldValue() throws Exception {
         Config config = Config.require();
         recreateSchema(config);

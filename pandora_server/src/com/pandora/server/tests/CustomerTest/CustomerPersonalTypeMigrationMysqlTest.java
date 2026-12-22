@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * V69 客户类型 ORDINARY → PERSONAL 的真实 MySQL 单向迁移与旧值拒绝。
+ * V70 客户类型 ORDINARY → PERSONAL 的真实 MySQL 单向迁移与旧值拒绝。
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -66,7 +66,7 @@ public class CustomerPersonalTypeMigrationMysqlTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("V69：旧 ORDINARY 单向迁移为 PERSONAL，业务/授权/目录键/updated_at 不变且约束拒旧值")
+    @DisplayName("V70：旧 ORDINARY 单向迁移为 PERSONAL，业务/授权/目录键/updated_at 不变且约束拒旧值")
     void migratesOrdinaryToPersonalAndEnforcesConstraint() throws Exception {
         Config config = Config.require();
         try {
@@ -97,6 +97,7 @@ public class CustomerPersonalTypeMigrationMysqlTest {
             }
 
             migrateTo(config, "68");
+            migrateTo(config, "69");
             Timestamp originalUpdatedOld = Timestamp.valueOf("2024-05-06 07:08:09.123");
             Timestamp originalUpdatedEnterprise = Timestamp.valueOf("2024-05-06 07:08:10.456");
             try (Connection connection = connect(config)) {
@@ -109,7 +110,7 @@ public class CustomerPersonalTypeMigrationMysqlTest {
             List<String> grantsBefore = grantSnapshot(config);
             List<String> directoryBefore = directorySnapshot(config);
 
-            var result = migrateToResult(config, null);
+            var result = migrateToResult(config, "70");
             assertEquals(1, result.migrationsExecuted);
 
             try (Connection connection = connect(config)) {
@@ -124,9 +125,9 @@ public class CustomerPersonalTypeMigrationMysqlTest {
                 assertEquals(originalUpdatedEnterprise,
                         queryTimestamp(connection, "select updated_at from customer where id=902"));
                 assertEquals(1, queryInt(connection,
-                        "select count(*) from flyway_schema_history where version='69' and success=1"));
+                        "select count(*) from flyway_schema_history where version='70' and success=1"));
                 assertEquals(0, queryInt(connection,
-                        "select count(*) from flyway_schema_history where version='69' and success=0"));
+                        "select count(*) from flyway_schema_history where version='70' and success=0"));
                 assertEquals(1, queryInt(connection,
                         "select count(*) from information_schema.table_constraints "
                                 + "where table_schema=? and table_name='customer' "
@@ -155,11 +156,11 @@ public class CustomerPersonalTypeMigrationMysqlTest {
             assertEquals(grantsBefore, grantSnapshot(config));
             assertEquals(directoryBefore, directorySnapshot(config));
 
-            var second = migrateToResult(config, null);
+            var second = migrateToResult(config, "70");
             assertEquals(0, second.migrationsExecuted);
             try (Connection connection = connect(config)) {
                 assertEquals(1, queryInt(connection,
-                        "select count(*) from flyway_schema_history where version='69' and success=1"));
+                        "select count(*) from flyway_schema_history where version='70' and success=1"));
                 assertEquals("PERSONAL",
                         queryString(connection, "select customer_type from customer where id=901"));
                 assertEquals(originalUpdatedOld,
