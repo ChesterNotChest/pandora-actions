@@ -763,7 +763,7 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
           variant: PaperButtonVariant.secondary,
           onPressed: mutating ? null : () => _openEdit(person),
         ),
-        if (widget.onOpenContracts != null)
+        if (widget.onOpenContracts != null && !person.isRoot)
           PaperButton(
             label: '管理合同',
             variant: PaperButtonVariant.secondary,
