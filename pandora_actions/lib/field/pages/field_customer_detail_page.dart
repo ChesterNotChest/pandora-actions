@@ -180,7 +180,7 @@ class _CustomerFacts extends StatelessWidget {
       ListTile(title: const Text('名称'), subtitle: Text(view.name)),
       ListTile(
         title: const Text('客户类型'),
-        subtitle: Text(view.type == CustomerType.enterprise ? '企业' : '普通'),
+        subtitle: Text(view.type == CustomerType.enterprise ? '企业' : '个人'),
       ),
       if (view.contact case final group?) ...[
         ListTile(

@@ -43,6 +43,7 @@ class _Directory implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async {
     final result = await listCustomers(
       keyword: keyword,
@@ -91,7 +92,7 @@ const _enterprise = CustomerView(
 const _ordinary = CustomerView(
   id: 2,
   name: '个人客户乙',
-  type: CustomerType.ordinary,
+  type: CustomerType.personal,
 );
 
 Widget _directory(_Directory repository, {required bool founder}) =>
@@ -114,7 +115,8 @@ void main() {
     await tester.pumpWidget(_directory(founder, founder: true));
     await tester.pumpAndSettle();
     expect(find.text('企业'), findsNWidgets(2));
-    expect(find.text('普通'), findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
     expect(find.byTooltip('新建客户'), findsOneWidget);
     expect(find.text('会员'), findsNothing);
     expect(find.byTooltip('导入客户 Excel'), findsNothing);
@@ -127,7 +129,8 @@ void main() {
     expect(find.text(_ordinary.name), findsOneWidget);
     expect(find.text(_enterprise.name), findsOneWidget);
     expect(find.text('企业'), findsOneWidget);
-    expect(find.text('普通'), findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
     expect(find.text(founderOnly.name), findsNothing);
     expect(find.byTooltip('新建客户'), findsNothing);
     expect(find.text('会员'), findsNothing);
@@ -165,7 +168,7 @@ void main() {
   testWidgets('列表失败分页与搜索', (tester) async {
     final repository = _Directory([
       for (var id = 1; id <= 21; id++)
-        CustomerView(id: id, name: '客户 $id', type: CustomerType.ordinary),
+        CustomerView(id: id, name: '客户 $id', type: CustomerType.personal),
     ])..failNextPage = true;
     final controller = customerListController(repository);
     addTearDown(controller.dispose);

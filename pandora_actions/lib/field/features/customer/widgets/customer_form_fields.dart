@@ -109,7 +109,7 @@ class _CustomerFormFieldsState extends State<CustomerFormFields> {
           decoration: const InputDecoration(labelText: '客户类型'),
           items: const [
             DropdownMenuItem(value: CustomerType.enterprise, child: Text('企业')),
-            DropdownMenuItem(value: CustomerType.ordinary, child: Text('普通')),
+            DropdownMenuItem(value: CustomerType.personal, child: Text('个人')),
           ],
           onChanged: widget.enabled
               ? (value) {

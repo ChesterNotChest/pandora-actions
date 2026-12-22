@@ -172,7 +172,7 @@ void main() {
         tester,
         const Column(
           children: <Widget>[
-            PaperCard(child: Text('普通')),
+            PaperCard(child: Text('个人')),
             PaperCard(emphasized: true, child: Text('重点')),
           ],
         ),

@@ -44,7 +44,7 @@ final class CustomerDirectoryPage {
   final CustomerPage<CustomerView> result;
 }
 
-enum CustomerType { enterprise, ordinary }
+enum CustomerType { enterprise, personal }
 
 typedef CustomerContact = ({String? contactName, String? contactPhone});
 

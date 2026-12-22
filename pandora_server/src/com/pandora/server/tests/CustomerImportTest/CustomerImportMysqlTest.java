@@ -75,7 +75,7 @@ class CustomerImportMysqlTest {
         assertEquals(0, audits(admin, true));
         var older = row(4, prefix + "Old", null, "8.00", ORDER);
         var stored = customers.create(founder, new CustomerDtos.CreateRequest(
-                older.customer().name, "ORDINARY", null, null, null, null,
+                older.customer().name, "PERSONAL", null, null, null, null,
                 LocalDate.of(2029, 1, 1), "50.00", 3, 1));
         var first = submit(admin, create, update, older);
         assertEquals(1, first.created());
@@ -134,14 +134,14 @@ class CustomerImportMysqlTest {
         var founder = users.create(Role.FOUNDER);
         String changeName = prefix + "B";
         var original = customers.create(founder, new CustomerDtos.CreateRequest(
-                changeName, "ORDINARY", null, null, null, null, null, "7.00", 0, 0));
+                changeName, "PERSONAL", null, null, null, null, null, "7.00", 0, 0));
         long id = ((Number) original.get("id")).longValue();
         var change = row(4, changeName, "2030-01-01", "35.00", ORDER);
         var state = matches(admin, change);
         var checked = new CustomerImportRow(4, ORDER, change.customer(), id, state.existing().updatedAt());
         String duplicate = prefix + "ZDuplicate";
         for (int i = 0; i < 2; i++) {
-            customers.create(founder, new CustomerDtos.CreateRequest(duplicate, "ORDINARY", null, null, null, null));
+            customers.create(founder, new CustomerDtos.CreateRequest(duplicate, "PERSONAL", null, null, null, null));
         }
         for (var invalid : List.of(row(3, conflict, null, "-1", ORDER),
                 row(3, duplicate, null, "12", ORDER), existing, sameKeyDifferentAmount)) {
@@ -160,7 +160,7 @@ class CustomerImportMysqlTest {
         var founder = users.create(Role.FOUNDER);
         String name = prefix + "B";
         var original = customers.create(founder, new CustomerDtos.CreateRequest(
-                name, "ORDINARY", null, null, null, null, null, "7.00", 0, 0));
+                name, "PERSONAL", null, null, null, null, null, "7.00", 0, 0));
         long id = ((Number) original.get("id")).longValue();
         var create = row(2, prefix + "A", null, "19.00", ORDER);
         var update = row(3, name, "2030-01-01", "35.00", ORDER);
@@ -201,7 +201,7 @@ class CustomerImportMysqlTest {
         var founder = users.create(Role.FOUNDER);
         String name = prefix + "Exact";
         for (int i = 0; i < 2; i++) {
-            customers.create(founder, new CustomerDtos.CreateRequest(name, "ORDINARY", null, null, null, null));
+            customers.create(founder, new CustomerDtos.CreateRequest(name, "PERSONAL", null, null, null, null));
         }
         assertEquals(ImportStatus.CONFLICT, matches(admin, row(2, " " + name + " ", null, "20", ORDER)).status());
         assertEquals(ImportStatus.CREATE, matches(admin,
@@ -256,7 +256,7 @@ class CustomerImportMysqlTest {
         var founder = users.create(Role.FOUNDER);
         String name = prefix + "NullDate";
         var stored = customers.create(founder, new CustomerDtos.CreateRequest(
-                name, "ORDINARY", "联系人", "13800138000", "原地址", "原备注",
+                name, "PERSONAL", "联系人", "13800138000", "原地址", "原备注",
                 LocalDate.of(2028, 1, 1), "10.00", 8, 2));
         long storedId = ((Number) stored.get("id")).longValue();
         // 空到期日排在有效日期前：文件行空到期日比库内 2028-01-01 更旧 → 跳过
@@ -280,7 +280,7 @@ class CustomerImportMysqlTest {
         // 已过期日期仍可读、无自动副作用
         String expired = prefix + "Expired";
         var expiredStored = customers.create(founder, new CustomerDtos.CreateRequest(
-                expired, "ORDINARY", null, null, null, null,
+                expired, "PERSONAL", null, null, null, null,
                 LocalDate.of(2020, 1, 1), "5.00", 0, 0));
         assertEquals(LocalDate.of(2020, 1, 1),
                 customers.get(founder, ((Number) expiredStored.get("id")).longValue())
@@ -303,7 +303,7 @@ class CustomerImportMysqlTest {
                 Long.class, newName);
         assertTrue(newId > 0);
         var newData = customers.get(founder, newId);
-        assertEquals(CustomerType.ORDINARY, newData.get("customerType"));
+        assertEquals(CustomerType.PERSONAL, newData.get("customerType"));
         assertNull(newData.get("notes"));
         assertNull(newData.get("address"));
         var newContact = (CustomerDtos.Contact) newData.get("contact");

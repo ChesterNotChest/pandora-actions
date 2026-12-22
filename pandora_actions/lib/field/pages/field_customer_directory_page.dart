@@ -204,22 +204,42 @@ class _FieldCustomerDirectoryPageState
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: _search,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                labelText: '搜索客户名称',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: '清空搜索',
-                        icon: const Icon(Icons.clear),
-                        onPressed: _clearSearch,
-                      ),
-                errorText: controller.keywordError,
-              ),
-              onSubmitted: _submitSearch,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      labelText: '搜索客户名称',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: '清空搜索',
+                              icon: const Icon(Icons.clear),
+                              onPressed: _clearSearch,
+                            ),
+                      errorText: controller.keywordError,
+                    ),
+                    onSubmitted: _submitSearch,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<String>(
+                  value: controller.customerType ?? '',
+                  onChanged: (value) => unawaited(
+                    controller.selectCustomerType(
+                      value == null || value.isEmpty ? null : value,
+                    ),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: '', child: Text('全部')),
+                    DropdownMenuItem(value: 'PERSONAL', child: Text('个人')),
+                    DropdownMenuItem(value: 'ENTERPRISE', child: Text('企业')),
+                  ],
+                ),
+              ],
             ),
           ),
           if (controller.error != null &&
@@ -419,7 +439,7 @@ class _FieldCustomerDirectoryPageState
       );
     }
     final phone = customer.contact?.value?.contactPhone;
-    final typeLabel = customer.type == CustomerType.enterprise ? '企业' : '普通';
+    final typeLabel = customer.type == CustomerType.enterprise ? '企业' : '个人';
     return SizedBox(
       height: layout.rowExtent,
       child: Padding(

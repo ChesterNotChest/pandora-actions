@@ -59,7 +59,7 @@ class _Repository implements CustomerRepository {
 
   @override
   Future<CustomerView> loadCustomer(int id) async =>
-      CustomerView(id: id, name: '测试客户', type: CustomerType.ordinary);
+      CustomerView(id: id, name: '测试客户', type: CustomerType.personal);
 
   @override
   Future<CustomerPage<CustomerUser>> listCustomerUsers(

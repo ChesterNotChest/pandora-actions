@@ -57,7 +57,7 @@ public class CustomerFoundationMysqlTest {
     void customerTypeRoundTrip() {
         long enterpriseId = saveCustomer(new Customer("星河科技", CustomerType.ENTERPRISE,
                 "张三", "13800000000", "上海市浦东新区", "重点客户")).getId();
-        long ordinaryId = saveCustomer(new Customer("李四", CustomerType.ORDINARY)).getId();
+        long ordinaryId = saveCustomer(new Customer("李四", CustomerType.PERSONAL)).getId();
         em.flush();
         em.clear();
 
@@ -77,7 +77,7 @@ public class CustomerFoundationMysqlTest {
         assertTrue(enterprise.getCreatedAt().getNano() % 1_000_000 == 0, "UTC 毫秒精度");
 
         Customer ordinary = customers.findById(ordinaryId).orElseThrow();
-        assertEquals(CustomerType.ORDINARY, ordinary.getCustomerType());
+        assertEquals(CustomerType.PERSONAL, ordinary.getCustomerType());
         assertNull(ordinary.getContactName());
         assertNull(ordinary.getContactPhone());
         assertNull(ordinary.getAddress());
@@ -180,7 +180,7 @@ public class CustomerFoundationMysqlTest {
     void customerUserUniquePairRejectsSecondRow() {
         user(GRANTOR_ID, "customer_grantor");
         user(TARGET_ID, "customer_target");
-        long customerId = saveCustomer(new Customer("唯一键客户", CustomerType.ORDINARY)).getId();
+        long customerId = saveCustomer(new Customer("唯一键客户", CustomerType.PERSONAL)).getId();
         customerUsers.save(CustomerUser.grant(
                 customerId, TARGET_ID, GRANTOR_ID, true, false, false, false));
         em.flush();
@@ -230,7 +230,7 @@ public class CustomerFoundationMysqlTest {
     void customerTaskUniquePairRejectsSecondRow() {
         user(GRANTOR_ID, "customer_task_grantor");
         task(TASK_ID, GRANTOR_ID);
-        long customerId = saveCustomer(new Customer("任务唯一键客户", CustomerType.ORDINARY)).getId();
+        long customerId = saveCustomer(new Customer("任务唯一键客户", CustomerType.PERSONAL)).getId();
         customerTasks.save(new CustomerTask(customerId, TASK_ID, GRANTOR_ID,
                 Instant.parse("2026-06-01T01:02:03.456Z")));
         em.flush();

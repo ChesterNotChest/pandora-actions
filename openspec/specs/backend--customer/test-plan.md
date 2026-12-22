@@ -10,7 +10,7 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::客户类型往返
-- Assertion scope: 创建企业/普通客户后读取，名称、类型、联系人、合法 11 位手机号、地址、备注准确；不出现客户表会员 id 或资格缓存列。
+- Assertion scope: 创建企业/个人客户后读取，名称、类型、联系人、合法 11 位手机号、地址、备注准确；不出现客户表会员 id 或资格缓存列。
 - Coverage note: 现有定位仍断言合同组，需按新四 bool/当前关系模型改写；改写前不勾选。
 
 #### Scenario: 字段边界与整单拒绝

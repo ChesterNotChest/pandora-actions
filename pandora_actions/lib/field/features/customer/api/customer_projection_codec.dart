@@ -66,7 +66,7 @@ abstract final class CustomerProjectionCodec {
       name: _string(data, 'name'),
       type: switch (data['customerType']) {
         'ENTERPRISE' => CustomerType.enterprise,
-        'ORDINARY' => CustomerType.ordinary,
+        'PERSONAL' => CustomerType.personal,
         _ => throw const FormatException('Unknown customer type'),
       },
       contact: data.containsKey('contact')

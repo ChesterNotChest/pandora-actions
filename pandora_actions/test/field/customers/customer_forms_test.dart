@@ -22,6 +22,7 @@ class _Repository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async => CustomerDirectoryPage(
     sections: const [],
     result: CustomerPage(items: const [], page: page, size: size, total: 0),
@@ -113,6 +114,40 @@ void main() {
     );
     expect(find.text('客户保存失败，请重试'), findsOneWidget);
     expect(find.byType(Form), findsOneWidget, reason: '失败保留草稿');
+  });
+
+  testWidgets('客户类型选项为个人和企业', (tester) async {
+    final repository = _Repository();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomerDirectoryRoute(repository: repository, isFounder: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('新建客户'));
+    await tester.pumpAndSettle();
+
+    final dropdown = find.byType(DropdownButtonFormField<CustomerType>);
+    expect(dropdown, findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('个人'), findsWidgets);
+    expect(find.text('普通'), findsNothing);
+    await tester.tap(find.text('企业').last);
+    await tester.pumpAndSettle();
+
+    final name = find.descendant(
+      of: find.byType(Form),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(name.first, '类型客户');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.submissions.single.customerType, CustomerType.enterprise);
+    expect(repository.submissions.single.name, '类型客户');
   });
 
   testWidgets('新建客户原字段边界与手机号校验', (tester) async {
