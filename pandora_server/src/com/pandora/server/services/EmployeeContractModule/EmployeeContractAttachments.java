@@ -214,6 +214,44 @@ public class EmployeeContractAttachments {
         }
     }
 
+    /**
+     * 在统一绝对截止时间前完整读取并校验合同对象。
+     * 预算不足、读取超时或上游失败统一为 AI_UPSTREAM_FAILED；大小或摘要不符为凭据校验失败。
+     */
+    public byte[] readVerified(Uploaded uploaded, Instant deadline) {
+        requireStorage();
+        if (uploaded == null || deadline == null || !clock.instant().isBefore(deadline)) {
+            throw ApiErrors.upstreamFailed("合同识别超时");
+        }
+        byte[] bytes;
+        try {
+            bytes = requireStorage().read(uploaded.objectKey(), deadline);
+        } catch (OssStorage.OssStorageException ex) {
+            if (ex.reason() == OssStorage.OssStorageException.Reason.NOT_FOUND) {
+                throw com.pandora.server.services.shared.BusinessException.invalid(
+                        "uploadReceipt", "上传对象不存在或已被清理");
+            }
+            throw ApiErrors.upstreamFailed("读取上传对象失败");
+        } catch (RuntimeException ex) {
+            throw ApiErrors.upstreamFailed("读取上传对象失败");
+        }
+        if (!clock.instant().isBefore(deadline)) {
+            throw ApiErrors.upstreamFailed("合同识别超时");
+        }
+        if (bytes == null) {
+            throw ApiErrors.upstreamFailed("读取上传对象失败");
+        }
+        if (bytes.length != uploaded.size()) {
+            throw com.pandora.server.services.shared.BusinessException.invalid(
+                    "uploadReceipt", "上传对象大小与凭据不一致");
+        }
+        if (!sha256(bytes).equals(uploaded.sha256())) {
+            throw com.pandora.server.services.shared.BusinessException.invalid(
+                    "uploadReceipt", "上传对象摘要与凭据不一致");
+        }
+        return bytes;
+    }
+
     public OssStorage.StoredObject open(String objectKey) {
         return requireStorage().get(objectKey);
     }

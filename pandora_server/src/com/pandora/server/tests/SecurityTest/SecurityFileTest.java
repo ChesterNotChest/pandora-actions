@@ -139,7 +139,8 @@ public class SecurityFileTest extends SyntheticSecuritySupport {
     private R createContract(UserFact actor, long targetUserId, String contractNo, String termType,
                              LocalDate signed, LocalDate starts, LocalDate ends, String receipt) throws Exception {
         return jsonCallAs(actor, post("/api/users/" + targetUserId + "/employee-contracts"),
-                new EmployeeContractDtos.CreateRequest(contractNo, termType, signed, starts, ends, receipt));
+                new EmployeeContractDtos.CreateRequest(contractNo, termType, signed, starts, ends,
+                        "12000", receipt));
     }
 
     private byte[] downloadContract(UserFact actor, long userId, long contractId) throws Exception {
@@ -614,6 +615,7 @@ public class SecurityFileTest extends SyntheticSecuritySupport {
                 "select count(*) from business_audit_log where action_code='EMPLOYEE_CONTRACT_CREATE' and success=true", Long.class);
         String forgedBody = "{\"contractNo\":\"" + uniq("HT-KEY") + "\",\"termType\":\"INDEFINITE\","
                 + "\"signedOn\":\"2030-01-01\",\"startsOn\":\"2030-01-01\",\"endsOn\":null,"
+                + "\"salary\":\"12000\","
                 + "\"uploadReceipt\":\"" + freshReceipt + "\",\"attachmentObjectKey\":\"" + forgedKey + "\"}";
         R forged = callAs(admin, post("/api/users/" + other.id() + "/employee-contracts")
                 .contentType(MediaType.APPLICATION_JSON).content(forgedBody));

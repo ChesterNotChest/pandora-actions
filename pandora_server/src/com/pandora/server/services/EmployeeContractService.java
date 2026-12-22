@@ -8,15 +8,18 @@ import com.pandora.server.schema.PermissionResource;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractOperations;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractRecognition;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractStatus;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.shared.oss.OssStorage;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -34,20 +37,27 @@ public class EmployeeContractService {
 
     private final EmployeeContractOperations operations;
     private final EmployeeContractAttachments attachments;
+    private final EmployeeContractRecognition recognition;
     private final PermissionService permissions;
     private final AdminAuditRecorder audit;
     private final Clock clock;
+    private final long aiReadTimeoutSeconds;
 
     public EmployeeContractService(EmployeeContractOperations operations,
                                    EmployeeContractAttachments attachments,
+                                   EmployeeContractRecognition recognition,
                                    PermissionService permissions,
                                    AdminAuditRecorder audit,
-                                   Clock clock) {
+                                   Clock clock,
+                                   @Value("${pandora.ai.read-timeout-seconds:180}")
+                                   long aiReadTimeoutSeconds) {
         this.operations = operations;
         this.attachments = attachments;
+        this.recognition = recognition;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
+        this.aiReadTimeoutSeconds = aiReadTimeoutSeconds;
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +81,21 @@ public class EmployeeContractService {
                 com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
         EmployeeContract contract = operations.create(actor, userId, request);
         return operations.detail(userId, contract.getId());
+    }
+
+    /**
+     * 识别：不占用数据库事务；统一绝对截止时间覆盖 OSS 完整读取、OCR 串行等待与模型调用。
+     */
+    public EmployeeContractDtos.Recognition recognize(UserFact actor, long userId,
+                                                      String uploadReceipt) {
+        Instant deadline = clock.instant().plusSeconds(Math.min(aiReadTimeoutSeconds, 180L));
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        operations.requireTargetUser(userId);
+        EmployeeContractAttachments.Uploaded uploaded =
+                attachments.verify(uploadReceipt, actor.id(), userId);
+        byte[] bytes = attachments.readVerified(uploaded, deadline);
+        return recognition.recognize(bytes, deadline);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
