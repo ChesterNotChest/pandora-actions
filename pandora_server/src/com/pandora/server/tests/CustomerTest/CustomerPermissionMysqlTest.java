@@ -209,6 +209,32 @@ public class CustomerPermissionMysqlTest {
     }
 
     @Test
+    @DisplayName("旧值 ORDINARY 在普通创建与编辑均整单拒绝且不落库")
+    void rejectsOrdinaryCustomerType() {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        long before = customerCount();
+
+        assertInvalid("customerType", () -> create(founder, "旧值创建客户", "ORDINARY",
+                "联系人", "13800000000", "地址", "备注"));
+        assertEquals(before, customerCount());
+
+        Map<String, Object> existing = create(founder, "旧值编辑客户", "PERSONAL",
+                "原联系人", "13800000000", "原地址", "原备注");
+        long id = ((Number) existing.get("id")).longValue();
+        CustomerDtos.UpdateRequest patch = new CustomerDtos.UpdateRequest();
+        patch.setCustomerType("ORDINARY");
+        patch.setContactPhone("13900000000");
+        assertInvalid("customerType", () -> customers.patch(founder, id, patch));
+        Map<String, Object> kept = customers.get(founder, id);
+        assertEquals(CustomerType.PERSONAL, kept.get("customerType"));
+        assertEquals("原联系人", ((CustomerDtos.Contact) kept.get("contact")).contactName());
+        assertEquals("13800000000", ((CustomerDtos.Contact) kept.get("contact")).contactPhone());
+        assertEquals("原地址", kept.get("address"));
+        assertEquals("原备注", kept.get("notes"));
+        assertEquals(before + 1, customerCount());
+    }
+
+    @Test
     @DisplayName("字段边界与整单拒绝")
     void fieldBoundariesRejectWholeRequest() {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
@@ -222,6 +248,8 @@ public class CustomerPermissionMysqlTest {
         assertEquals(before + 1, customerCount());
 
         assertInvalid("customerType", () -> create(founder, "合法名称", "BAD",
+                "联系人", "13800000000", null, null));
+        assertInvalid("customerType", () -> create(founder, "合法名称", "ORDINARY",
                 "联系人", "13800000000", null, null));
         assertInvalid("customerType", () -> create(founder, "合法名称", null,
                 "联系人", "13800000000", null, null));
@@ -262,6 +290,12 @@ public class CustomerPermissionMysqlTest {
         badType.setCustomerType("NOPE");
         badType.setContactPhone("222");
         assertInvalid("customerType", () -> customers.patch(founder, id, badType));
+        assertEquals("13800000000", ((CustomerDtos.Contact) customers.get(founder, id).get("contact"))
+                .contactPhone());
+        CustomerDtos.UpdateRequest legacyType = new CustomerDtos.UpdateRequest();
+        legacyType.setCustomerType("ORDINARY");
+        legacyType.setContactPhone("223");
+        assertInvalid("customerType", () -> customers.patch(founder, id, legacyType));
         assertEquals("13800000000", ((CustomerDtos.Contact) customers.get(founder, id).get("contact"))
                 .contactPhone());
 

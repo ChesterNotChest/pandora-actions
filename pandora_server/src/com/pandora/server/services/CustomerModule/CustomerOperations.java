@@ -244,7 +244,8 @@ public class CustomerOperations {
     private List<CustomerDtos.DirectorySection> sections(String pattern, Long visibleUser,
                                                           java.time.Instant now, CustomerType customerType) {
         List<CustomerDtos.DirectorySection> result = new java.util.ArrayList<>();
-        for (Object[] row : customers.aggregateDirectorySections(pattern, visibleUser, now, customerType)) {
+        String typeName = customerType == null ? null : customerType.name();
+        for (Object[] row : customers.aggregateDirectorySections(pattern, visibleUser, now, typeName)) {
             int group = ((Number) row[0]).intValue();
             long count = ((Number) row[1]).longValue();
             long offset = ((Number) row[2]).longValue();

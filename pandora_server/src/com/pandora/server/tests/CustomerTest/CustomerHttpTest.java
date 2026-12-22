@@ -55,6 +55,7 @@ public class CustomerHttpTest {
     @Autowired CustomerUserService customerUsers;
     @Autowired ModuleTestConfiguration.TestUsers users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired jakarta.persistence.EntityManager em;
 
     @Test
     @DisplayName("客户会员日期返利统计手工往返")
@@ -340,6 +341,20 @@ public class CustomerHttpTest {
                                 + "\"membershipId\":1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.membershipId").exists());
+        mvc.perform(post("/api/customers").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"旧值创建客户\",\"customerType\":\"ORDINARY\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.customerType").exists());
+        mvc.perform(patch("/api/customers/" + customerId).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"customerType\":\"ORDINARY\",\"notes\":\"不得写入\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields.customerType").exists());
+        assertEquals("Note", customers.get(founder, customerId).get("notes"));
+        assertEquals("ENTERPRISE", customers.get(founder, customerId).get("customerType").toString());
 
         mvc.perform(put("/api/customers/" + customerId + "/users/" + employee.id())
                         .header("Authorization", token)
@@ -424,6 +439,133 @@ public class CustomerHttpTest {
     }
 
     @Test
+    @DisplayName("无客户查看权调用目录返回 FORBIDDEN 且不返回目录数据")
+    void rejectsDirectoryWithoutViewPermission() throws Exception {
+        PermissionEvaluator.UserFact actor = users.create(Role.TEAM_LEAD);
+        String token = users.authorization(actor);
+        int changed = jdbc.update(
+                "update role_permission set permission_entity_name='stp:view:cust' "
+                        + "where role_name=? and operation_name='view' and resource_name='cust' "
+                        + "and disabled=false",
+                actor.role().name());
+        assertEquals(1, changed);
+        em.clear();
+
+        mvc.perform(get("/api/customers/directory")
+                        .header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("目录类型筛选与权限、关键词、分组、分页及 total 同源")
+    void filtersDirectoryByTypeWithinVisibleScope() throws Exception {
+        PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
+        PermissionEvaluator.UserFact admin = users.create(Role.ADMIN);
+        String token = "HTYPE" + System.nanoTime();
+        long visiblePersonal = createTyped(founder, "阿明P" + token, "PERSONAL",
+                null, null, 0, 0);
+        long visibleEnterprise = createTyped(founder, "阿明E" + token, "ENTERPRISE",
+                null, null, 0, 0);
+        long hiddenPersonal = createTyped(founder, "白雪P" + token, "PERSONAL",
+                null, null, 0, 0);
+        long hiddenEnterprise = createTyped(founder, "白雪E" + token, "ENTERPRISE",
+                null, null, 0, 0);
+        customerUsers.create(founder, visiblePersonal, new CustomerDtos.CustomerUserCreateRequest(
+                admin.id(), true, false, false, false, false, false, null));
+        customerUsers.create(founder, visibleEnterprise, new CustomerDtos.CustomerUserCreateRequest(
+                admin.id(), false, true, false, false, false, false, null));
+        String founderToken = users.authorization(founder);
+        String adminToken = users.authorization(admin);
+
+        JsonNode all = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", token)
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(4, all.path("result").path("total").asInt());
+        assertEquals("A", all.path("sections").get(0).path("key").asText());
+        assertEquals(2, all.path("sections").get(0).path("count").asInt());
+        assertEquals(0, all.path("sections").get(0).path("firstOffset").asInt());
+        assertEquals("B", all.path("sections").get(1).path("key").asText());
+        assertEquals(2, all.path("sections").get(1).path("count").asInt());
+        assertEquals(2, all.path("sections").get(1).path("firstOffset").asInt());
+
+        JsonNode personal = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", token)
+                        .param("customerType", "PERSONAL")
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(2, personal.path("result").path("total").asInt());
+        assertEquals(1, personal.path("sections").get(0).path("count").asInt());
+        assertEquals(1, personal.path("sections").get(1).path("count").asInt());
+        assertEquals(1, personal.path("sections").get(1).path("firstOffset").asInt());
+        assertEquals(java.util.List.of(visiblePersonal, hiddenPersonal),
+                items(personal));
+        assertEquals("PERSONAL", personal.path("result").path("items").get(0)
+                .path("customerType").asText());
+
+        JsonNode enterprise = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", token)
+                        .param("customerType", "ENTERPRISE")
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(2, enterprise.path("result").path("total").asInt());
+        assertEquals(java.util.List.of(visibleEnterprise, hiddenEnterprise),
+                items(enterprise));
+
+        JsonNode keywordAndType = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", "P" + token)
+                        .param("customerType", "PERSONAL")
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(2, keywordAndType.path("result").path("total").asInt());
+        assertEquals(java.util.List.of(visiblePersonal, hiddenPersonal),
+                items(keywordAndType));
+        mvc.perform(get("/api/customers/directory")
+                        .param("keyword", "P" + token)
+                        .param("customerType", "ENTERPRISE")
+                        .header("Authorization", founderToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.result.total").value(0))
+                .andExpect(jsonPath("$.data.sections").isEmpty());
+
+        JsonNode adminPersonal = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", token)
+                        .param("customerType", "PERSONAL")
+                        .header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(1, adminPersonal.path("result").path("total").asInt());
+        assertEquals(java.util.List.of(visiblePersonal), items(adminPersonal));
+        JsonNode adminItem = adminPersonal.path("result").path("items").get(0);
+        assertTrue(adminItem.has("contact"));
+        assertFalse(adminItem.has("address"));
+        assertFalse(adminItem.has("notes"));
+        assertFalse(adminItem.has("membershipExpiresOn"));
+        assertFalse(adminItem.has("activityParticipationCount"));
+        assertFalse(adminItem.has("noWinCount"));
+
+        JsonNode adminEnterprise = body(mvc.perform(get("/api/customers/directory")
+                        .param("keyword", token)
+                        .param("customerType", "ENTERPRISE")
+                        .header("Authorization", adminToken))
+                .andExpect(status().isOk()).andReturn()).path("data");
+        assertEquals(1, adminEnterprise.path("result").path("total").asInt());
+        assertEquals(java.util.List.of(visibleEnterprise), items(adminEnterprise));
+
+        for (String invalid : new String[]{"ORDINARY", "BAD", "personal"}) {
+            mvc.perform(get("/api/customers/directory")
+                            .param("keyword", token)
+                            .param("customerType", invalid)
+                            .header("Authorization", founderToken))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields.customerType").exists())
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+    }
+
+    @Test
     @DisplayName("目录返回全局位置与默认分页，分页参数非法拒绝且原列表契约不变")
     void returnsGlobalOffsetsAndValidatesPaging() throws Exception {
         PermissionEvaluator.UserFact founder = users.create(Role.FOUNDER);
@@ -504,9 +646,14 @@ public class CustomerHttpTest {
 
     private long create(PermissionEvaluator.UserFact actor, String name, String expiresOn,
                         String amount, int activityCount, int noWinCount) {
+        return createTyped(actor, name, "ENTERPRISE", expiresOn, amount, activityCount, noWinCount);
+    }
+
+    private long createTyped(PermissionEvaluator.UserFact actor, String name, String customerType,
+                             String expiresOn, String amount, int activityCount, int noWinCount) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
-        body.put("customerType", "ENTERPRISE");
+        body.put("customerType", customerType);
         body.put("contactName", "Alice");
         body.put("contactPhone", "13800000000");
         body.put("address", "Road");
@@ -522,6 +669,14 @@ public class CustomerHttpTest {
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    private static java.util.List<Long> items(JsonNode directory) {
+        java.util.List<Long> ids = new java.util.ArrayList<>();
+        for (JsonNode item : directory.path("result").path("items")) {
+            ids.add(item.path("id").asLong());
+        }
+        return ids;
     }
 
     private JsonNode body(MvcResult result) {

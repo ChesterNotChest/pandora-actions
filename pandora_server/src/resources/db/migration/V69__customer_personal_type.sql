@@ -8,3 +8,6 @@ WHERE customer_type = 'ORDINARY';
 
 ALTER TABLE customer
     ADD CONSTRAINT ck_customer_type CHECK (customer_type IN ('ENTERPRISE', 'PERSONAL'));
+
+ALTER TABLE customer
+    MODIFY COLUMN customer_type VARCHAR(16) NOT NULL COMMENT 'ENTERPRISE / PERSONAL';

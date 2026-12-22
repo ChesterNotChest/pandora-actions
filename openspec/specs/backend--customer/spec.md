@@ -11,12 +11,12 @@
 客户 SHALL 保存 id、name、customer_type、contact_name、contact_phone、address、notes、created_at、updated_at。类型 SHALL 为 ENTERPRISE 或 PERSONAL；客户表不得重复保存会员 id。名称 trim 后必填且最多 128 码点；联系人 64、电话 11、地址 512、备注 2000，均按 Unicode 码点校验。电话可空；非空时 trim 后 MUST 匹配 `^1[3-9][0-9]{9}$`；空串/纯空白清除，更新缺省保持。非法类型、超限、非法电话或未知写字段 MUST 整单拒绝。时间为 UTC 毫秒。
 
 #### Scenario: 客户类型往返
-- **WHEN** 创始人创建企业和普通客户后读取
-- **THEN** 类型、名称和合法可选字段准确返回；合法手机号以 trim 后值返回；不出现客户表会员 id 或资格缓存
+- **WHEN** 创始人创建企业或个人客户后读取
+- **THEN** 类型、名称和合法可选字段准确返回，类型分别为 ENTERPRISE 和 PERSONAL；合法手机号以 trim 后值返回；不出现客户表会员 id 或资格缓存
 
 #### Scenario: 字段边界与整单拒绝
-- **WHEN** 名称输入 128 和 129 码点，或类型为空和非法枚举，或电话分别提交 11 位合法号码、`111`、12 位数字，并同时修改其它字段
-- **THEN** 128 码点名称和 11 位合法手机号接受；非法输入返回 VALIDATION_FAILED 并定位字段，整单其它字段不写入
+- **WHEN** 名称输入 128 和 129 码点，或类型为空、提交旧值 ORDINARY 和非法枚举，或电话分别提交 11 位合法号码、`111`、12 位数字，并同时修改其它字段
+- **THEN** 128 码点名称和 11 位合法手机号接受；类型为空、ORDINARY 或非法枚举返回 VALIDATION_FAILED 并定位 customerType；所有非法输入整单其它字段不写入
 
 ### Requirement: 客户范围与字段裁剪
 

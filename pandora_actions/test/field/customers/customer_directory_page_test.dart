@@ -16,15 +16,16 @@ class _Entry {
     required this.key,
     required this.name,
     required this.order,
+    this.type = CustomerType.personal,
   });
 
   final int id;
   String key;
   String name;
   final int order;
+  CustomerType type;
 
-  CustomerView toView() =>
-      CustomerView(id: id, name: name, type: CustomerType.personal);
+  CustomerView toView() => CustomerView(id: id, name: name, type: type);
 }
 
 int _keyOrder(String key) => key == '#' ? 26 : key.codeUnitAt(0) - 65;
@@ -35,13 +36,22 @@ typedef _Responder = Future<CustomerDirectoryPage> Function(
   int callIndex,
 );
 
+typedef _TypedResponder = Future<CustomerDirectoryPage> Function(
+  String? customerType,
+  String keyword,
+  int page,
+  int callIndex,
+);
+
 class _FakeRepository implements CustomerRepository {
   _FakeRepository(this.entries);
 
   final List<_Entry> entries;
   final List<(String, int)> requests = <(String, int)>[];
+  final List<(String?, String, int)> typeRequests = <(String?, String, int)>[];
   final List<(String, int)> legacyRequests = <(String, int)>[];
   _Responder? responder;
+  _TypedResponder? typedResponder;
   Future<CustomerView> Function(CustomerInput input)? onCreate;
   Future<CustomerView> Function(int id, CustomerInput input)? onUpdate;
   CustomerView Function(int id)? onLoad;
@@ -53,9 +63,14 @@ class _FakeRepository implements CustomerRepository {
 
   void bumpRevision() => _revision++;
 
-  List<_Entry> orderedEntries(String keyword) {
+  List<_Entry> orderedEntries(String keyword, {String? customerType}) {
     final filtered = entries
         .where((entry) => entry.name.contains(keyword))
+        .where(
+          (entry) =>
+              customerType == null ||
+              entry.type.name.toUpperCase() == customerType,
+        )
         .toList();
     filtered.sort((a, b) {
       final order = _keyOrder(a.key).compareTo(_keyOrder(b.key));
@@ -69,11 +84,13 @@ class _FakeRepository implements CustomerRepository {
     String keyword,
     int page, {
     int size = 20,
+    String? customerType,
     List<_Entry>? ordered,
     List<CustomerDirectorySection>? sections,
     int? total,
   }) {
-    final sorted = ordered ?? orderedEntries(keyword);
+    final sorted =
+        ordered ?? orderedEntries(keyword, customerType: customerType);
     final computedSections = <CustomerDirectorySection>[];
     var offset = 0;
     for (final entry in sorted) {
@@ -124,10 +141,13 @@ class _FakeRepository implements CustomerRepository {
     String? customerType,
   }) async {
     requests.add((keyword, page));
+    typeRequests.add((customerType, keyword, page));
     final call = _calls++;
+    final typed = typedResponder;
+    if (typed != null) return typed(customerType, keyword, page, call);
     final responder = this.responder;
     if (responder != null) return responder(keyword, page, call);
-    return buildPage(keyword, page, size: size);
+    return buildPage(keyword, page, size: size, customerType: customerType);
   }
 
   @override
@@ -263,6 +283,13 @@ Future<_Harness> _pumpDirectory(
 }
 
 Finder get _list => find.byType(ListView);
+
+Future<void> _selectType(WidgetTester tester, String label) async {
+  await tester.tap(find.byType(DropdownButton<String>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('直达远端分组并双向跨页', (tester) async {
@@ -877,6 +904,265 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('客户读取失败，重试'), findsNothing);
     expect(find.text('安客户01'), findsOneWidget);
+  });
+
+  testWidgets('顶部筛选与默认全部', (tester) async {
+    final repository = _FakeRepository([
+      _Entry(id: 1, key: 'A', name: '安个人', order: 0),
+      _Entry(
+        id: 2,
+        key: 'B',
+        name: '北企业',
+        order: 1,
+        type: CustomerType.enterprise,
+      ),
+    ]);
+    await _pumpDirectory(tester, repository, founder: true);
+    expect(repository.typeRequests, [(null, '', 0)]);
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
+    expect(find.byTooltip('新建客户'), findsOneWidget);
+    expect(find.text('导入'), findsNothing);
+    expect(find.byTooltip('导入客户 Excel'), findsNothing);
+
+    await _selectType(tester, '个人');
+    expect(repository.typeRequests.last, ('PERSONAL', '', 0));
+    expect(find.text('安个人'), findsOneWidget);
+    expect(find.text('北企业'), findsNothing);
+
+    await _selectType(tester, '企业');
+    expect(repository.typeRequests.last, ('ENTERPRISE', '', 0));
+    expect(find.text('北企业'), findsOneWidget);
+    expect(find.text('安个人'), findsNothing);
+
+    await _selectType(tester, '全部');
+    expect(repository.typeRequests.last, (null, '', 0));
+    expect(find.text('安个人'), findsOneWidget);
+    expect(find.text('北企业'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    final admin = _FakeRepository([
+      _Entry(id: 1, key: 'A', name: '安个人', order: 0),
+    ]);
+    await _pumpDirectory(tester, admin, founder: false);
+    expect(admin.typeRequests, [(null, '', 0)]);
+    expect(find.byTooltip('新建客户'), findsNothing);
+    expect(find.text('导入'), findsNothing);
+  });
+
+  testWidgets('类型关键词分组分页同源', (tester) async {
+    final entries = <_Entry>[];
+    var id = 1;
+    for (var i = 0; i < 22; i++) {
+      entries.add(
+        _Entry(
+          id: id++,
+          key: 'A',
+          name: '安商贸${i.toString().padLeft(2, '0')}',
+          order: i,
+        ),
+      );
+    }
+    for (var i = 0; i < 3; i++) {
+      entries.add(_Entry(id: id++, key: 'B', name: '北商贸$i', order: 100 + i));
+    }
+    for (var i = 0; i < 2; i++) {
+      entries.add(
+        _Entry(
+          id: id++,
+          key: 'Z',
+          name: '浙商贸$i',
+          order: 200 + i,
+          type: CustomerType.enterprise,
+        ),
+      );
+    }
+    final repository = _FakeRepository(entries);
+    await _pumpDirectory(tester, repository);
+    expect(repository.typeRequests, [(null, '', 0)]);
+
+    await _selectType(tester, '个人');
+    expect(repository.typeRequests.last, ('PERSONAL', '', 0));
+    expect(find.text('安商贸00'), findsOneWidget);
+    expect(find.text('浙商贸0'), findsNothing);
+    final personalPage = repository.buildPage('', 0, customerType: 'PERSONAL');
+    expect(personalPage.result.total, 25);
+    expect(
+      personalPage.sections.map((s) => '${s.key}:${s.count}:${s.firstOffset}'),
+      ['A:22:0', 'B:3:22'],
+    );
+    expect(
+      personalPage.sections.fold<int>(0, (sum, s) => sum + s.count),
+      personalPage.result.total,
+    );
+
+    await tester.enterText(find.byType(TextField), '商贸');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(repository.typeRequests.last, ('PERSONAL', '商贸', 0));
+    await tester.tap(find.byKey(const ValueKey('directory-index-B')));
+    await tester.pumpAndSettle();
+    expect(repository.typeRequests.last, ('PERSONAL', '商贸', 1));
+    expect(find.text('北商贸0'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '商贸',
+    );
+
+    await _selectType(tester, '企业');
+    expect(repository.typeRequests.last, ('ENTERPRISE', '商贸', 0));
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '商贸',
+    );
+    expect(find.text('浙商贸0'), findsOneWidget);
+    expect(find.text('安商贸00'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '安商贸');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(repository.typeRequests.last, ('ENTERPRISE', '安商贸', 0));
+    expect(find.text('无匹配客户'), findsOneWidget);
+    expect(find.byKey(const ValueKey('directory-index-A')), findsNothing);
+
+    await _selectType(tester, '个人');
+    expect(repository.typeRequests.last, ('PERSONAL', '安商贸', 0));
+    expect(find.text('安商贸00'), findsOneWidget);
+    expect(find.text('北商贸0'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final lateRepository = _FakeRepository([
+      _Entry(id: 1, key: 'A', name: '旧个人', order: 0),
+      _Entry(
+        id: 2,
+        key: 'B',
+        name: '新企业',
+        order: 1,
+        type: CustomerType.enterprise,
+      ),
+    ]);
+    await _pumpDirectory(tester, lateRepository);
+    final gate = Completer<CustomerDirectoryPage>();
+    lateRepository.typedResponder = (type, keyword, page, call) async {
+      if (type == 'PERSONAL') return gate.future;
+      return lateRepository.buildPage(keyword, page, customerType: type);
+    };
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('个人').last);
+    await tester.pump();
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pump();
+    await tester.tap(find.text('企业').last);
+    await tester.pumpAndSettle();
+    expect(lateRepository.typeRequests.last, ('ENTERPRISE', '', 0));
+    expect(find.text('新企业'), findsOneWidget);
+    gate.complete(lateRepository.buildPage('', 0, customerType: 'PERSONAL'));
+    await tester.pumpAndSettle();
+    expect(find.text('新企业'), findsOneWidget);
+    expect(find.text('旧个人'), findsNothing);
+  });
+
+  testWidgets('筛选权限失败隔离', (tester) async {
+    final entries = <_Entry>[];
+    var id = 1;
+    for (var i = 0; i < 22; i++) {
+      entries.add(
+        _Entry(
+          id: id++,
+          key: 'A',
+          name: '安企业${i.toString().padLeft(2, '0')}',
+          order: i,
+          type: CustomerType.enterprise,
+        ),
+      );
+    }
+    for (var i = 0; i < 3; i++) {
+      entries.add(
+        _Entry(
+          id: id++,
+          key: 'B',
+          name: '北企业$i',
+          order: 100 + i,
+          type: CustomerType.enterprise,
+        ),
+      );
+    }
+    entries.add(
+      _Entry(
+        id: id++,
+        key: 'A',
+        name: '安个人',
+        order: 200,
+        type: CustomerType.personal,
+      ),
+    );
+    final repository = _FakeRepository(entries);
+    await _pumpDirectory(tester, repository);
+    await _selectType(tester, '企业');
+    expect(repository.typeRequests.last, ('ENTERPRISE', '', 0));
+
+    await tester.enterText(find.byType(TextField), '企业');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(repository.typeRequests.last, ('ENTERPRISE', '企业', 0));
+
+    var failB = true;
+    repository.typedResponder = (type, keyword, page, call) async {
+      if (type == 'ENTERPRISE' && keyword == '企业' && page == 1 && failB) {
+        failB = false;
+        throw StateError('timeout');
+      }
+      return repository.buildPage(keyword, page, customerType: type);
+    };
+    await tester.tap(find.byKey(const ValueKey('directory-index-B')));
+    await tester.pumpAndSettle();
+    expect(find.text('客户读取失败，重试'), findsOneWidget);
+    expect(find.text('安企业01'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '企业',
+    );
+    expect(
+      tester
+          .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+          .value,
+      'ENTERPRISE',
+    );
+    await tester.tap(find.text('客户读取失败，重试'));
+    await tester.pumpAndSettle();
+    expect(repository.typeRequests.last, ('ENTERPRISE', '企业', 1));
+    expect(find.text('北企业0'), findsOneWidget);
+
+    final delayed = Completer<CustomerDirectoryPage>();
+    repository.typedResponder = (type, keyword, page, call) async {
+      if (type == 'ENTERPRISE' && keyword == '' && page == 0) {
+        return delayed.future;
+      }
+      if (type == 'PERSONAL') throw AppFailure.forbidden();
+      return repository.buildPage(keyword, page, customerType: type);
+    };
+    await tester.tap(find.byTooltip('清空搜索'));
+    await tester.pump();
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pump();
+    await tester.tap(find.text('个人').last);
+    await tester.pumpAndSettle();
+    expect(find.text('客户访问权限已失效'), findsOneWidget);
+    expect(find.text('安企业01'), findsNothing);
+    expect(find.text('A'), findsNothing);
+    delayed.complete(repository.buildPage('', 0, customerType: 'ENTERPRISE'));
+    await tester.pumpAndSettle();
+    expect(find.text('客户访问权限已失效'), findsOneWidget);
+    expect(find.text('安企业01'), findsNothing);
+    expect(
+      tester
+          .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+          .value,
+      '',
+    );
   });
 
   test('重试成功后仍提示其他失败页', () async {

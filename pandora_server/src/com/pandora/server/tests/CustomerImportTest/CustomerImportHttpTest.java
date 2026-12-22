@@ -122,6 +122,31 @@ class CustomerImportHttpTest {
     }
 
     @Test
+    void rejectsOrdinaryAtExistingDtoBinding() throws Exception {
+        String token = users.authorization(users.create(Role.ADMIN));
+        String name = "legacy-import-" + UUID.randomUUID();
+        String payload = """
+                {"rows":[{"row":2,"sourceOrderAt":1790814600000,
+                "customer":{"name":"%s","customerType":"ORDINARY","notes":"memo",
+                "membershipExpiresOn":"2027-12-01","benefitsReturnedAmount":"99.10",
+                "activityParticipationCount":7,"noWinCount":2}}]}
+                """.formatted(name);
+        var before = counts();
+        for (String path : new String[]{"/api/customers/import/preview", "/api/customers/import"}) {
+            mvc.perform(post(path).header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields.body").exists())
+                    .andExpect(jsonPath("$.error.fields['rows.2.customerType']").doesNotExist())
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+        assertEquals(before, counts());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer where name=?", Integer.class, name));
+    }
+
+    @Test
     void 管理员预览与提交通过() throws Exception {
         String token = users.authorization(users.create(Role.ADMIN));
         String payload = payload("import-http-" + UUID.randomUUID());

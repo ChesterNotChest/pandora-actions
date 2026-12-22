@@ -115,7 +115,8 @@ void main() {
     await tester.pumpWidget(_directory(founder, founder: true));
     await tester.pumpAndSettle();
     expect(find.text('企业'), findsNWidgets(2));
-    expect(find.text('普通'), findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
     expect(find.byTooltip('新建客户'), findsOneWidget);
     expect(find.text('会员'), findsNothing);
     expect(find.byTooltip('导入客户 Excel'), findsNothing);
@@ -128,7 +129,8 @@ void main() {
     expect(find.text(_ordinary.name), findsOneWidget);
     expect(find.text(_enterprise.name), findsOneWidget);
     expect(find.text('企业'), findsOneWidget);
-    expect(find.text('普通'), findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
     expect(find.text(founderOnly.name), findsNothing);
     expect(find.byTooltip('新建客户'), findsNothing);
     expect(find.text('会员'), findsNothing);

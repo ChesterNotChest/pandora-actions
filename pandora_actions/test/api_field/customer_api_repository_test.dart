@@ -461,11 +461,14 @@ void main() {
   });
 
   test('unknown customer type fails rather than displaying the wrong type', () {
-    expect(
-      () =>
-          CustomerProjectionCodec.customer({..._base, 'customerType': 'OTHER'}),
-      throwsFormatException,
-    );
+    for (final value in ['OTHER', 'ORDINARY']) {
+      expect(
+        () =>
+            CustomerProjectionCodec.customer({..._base, 'customerType': value}),
+        throwsFormatException,
+        reason: '旧值或未知类型不得显示为个人/企业：$value',
+      );
+    }
   });
 
   test('新增走创建 POST 且请求体带收回时间三态', () async {
@@ -685,7 +688,7 @@ void main() {
     expect(repository.directoryRevision, 1);
   });
 
-  test('目录接口按客户类型筛选发送 customerType，全部时不发送', () async {
+  test('目录请求携带客户类型筛选', () async {
     final queries = <Map<String, String>>[];
     final harness = FieldApiTestHarness((request) async {
       expect(request.url.path, '/api/customers/directory');
@@ -705,11 +708,7 @@ void main() {
       size: 20,
       customerType: 'PERSONAL',
     );
-    await repository.listCustomerDirectory(
-      keyword: '商贸',
-      page: 0,
-      size: 20,
-    );
+    await repository.listCustomerDirectory(keyword: '商贸', page: 0, size: 20);
     await repository.listCustomerDirectory(
       keyword: '商贸',
       page: 0,
@@ -722,5 +721,4 @@ void main() {
     expect(queries[1].containsKey('customerType'), isFalse);
     expect(queries[2]['customerType'], 'ENTERPRISE');
   });
-
 }

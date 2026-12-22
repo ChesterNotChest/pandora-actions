@@ -189,6 +189,46 @@ void main() {
     expect(find.text('未中奖次数'), findsNothing);
   });
 
+  testWidgets('类型展示与编辑选项统一为个人和企业', (tester) async {
+    final repository = _Repository();
+    final controller = CustomerDetailController(
+      repository,
+      isAccessDenied: (_) => false,
+    );
+    addTearDown(controller.dispose);
+    final opening = controller.open(1, isFounder: true);
+    repository.pending[1]!.complete(
+      _view(1, name: '类型客户', type: CustomerType.personal),
+    );
+    await opening;
+    await _pumpPage(tester, controller);
+
+    expect(find.text('客户类型'), findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
+
+    await tester.tap(find.text('资料编辑'));
+    await tester.pumpAndSettle();
+    final dropdown = find.byType(DropdownButtonFormField<CustomerType>);
+    expect(dropdown, findsOneWidget);
+    expect(find.text('普通'), findsNothing);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('个人'), findsWidgets);
+    await tester.tap(find.text('企业').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    expect(repository.updates.single.customerType, CustomerType.enterprise);
+    repository.update.complete(
+      _view(1, name: '类型客户', type: CustomerType.enterprise),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('企业'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
+  });
+
   testWidgets('有会员bool显示日期返利无关系列表', (tester) async {
     final repository = _Repository();
     final controller = CustomerDetailController(

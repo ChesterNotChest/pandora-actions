@@ -492,6 +492,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
       _pendingScrollOffset = null;
       _currentGroupKey = null;
       _anchorGroupKey = null;
+      _customerType = null;
       notifyListeners();
       return;
     }
@@ -530,6 +531,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
     _manualRefreshRequired = false;
     _keyword = '';
     _keywordError = null;
+    _customerType = null;
     _error = null;
     _errorPage = null;
     _currentGroupKey = null;

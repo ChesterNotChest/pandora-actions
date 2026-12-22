@@ -115,7 +115,7 @@ public interface CustomerRepository extends Repository<Customer, Long> {
     List<Object[]> aggregateDirectorySections(@Param("pattern") String pattern,
                                               @Param("visibleUserId") Long visibleUserId,
                                               @Param("now") java.time.Instant now,
-                                              @Param("customerType") com.pandora.server.schema.CustomerType customerType);
+                                              @Param("customerType") String customerType);
 
     /**
      * 任务候选：只以本人当前有效 customer_user 关系为入口，再按名称字面包含过滤。
