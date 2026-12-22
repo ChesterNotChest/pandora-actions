@@ -75,6 +75,7 @@ void main() {
       'employee-contract-signed-on',
       'employee-contract-starts-on',
       'employee-contract-ends-on',
+      'employee-contract-salary',
     ]) {
       expect(tester.getTopLeft(find.byKey(Key(key))).dx, closeTo(readX, 0.1));
     }
@@ -123,6 +124,75 @@ void main() {
     await tester.tap(find.byKey(const Key('employee-contract-back')));
     await pumpFrames(tester);
     expect(backCalled, isTrue);
+  });
+
+  testWidgets('合同详情展示月薪且无编辑控件', (tester) async {
+    final selected = contractFixture(
+      contractId: 7,
+      contractNo: 'HT-007',
+      salary: '8500.50',
+    );
+    final repository = buildSingleContractRepository(selected);
+    final controller = await openPane(tester, repository);
+    final row = find.byWidgetPredicate(
+      (w) => w is PersonnelFieldGridRow && w.label == '月薪（人民币元）',
+    );
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('8500.50')),
+      findsOneWidget,
+    );
+    expect(find.byType(PaperTextField), findsNothing);
+    expect(find.byKey(const Key('employee-contract-submit')), findsNothing);
+    expect(repository.createCallCount, 0);
+    expect(controller.selectedContract?.salary, '8500.50');
+  });
+
+  testWidgets('非法月薪就近提示不请求', (tester) async {
+    final selected = contractFixture(contractId: 7);
+    final repository = buildSingleContractRepository(selected)
+      ..receipts['contract.pdf'] = EmployeeContractUploadReceipt(
+        receipt: 'receipt-1',
+        fileName: 'contract.pdf',
+        size: 6,
+        expiresAt: DateTime.now().add(const Duration(days: 7)),
+      );
+    final controller = await openPane(tester, repository);
+    await tester.tap(find.byKey(const Key('employee-contract-create')));
+    await pumpFrames(tester);
+    expect(controller.draft.salary, isEmpty);
+    controller.updateContractNo('HT-BAD');
+    controller.updateTermType(EmployeeContractTermType.indefinite);
+    controller.updateSignedOn(DateTime(2026, 5, 1));
+    controller.updateStartsOn(DateTime(2026, 5, 2));
+    await controller.selectFile(
+      fileName: 'contract.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+    );
+    await pumpFrames(tester);
+    final salaryField = find.byKey(const Key('employee-contract-salary'));
+    await tester.ensureVisible(salaryField);
+    await tester.enterText(salaryField, '12.345');
+    await pumpFrames(tester);
+    final row = find.byWidgetPredicate(
+      (w) => w is PersonnelFieldGridRow && w.label == '月薪（人民币元）',
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text('月薪必须大于 0，最多 16 位整数和 2 位小数。'),
+      ),
+      findsOneWidget,
+    );
+    expect(controller.canSubmit, isFalse);
+    final submitButton = tester.widget<PaperButton>(
+      find.byKey(const Key('employee-contract-submit')),
+    );
+    expect(submitButton.onPressed, isNull);
+    expect(repository.createCallCount, 0);
+    expect(controller.draft.contractNo, 'HT-BAD');
+    expect(controller.draft.uploadReceipt, 'receipt-1');
+    expect(controller.selectedFile, isNotNull);
   });
 
   testWidgets('切换只读历史合同和调整窗口不会触发写入', (tester) async {
@@ -587,6 +657,7 @@ void main() {
     controller.updateTermType(EmployeeContractTermType.indefinite);
     controller.updateSignedOn(DateTime(2026, 5, 1));
     controller.updateStartsOn(DateTime(2026, 5, 2));
+    controller.updateSalary('12000');
     await controller.selectFile(
       fileName: 'contract.pdf',
       bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
@@ -632,9 +703,9 @@ void main() {
   testWidgets('预览失败窗内提示且不泄露存储信息', (tester) async {
     final repository =
         buildSingleContractRepository(contractFixture(contractId: 7))
-      ..nextDownloadFailure = AppFailure.server(
-        cause: StateError('private-bucket/contracts/7.pdf'),
-      );
+          ..nextDownloadFailure = AppFailure.server(
+            cause: StateError('private-bucket/contracts/7.pdf'),
+          );
     final controller = await openPane(tester, repository);
     await tester.tap(
       find.byKey(const Key('employee-contract-attachment-preview')),
@@ -765,6 +836,7 @@ void main() {
       );
     final controller = await openPane(tester, repository);
     controller.startCreate();
+    controller.updateSalary('12000');
     await controller.selectFile(
       fileName: 'contract.pdf',
       bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],

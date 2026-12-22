@@ -269,6 +269,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('12000');
       expect(controller.canSubmit, isTrue);
     });
 
@@ -350,6 +351,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('12000.5');
       await controller.selectFile(
         fileName: 'contract-1.pdf',
         bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
@@ -360,6 +362,7 @@ void main() {
       expect(ok, isTrue);
       expect(repository.createCallCount, 1);
       expect(repository.createdDrafts.single.uploadReceipt, 'receipt-1');
+      expect(repository.createdDrafts.single.salary, '12000.50');
       expect(repository.createdUserIds.single, '1');
       expect(controller.draft.isBlank, isTrue);
       expect(controller.mode, EmployeeContractPaneMode.list);
@@ -380,6 +383,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('12000');
       await controller.selectFile(
         fileName: 'contract-1.pdf',
         bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
@@ -410,6 +414,7 @@ void main() {
           signedOn: DateTime(2026, 1, 1),
           startsOn: DateTime(2026, 1, 2),
           endsOn: DateTime(2026, 1, 3),
+          salary: '12000',
         ),
       );
       expect(errors[EmployeeContractField.contractNo], isNotNull);
@@ -421,6 +426,7 @@ void main() {
           signedOn: DateTime(2026, 1, 1),
           startsOn: DateTime(2026, 1, 2),
           endsOn: DateTime(2026, 1, 1),
+          salary: '12000',
         ),
       );
       expect(errors[EmployeeContractField.endsOn], isNotNull);
@@ -432,9 +438,84 @@ void main() {
           signedOn: DateTime(2026, 1, 1),
           startsOn: DateTime(2026, 1, 2),
           endsOn: DateTime(2026, 1, 3),
+          salary: '12000',
         ),
       );
       expect(errors[EmployeeContractField.endsOn], isNotNull);
+    });
+
+    test('月薪校验与两位小数规范化提交', () async {
+      final cases = <(String, String)>[
+        ('12000', '12000.00'),
+        ('12000.5', '12000.50'),
+        ('9999999999999999.99', '9999999999999999.99'),
+      ];
+      for (final (input, expected) in cases) {
+        final created = contractFixture(contractId: 99, contractNo: 'HT-NEW');
+        final repository = buildRepository(
+          defaultContract: contractFixture(contractId: 7),
+          contracts: {99: created},
+        )..createdContract = created;
+        final controller = EmployeeContractController(repository: repository);
+        addTearDown(controller.dispose);
+        await controller.load('1');
+        controller.startCreate();
+        controller.updateContractNo('HT-NEW');
+        controller.updateTermType(EmployeeContractTermType.indefinite);
+        controller.updateSignedOn(DateTime(2026, 5, 1));
+        controller.updateStartsOn(DateTime(2026, 5, 2));
+        controller.updateSalary(input);
+        await controller.selectFile(
+          fileName: 'contract-1.pdf',
+          bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+        );
+        expect(controller.canSubmit, isTrue, reason: input);
+        expect(await controller.submit(), isTrue, reason: input);
+        expect(repository.createdDrafts.single.salary, expected);
+      }
+    });
+
+    test('非法月薪阻断创建且保留草稿', () async {
+      final repository = buildRepository(
+        defaultContract: contractFixture(contractId: 7),
+      );
+      final controller = EmployeeContractController(repository: repository);
+      addTearDown(controller.dispose);
+      await controller.load('1');
+      controller.startCreate();
+      controller.updateContractNo('HT-BAD');
+      controller.updateTermType(EmployeeContractTermType.indefinite);
+      controller.updateSignedOn(DateTime(2026, 5, 1));
+      controller.updateStartsOn(DateTime(2026, 5, 2));
+      await controller.selectFile(
+        fileName: 'contract-1.pdf',
+        bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+      );
+      for (final invalid in <String>[
+        '',
+        '0',
+        '-1',
+        '12.345',
+        '1e3',
+        '12345678901234567',
+      ]) {
+        controller.updateSalary(invalid);
+        expect(
+          controller.fieldErrors[EmployeeContractField.salary],
+          isNotNull,
+          reason: invalid,
+        );
+        expect(controller.canSubmit, isFalse, reason: invalid);
+        expect(await controller.submit(), isFalse, reason: invalid);
+        expect(repository.createCallCount, 0);
+        expect(controller.draft.contractNo, 'HT-BAD');
+        expect(controller.draft.uploadReceipt, 'receipt-1');
+        expect(controller.selectedFile, isNotNull);
+      }
+      // 初始表单不自动填入默认月薪。
+      controller.discardDraft();
+      controller.startCreate();
+      expect(controller.draft.salary, isEmpty);
     });
   });
 
@@ -538,13 +619,11 @@ void main() {
 
     test('预览受控读取失败与权限撤销隔离且不落地旧附件', () async {
       final selected = contractFixture(contractId: 7);
-      final repository =
-          buildRepository(
-              firstPage: [selected],
-              defaultContract: selected,
-              contracts: {7: selected},
-            )
-            ..nextDownloadFailure = AppFailure.forbidden();
+      final repository = buildRepository(
+        firstPage: [selected],
+        defaultContract: selected,
+        contracts: {7: selected},
+      )..nextDownloadFailure = AppFailure.forbidden();
       final controller = EmployeeContractController(repository: repository);
       addTearDown(controller.dispose);
       await controller.load('1');
@@ -606,6 +685,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('12000');
       expect(controller.isReceiptExpired, isTrue);
       expect(controller.canSubmit, isFalse);
 
@@ -674,6 +754,7 @@ void main() {
       controller.updateTermType(EmployeeContractTermType.indefinite);
       controller.updateSignedOn(DateTime(2026, 5, 1));
       controller.updateStartsOn(DateTime(2026, 5, 2));
+      controller.updateSalary('12000');
       expect(controller.canSubmit, isTrue);
 
       final ok = await controller.submit();

@@ -44,6 +44,8 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   AppFailure? nextListFailure;
   AppFailure? nextLoadFailure;
   AppFailure? nextUploadFailure;
+  AppFailure? nextRecognitionFailure;
+  EmployeeContractRecognition? recognition;
   AppFailure? nextCreateFailure;
   AppFailure? nextDisableFailure;
   AppFailure? nextDownloadFailure;
@@ -77,6 +79,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   int listCallCount = 0;
   int loadCallCount = 0;
   int uploadCallCount = 0;
+  int recognitionCallCount = 0;
   int createCallCount = 0;
   int disableCallCount = 0;
   int downloadCallCount = 0;
@@ -148,6 +151,16 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
       throw AppFailure.server(message: '替身未配置文件 $fileName 的上传。');
     }
     return receipt;
+  }
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    recognitionCallCount += 1;
+    if (nextRecognitionFailure != null) throw nextRecognitionFailure!;
+    return recognition ?? const EmployeeContractRecognition();
   }
 
   @override
@@ -239,6 +252,7 @@ EmployeeContract contractFixture({
   EmployeeContractStatus status = EmployeeContractStatus.active,
   DateTime? startsOn,
   DateTime? endsOn,
+  String salary = '12000.00',
   String attachmentName = 'contract-1.pdf',
 }) => EmployeeContract(
   contractId: contractId,
@@ -250,6 +264,7 @@ EmployeeContract contractFixture({
   signedOn: startsOn ?? DateTime(2026, 1, 1),
   startsOn: startsOn ?? DateTime(2026, 1, 1),
   endsOn: endsOn,
+  salary: salary,
   disabledAt: status == EmployeeContractStatus.disabled
       ? DateTime(2026, 6, 1)
       : null,

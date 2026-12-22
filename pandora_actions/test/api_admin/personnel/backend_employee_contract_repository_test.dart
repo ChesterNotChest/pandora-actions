@@ -28,6 +28,7 @@ void main() {
     String termType = 'FIXED',
     String status = 'ACTIVE',
     String attachmentName = 'contract-2026-1.pdf',
+    String salary = '12000.00',
     String? downloadPath,
     int? daysRemaining,
   }) => <String, dynamic>{
@@ -38,6 +39,7 @@ void main() {
     'signedOn': '2026-01-01',
     'startsOn': '2026-01-02',
     'endsOn': termType == 'FIXED' ? '2026-12-31' : null,
+    'salary': salary,
     'disabledAt': null,
     'status': status,
     'attachmentName': attachmentName,
@@ -68,6 +70,7 @@ void main() {
     expect(contract.termType, EmployeeContractTermType.fixed);
     expect(contract.status, EmployeeContractStatus.active);
     expect(contract.endsOn, isNotNull);
+    expect(contract.salary, '12000.00');
     expect(contract.attachmentName, 'contract-2026-1.pdf');
     expect(contract.downloadPath, isNull);
     expect(contract.daysRemaining, isNull);
@@ -165,6 +168,7 @@ void main() {
       signedOn: DateTime(2026, 5, 1),
       startsOn: DateTime(2026, 5, 2),
       endsOn: DateTime(2026, 12, 31),
+      salary: '12000.5',
       uploadReceipt: 'receipt-1',
     );
 
@@ -179,7 +183,104 @@ void main() {
     expect(body['signedOn'], '2026-05-01');
     expect(body['startsOn'], '2026-05-02');
     expect(body['endsOn'], '2026-12-31');
+    expect(body['salary'], '12000.50');
     expect(body['uploadReceipt'], 'receipt-1');
+  });
+
+  test('创建合同提交 salary 两位小数', () async {
+    final cases = <(String, String)>[
+      ('12000', '12000.00'),
+      ('12000.5', '12000.50'),
+      ('9999999999999999.99', '9999999999999999.99'),
+    ];
+    for (final (input, expected) in cases) {
+      backend.requests.clear();
+      backend.handler = (http.Request request) async {
+        final body = requestJson(request);
+        return ok(contractJson(id: 9, salary: body['salary'] as String));
+      };
+      final created = await repository.createContract(
+        userId: '1',
+        draft: EmployeeContractDraft(
+          contractNo: 'HT-SAL',
+          termType: EmployeeContractTermType.fixed,
+          signedOn: DateTime(2026, 5, 1),
+          startsOn: DateTime(2026, 5, 2),
+          endsOn: DateTime(2026, 12, 31),
+          salary: input,
+          uploadReceipt: 'receipt-1',
+        ),
+      );
+      expect(requestJson(backend.requests.single)['salary'], expected);
+      expect(created.salary, expected);
+    }
+  });
+
+  test('识别请求发送 receipt 并解析六字段空值', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'idCard': '110101199504160111',
+      'name': null,
+      'phone': '13800001001',
+      'startsOn': '2027-01-01',
+      'endsOn': null,
+      'salary': '8500.00',
+    });
+    final result = await repository.recognizeContract(
+      userId: '1',
+      uploadReceipt: 'receipt-1',
+    );
+    expect(backend.requests.single.method, 'POST');
+    expect(
+      backend.requests.single.url.path,
+      '/api/users/1/employee-contract-recognitions',
+    );
+    expect(requestJson(backend.requests.single)['uploadReceipt'], 'receipt-1');
+    expect(result.idCard, '110101199504160111');
+    expect(result.name, isNull);
+    expect(result.phone, '13800001001');
+    expect(result.startsOn, DateTime(2027, 1, 1));
+    expect(result.endsOn, isNull);
+    expect(result.salary, '8500.00');
+    expect(result.hasRecognizableFields, isTrue);
+
+    final empty = EmployeeContractRecognition.fromJson(<String, dynamic>{
+      'idCard': null,
+      'name': null,
+      'phone': null,
+      'startsOn': null,
+      'endsOn': null,
+      'salary': null,
+    });
+    expect(empty.hasRecognizableFields, isFalse);
+    expect(
+      () => EmployeeContractRecognition.fromJson(<String, dynamic>{
+        'startsOn': '2027/01/01',
+      }),
+      throwsFormatException,
+    );
+  });
+
+  test('识别调用显式传递requestTimeout预算', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'idCard': null,
+      'name': null,
+      'phone': null,
+      'startsOn': null,
+      'endsOn': null,
+      'salary': null,
+    });
+    await repository.recognizeContract(userId: '1', uploadReceipt: 'receipt-1');
+    expect(backend.api.lastRequestTimeout, const Duration(seconds: 180));
+
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'items': <Map<String, dynamic>>[],
+      'page': 0,
+      'size': 20,
+      'total': 0,
+      'asOfDate': '2026-06-01',
+    });
+    await repository.listContracts(userId: '1', page: 0, size: 20);
+    expect(backend.api.lastRequestTimeout, isNull);
   });
 
   test('INDEFINITE 创建不提交 endsOn，缺凭据被本地拦截', () async {
@@ -196,12 +297,14 @@ void main() {
       signedOn: DateTime(2026, 5, 1),
       startsOn: DateTime(2026, 5, 2),
       endsOn: DateTime(2026, 12, 31),
+      salary: '12000',
       uploadReceipt: 'receipt-1',
     );
 
     await repository.createContract(userId: '1', draft: draft);
 
     expect(requestJson(backend.requests.single)['endsOn'], isNull);
+    expect(requestJson(backend.requests.single)['salary'], '12000.00');
 
     await expectLater(
       repository.createContract(
@@ -212,6 +315,7 @@ void main() {
           signedOn: DateTime(2026, 5, 1),
           startsOn: DateTime(2026, 5, 2),
           endsOn: null,
+          salary: '12000',
           uploadReceipt: ' ',
         ),
       ),
@@ -584,6 +688,7 @@ void main() {
     controller.updateTermType(EmployeeContractTermType.indefinite);
     controller.updateSignedOn(DateTime(2026, 5, 1));
     controller.updateStartsOn(DateTime(2026, 5, 2));
+    controller.updateSalary('12000');
     await controller.selectFile(fileName: 'contract.pdf', bytes: pdfBytes);
     expect(controller.receipt?.receipt, 'receipt-e2e');
     expect(controller.canSubmit, isTrue);
