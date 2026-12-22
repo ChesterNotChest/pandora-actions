@@ -71,6 +71,28 @@ public class EmployeeContractController {
         return ApiResponse.ok(contracts.detail(actor, userId, contractId));
     }
 
+    @PostMapping(value = "/employee-contract-uploads", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(operationId = "employeeContractOnboardingUpload", summary = "上传待入职员工首份劳动合同 PDF")
+    public ApiResponse<EmployeeContractDtos.UploadReceipt> uploadForNewEmployee(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @RequestPart("file") MultipartFile file,
+            HttpServletRequest request) {
+        UserFact actor = permissions.currentActor(token);
+        MultipartFileParts.requireSingleFilePart(request);
+        return ApiResponse.ok(contracts.uploadForNewEmployee(actor, file));
+    }
+
+    @PostMapping("/employee-contract-recognitions")
+    @Operation(operationId = "employeeContractOnboardingRecognition",
+            summary = "用待入职上传凭据识别人员与首份合同候选字段")
+    public ApiResponse<EmployeeContractDtos.Recognition> recognizeForNewEmployee(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @RequestBody EmployeeContractDtos.RecognitionRequest request) {
+        UserFact actor = permissions.currentActor(token);
+        return ApiResponse.ok(contracts.recognizeForNewEmployee(actor,
+                request == null ? null : request.uploadReceipt()));
+    }
+
     @PostMapping(value = "/users/{userId}/employee-contract-uploads",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(operationId = "employeeContractUpload",

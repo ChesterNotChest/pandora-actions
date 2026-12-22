@@ -53,7 +53,10 @@ public class EmployeeContractCleanupService {
     private final UserLifecycleLockPort userLocks;
     private final Clock clock;
     private final String keyPrefix;
+    private static final Pattern PENDING_OBJECT_NAME = Pattern.compile(
+            "pending/([1-9][0-9]*)/" + OBJECT_NAME.pattern());
     private final TransactionTemplate perUserTx;
+    private final TransactionTemplate pendingTx;
     private final Duration receiptTtl;
     private final int batchSize;
     private final int maxPages;
@@ -105,6 +108,9 @@ public class EmployeeContractCleanupService {
         this.maxPages = Math.max(1, Math.min(maxPages, 100));
         this.perUserTx = new TransactionTemplate(transactionManager);
         this.perUserTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.pendingTx = new TransactionTemplate(transactionManager);
+        this.pendingTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.pendingTx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
     @PostConstruct
@@ -149,7 +155,9 @@ public class EmployeeContractCleanupService {
                 return deleted;
             }
             for (OssStorage.Entry entry : page.entries()) {
-                Long userId = userIdOf(entry.key(), prefix);
+                boolean pending = entry.key() != null && entry.key().startsWith(prefix + "pending/");
+                Long userId = pending ? uploaderOf(entry.key().substring(prefix.length()))
+                        : userIdOf(entry.key(), prefix);
                 if (userId == null) {
                     continue;
                 }
@@ -158,12 +166,14 @@ public class EmployeeContractCleanupService {
                     continue;
                 }
                 try {
-                    Boolean removed = perUserTx.execute(status -> deleteIfUnreferenced(userId, entry.key()));
+                    Boolean removed = pending
+                            ? pendingTx.execute(status -> deletePendingIfUnreferenced(userId, entry.key()))
+                            : perUserTx.execute(status -> deleteIfUnreferenced(userId, entry.key()));
                     if (Boolean.TRUE.equals(removed)) {
                         deleted++;
                     }
                 } catch (RuntimeException ex) {
-                    // 锁失败、数据库不可查或删除失败：保留对象，后续再清理。
+                    log.warn("合同附件清理未完成，后续轮次重试 type={}", ex.getClass().getSimpleName());
                 }
             }
             cursor = page.nextCursor();
@@ -173,6 +183,23 @@ public class EmployeeContractCleanupService {
             }
         }
         return deleted;
+    }
+
+    private static Long uploaderOf(String relativeKey) {
+        var match = PENDING_OBJECT_NAME.matcher(relativeKey);
+        if (!match.matches()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(match.group(1));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /** 待入职时仅上传者已有用户行，持同一行锁到引用复核和删除结束。 */
+    private boolean deletePendingIfUnreferenced(long actorId, String key) {
+        return deleteIfUnreferenced(actorId, key);
     }
 
     /** 单用户删除判定：由调用方持有该用户新事务与行锁。 */

@@ -359,11 +359,13 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     final PersonnelFormController form = PersonnelFormController(
       repository: widget.repository,
       access: _access,
+      contractRepository: widget.contractRepository,
     );
     try {
       final PersonnelFormResult? result = await showPersonnelFormDialog(
         context,
         controller: form,
+        onPickPdf: widget.contractFilePicker,
       );
       if (!mounted || result == null) return;
 

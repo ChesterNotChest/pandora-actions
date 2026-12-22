@@ -2,6 +2,7 @@ package com.pandora.server.tests.AdminAuditLogTest;
 import com.pandora.server.services.JournalWriteService;
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
 import com.pandora.server.tests.UserTest.TestIdCards;
 
 import com.pandora.server.tests.TaskTest.TaskFixture;
@@ -27,6 +28,7 @@ import com.pandora.server.services.TaskUserModule.TaskUserOperations;
 import com.pandora.server.services.TagService;
 import com.pandora.server.services.TeamService;
 import com.pandora.server.services.UserService;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -38,6 +40,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.Clock;
@@ -98,6 +101,12 @@ public class AuditFailureMysqlTest {
     @MockitoSpyBean AuditAppender auditAppender;
     @MockitoSpyBean AuditFailureService failureWriter;
     @MockitoSpyBean TaskUserOperations taskUserServiceSpy;
+    @MockitoBean EmployeeContractAttachments attachments;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubOnboarding() {
+        OnboardingContractTestSupport.stubPending(attachments);
+    }
 
     private final Set<Long> fixtureUsers = ConcurrentHashMap.newKeySet();
 
@@ -155,6 +164,7 @@ public class AuditFailureMysqlTest {
                 + "(select id from task where creator_id in (" + placeholders + "))", ids);
         jdbc.update("delete from task where creator_id in (" + placeholders + ")", ids);
         jdbc.update("delete from journal where creator_id in (" + placeholders + ")", ids);
+        jdbc.update("delete from employee_contract where user_id in (" + placeholders + ")", ids);
         jdbc.update("delete from business_audit_log where actor_user_id in (" + placeholders + ")", ids);
         jdbc.update("delete from app_user where user_id in (" + placeholders + ")", ids);
         fixtureUsers.clear();
@@ -247,17 +257,20 @@ public class AuditFailureMysqlTest {
 
     @Test void failedCreateUsesNullTargetIdWithoutFabrication() {
         var admin = user(Role.ADMIN);
-        var existing = userService.create(admin, new UserDtos.CreateRequest("failure-user-" + UUID.randomUUID(), "失败用户", TestIdCards.next(), null, null, null));
+        var existing = userService.create(admin, OnboardingContractTestSupport.createUserRequest(
+                "failure-user-" + UUID.randomUUID(), "失败用户", TestIdCards.next(), null, null, null));
         fixtureUsers.add(existing.userId());
         long before = count(AuditAction.USER_CREATE, false);
         assertThrows(RuntimeException.class,
-                () -> userService.create(admin, new UserDtos.CreateRequest(existing.username(), "重复", TestIdCards.next(), null, null, null)));
+                () -> userService.create(admin, OnboardingContractTestSupport.createUserRequest(
+                        existing.username(), "重复", TestIdCards.next(), null, null, null)));
         assertEquals(before + 1, count(AuditAction.USER_CREATE, false));
         assertNull(row(AuditAction.USER_CREATE).get("target_id"),
                 "生成 id 前失败的目标为空");
 
         assertThrows(RuntimeException.class,
-                () -> userService.create(admin, new UserDtos.CreateRequest("", "无效", TestIdCards.next(), null, null, null)));
+                () -> userService.create(admin, OnboardingContractTestSupport.createUserRequest(
+                        "", "无效", TestIdCards.next(), null, null, null)));
         assertEquals(before + 2, count(AuditAction.USER_CREATE, false));
         assertNull(row(AuditAction.USER_CREATE).get("target_id"));
     }

@@ -2,6 +2,7 @@ import '../../../../core/api/generated/openapi.swagger.dart';
 import '../../../../core/errors/app_failure.dart';
 import '../../api/admin_api_context.dart';
 import '../../api/admin_contract_api.dart';
+import '../employee_contract_models.dart';
 import '../personnel_models.dart';
 import '../personnel_repository.dart';
 
@@ -152,6 +153,51 @@ class BackendAdminPersonnelRepository
         },
       );
     }
+    final contract = draft.firstContract;
+    if (contract == null) {
+      throw const PersonnelFailure(
+        PersonnelFailureKind.validationFailed,
+        contractFieldErrors: <EmployeeContractField, String>{
+          EmployeeContractField.attachment: '请先上传首份劳动合同 PDF。',
+        },
+      );
+    }
+    final receipt = contract.uploadReceipt?.trim() ?? '';
+    final contractErrors = <EmployeeContractField, String>{};
+    if (receipt.isEmpty) {
+      contractErrors[EmployeeContractField.attachment] = '请先上传首份劳动合同 PDF。';
+    }
+    if (contract.contractNo.trim().isEmpty) {
+      contractErrors[EmployeeContractField.contractNo] = '合同编号不能为空。';
+    }
+    if (contract.termType == null) {
+      contractErrors[EmployeeContractField.termType] = '请选择期限类型。';
+    }
+    if (contract.signedOn == null) {
+      contractErrors[EmployeeContractField.signedOn] = '请选择签订日期。';
+    }
+    if (contract.startsOn == null) {
+      contractErrors[EmployeeContractField.startsOn] = '请选择开始日期。';
+    }
+    if (contract.termType == EmployeeContractTermType.fixed) {
+      if (contract.endsOn == null) {
+        contractErrors[EmployeeContractField.endsOn] = '固定期限请选择结束日期。';
+      } else if (contract.startsOn != null &&
+          contract.endsOn!.isBefore(contract.startsOn!)) {
+        contractErrors[EmployeeContractField.endsOn] = '结束日期不能早于开始日期。';
+      }
+    }
+    final salary = _normalizeSalary(contract.salary);
+    if (salary == null) {
+      contractErrors[EmployeeContractField.salary] =
+          '月薪必须大于 0，最多 16 位整数和 2 位小数。';
+    }
+    if (contractErrors.isNotEmpty) {
+      throw PersonnelFailure(
+        PersonnelFailureKind.validationFailed,
+        contractFieldErrors: Map.unmodifiable(contractErrors),
+      );
+    }
     try {
       final data = await _context.api.invoke(
         (client, authorization) => client.apiUsersPost(
@@ -166,6 +212,17 @@ class BackendAdminPersonnelRepository
             // 职位由组织任命派生，资料写入口不再提交 position。
             phone: draft.phone,
             mbti: draft.mbti?.label,
+            contract: EmployeeContractCreateRequest(
+              contractNo: contract.contractNo.trim(),
+              termType: contract.termType!.wireName,
+              signedOn: contract.signedOn!,
+              startsOn: contract.startsOn!,
+              endsOn: contract.termType == EmployeeContractTermType.indefinite
+                  ? null
+                  : contract.endsOn,
+              salary: salary!,
+              uploadReceipt: receipt,
+            ),
           ),
         ),
       );
@@ -415,13 +472,38 @@ class BackendAdminPersonnelRepository
       FailureKind.unknown => PersonnelFailureKind.internalError,
     };
     final field = _fieldOf(error.fieldName);
+    final contractErrors = <EmployeeContractField, String>{};
+    for (final entry in error.fields.entries) {
+      if (entry.key == 'contract') {
+        contractErrors[EmployeeContractField.attachment] = entry.value;
+        continue;
+      }
+      if (!entry.key.startsWith('contract.')) continue;
+      final key = entry.key.substring('contract.'.length);
+      final target = key == 'uploadReceipt'
+          ? EmployeeContractField.attachment
+          : EmployeeContractField.values.asNameMap()[key];
+      if (target != null) contractErrors[target] = entry.value;
+    }
     return PersonnelFailure(
       kind,
       message: error.userMessage,
+      contractFieldErrors: Map.unmodifiable(contractErrors),
       fieldErrors: field == null
           ? const <PersonnelField, String>{}
           : <PersonnelField, String>{field: error.userMessage},
     );
+  }
+
+  static String? _normalizeSalary(String raw) {
+    final value = raw.trim();
+    if (!RegExp(r'^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$').hasMatch(value)) {
+      return null;
+    }
+    final parts = value.split('.');
+    final fraction = parts.length > 1 ? parts[1].padRight(2, '0') : '00';
+    final normalized = '${parts[0]}.$fraction';
+    return normalized == '0.00' ? null : normalized;
   }
 
   PersonnelField? _fieldOf(String? name) {

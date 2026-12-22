@@ -5,6 +5,8 @@ import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshots;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator;
 import com.pandora.server.services.UserModule.SessionRevocation;
+import com.pandora.server.services.UserModule.EmployeeOnboardingPort;
+import com.pandora.server.services.shared.ApiErrors;
 import com.pandora.server.services.shared.BusinessDate;
 
 
@@ -67,11 +69,25 @@ public class UserService {
     }
 
     private final UserOperations operations;
+    private final EmployeeOnboardingPort onboarding;
 
     /** 门面注入真实实现对象；业务实现与全部私有辅助见 {@link UserOperations}。 */
     @Autowired
-    public UserService(UserOperations operations) {
+    public UserService(UserOperations operations, EmployeeOnboardingPort onboarding) {
         this.operations = operations;
+        this.onboarding = onboarding;
+    }
+
+    /** 既有直接构造测试兼容；未注入首合同端口时创建显式失败，不绕过合同要求。 */
+    @Deprecated
+    public UserService(UserOperations operations) {
+        this(operations, missingOnboardingPort());
+    }
+
+    private static EmployeeOnboardingPort missingOnboardingPort() {
+        return (actor, request, invalidator) -> {
+            throw ApiErrors.internalError("员工首份劳动合同端口未配置");
+        };
     }
 
     /** 既有直接构造测试兼容；生产装配使用带实现的构造器。 */
@@ -93,7 +109,19 @@ public class UserService {
                        BusinessDate businessDate,
                        AdminAuditRecorder audit) {
         this(new UserOperations(userRepository, permissions, sessions, affiliationFacts,
-                lifecycleLock, organization, businessDate, audit));
+                lifecycleLock, organization, businessDate, audit), missingOnboardingPort());
+    }
+
+    /** 测试/装配可直接注入首合同端口。 */
+    public UserService(UserRepository userRepository, PermissionService permissions,
+                       SessionRevocation sessions, UserAffiliationFacts affiliationFacts,
+                       UserLifecycleLockPort lifecycleLock,
+                       OrganizationPersonnelOperations organization,
+                       BusinessDate businessDate,
+                       AdminAuditRecorder audit,
+                       EmployeeOnboardingPort onboarding) {
+        this(new UserOperations(userRepository, permissions, sessions, affiliationFacts,
+                lifecycleLock, organization, businessDate, audit), onboarding);
     }
 
     /**
@@ -162,10 +190,8 @@ public class UserService {
      * @param request 录入请求
      * @return 一次性交付的初始密码
      */
-    @Transactional
     public UserDtos.InitialPasswordDelivered create(UserFact actor, UserDtos.CreateRequest request) {
-        invalidateAuthorization();
-        return operations.create(actor, request);
+        return onboarding.createEmployeeWithFirstContract(actor, request, this::invalidateAuthorization);
     }
 
     /**

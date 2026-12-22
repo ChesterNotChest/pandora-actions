@@ -2,6 +2,9 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.shared.ModuleTestConfiguration;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.schema.Role;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -80,6 +83,14 @@ public class CredentialAccessLogTest {
     @Autowired
     ObjectMapper json;
 
+    @MockitoBean
+    EmployeeContractAttachments attachments;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubOnboarding() {
+        OnboardingContractTestSupport.stubPending(attachments);
+    }
+
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
@@ -95,7 +106,8 @@ public class CredentialAccessLogTest {
         HttpResponse<String> created = postJson("/api/users", adminAuthorization, Map.of(
                 "username", username,
                 "realName", "访问日志测试",
-                "idCard", TestIdCards.next()));
+                "idCard", TestIdCards.next(),
+                "contract", OnboardingContractTestSupport.contractPayload()));
         assertEquals(200, created.statusCode(), created.body());
         var createdData = json.readTree(created.body()).path("data");
         String initialPassword = createdData.path("initialPassword").asText();
@@ -136,7 +148,7 @@ public class CredentialAccessLogTest {
         assertFalse(log.contains("initialPassword="), "正常认证 URL 不应带一次性口令参数");
     }
 
-    private HttpResponse<String> postJson(String path, String authorization, Map<String, String> body)
+    private HttpResponse<String> postJson(String path, String authorization, Map<String, ?> body)
             throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(uri(path))
                 .timeout(Duration.ofSeconds(10))

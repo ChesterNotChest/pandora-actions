@@ -44,6 +44,7 @@ public class EmployeeContractCleanupTest {
 
     private static final Instant NOW = Instant.parse("2026-11-27T00:00:00Z");
 
+    private PlatformTransactionManager txm;
     private OssStorage storage;
     private EmployeeContractAttachments attachments;
     private EmployeeContractRepository contracts;
@@ -58,7 +59,7 @@ public class EmployeeContractCleanupTest {
         contracts = mock(EmployeeContractRepository.class);
         users = mock(UserRepository.class);
         userLocks = mock(UserLifecycleLockPort.class);
-        PlatformTransactionManager txm = mock(PlatformTransactionManager.class);
+        txm = mock(PlatformTransactionManager.class);
         when(txm.getTransaction(any(TransactionDefinition.class)))
                 .thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
         OssStorageProperties properties = new OssStorageProperties();
@@ -232,4 +233,67 @@ public class EmployeeContractCleanupTest {
         assertTrue(cleanup.runOnce() == 0);
         verify(attachments, never()).delete(anyString());
     }
+    private String pendingObject() {
+        String key = "test-prefix/employee-contracts/pending/7/" + UUID.randomUUID() + ".pdf";
+        when(users.findById(7L)).thenReturn(Optional.of(mock(User.class)));
+        when(storage.list(anyString(), any(), eq(10))).thenReturn(
+                new OssStorage.Page(java.util.List.of(
+                        new OssStorage.Entry(key, NOW.minus(Duration.ofHours(25)))), null));
+        return key;
+    }
+
+    @Test
+    void pendingGraceAndReferenceProtection() {
+        String key = pendingObject();
+        when(storage.list(anyString(), any(), eq(10))).thenReturn(
+                new OssStorage.Page(java.util.List.of(
+                        new OssStorage.Entry(key, NOW.minus(Duration.ofHours(23))),
+                        new OssStorage.Entry(key.replace("/7/", "/0/"), NOW.minus(Duration.ofDays(2))),
+                        new OssStorage.Entry(key.replace("/7/", "/7/8/"), NOW.minus(Duration.ofDays(2)))),
+                        null));
+        assertTrue(cleanup.runOnce() == 0);
+        verify(userLocks, never()).lock(7L);
+        verify(attachments, never()).delete(anyString());
+        String orphan = pendingObject();
+        assertTrue(cleanup.runOnce() == 1);
+        verify(attachments).delete(orphan);
+    }
+
+    @Test
+    void pendingCleanupLocksUploaderRowBeforeReferenceCheck() {
+        String key = pendingObject();
+        assertTrue(cleanup.runOnce() == 1);
+        var order = org.mockito.Mockito.inOrder(txm, userLocks, users, contracts, attachments);
+        order.verify(txm).getTransaction(org.mockito.ArgumentMatchers.argThat(definition ->
+                definition.getPropagationBehavior() == TransactionDefinition.PROPAGATION_REQUIRES_NEW
+                && definition.getIsolationLevel() == TransactionDefinition.ISOLATION_READ_COMMITTED));
+        order.verify(userLocks).lock(7L);
+        order.verify(users).findById(7L);
+        order.verify(contracts).existsByAttachmentObjectKey(key);
+        order.verify(attachments).delete(key);
+        order.verify(txm).commit(any());
+    }
+
+    @Test
+    void pendingDisabledContractReferenceProtectsObject() {
+        String key = pendingObject();
+        when(contracts.existsByAttachmentObjectKey(key)).thenReturn(true);
+        assertTrue(cleanup.runOnce() == 0);
+        verify(userLocks).lock(7L);
+        verify(attachments, never()).delete(key);
+    }
+
+    @Test
+    void pendingDatabaseOrDeleteFailureKeepsObject() {
+        String key = pendingObject();
+        when(contracts.existsByAttachmentObjectKey(key))
+                .thenThrow(new IllegalStateException("query")).thenReturn(false);
+        doThrow(new IllegalStateException("delete")).doNothing().when(attachments).delete(key);
+        assertTrue(cleanup.runOnce() == 0);
+        verify(attachments, never()).delete(key);
+        assertTrue(cleanup.runOnce() == 0);
+        assertTrue(cleanup.runOnce() == 1);
+        verify(attachments, times(2)).delete(key);
+    }
+
 }

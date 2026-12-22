@@ -44,6 +44,7 @@ void main() {
     PersonnelOperator? viewer,
     EmployeeContractRepository? contractRepository,
     Future<EmployeeContractFilePick?> Function()? contractFilePicker,
+    OpenOrganizationForPersonnel? onOpenOrganization,
     Size surface = const Size(1200, 800),
     ThemeData? theme,
     double textScale = 1,
@@ -52,12 +53,27 @@ void main() {
     tester.view.physicalSize = surface;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final defaultContracts = FakeEmployeeContractRepository(
+      receipts: <String, EmployeeContractUploadReceipt>{
+        'contract.pdf': EmployeeContractUploadReceipt(
+          receipt: 'receipt-1',
+          fileName: 'contract.pdf',
+          size: 7,
+          expiresAt: DateTime.now().add(const Duration(hours: 1)),
+        ),
+      },
+    );
     Widget page = AdminPersonnelPage(
       repository: repository,
       viewer: viewer,
-      contractRepository:
-          contractRepository ?? const UnavailableEmployeeContractRepository(),
-      contractFilePicker: contractFilePicker,
+      contractRepository: contractRepository ?? defaultContracts,
+      contractFilePicker:
+          contractFilePicker ??
+          () async => const EmployeeContractFilePick(
+            fileName: 'contract.pdf',
+            bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x37],
+          ),
+      onOpenOrganization: onOpenOrganization,
     );
     if (wrap != null) page = wrap(page);
     await tester.pumpWidget(
@@ -119,6 +135,41 @@ void main() {
     );
     expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
     expect(find.text('角色由组织任命决定'), findsOneWidget);
+    await reveal(
+      tester,
+      find.byKey(const Key('personnel-form-contract-select-file')),
+    );
+    await tester.tap(
+      find.byKey(const Key('personnel-form-contract-select-file')),
+    );
+    await pumpFrames(tester);
+    for (final (String key, String day) in <(String, String)>[
+      ('personnel-form-contract-starts-on', '2'),
+      ('personnel-form-contract-ends-on', '3'),
+    ]) {
+      await reveal(tester, find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+      await pumpFrames(tester);
+      final Finder dialog = find.byType(DatePickerDialog);
+      expect(dialog, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(day)).first,
+      );
+      await pumpFrames(tester);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('确定')),
+      );
+      await pumpFrames(tester);
+    }
+    await reveal(
+      tester,
+      find.byKey(const Key('personnel-form-contract-salary')),
+    );
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-contract-salary')),
+      '8000',
+    );
+    await pumpFrames(tester);
   }
 
   testWidgets('角色只读与复职提示', (tester) async {
@@ -436,6 +487,9 @@ void main() {
       expect(repository.lastCreateDraft!.name, '李四');
       expect(repository.records.single.position, PositionName.staff);
       expect(repository.lastCreateDraft!.phone, '13800138000');
+      expect(repository.lastCreateDraft!.firstContract, isNotNull);
+      expect(repository.lastCreateDraft!.firstContract!.uploadReceipt, 'receipt-1');
+      expect(repository.lastCreateDraft!.firstContract!.salary, '8000.00');
 
       // 一次性交付浮层：只有「我已交付，关闭」，没有取消。
       expect(find.text('人员已创建'), findsOneWidget);
@@ -451,6 +505,37 @@ void main() {
       expect(find.text('人员已创建'), findsNothing);
       expect(repository.listCallCount, greaterThan(1), reason: '新建后刷新列表');
       expect(find.text('李四'), findsWidgets);
+    });
+
+    testWidgets('新增成功后交付初始密码并保留继续分配', (WidgetTester tester) async {
+      final FakePersonnelRepository repository = FakePersonnelRepository()
+        ..generatedPassword = 'Init#2026';
+      String? assignedUserId;
+      await pumpPage(
+        tester,
+        repository: repository,
+        viewer: adminViewer,
+        onOpenOrganization: ({String? userId, String? departmentId, String? teamId}) async {
+          assignedUserId = userId;
+        },
+      );
+
+      await tester.tap(find.byKey(const Key('personnel-create')));
+      await pumpFrames(tester);
+      await fillCreateForm(tester);
+      await tester.tap(find.text('创建人员'));
+      await pumpFrames(tester);
+
+      expect(readOnlyTexts(tester), contains('Init#2026'));
+      expect(repository.lastCreateDraft!.firstContract, isNotNull);
+      expect(repository.lastCreateDraft!.firstContract!.salary, '8000.00');
+      await tester.tap(find.text('我已交付，关闭'));
+      await pumpFrames(tester);
+      expect(find.byKey(const Key('personnel-assignment-continue')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('personnel-assignment-continue')));
+      await pumpFrames(tester);
+      expect(assignedUserId, 'u-new-1');
+      expect(find.text('人员已创建'), findsNothing);
     });
 
     testWidgets('提交失败保留表单并给出错误文字，不出现成功浮层', (WidgetTester tester) async {

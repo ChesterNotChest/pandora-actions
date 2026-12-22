@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 
 // 该测试替身文件同时提供 adminViewer / headViewer / unknownViewer 三个操作者事实。
@@ -189,6 +190,18 @@ void main() {
       expect(draft.idCard, '110101199001011237');
       expect(draft.email, 'zhaoliu@example.com');
       expect(draft.toString(), isNot(contains('生日')));
+      final withContract = PersonnelDraft(
+        name: draft.name,
+        idCard: draft.idCard,
+        email: draft.email,
+        phone: draft.phone,
+        mbti: draft.mbti,
+        firstContract: EmployeeContractDraft.empty().copyWith(
+          uploadReceipt: 'private-receipt',
+        ),
+      );
+      expect(withContract, isNot(draft));
+      expect(withContract.toString(), 'PersonnelDraft(hasFirstContract: true)');
     });
   });
 

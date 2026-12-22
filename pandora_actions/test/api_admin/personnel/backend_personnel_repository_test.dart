@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:pandora_actions/admin/features/api/admin_api_context.dart';
 import 'package:pandora_actions/admin/features/personnel/api/backend_personnel_repository.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_form_controller.dart';
 
+import '../../admin/personnel/support/fake_employee_contract_repository.dart';
 import '../support/test_admin_api.dart';
 
 void main() {
@@ -17,6 +19,41 @@ void main() {
     context = AdminApiContext(api: backend.api);
     repository = BackendAdminPersonnelRepository(context);
   });
+
+  EmployeeContractDraft validContract({
+    String contractNo = 'HT-1',
+    String salary = '8000',
+    String? receipt = 'receipt-1',
+    EmployeeContractTermType termType = EmployeeContractTermType.fixed,
+  }) => EmployeeContractDraft(
+    contractNo: contractNo,
+    termType: termType,
+    signedOn: DateTime(2026, 1, 1),
+    startsOn: DateTime(2026, 1, 1),
+    endsOn: termType == EmployeeContractTermType.fixed
+        ? DateTime(2026, 12, 31)
+        : null,
+    salary: salary,
+    uploadReceipt: receipt,
+  );
+
+  PersonnelDraft createDraft({
+    String username = 'new-user',
+    String name = '张三',
+    String idCard = '110101199001011237',
+    String email = '',
+    String phone = '',
+    MbtiType? mbti,
+    EmployeeContractDraft? contract,
+  }) => PersonnelDraft(
+    username: username,
+    name: name,
+    idCard: idCard,
+    email: email,
+    phone: phone,
+    mbti: mbti,
+    firstContract: contract ?? validContract(),
+  );
 
   Map<String, dynamic> user({
     required int id,
@@ -154,7 +191,7 @@ void main() {
       'initialPassword': 'One-Time!42',
     });
     await repository.createPersonnel(
-      const PersonnelDraft(
+      createDraft(
         username: 'new-user',
         name: '张三',
         idCard: '110101199001011237',
@@ -282,12 +319,11 @@ void main() {
     });
 
     final creation = await repository.createPersonnel(
-      PersonnelDraft(
+      createDraft(
         username: 'new-user',
         name: '新同事',
         idCard: '110101199001011237',
         email: 'new-user@example.com',
-
         phone: '13800000000',
         mbti: MbtiType.entj,
       ),
@@ -485,7 +521,7 @@ void main() {
     await context.users.loadAll();
     final before = backend.requests.length;
     await repository.createPersonnel(
-      const PersonnelDraft(username: 'new-user', name: '新同事', phone: ''),
+      createDraft(username: 'new-user', name: '新同事', phone: ''),
     );
     await context.users.loadAll();
 
@@ -559,6 +595,108 @@ void main() {
       ),
     );
   });
+  test('contract 字段错误映射到合同错误表', () async {
+    backend.handler = (_) async => apiFail(
+      'VALIDATION_FAILED',
+      '请求参数校验失败',
+      fields: {
+        'realName': '姓名不能为空',
+        'contract.contractNo': '编号重复',
+        'contract.uploadReceipt': '凭据失效',
+        'contract.endsOn': '结束日无效',
+      },
+    );
+    await expectLater(
+      repository.createPersonnel(
+        createDraft(username: 'new', name: '新人', phone: ''),
+      ),
+      throwsA(
+        isA<PersonnelFailure>()
+            .having(
+              (f) => f.fieldErrors.containsKey(PersonnelField.name),
+              '人员错误',
+              true,
+            )
+            .having((f) => f.contractFieldErrors, '合同错误', {
+              EmployeeContractField.contractNo: '编号重复',
+              EmployeeContractField.attachment: '凭据失效',
+              EmployeeContractField.endsOn: '结束日无效',
+            }),
+      ),
+    );
+  });
+
+  test('新增人员请求嵌套首份合同与待入职凭据', () async {
+    backend.handler = (_) async => ok(<String, dynamic>{
+      'userId': 9,
+      'username': 'new-user',
+      'initialPassword': 'One-Time!42',
+    });
+    final draft = createDraft(
+      username: 'new-user',
+      name: '张三',
+      contract: validContract(salary: '9000.5', receipt: 'receipt-pending'),
+    );
+
+    await repository.createPersonnel(draft);
+
+    final body = requestJson(backend.requests.single);
+    final contract = body['contract'] as Map<String, dynamic>;
+    expect(contract['contractNo'], 'HT-1');
+    expect(contract['termType'], 'FIXED');
+    expect(contract['signedOn'], '2026-01-01');
+    expect(contract['startsOn'], '2026-01-01');
+    expect(contract['endsOn'], '2026-12-31');
+    expect(contract['salary'], '9000.50');
+    expect(contract['uploadReceipt'], 'receipt-pending');
+  });
+
+  test('缺少首份合同时不发请求并返回合同字段错误', () async {
+    await expectLater(
+      repository.createPersonnel(
+        const PersonnelDraft(username: 'new', name: '新人', phone: ''),
+      ),
+      throwsA(
+        isA<PersonnelFailure>()
+            .having((f) => f.kind, 'kind', PersonnelFailureKind.validationFailed)
+            .having(
+              (f) => f.contractFieldErrors[EmployeeContractField.attachment],
+              'attachment',
+              isNotNull,
+            ),
+      ),
+    );
+    expect(backend.requests, isEmpty);
+  });
+
+  test('新增人员重复身份证映射在岗离职提示与复职入口', () async {
+    backend.handler = (request) async {
+      if (request.method == 'POST') {
+        return apiFail(
+          'STATE_CONFLICT',
+          '请为其办理复职（已离职）',
+          status: 409,
+          fields: {
+            'idCard': '请为其办理复职（已离职）',
+            'existingUserId': '9',
+          },
+        );
+      }
+      return ok(user(id: 9, username: 'nine', name: '九', status: 'DISABLED'));
+    };
+
+    await expectLater(
+      repository.createPersonnel(createDraft()),
+      throwsA(
+        isA<PersonnelFailure>()
+            .having((f) => f.kind, 'kind', PersonnelFailureKind.stateConflict)
+            .having((f) => f.existingPerson?.id, 'existing', '9')
+            .having((f) => f.existingPerson?.isDisabled, 'disabled', true),
+      ),
+    );
+    expect(backend.requests.map((r) => r.url.path), ['/api/users', '/api/users/9']);
+  });
+
   test('singleAffiliationDetail', () async {
     backend.handler = (request) async {
       if (request.url.path == '/api/users/9') {
@@ -618,7 +756,7 @@ void main() {
           : ok(user(id: 9, username: 'nine', name: '九', status: status));
       await expectLater(
         repository.createPersonnel(
-          const PersonnelDraft(
+          createDraft(
             username: 'new',
             name: '新',
             idCard: '110101199001011237',
@@ -661,7 +799,7 @@ void main() {
       };
       await expectLater(
         repository.createPersonnel(
-          const PersonnelDraft(
+          createDraft(
             username: 'new',
             name: '新',
             idCard: '110101199001011237',
@@ -715,6 +853,16 @@ void main() {
           fail('不应发送额外请求：${request.method} ${request.url.path}');
       }
     };
+    final contracts = FakeEmployeeContractRepository(
+      receipts: <String, EmployeeContractUploadReceipt>{
+        'contract.pdf': EmployeeContractUploadReceipt(
+          receipt: 'receipt-1',
+          fileName: 'contract.pdf',
+          size: 7,
+          expiresAt: DateTime.now().add(const Duration(hours: 1)),
+        ),
+      },
+    );
     final form = PersonnelFormController(
       repository: repository,
       access: const PersonnelAccess(
@@ -722,12 +870,20 @@ void main() {
         canManageOthers: true,
         canResetOthersPassword: true,
       ),
+      contractRepository: contracts,
     );
     addTearDown(form.dispose);
     form.updateUsername('new');
     form.updateName('李四');
     form.updateIdCard('110101199001011237');
     form.updatePhone('13800138000');
+    await form.selectContractFile(
+      fileName: 'contract.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x37],
+    );
+    form.updateContractStartsOn(DateTime(2026, 1, 1));
+    form.updateContractEndsOn(DateTime(2026, 12, 31));
+    form.updateContractSalary('8000');
     expect(await form.submit(), isNull);
     expect(form.duplicatePerson?.id, '9');
     expect(form.duplicatePerson?.isDisabled, isTrue);

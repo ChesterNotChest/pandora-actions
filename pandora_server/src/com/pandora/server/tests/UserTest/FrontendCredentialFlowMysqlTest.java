@@ -4,6 +4,9 @@ import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -53,7 +56,13 @@ public class FrontendCredentialFlowMysqlTest {
     @Autowired PlatformTransactionManager transactions;
     @Autowired BusinessDate businessDates;
     @Autowired JdbcTemplate jdbc;
+    @MockitoBean EmployeeContractAttachments attachments;
     private String suffix;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubOnboarding() {
+        OnboardingContractTestSupport.stubPending(attachments);
+    }
     private Long previousAdminId;
 
     @AfterEach
@@ -85,6 +94,7 @@ public class FrontendCredentialFlowMysqlTest {
             jdbc.update("delete from team where team_name = ?", "接口验收团队" + suffix);
             jdbc.update("delete from department where dept_name = ?", "接口验收部门" + suffix);
             jdbc.update("delete from auth_session where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
+            jdbc.update("delete from employee_contract where user_id in (" + ownedUsers + ")", admin, staff, teamLead);
             jdbc.update("delete from app_user where username in (?, ?, ?)", admin, staff, teamLead);
         });
     }
@@ -125,7 +135,8 @@ public class FrontendCredentialFlowMysqlTest {
 
         JsonNode created = ok(post("/api/users").header("Authorization", admin), Map.of(
                 "username", "api_staff_" + suffix, "realName", "接口验收员工",
-                "idCard", TestIdCards.next()));
+                "idCard", TestIdCards.next(),
+                "contract", OnboardingContractTestSupport.contractPayload()));
         long staffId = created.path("userId").asLong();
         String staffPassword = created.path("initialPassword").asText();
         JsonNode staffLogin = ok(post("/api/auth/login"), Map.of(
@@ -143,7 +154,8 @@ public class FrontendCredentialFlowMysqlTest {
         // 团队负责人按规定只能是团队长；员工 staff 只作为团队成员，不担任负责人。
         JsonNode teamLeadCreated = ok(post("/api/users").header("Authorization", admin), Map.of(
                 "username", "api_teamlead_" + suffix, "realName", "接口验收团队长",
-                "idCard", TestIdCards.next()));
+                "idCard", TestIdCards.next(),
+                "contract", OnboardingContractTestSupport.contractPayload()));
         long teamLeadId = teamLeadCreated.path("userId").asLong();
         String teamLeadPassword = teamLeadCreated.path("initialPassword").asText();
         JsonNode teamLeadLogin = ok(post("/api/auth/login"), Map.of(

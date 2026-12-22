@@ -1380,4 +1380,304 @@ public class EmployeeContractHttpTest {
         assertTrue(items.get(0).path("contractId").isNull());
         assertTrue(items.get(0).path("daysRemaining").isNull());
     }
+
+    private static final String ONBOARDING_UPLOAD = "/api/employee-contract-uploads";
+
+    @Test
+    void pendingUploadAndRecognitionWithoutUserId() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        long before = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long audits = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        byte[] bytes = pdf(1);
+        MvcResult uploaded = mvc.perform(multipart(ONBOARDING_UPLOAD)
+                        .file(new MockMultipartFile("file", "first.pdf", "application/pdf", bytes))
+                        .header("Authorization", users.authorization(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.uploadReceipt").isNotEmpty())
+                .andExpect(jsonPath("$.data.fileName").value("first.pdf"))
+                .andExpect(jsonPath("$.data.size").value(bytes.length))
+                .andExpect(jsonPath("$.data.expiresAt").exists())
+                .andExpect(jsonPath("$.data.objectKey").doesNotExist())
+                .andReturn();
+        String receipt = json.readTree(uploaded.getResponse().getContentAsString())
+                .path("data").path("uploadReceipt").asText();
+        mvc.perform(post("/api/employee-contract-recognitions")
+                        .header("Authorization", users.authorization(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"uploadReceipt\":\"" + receipt + "x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+        assertEquals(before, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(audits, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+    }
+
+    @Test
+    void pendingReceiptScopeAndRoleMatrix() throws Exception {
+        for (Role role : Role.values()) {
+            if (role == Role.ADMIN) continue;
+            var actor = users.create(role);
+            mvc.perform(multipart(ONBOARDING_UPLOAD)
+                            .file(new MockMultipartFile("file", "first.pdf", "application/pdf", pdf(1)))
+                            .header("Authorization", users.authorization(actor)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void pendingUploadSingleFileAndPdfLimits() throws Exception {
+        String token = users.authorization(users.create(Role.ADMIN));
+        var memory = (EmployeeContractTestOss.MemoryOssStorage) storage;
+        int before = memory.size();
+        var file = new MockMultipartFile("file", "first.pdf", "application/pdf", pdf(1));
+        var extra = new MockMultipartFile("other", "other.pdf", "application/pdf", pdf(1));
+        for (var builder : java.util.List.of(multipart(ONBOARDING_UPLOAD),
+                multipart(ONBOARDING_UPLOAD).file(extra),
+                multipart(ONBOARDING_UPLOAD).file(file).file(extra),
+                multipart(ONBOARDING_UPLOAD).file(file).file(file),
+                multipart(ONBOARDING_UPLOAD).file("file", new byte[0]),
+                multipart(ONBOARDING_UPLOAD).file("file", new byte[]{1, 2}),
+                multipart(ONBOARDING_UPLOAD).file("file", new byte[20 * 1024 * 1024 + 1]))) {
+            mvc.perform(builder.header("Authorization", token))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields.file").exists());
+        }
+        assertEquals(before, memory.size());
+    }
+
+
+    private String uploadPending(String token, byte[] content, String fileName) throws Exception {
+        MvcResult result = mvc.perform(multipart("/api/employee-contract-uploads")
+                        .file(new MockMultipartFile("file", fileName, "application/pdf", content))
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode data = json.readTree(result.getResponse().getContentAsString()).path("data");
+        String receipt = data.path("uploadReceipt").asText();
+        assertFalse(receipt.isBlank());
+        assertEquals(content.length, data.path("size").asLong());
+        return receipt;
+    }
+
+    private Map<String, Object> onboardingBody(String username, String idCard,
+                                               Map<String, Object> contract) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("username", username);
+        body.put("realName", "李四");
+        body.put("idCard", idCard);
+        body.put("phone", "13800138000");
+        body.put("mbti", "INFJ");
+        if (contract != null) body.put("contract", contract);
+        return body;
+    }
+
+    private Map<String, Object> onboardingContract(String receipt) {
+        Map<String, Object> contract = new java.util.LinkedHashMap<>();
+        contract.put("contractNo", "HT-ONBOARD-1");
+        contract.put("termType", "FIXED");
+        contract.put("signedOn", "2026-01-01");
+        contract.put("startsOn", "2026-01-01");
+        contract.put("endsOn", "2026-12-31");
+        contract.put("salary", "9000.5");
+        contract.put("uploadReceipt", receipt);
+        return contract;
+    }
+
+    private MvcResult postUser(String token, Map<String, Object> body) throws Exception {
+        return mvc.perform(post("/api/users")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(body)))
+                .andReturn();
+    }
+
+    private void cleanupApiCreatedUser(String username) {
+        java.util.List<Long> ids = jdbc.queryForList(
+                "select user_id from app_user where username=?", Long.class, username);
+        for (Long id : ids) {
+            jdbc.update("delete from business_audit_log where action_code='EMPLOYEE_CONTRACT_CREATE' "
+                    + "and target_type='EMPLOYEE_CONTRACT' and target_id in "
+                    + "(select contract_id from employee_contract where user_id=?)", id);
+            jdbc.update("delete from business_audit_log where action_code='USER_CREATE' and target_id=?", id);
+            jdbc.update("delete from employee_contract where user_id=?", id);
+            jdbc.update("delete from app_user where user_id=?", id);
+        }
+    }
+
+    @Test
+    void createRejectsMissingOrInvalidContract() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        String receipt = uploadPending(token, pdf(1), "first.pdf");
+
+        java.util.List<Map<String, Object>> invalidBodies = new java.util.ArrayList<>();
+        invalidBodies.add(onboardingBody("no-contract", com.pandora.server.tests.UserTest.TestIdCards.next(), null));
+        Map<String, Object> noNo = onboardingContract(receipt);
+        noNo.put("contractNo", "");
+        invalidBodies.add(onboardingBody("no-number", com.pandora.server.tests.UserTest.TestIdCards.next(), noNo));
+        Map<String, Object> noEnd = onboardingContract(receipt);
+        noEnd.remove("endsOn");
+        invalidBodies.add(onboardingBody("no-end", com.pandora.server.tests.UserTest.TestIdCards.next(), noEnd));
+        Map<String, Object> badSalary = onboardingContract(receipt);
+        badSalary.put("salary", "0");
+        invalidBodies.add(onboardingBody("bad-salary", com.pandora.server.tests.UserTest.TestIdCards.next(), badSalary));
+        Map<String, Object> noReceipt = onboardingContract(receipt);
+        noReceipt.remove("uploadReceipt");
+        invalidBodies.add(onboardingBody("no-receipt", com.pandora.server.tests.UserTest.TestIdCards.next(), noReceipt));
+        invalidBodies.add(onboardingBody("bad-receipt", com.pandora.server.tests.UserTest.TestIdCards.next(),
+                onboardingContract("tampered." + receipt)));
+
+        java.util.List<String> expectedFields = java.util.List.of(
+                "contract", "contract.contractNo", "contract.endsOn",
+                "contract.salary", "contract.uploadReceipt");
+        for (Map<String, Object> body : invalidBodies) {
+            MvcResult rejected = mvc.perform(post("/api/users")
+                            .header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(body)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andReturn();
+            JsonNode fields = json.readTree(rejected.getResponse().getContentAsString())
+                    .path("error").path("fields");
+            assertTrue(expectedFields.stream().anyMatch(fields::has),
+                    fields.toString());
+        }
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+    }
+
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void createSuccessLinksPendingObject() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+        byte[] content = pdf(2);
+        String receipt = uploadPending(token, content, "first.pdf");
+        String username = "onboard-" + java.util.UUID.randomUUID();
+        String idCard = com.pandora.server.tests.UserTest.TestIdCards.next();
+        try {
+            MvcResult result = postUser(token,
+                    onboardingBody(username, idCard, onboardingContract(receipt)));
+            assertEquals(200, result.getResponse().getStatus(),
+                    result.getResponse().getContentAsString());
+            String raw = result.getResponse().getContentAsString();
+            assertFalse(raw.contains(receipt));
+            assertFalse(raw.contains("objectKey"));
+            JsonNode data = json.readTree(raw).path("data");
+            long userId = data.path("userId").asLong();
+            assertFalse(data.path("initialPassword").asText().isBlank());
+            assertEquals(username, data.path("username").asText());
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from app_user where user_id=?", Integer.class, userId));
+            Map<String, Object> contract = jdbc.queryForMap(
+                    "select * from employee_contract where user_id=?", userId);
+            assertTrue(String.valueOf(contract.get("attachment_object_key"))
+                    .contains("/pending/" + admin.id() + "/"));
+            assertEquals("HT-ONBOARD-1", contract.get("contract_no"));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from business_audit_log where action_code='USER_CREATE' "
+                            + "and target_id=? and success=true", Integer.class, userId));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from business_audit_log where action_code='EMPLOYEE_CONTRACT_CREATE' "
+                            + "and target_id=? and success=true", Integer.class, contract.get("contract_id")));
+
+            MvcResult list = mvc.perform(get("/api/users/%d/employee-contracts".formatted(userId))
+                            .header("Authorization", token))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String listRaw = list.getResponse().getContentAsString();
+            assertFalse(listRaw.contains(receipt));
+            assertFalse(listRaw.contains("objectKey"));
+            assertFalse(listRaw.contains("attachment_object_key"));
+            assertEquals("9000.50", json.readTree(listRaw).path("data").path("items").path(0)
+                    .path("salary").asText());
+
+            long contractId = ((Number) contract.get("contract_id")).longValue();
+            MvcResult downloaded = download(userId, token, contractId);
+            assertArrayEquals(content, downloaded.getResponse().getContentAsByteArray());
+        } finally {
+            cleanupApiCreatedUser(username);
+            users.cleanupDatabase();
+        }
+    }
+
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void createConflictRollsBack() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+        String receipt = uploadPending(token, pdf(1), "first.pdf");
+        String username = "conflict-" + java.util.UUID.randomUUID();
+        String idCard = com.pandora.server.tests.UserTest.TestIdCards.next();
+        MvcResult first = postUser(token, onboardingBody(username, idCard, onboardingContract(receipt)));
+        assertEquals(200, first.getResponse().getStatus(), first.getResponse().getContentAsString());
+        long userId = json.readTree(first.getResponse().getContentAsString())
+                .path("data").path("userId").asLong();
+        long usersAfterFirst = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsAfterFirst = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsAfterFirst = jdbc.queryForObject(
+                "select count(*) from business_audit_log where success=true", Long.class);
+
+        MvcResult duplicateUsername = postUser(token,
+                onboardingBody(username, com.pandora.server.tests.UserTest.TestIdCards.next(),
+                        onboardingContract(uploadPending(token, pdf(1), "other.pdf"))));
+        assertEquals(409, duplicateUsername.getResponse().getStatus());
+
+        MvcResult reuseReceipt = postUser(token,
+                onboardingBody("reuse-" + java.util.UUID.randomUUID(),
+                        com.pandora.server.tests.UserTest.TestIdCards.next(),
+                        onboardingContract(receipt)));
+        assertEquals(409, reuseReceipt.getResponse().getStatus());
+
+        assertEquals(usersAfterFirst, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsAfterFirst, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsAfterFirst, jdbc.queryForObject(
+                "select count(*) from business_audit_log where success=true", Long.class));
+        cleanupApiCreatedUser(username);
+        users.cleanupDatabase();
+    }
+
+    @Test
+    void pendingReceiptCrossScopeRejected() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+        byte[] content = pdf(1);
+        String pendingReceipt = uploadPending(token, content, "pending.pdf");
+        String legacyReceipt = upload(admin.id(), token, content, "legacy.pdf");
+
+        mvc.perform(post("/api/employee-contract-recognitions")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"uploadReceipt\":\"" + legacyReceipt + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(onboardingContract(pendingReceipt))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+
+        var employee = users.create(Role.EMPLOYEE);
+        assertEquals(403, postUser(users.authorization(employee),
+                onboardingBody("forbidden-" + java.util.UUID.randomUUID(),
+                        com.pandora.server.tests.UserTest.TestIdCards.next(),
+                        onboardingContract(pendingReceipt))).getResponse().getStatus());
+        mvc.perform(post("/api/employee-contract-recognitions")
+                        .header("Authorization", users.authorization(employee))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"uploadReceipt\":\"" + pendingReceipt + "\"}"))
+                .andExpect(status().isForbidden());
+    }
+
 }

@@ -2,6 +2,9 @@ package com.pandora.server.tests.UserTest;
 
 
 import com.pandora.server.tests.shared.TestDatabaseFixtures;
+import com.pandora.server.tests.shared.OnboardingContractTestSupport;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
@@ -104,6 +107,14 @@ public class UsernameCaseSensitivityMysqlTest {
     @Autowired
     private UserRepository users;
 
+    @MockitoBean
+    private EmployeeContractAttachments attachments;
+
+    @org.junit.jupiter.api.BeforeEach
+    void stubOnboarding() {
+        OnboardingContractTestSupport.stubPending(attachments);
+    }
+
     private final Set<String> ownedUsernames = new LinkedHashSet<>();
     private Long previousAdminId;
 
@@ -116,6 +127,8 @@ public class UsernameCaseSensitivityMysqlTest {
         String placeholders = String.join(",", Collections.nCopies(ownedUsernames.size(), "?"));
         Object[] names = ownedUsernames.toArray();
         jdbc.update("delete from auth_session where user_id in "
+                + "(select user_id from app_user where username in (" + placeholders + "))", names);
+        jdbc.update("delete from employee_contract where user_id in "
                 + "(select user_id from app_user where username in (" + placeholders + "))", names);
         jdbc.update("delete from app_user where username in (" + placeholders + ")", names);
         if (previousAdminId != null) {
@@ -251,7 +264,8 @@ public class UsernameCaseSensitivityMysqlTest {
                         .content(json.writeValueAsString(Map.of(
                                 "username", username,
                                 "realName", "大小写用户",
-                                "idCard", TestIdCards.next()))))
+                                "idCard", TestIdCards.next(),
+                                "contract", OnboardingContractTestSupport.contractPayload()))))
                 .andExpect(status().is(expectedStatus))
                 .andReturn()
                 .getResponse();

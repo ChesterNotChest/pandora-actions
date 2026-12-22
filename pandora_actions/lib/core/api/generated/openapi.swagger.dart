@@ -2396,6 +2396,83 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///用待入职上传凭据识别人员与首份合同候选字段
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  apiEmployeeContractRecognitionsPost({
+    String? authorization,
+    required EmployeeContractRecognitionRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractRecognition,
+      () => ApiResponseEmployeeContractRecognition.fromJsonFactory,
+    );
+
+    return _apiEmployeeContractRecognitionsPost(
+      authorization: authorization?.toString(),
+      body: body,
+    );
+  }
+
+  ///用待入职上传凭据识别人员与首份合同候选字段
+  ///@param Authorization
+  @POST(path: '/api/employee-contract-recognitions', optionalBody: true)
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  _apiEmployeeContractRecognitionsPost({
+    @Header('Authorization') String? authorization,
+    @Body() required EmployeeContractRecognitionRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用待入职上传凭据识别人员与首份合同候选字段',
+      operationId: 'employeeContractOnboardingRecognition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///上传待入职员工首份劳动合同 PDF
+  ///@param Authorization
+  Future<chopper.Response<ApiResponseEmployeeContractUpload>>
+  apiEmployeeContractUploadsPost({
+    String? authorization,
+    required MultipartFile file,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractUpload,
+      () => ApiResponseEmployeeContractUpload.fromJsonFactory,
+    );
+
+    return _apiEmployeeContractUploadsPost(
+      authorization: authorization?.toString(),
+      file: file,
+    );
+  }
+
+  ///上传待入职员工首份劳动合同 PDF
+  ///@param Authorization
+  @POST(path: '/api/employee-contract-uploads', optionalBody: true)
+  @Multipart()
+  Future<chopper.Response<ApiResponseEmployeeContractUpload>>
+  _apiEmployeeContractUploadsPost({
+    @Header('Authorization') String? authorization,
+    @PartFile() required MultipartFile file,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '上传待入职员工首份劳动合同 PDF',
+      operationId: 'employeeContractOnboardingUpload',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
   ///按本页人员批量读取 0-30 天到期提醒
   ///@param Authorization
   Future<chopper.Response<ApiResponseEmployeeContractReminderResponse>>
@@ -12448,6 +12525,7 @@ extension $CreateDepartmentRequestExtension on CreateDepartmentRequest {
 @JsonSerializable(explicitToJson: true)
 class CreateRequest {
   const CreateRequest({
+    required this.contract,
     this.email,
     required this.idCard,
     this.mbti,
@@ -12462,6 +12540,8 @@ class CreateRequest {
   static const toJsonFactory = _$CreateRequestToJson;
   Map<String, dynamic> toJson() => _$CreateRequestToJson(this);
 
+  @JsonKey(name: 'contract')
+  final EmployeeContractCreateRequest contract;
   @JsonKey(name: 'email')
   final String? email;
   @JsonKey(name: 'idCard')
@@ -12480,6 +12560,11 @@ class CreateRequest {
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is CreateRequest &&
+            (identical(other.contract, contract) ||
+                const DeepCollectionEquality().equals(
+                  other.contract,
+                  contract,
+                )) &&
             (identical(other.email, email) ||
                 const DeepCollectionEquality().equals(other.email, email)) &&
             (identical(other.idCard, idCard) ||
@@ -12505,6 +12590,7 @@ class CreateRequest {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(contract) ^
       const DeepCollectionEquality().hash(email) ^
       const DeepCollectionEquality().hash(idCard) ^
       const DeepCollectionEquality().hash(mbti) ^
@@ -12516,6 +12602,7 @@ class CreateRequest {
 
 extension $CreateRequestExtension on CreateRequest {
   CreateRequest copyWith({
+    EmployeeContractCreateRequest? contract,
     String? email,
     String? idCard,
     String? mbti,
@@ -12524,6 +12611,7 @@ extension $CreateRequestExtension on CreateRequest {
     String? username,
   }) {
     return CreateRequest(
+      contract: contract ?? this.contract,
       email: email ?? this.email,
       idCard: idCard ?? this.idCard,
       mbti: mbti ?? this.mbti,
@@ -12534,6 +12622,7 @@ extension $CreateRequestExtension on CreateRequest {
   }
 
   CreateRequest copyWithWrapped({
+    Wrapped<EmployeeContractCreateRequest>? contract,
     Wrapped<String?>? email,
     Wrapped<String>? idCard,
     Wrapped<String?>? mbti,
@@ -12542,6 +12631,7 @@ extension $CreateRequestExtension on CreateRequest {
     Wrapped<String?>? username,
   }) {
     return CreateRequest(
+      contract: (contract != null ? contract.value : this.contract),
       email: (email != null ? email.value : this.email),
       idCard: (idCard != null ? idCard.value : this.idCard),
       mbti: (mbti != null ? mbti.value : this.mbti),
@@ -24085,6 +24175,55 @@ extension $UpdateTeamRequestExtension on UpdateTeamRequest {
   UpdateTeamRequest copyWithWrapped({Wrapped<String>? teamName}) {
     return UpdateTeamRequest(
       teamName: (teamName != null ? teamName.value : this.teamName),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ApiEmployeeContractUploadsPost$RequestBody {
+  const ApiEmployeeContractUploadsPost$RequestBody({required this.file});
+
+  factory ApiEmployeeContractUploadsPost$RequestBody.fromJson(
+    Map<String, dynamic> json,
+  ) => _$ApiEmployeeContractUploadsPost$RequestBodyFromJson(json);
+
+  static const toJsonFactory =
+      _$ApiEmployeeContractUploadsPost$RequestBodyToJson;
+  Map<String, dynamic> toJson() =>
+      _$ApiEmployeeContractUploadsPost$RequestBodyToJson(this);
+
+  @JsonKey(name: 'file')
+  final String file;
+  static const fromJsonFactory =
+      _$ApiEmployeeContractUploadsPost$RequestBodyFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ApiEmployeeContractUploadsPost$RequestBody &&
+            (identical(other.file, file) ||
+                const DeepCollectionEquality().equals(other.file, file)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(file) ^ runtimeType.hashCode;
+}
+
+extension $ApiEmployeeContractUploadsPost$RequestBodyExtension
+    on ApiEmployeeContractUploadsPost$RequestBody {
+  ApiEmployeeContractUploadsPost$RequestBody copyWith({String? file}) {
+    return ApiEmployeeContractUploadsPost$RequestBody(file: file ?? this.file);
+  }
+
+  ApiEmployeeContractUploadsPost$RequestBody copyWithWrapped({
+    Wrapped<String>? file,
+  }) {
+    return ApiEmployeeContractUploadsPost$RequestBody(
+      file: (file != null ? file.value : this.file),
     );
   }
 }

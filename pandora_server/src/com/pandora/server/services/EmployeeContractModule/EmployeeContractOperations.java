@@ -124,6 +124,34 @@ public class EmployeeContractOperations {
         return contract;
     }
 
+    /**
+     * 管理员新增员工时在同一事务内写入首份合同；对象已在锁内由调用方复核，
+     * 不再读取 OSS，不重复锁定既有目标用户。
+     */
+    public EmployeeContract createForNewUser(UserFact actor, long userId,
+                                             EmployeeContractDtos.CreateRequest request,
+                                             EmployeeContractAttachments.Uploaded uploaded) {
+        BigDecimal salary = validateCreateRequest(request, "");
+        requireUser(userId);
+        if (!contracts.findByAttachmentObjectKey(uploaded.objectKey()).isEmpty()) {
+            throw BusinessException.conflict();
+        }
+        LocalDate startsOn = request.startsOn();
+        LocalDate endsOn = request.endsOn();
+        for (EmployeeContract existing : contracts.findByUserIdAndDisabledAtIsNull(userId)) {
+            if (overlaps(existing.getStartsOn(), existing.getEndsOn(), startsOn, endsOn)) {
+                throw BusinessException.conflict();
+            }
+        }
+        EmployeeContract contract = contracts.save(new EmployeeContract(userId, uploaded.objectKey(),
+                request.contractNo().trim(), request.termType(), request.signedOn(), startsOn, endsOn,
+                salary));
+        audit.record(actor.id(), AuditAction.EMPLOYEE_CONTRACT_CREATE,
+                com.pandora.server.schema.AuditTargetType.EMPLOYEE_CONTRACT, contract.getId(),
+                null, null, AuditSnapshot.empty(), AuditSnapshots.employeeContract(contract));
+        return contract;
+    }
+
     public EmployeeContract disable(UserFact actor, long userId, long contractId) {
         requireUser(userId);
         userLocks.lock(userId);
@@ -256,8 +284,7 @@ public class EmployeeContractOperations {
         return new EmployeeContractDtos.Item(
                 contract.getId(), contract.getUserId(), contract.getContractNo(),
                 contract.getTermType(), contract.getSignedOn(), contract.getStartsOn(),
-                contract.getEndsOn(),
-                contract.getSalary().setScale(2, RoundingMode.UNNECESSARY).toPlainString(),
+                contract.getEndsOn(), contract.getSalary().setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString(),
                 status.name(),
                 EmployeeContractStatus.daysUntilExpiry(contract.getDisabledAt(),
                         contract.getStartsOn(), contract.getEndsOn(), today),

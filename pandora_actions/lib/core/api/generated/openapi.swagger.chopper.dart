@@ -1967,6 +1967,79 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseEmployeeContractRecognition>>
+  _apiEmployeeContractRecognitionsPost({
+    String? authorization,
+    required EmployeeContractRecognitionRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用待入职上传凭据识别人员与首份合同候选字段',
+      operationId: 'employeeContractOnboardingRecognition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/employee-contract-recognitions');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseEmployeeContractRecognition,
+      ApiResponseEmployeeContractRecognition
+    >($request);
+  }
+
+  @override
+  Future<Response<ApiResponseEmployeeContractUpload>>
+  _apiEmployeeContractUploadsPost({
+    String? authorization,
+    required MultipartFile file,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '上传待入职员工首份劳动合同 PDF',
+      operationId: 'employeeContractOnboardingUpload',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/employee-contract-uploads');
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final List<PartValue> $parts = <PartValue>[
+      PartValueFile<MultipartFile>('file', file),
+    ];
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      parts: $parts,
+      multipart: true,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseEmployeeContractUpload,
+      ApiResponseEmployeeContractUpload
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseEmployeeContractReminderResponse>>
   _apiEmployeeContractsExpiryRemindersQueryPost({
     String? authorization,

@@ -1706,6 +1706,9 @@ Map<String, dynamic> _$CreateDepartmentRequestToJson(
 
 CreateRequest _$CreateRequestFromJson(Map<String, dynamic> json) =>
     CreateRequest(
+      contract: EmployeeContractCreateRequest.fromJson(
+        json['contract'] as Map<String, dynamic>,
+      ),
       email: json['email'] as String?,
       idCard: json['idCard'] as String,
       mbti: json['mbti'] as String?,
@@ -1716,6 +1719,7 @@ CreateRequest _$CreateRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$CreateRequestToJson(CreateRequest instance) =>
     <String, dynamic>{
+      'contract': instance.contract.toJson(),
       'email': instance.email,
       'idCard': instance.idCard,
       'mbti': instance.mbti,
@@ -4250,6 +4254,15 @@ UpdateTeamRequest _$UpdateTeamRequestFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$UpdateTeamRequestToJson(UpdateTeamRequest instance) =>
     <String, dynamic>{'teamName': instance.teamName};
+
+ApiEmployeeContractUploadsPost$RequestBody
+_$ApiEmployeeContractUploadsPost$RequestBodyFromJson(
+  Map<String, dynamic> json,
+) => ApiEmployeeContractUploadsPost$RequestBody(file: json['file'] as String);
+
+Map<String, dynamic> _$ApiEmployeeContractUploadsPost$RequestBodyToJson(
+  ApiEmployeeContractUploadsPost$RequestBody instance,
+) => <String, dynamic>{'file': instance.file};
 
 ApiProfileAvatarPost$RequestBody _$ApiProfileAvatarPost$RequestBodyFromJson(
   Map<String, dynamic> json,

@@ -45,14 +45,14 @@
 #### Scenario: 首次管理员注册初始化无需合同
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
 - Assertion scope: 扩展现有唯一 fresh isolated database 用例（不新增第二个成功注册方法/getter）：调用 `POST /api/admin/auth/setup` 完成首次管理员注册并验证原有空库/固定码/重复设置保护；扩展断言该请求无需 `contract` 字段或待入职凭据、不创建合同记录、不产生 `EMPLOYEE_CONTRACT_CREATE` 审计；既有 `AdminSetupFixedCodeTest` 回归。
 
 #### Scenario: 既有资料编辑与复职无需合同
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::updateAndRestorePathsDoNotRequireContract
-  - [ ] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::updateAndRestoreIgnoreFirstContractRequirement
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::updateAndRestorePathsDoNotRequireContract
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::updateAndRestoreIgnoreFirstContractRequirement
 - Assertion scope: 分别调用 `PUT /api/users/{userId}` 更新既有人员资料与 `POST /api/users/{userId}/restore` 复职，断言请求体无需 `contract`、权限/字段校验/响应形状与既有行为一致，不创建合同、不写 `EMPLOYEE_CONTRACT_CREATE` 审计，也不因缺少合同返回 `VALIDATION_FAILED`；既有 UserService 构造/更新/复职回归用例同步新构造器端口后保持断言。
 
 ### Requirement: 不存在用户只空锁且不泄露存在性
@@ -73,8 +73,8 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingUploadAndRecognitionWithoutUserId
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingReceiptBindsActorScopeAndExpiry
-  - [ ] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职上传走 multipart 单 file
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingReceiptBindsActorScopeAndExpiry
+  - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职上传走 multipart 单 file
   - [ ] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职识别发送凭据并解析六字段空值
 - Assertion scope: 管理员向 `POST /api/employee-contract-uploads` 上传合法单个 PDF，断言返回既有 `UploadReceipt` 字段且响应不含对象 Key、数据库无用户/合同/草稿行；使用该凭据请求 `POST /api/employee-contract-recognitions` 断言返回六字段候选（缺失/单字段无效为 `null`，空白页跳过），不写任何表、不要求 `userId`；待入职识别入口在 OSS 读取前创建绝对 deadline，通过可推进时钟/fake 存储断言 OSS 读取或适配器 `tryLock(remaining)` 锁等待耗尽剩余预算时返回 `AI_UPSTREAM_FAILED`、不发起后续 OCR/模型调用且不创建 engine；替身 OCR/模型被正确调用且不调用外部模型 API，真实 native/runtime 中文 PDF 由基础变更既有测试类扩展覆盖；前端适配器断言待入职上传走 multipart 单 `file`、识别发送 receipt 并解析六字段及空值。
 
@@ -82,9 +82,9 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingReceiptScopeAndRoleMatrix
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingUploadSingleFileAndPdfLimits
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingAndUserReceiptsAreNotInterchangeable
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingReceiptBindsActorScopeAndExpiry
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingUploadSingleFileAndPdfLimits
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingAndUserReceiptsAreNotInterchangeable
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingReceiptBindsActorScopeAndExpiry
 - Assertion scope: 非管理员访问上传/识别/创建断言拒绝且无凭据或 OCR/模型调用；已有员工 v1 凭据调用待入职端点、待入职 v2 凭据调用已有员工创建/识别均被拒绝，断言无数据写入、无 OCR/模型调用；过期/篡改/跨操作者/对象大小或摘要不符凭据被拒绝；上传缺少 `file`/字段名错误/重复文件部分返回 400 `VALIDATION_FAILED` `error.fields.file` 且不写 OSS/凭据/审计，伪 PDF/超过 20 MiB 按既有规则拒绝。
 
 ### Requirement: 待入职首份合同引用与待入职附件清理保护
@@ -92,8 +92,8 @@
 #### Scenario: 提交失败后待入职对象安全清理
 
 - Test/check:
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingGraceAndReferenceProtection
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingDatabaseOrDeleteFailureKeepsObject
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingGraceAndReferenceProtection
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingDatabaseOrDeleteFailureKeepsObject
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::createAtomicRollbackLeavesNoUserOrContract
 - Assertion scope: 待入职上传后创建因校验/冲突/审计/数据库失败回滚，cleanup 在宽限期内保留对象；超过宽限期且在持上传管理员用户行锁事务内确认无合同时删除；数据库读取失败、删除失败或删除结果不明时不误删、对象仍存在时保留待后续轮次；断言待入职清理使用上传管理员用户行锁并在锁内二次查询引用，不伪造用户标识，无合同/用户残留。
 
@@ -101,15 +101,15 @@
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::createSuccessLinksPendingObject
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingGraceAndReferenceProtection
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingDisabledContractReferenceProtectsObject
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingGraceAndReferenceProtection
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingDisabledContractReferenceProtectsObject
 - Assertion scope: 原子创建成功后合同 `attachment_object_key` 为待入职对象 Key，合同详情/附件下载读取同一对象；cleanup 持上传管理员用户行锁复核到已提交引用后跳过删除并保留对象与历史附件（含合同被停用后），后续可选新合同不重复引用同一对象。
 
 #### Scenario: 创建与清理交错时按上传者行锁互斥
 
 - Test/check:
   - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::pendingCreateAndCleanupSerializeOnUploaderRowLock
-  - [ ] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingCleanupLocksUploaderRowBeforeReferenceCheck
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractCleanupTest.java::pendingCleanupLocksUploaderRowBeforeReferenceCheck
 - Assertion scope: 使用可控交错（方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`，复用既有并发测试夹具与显式同步点/可控锁）在真实 MySQL 覆盖两种顺序：创建事务先持有上传管理员用户行锁并延迟提交时，清理事务等待同一锁，创建提交后清理在锁内查询到合同引用并跳过删除；清理事务先持有同一锁、锁内复核无引用并删除对象后提交，创建事务随后取得锁在锁内复核对象已不存在，返回 HTTP 400 `VALIDATION_FAILED` 定位 `contract.uploadReceipt`，不写入用户、合同或成功审计，不留下悬空引用。断言互斥来自数据库用户行锁并覆盖各自事务提交/回滚，不依赖 JVM 锁或仅加大宽限期。
 
 ## frontend--admin-personnel
@@ -142,8 +142,8 @@
 - Test/check:
   - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::提交载荷包含首份合同字段规范化月薪与待入职凭据
   - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::首份合同固定期限日期校验与无固定期限清空
-  - [ ] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::编辑资料不要求合同
-  - [ ] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::编辑表单无首份合同区段
+  - [X] pandora_actions/test/admin/personnel/personnel_form_controller_test.dart::编辑资料不要求合同
+  - [X] pandora_actions/test/admin/personnel/personnel_form_dialog_test.dart::编辑表单无首份合同区段
 - Assertion scope: 断言表单可修改合同编号与默认业务当天签订日并提交；切换无固定期限清空/隐藏结束日期且请求 `endsOn=null`；固定期限缺结束日或结束早于开始显示字段错误且不请求；初始不填默认真实薪资；编辑模式不显示首份合同上传/合同字段、提交载荷不含 `contract`。
 
 ### Requirement: 新增人员原子提交与失败保留
