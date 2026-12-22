@@ -177,4 +177,61 @@ void main() {
     expect(find.byType(EmployeeContractPdfView), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('预览上方有其它弹窗时关闭只移除预览路由', (tester) async {
+    final host = await pumpHost(tester);
+    final notifier = ValueNotifier<int>(0);
+    addTearDown(notifier.dispose);
+    final routeRef = ValueNotifier<Route<void>?>(null);
+    showEmployeeContractAttachmentPreview(
+      host,
+      'under.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d],
+      closeSignal: notifier,
+      isCurrent: () => notifier.value == 0,
+      routeRef: routeRef,
+    );
+    await pumpFrames(tester);
+    final previewRoute = routeRef.value;
+    expect(previewRoute, isNotNull);
+
+    // 在预览之上再压一个独立确认弹窗。
+    showDialog<void>(
+      context: host,
+      builder: (_) => const AlertDialog(
+        key: Key('upper-confirm-dialog'),
+        title: Text('上层确认'),
+      ),
+    );
+    await pumpFrames(tester);
+    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsOneWidget);
+    expect(find.byKey(const Key('upper-confirm-dialog')), findsOneWidget);
+
+    // 控制器变化使 isCurrent 为假：只移除预览路由，上层弹窗必须保留。
+    notifier.value = 1;
+    await pumpFrames(tester);
+    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsNothing);
+    expect(find.byKey(const Key('upper-confirm-dialog')), findsOneWidget);
+    expect(previewRoute!.isActive, isFalse);
+    expect(routeRef.value, isNull);
+  });
+
+  testWidgets('routeRef 指向本预览路由且关闭后清空', (tester) async {
+    final host = await pumpHost(tester);
+    final routeRef = ValueNotifier<Route<void>?>(null);
+    addTearDown(routeRef.dispose);
+    showEmployeeContractAttachmentPreview(
+      host,
+      'ref.pdf',
+      bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d],
+      routeRef: routeRef,
+    );
+    await pumpFrames(tester);
+    final route = routeRef.value;
+    expect(route, isNotNull);
+    expect(route!.isActive, isTrue);
+    await closePreview(tester);
+    expect(route.isActive, isFalse);
+    expect(routeRef.value, isNull);
+  });
 }

@@ -742,6 +742,58 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('窗格卸载时精确关闭本预览路由', (tester) async {
+    final selected = contractFixture(contractId: 7, attachmentName: 'unload.pdf');
+    final repository = buildSingleContractRepository(selected);
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+
+    // 用状态开关控制窗格是否挂载，卸载时不销毁整个 Navigator。
+    late StateSetter setState;
+    bool mounted = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (BuildContext context, StateSetter setter) {
+              setState = setter;
+              return mounted
+                  ? SizedBox(
+                      width: 720,
+                      child: EmployeeContractPane(
+                        controller: controller,
+                        userId: '1',
+                        employeeName: '张三',
+                        onBack: () {},
+                      ),
+                    )
+                  : const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    await controller.load('1');
+    await pumpFrames(tester);
+
+    await tester.tap(find.byKey(const Key('employee-contract-attachment-preview')));
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
+
+    // 卸载窗格：dispose 应精确移除本预览路由，不残留弹窗。
+    setState(() => mounted = false);
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
 
 /// 单合同仓库的便捷构造。

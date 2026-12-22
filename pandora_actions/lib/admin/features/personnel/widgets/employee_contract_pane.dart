@@ -73,6 +73,9 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   /// 本窗格当前是否打开了附件预览；防止叠加多个预览窗。
   bool _previewOpen = false;
 
+  /// 本窗格打开的预览路由引用；卸载时据此精确移除，不误关其它弹窗。
+  final ValueNotifier<Route<void>?> _previewRoute = ValueNotifier<Route<void>?>(null);
+
   @override
   void initState() {
     super.initState();
@@ -100,12 +103,14 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     unawaited(widget.controller.load(widget.userId));
   }
 
-  /// 兜底关闭本窗格打开的预览路由；只 pop 一次，不误关其它弹窗。
+  /// 兜底关闭本窗格打开的预览路由；只移除本预览 route，不误关其它弹窗。
   void _closeOwnPreview() {
     if (!_previewOpen) return;
     _previewOpen = false;
-    if (mounted && Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
+    final Route<void>? route = _previewRoute.value;
+    _previewRoute.value = null;
+    if (route != null && route.isActive) {
+      route.navigator!.removeRoute(route);
     }
   }
 
@@ -122,6 +127,7 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
         contract.attachmentName,
         loadBytes: () => controller.loadSelectedAttachmentForPreview(),
         closeSignal: controller,
+        routeRef: _previewRoute,
         isCurrent: () =>
             mounted &&
             identical(widget.controller, controller) &&
@@ -147,6 +153,7 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
         file.fileName,
         bytes: file.bytes,
         closeSignal: controller,
+        routeRef: _previewRoute,
         isCurrent: () =>
             mounted &&
             identical(widget.controller, controller) &&
@@ -162,7 +169,9 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
 
   @override
   void dispose() {
-    _previewOpen = false;
+    // 窗格卸载：先精确移除本预览路由，再释放引用。
+    _closeOwnPreview();
+    _previewRoute.dispose();
     widget.controller.removeListener(_handleChanged);
     _contractNoController.dispose();
     super.dispose();

@@ -6,7 +6,8 @@
 /// - [closeSignal] 与 [isCurrent] 成对可选：仅在两者都提供时监听，收到通知
 ///   先调用 `isCurrent()`，返回 true 保持预览，返回 false 才关闭本预览并丢弃
 ///   迟到加载结果；普通识别/加载/字段变动通知不关闭；
-/// - 不跳转新路由、不触发下载、不重复做 PDF/20 MiB 校验，关闭即释放字节。
+/// - 不跳转新路由、不触发下载、不重复做 PDF/20 MiB 校验，关闭即释放字节；
+/// - 自管理预览路由：关闭只移除本预览 route，不误关压在其上的其它弹窗。
 library;
 
 import 'dart:async';
@@ -25,6 +26,10 @@ import 'employee_contract_attachment_preview_stub.dart'
 ///
 /// [bytes] 与 [loadBytes] 必须且只需提供其一：本地草稿传内存字节，已保存合同
 /// 传受控读取函数。[closeSignal] 与 [isCurrent] 成对传入时才注册关闭监听。
+///
+/// 返回本预览路由的 [Future]，并可通过 [routeRef] 把该路由交给调用方（窗格）
+/// 在卸载时精确关闭。关闭一律走 [NavigatorState.removeRoute] 针对本路由，
+/// 不调用 `Navigator.pop`，因此即使预览上方又压了其它弹窗也只会移除本预览。
 Future<void> showEmployeeContractAttachmentPreview(
   BuildContext context,
   String attachmentName, {
@@ -32,17 +37,45 @@ Future<void> showEmployeeContractAttachmentPreview(
   Future<List<int>> Function()? loadBytes,
   Listenable? closeSignal,
   bool Function()? isCurrent,
+  ValueNotifier<Route<void>?>? routeRef,
 }) {
-  return showDialog<void>(
+  final NavigatorState navigator = Navigator.of(context);
+  final Completer<void> dismissed = Completer<void>();
+  late final DialogRoute<void> route;
+  void closeSelf() {
+    if (routeRef != null && identical(routeRef.value, route)) {
+      routeRef.value = null;
+    }
+    // isActive 为 true 表示 route 仍在 navigator 历史中（未 pop/dispose）。
+    if (route.isActive) {
+      navigator.removeRoute(route);
+    }
+    if (!dismissed.isCompleted) dismissed.complete();
+  }
+
+  route = DialogRoute<void>(
     context: context,
+    barrierDismissible: true,
     builder: (BuildContext dialogContext) => _EmployeeContractPreviewDialog(
       attachmentName: attachmentName,
       bytes: bytes,
       loadBytes: loadBytes,
       closeSignal: closeSignal,
       isCurrent: isCurrent,
+      closeSelf: closeSelf,
     ),
   );
+  if (routeRef != null) routeRef.value = route;
+  unawaited(
+    navigator.push(route).then((_) {
+      // 用户点遮罩/返回键等由 Navigator 自行 pop 时，同步清理引用与 future。
+      if (routeRef != null && identical(routeRef.value, route)) {
+        routeRef.value = null;
+      }
+      if (!dismissed.isCompleted) dismissed.complete();
+    }),
+  );
+  return dismissed.future;
 }
 
 enum _PreviewPhase { loading, ready, error }
@@ -50,6 +83,7 @@ enum _PreviewPhase { loading, ready, error }
 class _EmployeeContractPreviewDialog extends StatefulWidget {
   const _EmployeeContractPreviewDialog({
     required this.attachmentName,
+    required this.closeSelf,
     this.bytes,
     this.loadBytes,
     this.closeSignal,
@@ -61,6 +95,9 @@ class _EmployeeContractPreviewDialog extends StatefulWidget {
   final Future<List<int>> Function()? loadBytes;
   final Listenable? closeSignal;
   final bool Function()? isCurrent;
+
+  /// 精确移除本预览路由的回调，由入口函数创建并持有 route 引用。
+  final VoidCallback closeSelf;
 
   @override
   State<_EmployeeContractPreviewDialog> createState() =>
@@ -124,9 +161,8 @@ class _EmployeeContractPreviewDialogState
   void _close() {
     if (_closed) return;
     _closed = true;
-    if (mounted && Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
+    // 只移除本预览路由，不误关压在其上的其它弹窗。
+    widget.closeSelf();
   }
 
   @override
