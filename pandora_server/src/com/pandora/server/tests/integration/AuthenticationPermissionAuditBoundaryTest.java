@@ -30,6 +30,7 @@ import com.pandora.server.services.AuditLogService;
 import com.pandora.server.services.AdminAuditLogModule.AuditSnapshot;
 import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
+import com.pandora.server.services.EmployeeContractExpiryReminderService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.shared.BusinessDate;
 import com.pandora.server.services.shared.BusinessException;
@@ -99,7 +100,8 @@ public class AuthenticationPermissionAuditBoundaryTest {
     private AuthService auth() {
         AuthSessionService sessions = new AuthSessionService(sessionRepository, clock, 3600);
         LoginAttemptGuard guard = new LoginAttemptGuard(clock, 10, 50, 900, 300, 600);
-        return new AuthService(users, sessions, guard, new AuthMetrics(), clock);
+        return new AuthService(users, sessions, guard, new AuthMetrics(), clock,
+                mock(EmployeeContractExpiryReminderService.class));
     }
 
     private User givenUser(String username) {
@@ -113,7 +115,8 @@ public class AuthenticationPermissionAuditBoundaryTest {
         AuthMetrics metrics = new AuthMetrics();
         AuthSessionService sessions = new AuthSessionService(sessionRepository, clock, 3600);
         AuthService service = new AuthService(users, sessions,
-                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), metrics, clock);
+                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), metrics, clock,
+                mock(EmployeeContractExpiryReminderService.class));
         givenUser("logout-gap");
         var login = service.login("logout-gap", PASSWORD, SOURCE);
         String valid = "Bearer " + login.token();

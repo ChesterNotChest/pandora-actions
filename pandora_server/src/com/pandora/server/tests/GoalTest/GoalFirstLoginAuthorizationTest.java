@@ -20,6 +20,7 @@ import com.pandora.server.schema.User;
 import com.pandora.server.services.AdminAuditLogModule.AdminAuditRecorder;
 import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
+import com.pandora.server.services.EmployeeContractExpiryReminderService;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.GoalService;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
@@ -46,7 +47,8 @@ public class GoalFirstLoginAuthorizationTest {
         users.saveWithPassword(new User("staff", "员工", Position.STAFF), "password-1");
         var sessions = new AuthSessionService(new InMemoryAuthSessionRepository(), clock, 3600);
         var auth = new AuthService(users, sessions,
-                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), new AuthMetrics(), clock);
+                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), new AuthMetrics(), clock,
+                mock(EmployeeContractExpiryReminderService.class));
         var rules = mock(RolePermissionRepository.class);
         var denied = mock(RolePermission.class);
         when(denied.getPermissionEntityName()).thenReturn("stp:edit:goal");
