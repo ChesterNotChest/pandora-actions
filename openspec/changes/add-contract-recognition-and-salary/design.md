@@ -37,7 +37,7 @@
 
 **实体、DTO、服务。** `schema/EmployeeContract.java` 增加 `BigDecimal salary` 与构造参数/getter（`@Column(name = "salary", nullable = false, precision = 18, scale = 2)`）；`requests/EmployeeContractDtos.java` 的 `Item` 增加 `String salary`，`CreateRequest` 增加必填 `String salary`，`EmployeeContractOperations.validateRequest` 校验并传入实体构造，`sameFacts` 纳入规范化金额比较，`item()` 输出两位小数字符串；审计快照不扩展敏感薪资/身份字段。既有 `signed_on/starts_on/ends_on` 保持 SQL `DATE`/`LocalDate`，不改时间戳。
 
-**单向迁移。** 用户已明确测试数据可舍弃、采用单向迁移。新增 `pandora_server/src/resources/db/migration/V68__employee_contract_salary.sql`：
+**单向迁移。** 用户已明确测试数据可舍弃、采用单向迁移。新增 `pandora_server/src/resources/db/migration/V69__employee_contract_salary.sql`（最新 dev 已占用 V68 客户目录迁移，按可用编号顺延）：
 
 ```sql
 DELETE FROM employee_contract;

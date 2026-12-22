@@ -434,8 +434,9 @@ class _BackendApiAdminApi implements AdminApi {
       generated.Openapi client,
       String? authorization,
     )
-    request,
-  ) => _backend.invoke(request);
+    request, {
+    Duration? requestTimeout,
+  }) => _backend.invoke(request, requestTimeout: requestTimeout);
 
   @override
   Future<Uint8List> fetchBinary(String path, {String? label}) =>

@@ -4,6 +4,7 @@ import com.pandora.server.schema.EmployeeContract;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.Repository;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,8 @@ public interface EmployeeContractRepository extends Repository<EmployeeContract,
 
     /** 批量提醒：一次读取本页在职人员全部合同，含停用历史。 */
     List<EmployeeContract> findByUserIdIn(Collection<Long> userIds);
+
+    List<EmployeeContract> findByEndsOnIn(Collection<LocalDate> endsOn);
 
     /** 上传对象是否已被任一合同引用，含已停用历史。 */
     boolean existsByAttachmentObjectKey(String attachmentObjectKey);

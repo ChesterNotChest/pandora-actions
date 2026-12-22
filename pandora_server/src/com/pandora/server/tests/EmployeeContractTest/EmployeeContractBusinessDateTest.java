@@ -1,6 +1,19 @@
 package com.pandora.server.tests.EmployeeContractTest;
 
 import com.pandora.server.requests.EmployeeContractDtos;
+import com.pandora.server.repositories.EmployeeContractRepository.EmployeeContractRepository;
+import com.pandora.server.repositories.UserRepository.UserRepository;
+import com.pandora.server.schema.Position;
+import com.pandora.server.schema.EmployeeContract;
+import com.pandora.server.schema.User;
+import com.pandora.server.services.EmployeeContractExpiryReminderService;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractExpiryReminderOperations;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractExpiryReminderSender;
+import com.pandora.server.services.shared.messaging.MessageDelivery;
+import org.mockito.ArgumentCaptor;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.pandora.server.schema.Role;
 import com.pandora.server.services.EmployeeContractService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
@@ -27,9 +40,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
 
 /**
  * BusinessDate 业务午夜边界：同一 UTC 日期内跨过 +08:00 午夜时，页面、详情和
@@ -64,6 +80,62 @@ public class EmployeeContractBusinessDateTest {
     BusinessDate businessDate;
     @Autowired
     ModuleTestConfiguration.TestUsers users;
+    @Autowired
+    TaskScheduler scheduler;
+    @Autowired
+    EmployeeContractExpiryReminderService reminderService;
+    @Autowired
+    EmployeeContractRepository contractRepository;
+    @Autowired
+    UserRepository userRepository;
+    @MockitoBean
+    MessageDelivery delivery;
+
+    @Test
+    void reminderPortalUsesControlledSchedulerInTestProfile() {
+        var admin = users.create(Role.ADMIN);
+        var employee = users.create(Role.EMPLOYEE);
+        var today = businessDate.today();
+        userRepository.findById(admin.id()).orElseThrow().setEmail("admin@example.com");
+        contractRepository.save(new EmployeeContract(employee.id(), "digest-key", "DIGEST-60", "FIXED",
+                today, today.plusDays(1), today.plusDays(60),
+                new java.math.BigDecimal("12000.00")));
+        when(delivery.sendEmail(anyString(), anyString(), anyString()))
+                .thenReturn(new MessageDelivery.SendResult(MessageDelivery.Status.ACCEPTED, ""));
+        reminderService.onAdminLogin(admin.id());
+        var task = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(task.capture(), eq(CLOCK.instant()));
+        verifyNoInteractions(delivery);
+        task.getValue().run();
+        verify(delivery).sendEmail(eq("admin@example.com"), eq("Pandora 劳动合同到期提醒"),
+                contains("DIGEST-60，" + today.plusDays(60) + " 到期，剩余 60 天"));
+    }
+
+    @Test
+    void scheduledReminderDelegatesOnceWithAsiaShanghaiCron() throws Exception {
+        Scheduled metadata = EmployeeContractExpiryReminderService.class
+                .getMethod("scheduled").getAnnotation(Scheduled.class);
+        assertEquals("0 0 9 * * *", metadata.cron());
+        assertEquals("Asia/Shanghai", metadata.zone());
+        var repository = mock(EmployeeContractRepository.class);
+        var recipients = mock(UserRepository.class);
+        when(recipients.findByPosition(Position.ADMIN)).thenReturn(List.of(new User("admin", "管理员", Position.ADMIN)));
+        var dates = spy(businessDate);
+        var operations = spy(new EmployeeContractExpiryReminderOperations(repository, recipients, dates,
+                new EmployeeContractExpiryReminderSender(mock(MessageDelivery.class))));
+        var service = new EmployeeContractExpiryReminderService(operations, scheduler, CLOCK);
+        CLOCK.set(Instant.parse("2026-11-27T15:59:59Z"));
+        for (int day : List.of(27, 28)) {
+            var today = LocalDate.of(2026, 11, day);
+            service.scheduled();
+            verify(operations).runDaily();
+            verify(dates).today();
+            verify(repository).findByEndsOnIn(Set.of(today, today.plusDays(30), today.plusDays(60)));
+            verifyNoMoreInteractions(repository);
+            clearInvocations(operations, dates, repository);
+            CLOCK.set(Instant.parse("2026-11-27T16:00:00Z"));
+        }
+    }
 
     private static byte[] pdf() throws Exception {
         try (PDDocument document = new PDDocument()) {
@@ -84,7 +156,7 @@ public class EmployeeContractBusinessDateTest {
         EmployeeContractDtos.Item created = contracts.create(admin, admin.id(),
                 new EmployeeContractDtos.CreateRequest("MIDNIGHT", "FIXED",
                         LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 1),
-                        LocalDate.of(2026, 11, 28), upload.uploadReceipt()));
+                        LocalDate.of(2026, 11, 28), "12000", upload.uploadReceipt()));
 
         // UTC 仍是 11 月 27 日，但 +08:00 已是 11 月 27 日 23:59。
         assertEquals(LocalDate.of(2026, 11, 27), businessDate.today());

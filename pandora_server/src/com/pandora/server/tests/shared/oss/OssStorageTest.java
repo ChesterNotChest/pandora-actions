@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -374,6 +375,42 @@ public class OssStorageTest {
             assertTrue(puts.stream().allMatch(request ->
                     Arrays.equals(content, request.body())),
                     "重试必须复用相同内容");
+        }
+    }
+
+    @Test
+    @DisplayName("完整正文读取受 deadline 约束并在超时时关闭慢流")
+    void readDeadlineCoversFullBodyAndClosesSlowStream() throws Exception {
+        String key = "dev/read/full.bin";
+        byte[] content = new byte[8192];
+        Arrays.fill(content, (byte) 3);
+        storage.put(key, content, content.length, "application/octet-stream");
+        assertArrayEquals(content, storage.read(key, Instant.now().plusSeconds(2)));
+
+        String slowKey = "dev/read/slow.bin";
+        byte[] slow = new byte[64 * 1024];
+        Arrays.fill(slow, (byte) 7);
+        storage.put(slowKey, slow, slow.length, "application/octet-stream");
+        server.setSlowBody(slowKey, 512, 150);
+        long started = System.nanoTime();
+        OssStorageException timeout = assertThrows(OssStorageException.class,
+                () -> storage.read(slowKey, Instant.now().plusMillis(120)));
+        long elapsedMs = (System.nanoTime() - started) / 1_000_000;
+        assertEquals(Reason.TIMEOUT_UNKNOWN, timeout.reason());
+        assertTrue(elapsedMs < 1200, "slow body must abort within deadline, actual=" + elapsedMs);
+        long deadline = System.currentTimeMillis() + 1500;
+        while (!server.slowBodyClosed() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+        assertTrue(server.slowBodyClosed(), "timed-out body stream must be closed");
+
+        OssStorageException exhausted = assertThrows(OssStorageException.class,
+                () -> storage.read(key, Instant.now().minusSeconds(1)));
+        assertEquals(Reason.TIMEOUT_UNKNOWN, exhausted.reason());
+
+        // 原 get 仍保持惰性流语义，可正常完整读取。
+        try (StoredObject object = storage.get(key)) {
+            assertArrayEquals(content, object.content().readAllBytes());
         }
     }
 

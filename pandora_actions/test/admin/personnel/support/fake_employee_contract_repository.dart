@@ -44,6 +44,8 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   AppFailure? nextListFailure;
   AppFailure? nextLoadFailure;
   AppFailure? nextUploadFailure;
+  AppFailure? nextRecognitionFailure;
+  EmployeeContractRecognition? recognition;
   AppFailure? nextCreateFailure;
   AppFailure? nextDisableFailure;
   AppFailure? nextDownloadFailure;
@@ -61,6 +63,8 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   /// 详情延迟门：挂起详情响应，验证并发的合同选择按代数丢弃旧响应。
   Completer<void>? loadGate;
 
+  Completer<void>? downloadGate;
+
   /// 提醒延迟门：挂起提醒响应，验证条件变化后旧响应按代数丢弃。
   Completer<void>? remindersGate;
 
@@ -72,9 +76,25 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
       <int, EmployeeContractReminderPage>{};
   final Map<int, AppFailure> reminderFailuresByCall = <int, AppFailure>{};
 
+  final recognitionCalls = <({String userId, String uploadReceipt})>[];
+  Future<EmployeeContractRecognition> Function()? onRecognize;
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    recognitionCalls.add((userId: userId, uploadReceipt: uploadReceipt));
+    final recognize = onRecognize;
+    return recognize == null
+        ? const EmployeeContractRecognition()
+        : await recognize();
+  }
+
   int listCallCount = 0;
   int loadCallCount = 0;
   int uploadCallCount = 0;
+  int recognitionCallCount = 0;
   int createCallCount = 0;
   int disableCallCount = 0;
   int downloadCallCount = 0;
@@ -189,6 +209,8 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }) async {
     downloadCallCount += 1;
     downloadedContractIds.add(contractId);
+    final gate = downloadGate;
+    if (gate != null) await gate.future;
     if (nextDownloadFailure != null) throw nextDownloadFailure!;
     final id = int.tryParse(contractId);
     final attachment = id == null ? null : attachments[id];
@@ -235,6 +257,7 @@ EmployeeContract contractFixture({
   EmployeeContractStatus status = EmployeeContractStatus.active,
   DateTime? startsOn,
   DateTime? endsOn,
+  String salary = '12000.00',
   String attachmentName = 'contract-1.pdf',
 }) => EmployeeContract(
   contractId: contractId,
@@ -246,6 +269,7 @@ EmployeeContract contractFixture({
   signedOn: startsOn ?? DateTime(2026, 1, 1),
   startsOn: startsOn ?? DateTime(2026, 1, 1),
   endsOn: endsOn,
+  salary: salary,
   disabledAt: status == EmployeeContractStatus.disabled
       ? DateTime(2026, 6, 1)
       : null,

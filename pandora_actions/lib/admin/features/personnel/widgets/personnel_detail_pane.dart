@@ -48,6 +48,8 @@ class PersonnelDetailPaneState extends State<PersonnelDetailPane> {
     repository: widget.repository,
     access: widget.access,
   );
+  Personnel? get personnel => _controller.personnel;
+
   PersonnelFormController? _form;
   TextEditingController? _name, _idCard, _email, _phone;
   String? _message;

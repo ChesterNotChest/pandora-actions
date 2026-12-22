@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -49,6 +50,10 @@ public class EmployeeContract {
     @Column(name = "ends_on")
     private LocalDate endsOn;
 
+    @Column(name = "salary", nullable = false, precision = 18, scale = 2)
+    private BigDecimal salary;
+
+
     @Column(name = "disabled_at", columnDefinition = "DATETIME(3)")
     private Instant disabledAt;
 
@@ -65,7 +70,7 @@ public class EmployeeContract {
 
     public EmployeeContract(long userId, String attachmentObjectKey, String contractNo,
                             String termType, LocalDate signedOn, LocalDate startsOn,
-                            LocalDate endsOn) {
+                            LocalDate endsOn, BigDecimal salary) {
         this.userId = userId;
         this.attachmentObjectKey = attachmentObjectKey;
         this.contractNo = contractNo;
@@ -73,6 +78,7 @@ public class EmployeeContract {
         this.signedOn = signedOn;
         this.startsOn = startsOn;
         this.endsOn = endsOn;
+        this.salary = salary;
     }
 
     /** 首次停用时刻；重复停用不覆盖。 */
@@ -112,6 +118,10 @@ public class EmployeeContract {
 
     public LocalDate getEndsOn() {
         return endsOn;
+    }
+
+    public BigDecimal getSalary() {
+        return salary;
     }
 
     public Instant getDisabledAt() {
