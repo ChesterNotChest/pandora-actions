@@ -136,6 +136,14 @@
 - Assertion scope: 第一人创建成功、第二人 400、第三人 409 转 PUT 后 404；界面列出成功人员、失败人员及原因（400 为“收回时间无效”）；本批配置固定为首次产生成功时使用的整组开关与收回时刻，开关/时刻不可再改，重试仅对未成功人员提交并沿用该配置，不再提交第一人；重试成功后刷新名单，取消不回滚已成功人员。
 - Coverage note: 对应测试已实施并通过；零成功时可改草稿的重试由下方独立场景覆盖。
 
+#### Scenario: 系统返回与关闭结果一致
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::系统返回关闭部分成功结果并刷新授权名单
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::提交中途系统返回不退出且完成后保留结果刷新
+- Assertion scope: 部分成功结果态调用系统返回与“关闭”一致，关闭弹窗并刷新已成功人员名单；提交过程中系统返回被阻止，待本轮完成并呈现逐人结果后再次系统返回才关闭刷新，避免中途退出丢失已成功人员的刷新。
+- Coverage note: 对应测试已实施并通过；覆盖 PopScope 对系统返回的拦截与结果标记透传。
+
 #### Scenario: 零成功时 400 可改配置后重试
 
 - Test/check:
@@ -147,6 +155,18 @@
 
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交失权中止与切换隔离迟到结果
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量POST收到401立即停止并清理
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量409转PUT收到401立即停止并清理
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量失权提示包含此前失败人员及原因
   - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::本人失权时沿 handleFailure 清草稿并标记 accessLost
-- Assertion scope: 逐人提交第一人成功后第二人返回 403 时停止后续请求；调用 handleFailure 卸载授权区前，根 ScaffoldMessenger 显示一次性 SnackBar，列出本次成功与未提交人员名单且不含旧客户资料，随后按既有失权处理关闭可操作内容；切换客户/账号或退出后的迟到结果不改新客户名单、不重开旧配置。
-- Coverage note: 对应测试已实施并通过；既有测试只覆盖单人失权清草稿，不覆盖批量 SnackBar 反馈与切换隔离。
+- Assertion scope: 逐人提交第一人成功后第二人返回 403 或 401 时停止后续请求；POST 与 409 转 PUT 两条路径收到 401 都立即中止并沿 `isCustomerAccessDenied` 触发失权清理；调用 handleFailure 卸载授权区前，根 ScaffoldMessenger 显示一次性 SnackBar，列出本次成功、此前失败人员及原因与未提交人员名单且不含旧客户资料，随后关闭可操作内容；切换客户/账号或退出后的迟到结果不改新客户名单、不重开旧配置。
+- Coverage note: 对应测试已实施并通过；既有测试只覆盖单人失权清草稿，批量 401/403 中止、此前失败反馈与切换隔离由上述组件测试覆盖。
+
+#### Scenario: 批量提交前或写入间收回时刻过期
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交收回时刻过期时零成功可重选后重试
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交中途收回时刻过期停止写入并保留成功结果
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交409转PUT前收回时刻过期停止更新
+- Assertion scope: 保存前重新校验已选最早收回分钟是否过期；零成功时停止写入且保持开关/时刻可编辑，重选后重试只提交剩余人员；首人成功后中途过期或 409 转 PUT 前过期都立即停止后续 POST/PUT，提示本批收回时刻已过期、保留已成功与失败逐人结果且已有成功时不再提供重试。
+- Coverage note: 对应测试已实施并通过；通过组件可选时钟注入确定性推进时间，覆盖提交开始、POST 后下一人循环与 409 转 PUT 前三个校验点。

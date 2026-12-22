@@ -21,7 +21,9 @@ import 'widgets/customer_form_fields.dart';
 import 'widgets/customer_user_access_section.dart';
 
 bool isCustomerAccessDenied(Object error) =>
-    error is AppFailure && error.kind == FailureKind.forbidden;
+    error is AppFailure &&
+    (error.kind == FailureKind.forbidden ||
+        error.kind == FailureKind.unauthorized);
 
 class CustomerRepositoryScope extends InheritedWidget {
   const CustomerRepositoryScope({

@@ -88,3 +88,33 @@ VERDICT: APPROVE
 ## Verdict
 
 VERDICT: APPROVE
+
+---
+
+# PR Review Findings Fix Record
+
+## Review Record
+
+- Change: bulk-assign-customer-permissions
+- Source: PR #164 `CHANGES_REQUESTED` on `ee1b44c9c`（4 项行内问题）
+- Scope: 仅处理该轮 4 项评审问题及对应规格/设计/测试映射同步；本次不合并 PR。
+- Plan artifacts updated: `design.md`、`specs/frontend--field-customer-detail/spec.md`、`test-plan.md`、`tasks.md` 已同步记录提交前时刻重校验、401 中止清理、系统返回处理与失权反馈范围。
+
+## Findings
+
+### Blocking / P1
+
+- 过期收回时刻可能立即撤销已有授权：已在 `_submit` 开始、循环内每名员工写入前与 `409` 转 PUT 前以当前本地时刻重新校验 `revokeAt` 不早于 `earliestRevokeMinute(now)`；过期立即停止写入。零成功时保持草稿可重选时刻并重试，已有成功时提示“本批收回时刻已过期，请关闭后重新发起”，保留逐人结果且不提供重试。新增 3 项组件测试覆盖提交开始、中途及 409 转 PUT 前校验点（通过注入时钟确定性推进时间）。
+- 401 后仍处理后续员工：`isCustomerAccessDenied` 已同时识别 `FailureKind.forbidden` 与 `FailureKind.unauthorized`，批量 POST 及 409 转 PUT 收到 401 都立即停止后续请求并沿既有 `handleFailure` 清理/关闭；新增 2 项组件测试覆盖两条路径。
+
+### Non-blocking / P2
+
+- 部分成功后系统返回跳过名单刷新：批量弹窗以 `PopScope` 拦截系统返回；非提交中系统返回与当前“关闭/取消”动作一致，结果态返回已成功标记触发刷新；提交中系统返回被忽略，待本轮完成后再呈现结果或自动关闭。新增 2 项组件测试覆盖结果态返回刷新与提交中返回阻断。
+- 失权提示遗漏此前失败员工：`_stopOnAccessDenied` 在调用 `handleFailure` 前将 `_failed` 中的人员姓名与失败原因作为“本次失败：…”一并纳入一次性 SnackBar，保证每位已选员工均有明确结果；新增 1 项组件测试覆盖。
+
+## Verification
+
+- `flutter test test/field/customers/customer_user_access_test.dart`：33 项通过。
+- 受影响 9 个测试文件（客户授权/预览/详情与人员管理相关）：173 项通过。
+- `openspec validate bulk-assign-customer-permissions --strict` 与 `git diff --check` 通过。
+- 已清理测试生成的未跟踪截图产物与无关的 Linux 生成文件改动，仅保留本次评审修复相关文件。

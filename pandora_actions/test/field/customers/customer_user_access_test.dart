@@ -7,6 +7,7 @@ import 'package:pandora_actions/core/people_lookup/people_lookup_repository.dart
 import 'package:pandora_actions/field/features/customer/customer_detail_controller.dart';
 import 'package:pandora_actions/field/features/customer/customer_models.dart';
 import 'package:pandora_actions/field/features/customer/customer_repository.dart';
+import 'package:pandora_actions/field/features/customer/customer_route_pages.dart';
 import 'package:pandora_actions/field/features/customer/widgets/customer_user_access_section.dart';
 
 class _People implements PeopleLookupRepository {
@@ -79,6 +80,7 @@ class _Repository implements CustomerRepository {
   final Set<int> conflictOnCreate = {};
   final Map<int, Object> updateFailures = {};
   final Map<int, Completer<void>> createGates = {};
+  void Function(int userId)? onCreate;
   Object? listFailure;
   Object? writeFailure;
   bool paginate = false;
@@ -136,6 +138,7 @@ class _Repository implements CustomerRepository {
       access: access,
       revokeAt: revokeAt,
     ));
+    onCreate?.call(userId);
     final scripted = createFailures[userId];
     if (scripted != null) throw scripted;
     if (conflictOnCreate.contains(userId)) {
@@ -212,6 +215,7 @@ Future<CustomerDetailController> _open(
   bool denied = false,
   bool Function(Object)? accessDenied,
   PeopleLookupRepository? directory,
+  DateTime Function()? now,
 }) async {
   final customer = CustomerDetailController(
     repository,
@@ -223,6 +227,7 @@ Future<CustomerDetailController> _open(
     key: ObjectKey(customer),
     customer: customer,
     directory: directory ?? _People(),
+    now: now,
   );
   await tester.pumpWidget(
     MaterialApp(
@@ -860,8 +865,7 @@ void main() {
       tester,
       repository,
       directory: directory,
-      accessDenied: (failure) =>
-          failure is AppFailure && failure.statusCode == 403,
+      accessDenied: isCustomerAccessDenied,
     );
     await tester.tap(find.byTooltip('添加授权人员'));
     await tester.pumpAndSettle();
@@ -891,8 +895,7 @@ void main() {
       tester,
       gateRepository,
       directory: gateDirectory,
-      accessDenied: (failure) =>
-          failure is AppFailure && failure.statusCode == 403,
+      accessDenied: isCustomerAccessDenied,
     );
     await tester.tap(find.byTooltip('添加授权人员'));
     await tester.pumpAndSettle();
@@ -1190,5 +1193,306 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(repository.createCalls.map((call) => call.userId), [8, 9, 8, 10]);
+  });
+
+  testWidgets('批量提交收回时刻过期时零成功可重选后重试', (tester) async {
+    final repository = _Repository()..names[8] = '甲员工';
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+    ]);
+    var current = DateTime(2026, 12, 1, 10, 23, 30);
+    await _open(tester, repository, directory: directory, now: () => current);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('customer-user-bulk-revoke-at')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+    await tester.pumpAndSettle();
+
+    current = DateTime(2026, 12, 1, 10, 24, 1);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(repository.createCalls, isEmpty);
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+    expect(find.text('收回时刻已过期，请重新选择'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .every((tile) => tile.onChanged != null),
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const Key('customer-user-bulk-revoke-at')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('收回时刻已过期，请重新选择'), findsNothing);
+    await tester.tap(find.text('重试失败人员（1 人）'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.createCalls, hasLength(1));
+    expect(
+      repository.createCalls.single.revokeAt!.toLocal(),
+      DateTime(2026, 12, 1, 10, 25),
+    );
+  });
+
+  testWidgets('批量提交中途收回时刻过期停止写入并保留成功结果', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工';
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    var current = DateTime(2026, 12, 1, 10, 23, 30);
+    repository.onCreate = (userId) {
+      if (userId == 8) current = DateTime(2026, 12, 1, 10, 24, 1);
+    };
+    await _open(tester, repository, directory: directory, now: () => current);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('customer-user-bulk-revoke-at')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, ['create']);
+    expect(repository.createCalls.map((call) => call.userId), [8]);
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+    expect(find.text('成功：甲员工'), findsOneWidget);
+    expect(find.text('本批收回时刻已过期，请关闭后重新发起'), findsOneWidget);
+    expect(find.text('重试失败人员（1 人）'), findsNothing);
+  });
+
+  testWidgets('批量提交409转PUT前收回时刻过期停止更新', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..conflictOnCreate.add(8);
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+    ]);
+    var current = DateTime(2026, 12, 1, 10, 23, 30);
+    repository.onCreate = (_) {
+      current = DateTime(2026, 12, 1, 10, 24, 1);
+    };
+    await _open(tester, repository, directory: directory, now: () => current);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('customer-user-bulk-revoke-at')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paper-date-time-picker-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, ['create']);
+    expect(repository.createCalls.map((call) => call.userId), [8]);
+    expect(repository.updateCalls, isEmpty);
+    expect(find.text('收回时刻已过期，请重新选择'), findsOneWidget);
+  });
+
+  testWidgets('批量POST收到401立即停止并清理', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[10] = '丙员工'
+      ..createFailures[9] = AppFailure.unauthorized(statusCode: 401);
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '10', name: '丙员工', username: 'u10', position: '员工'),
+    ]);
+    final customer = await _open(
+      tester,
+      repository,
+      directory: directory,
+      accessDenied: isCustomerAccessDenied,
+    );
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('丙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(customer.accessLost, isTrue);
+    expect(repository.calls, ['create', 'create']);
+    expect(repository.createCalls.map((call) => call.userId), [8, 9]);
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(find.text('本次成功：甲员工；未提交：乙员工、丙员工'), findsOneWidget);
+  });
+
+  testWidgets('批量409转PUT收到401立即停止并清理', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[10] = '丙员工'
+      ..conflictOnCreate.add(9)
+      ..updateFailures[9] = AppFailure.unauthorized(statusCode: 401);
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '10', name: '丙员工', username: 'u10', position: '员工'),
+    ]);
+    final customer = await _open(
+      tester,
+      repository,
+      directory: directory,
+      accessDenied: isCustomerAccessDenied,
+    );
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('丙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(customer.accessLost, isTrue);
+    expect(repository.calls, ['create', 'create', 'update']);
+    expect(repository.createCalls.map((call) => call.userId), [8, 9]);
+    expect(repository.updateCalls.single.userId, 9);
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(find.text('本次成功：甲员工；未提交：乙员工、丙员工'), findsOneWidget);
+  });
+
+  testWidgets('批量失权提示包含此前失败人员及原因', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[10] = '丙员工'
+      ..createFailures[8] = AppFailure.notFound(statusCode: 404)
+      ..createFailures[9] = const AppFailure(
+        FailureKind.forbidden,
+        statusCode: 403,
+      );
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '10', name: '丙员工', username: 'u10', position: '员工'),
+    ]);
+    final customer = await _open(
+      tester,
+      repository,
+      directory: directory,
+      accessDenied: isCustomerAccessDenied,
+    );
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('丙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(customer.accessLost, isTrue);
+    expect(repository.calls, ['create', 'create']);
+    expect(
+      find.text(
+        '本次成功：无；本次失败：甲员工 — 授权已收回，请重新添加；'
+        '未提交：乙员工、丙员工',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('系统返回关闭部分成功结果并刷新授权名单', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..names[10] = '丙员工'
+      ..createFailures[9] = AppFailure.validation(
+        '收回时间不得早于创建时间',
+        fieldName: 'revokeAt',
+        statusCode: 400,
+      );
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+      LookupPerson(id: '10', name: '丙员工', username: 'u10', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('丙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+    expect(repository.pages, hasLength(1));
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.pages, hasLength(2));
+  });
+
+  testWidgets('提交中途系统返回不退出且完成后保留结果刷新', (tester) async {
+    final repository = _Repository()
+      ..names[8] = '甲员工'
+      ..names[9] = '乙员工'
+      ..createFailures[9] = AppFailure.validation(
+        '收回时间不得早于创建时间',
+        fieldName: 'revokeAt',
+        statusCode: 400,
+      );
+    final gate = Completer<void>();
+    repository.createGates[8] = gate;
+    final directory = _People(const [
+      LookupPerson(id: '8', name: '甲员工', username: 'u8', position: '员工'),
+      LookupPerson(id: '9', name: '乙员工', username: 'u9', position: '员工'),
+    ]);
+    await _open(tester, repository, directory: directory);
+    await tester.tap(find.byTooltip('添加授权人员'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('甲员工'));
+    await tester.tap(find.text('乙员工'));
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+    expect(repository.pages, hasLength(1));
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsOneWidget);
+    expect(find.text('成功：甲员工'), findsOneWidget);
+    expect(find.text('失败：乙员工 — 收回时间无效'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('customer-user-bulk-dialog')), findsNothing);
+    expect(repository.pages, hasLength(2));
   });
 }

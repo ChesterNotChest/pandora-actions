@@ -40,10 +40,14 @@ class CustomerUserAccessSection extends StatefulWidget {
     super.key,
     required this.customer,
     required this.directory,
+    this.now,
   });
 
   final CustomerDetailController customer;
   final PeopleLookupRepository? directory;
+
+  /// 可选时钟注入，仅用于测试批量收回时刻过期校验；默认取系统当前时间。
+  final DateTime Function()? now;
 
   @override
   State<CustomerUserAccessSection> createState() =>
@@ -115,6 +119,7 @@ class _CustomerUserAccessSectionState extends State<CustomerUserAccessSection> {
             generation: generation,
             directory: directory,
             people: people,
+            now: widget.now,
           ),
         );
         if (!mounted || !_sameScope(generation, customerId)) return;
@@ -236,6 +241,7 @@ class _BulkAccessDialog extends StatefulWidget {
     required this.generation,
     required this.directory,
     required this.people,
+    this.now,
   });
 
   final CustomerDetailController customer;
@@ -243,6 +249,7 @@ class _BulkAccessDialog extends StatefulWidget {
   final int generation;
   final PeopleLookupRepository directory;
   final List<_BulkPerson> people;
+  final DateTime Function()? now;
 
   @override
   State<_BulkAccessDialog> createState() => _BulkAccessDialogState();
@@ -260,6 +267,7 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
   final List<_BulkPerson> _succeeded = [];
   final List<({_BulkPerson person, String reason})> _failed = [];
   bool _showResult = false;
+  bool _expired = false;
 
   @override
   void initState() {
@@ -278,9 +286,14 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
 
   DateTime? _currentRevokeAt() => _locked ? _fixedRevokeAt : _revokeAt;
 
+  DateTime _now() => widget.now?.call() ?? DateTime.now();
+
+  bool _revokeExpired(DateTime? revokeAt) =>
+      revokeAt != null && revokeAt.isBefore(earliestRevokeMinute(_now()));
+
   Future<void> _pickRevokeAt() async {
     if (_saving || _locked) return;
-    final minimum = earliestRevokeMinute(DateTime.now());
+    final minimum = earliestRevokeMinute(_now());
     final picked = await showPaperDateTimePicker(
       context: context,
       initialDateTime: _revokeAt ?? minimum,
@@ -296,12 +309,18 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
         picked.minute == _revokeAt!.minute) {
       return;
     }
-    setState(() => _revokeAt = picked);
+    setState(() {
+      _revokeAt = picked;
+      _expired = false;
+    });
   }
 
   void _clearRevokeAt() {
     if (_saving || _locked) return;
-    setState(() => _revokeAt = null);
+    setState(() {
+      _revokeAt = null;
+      _expired = false;
+    });
   }
 
   bool get _canEditPeople => !_saving && !_locked && _eligible;
@@ -316,6 +335,7 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
         ..addAll(people);
       _failed.clear();
       _showResult = false;
+      _expired = false;
     });
   }
 
@@ -373,6 +393,15 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
     _remaining.removeWhere((candidate) => candidate.userId == person.userId);
   }
 
+  void _stopOnExpired() {
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _showResult = true;
+      _expired = true;
+    });
+  }
+
   void _stopOnAccessDenied(
     Object failure,
     List<_BulkPerson> targets,
@@ -380,9 +409,13 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
   ) {
     final unsubmitted = targets.sublist(index);
     final succeededNames = _succeeded.map((person) => person.name).join('、');
+    final failedNames = _failed
+        .map((entry) => '${entry.person.name} — ${entry.reason}')
+        .join('、');
     final unsubmittedNames = unsubmitted.map((person) => person.name).join('、');
     final message =
         '本次成功：${succeededNames.isEmpty ? '无' : succeededNames}；'
+        '${_failed.isEmpty ? '' : '本次失败：$failedNames；'}'
         '未提交：${unsubmittedNames.isEmpty ? '无' : unsubmittedNames}';
     ScaffoldMessenger.maybeOf(context)
         ?.showSnackBar(SnackBar(content: Text(message)));
@@ -394,16 +427,25 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
     if (_saving || _remaining.isEmpty) return;
     final access = _currentAccess();
     final revokeAt = _currentRevokeAt();
+    if (_revokeExpired(revokeAt)) {
+      _stopOnExpired();
+      return;
+    }
     final targets = List<_BulkPerson>.from(_remaining);
     setState(() {
       _saving = true;
       _failed.clear();
       _showResult = false;
+      _expired = false;
     });
     for (var index = 0; index < targets.length; index++) {
       if (!mounted) return;
       if (!_eligible) {
-        Navigator.of(context).maybePop();
+        Navigator.of(context).pop();
+        return;
+      }
+      if (_revokeExpired(revokeAt)) {
+        _stopOnExpired();
         return;
       }
       final person = targets[index];
@@ -416,14 +458,14 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
         );
         if (!mounted) return;
         if (!_eligible) {
-          Navigator.of(context).maybePop();
+          Navigator.of(context).pop();
           return;
         }
         _recordSuccess(person, access, revokeAt);
       } catch (failure) {
         if (!mounted) return;
         if (!_eligible) {
-          Navigator.of(context).maybePop();
+          Navigator.of(context).pop();
           return;
         }
         if (widget.customer.isAccessDenied(failure)) {
@@ -432,6 +474,10 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
         }
         final status = failure is AppFailure ? failure.statusCode : null;
         if (status == 409) {
+          if (_revokeExpired(revokeAt)) {
+            _stopOnExpired();
+            return;
+          }
           try {
             await widget.customer.repository.setCustomerUser(
               widget.customerId,
@@ -442,14 +488,14 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
             );
             if (!mounted) return;
             if (!_eligible) {
-              Navigator.of(context).maybePop();
+              Navigator.of(context).pop();
               return;
             }
             _recordSuccess(person, access, revokeAt);
           } catch (putFailure) {
             if (!mounted) return;
             if (!_eligible) {
-              Navigator.of(context).maybePop();
+              Navigator.of(context).pop();
               return;
             }
             if (widget.customer.isAccessDenied(putFailure)) {
@@ -471,7 +517,7 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
       if (_eligible) {
         Navigator.of(context).pop(true);
       } else {
-        Navigator.of(context).maybePop();
+        Navigator.of(context).pop();
       }
       return;
     }
@@ -486,138 +532,160 @@ class _BulkAccessDialogState extends State<_BulkAccessDialog> {
     listenable: widget.customer,
     builder: (context, _) {
       final locked = _saving || _locked;
-      return AlertDialog(
-        key: const Key('customer-user-bulk-dialog'),
-        title: Text('批量授权（${_people.length} 人）'),
-        scrollable: true,
-        content: !_eligible
-            ? const Text('客户授权维护权限已失效')
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            for (final person in _people)
-                              InputChip(
-                                key: ValueKey(
-                                  'customer-user-bulk-selected-${person.userId}',
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || !mounted) return;
+          if (_saving) return;
+          if (!_eligible) {
+            Navigator.of(context).pop();
+          } else if (_showResult) {
+            Navigator.of(context).pop(_succeeded.isNotEmpty);
+          } else {
+            Navigator.of(context).pop(false);
+          }
+        },
+        child: AlertDialog(
+          key: const Key('customer-user-bulk-dialog'),
+          title: Text('批量授权（${_people.length} 人）'),
+          scrollable: true,
+          content: !_eligible
+              ? const Text('客户授权维护权限已失效')
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              for (final person in _people)
+                                InputChip(
+                                  key: ValueKey(
+                                    'customer-user-bulk-selected-${person.userId}',
+                                  ),
+                                  label: Text(person.name),
+                                  deleteButtonTooltipMessage:
+                                      '移除 ${person.name}',
+                                  onDeleted: _canEditPeople
+                                      ? () => _removePerson(person)
+                                      : null,
                                 ),
-                                label: Text(person.name),
-                                deleteButtonTooltipMessage: '移除 ${person.name}',
-                                onDeleted: _canEditPeople
-                                    ? () => _removePerson(person)
-                                    : null,
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: '继续选择授权人员',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _canEditPeople ? _pickMorePeople : null,
-                        icon: const Icon(Icons.person_add_outlined),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  for (var index = 0; index < _accessLabels.length; index++)
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      title: Text(_accessLabels[index]),
-                      value: _enabled[index],
-                      onChanged: locked
-                          ? null
-                          : (value) => setState(() => _enabled[index] = value),
-                    ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Expanded(child: Text('收回时刻')),
-                      if (_revokeAt != null)
                         IconButton(
-                          tooltip: '长期有效',
+                          tooltip: '继续选择授权人员',
                           visualDensity: VisualDensity.compact,
-                          onPressed: locked ? null : _clearRevokeAt,
-                          icon: const Icon(Icons.clear_rounded, size: 20),
+                          onPressed: _canEditPeople ? _pickMorePeople : null,
+                          icon: const Icon(Icons.person_add_outlined),
                         ),
-                    ],
-                  ),
-                  InkWell(
-                    key: const Key('customer-user-bulk-revoke-at'),
-                    onTap: locked ? null : _pickRevokeAt,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        suffixIcon: Icon(
-                          Icons.calendar_month_outlined,
-                          size: 20,
-                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    for (var index = 0; index < _accessLabels.length; index++)
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        title: Text(_accessLabels[index]),
+                        value: _enabled[index],
+                        onChanged: locked
+                            ? null
+                            : (value) =>
+                                  setState(() => _enabled[index] = value),
                       ),
-                      child: Text(
-                        _revokeAt == null
-                            ? '长期有效'
-                            : formatMinute(_revokeAt!).replaceAll('-', '.'),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Expanded(child: Text('收回时刻')),
+                        if (_revokeAt != null)
+                          IconButton(
+                            tooltip: '长期有效',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: locked ? null : _clearRevokeAt,
+                            icon: const Icon(Icons.clear_rounded, size: 20),
+                          ),
+                      ],
+                    ),
+                    InkWell(
+                      key: const Key('customer-user-bulk-revoke-at'),
+                      onTap: locked ? null : _pickRevokeAt,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          suffixIcon: Icon(
+                            Icons.calendar_month_outlined,
+                            size: 20,
+                          ),
+                        ),
+                        child: Text(
+                          _revokeAt == null
+                              ? '长期有效'
+                              : formatMinute(_revokeAt!).replaceAll('-', '.'),
+                        ),
                       ),
                     ),
-                  ),
-                  if (_saving) const LinearProgressIndicator(),
-                  if (_showResult) ...[
-                    const Divider(),
-                    if (_succeeded.isNotEmpty)
-                      Text(
-                        '成功：${_succeeded.map((person) => person.name).join('、')}',
-                      ),
-                    for (final failed in _failed)
-                      Text('失败：${failed.person.name} — ${failed.reason}'),
+                    if (_saving) const LinearProgressIndicator(),
+                    if (_showResult) ...[
+                      const Divider(),
+                      if (_expired)
+                        Text(
+                          _locked ? '本批收回时刻已过期，请关闭后重新发起' : '收回时刻已过期，请重新选择',
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      if (_succeeded.isNotEmpty)
+                        Text(
+                          '成功：${_succeeded.map((person) => person.name).join('、')}',
+                        ),
+                      for (final failed in _failed)
+                        Text('失败：${failed.person.name} — ${failed.reason}'),
+                    ],
                   ],
-                ],
-              ),
-        actions: !_eligible
-            ? [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('关闭'),
                 ),
-              ]
-            : _showResult
-            ? [
-                TextButton(
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).pop(_succeeded.isNotEmpty),
-                  child: const Text('关闭'),
-                ),
-                if (_remaining.isNotEmpty)
+          actions: !_eligible
+              ? [
                   TextButton(
-                    onPressed: _saving ? null : _submit,
-                    child: Text('重试失败人员（${_remaining.length} 人）'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('关闭'),
                   ),
-              ]
-            : [
-                TextButton(
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).pop(false),
-                  child: const Text('取消'),
-                ),
-                TextButton(
-                  onPressed: _saving || _people.isEmpty ? null : _submit,
-                  child: const Text('保存'),
-                ),
-              ],
+                ]
+              : _showResult
+              ? [
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () =>
+                              Navigator.of(context).pop(_succeeded.isNotEmpty),
+                    child: const Text('关闭'),
+                  ),
+                  if (_remaining.isNotEmpty && !(_expired && _locked))
+                    TextButton(
+                      onPressed: _saving ? null : _submit,
+                      child: Text('重试失败人员（${_remaining.length} 人）'),
+                    ),
+                ]
+              : [
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.of(context).pop(false),
+                    child: const Text('取消'),
+                  ),
+                  TextButton(
+                    onPressed: _saving || _people.isEmpty ? null : _submit,
+                    child: const Text('保存'),
+                  ),
+                ],
+        ),
       );
     },
   );
