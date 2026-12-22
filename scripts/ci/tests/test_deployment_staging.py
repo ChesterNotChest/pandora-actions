@@ -53,10 +53,29 @@ printf preflight > "$work/local/pandora_server/scripts/legacy-affiliation-prefli
 printf requirements > "$work/local/pandora_server/scripts/legacy-affiliation-requirements.txt"
 printf signing-key-helper > "$work/local/deploy/ensure-employee-contract-signing-key.sh"
 printf old > "$DEPLOY_DIR/pandora_server/target/server-0.0.1-SNAPSHOT.jar"
+runtime_root="$work/runtime-root"
+mkdir -p "$runtime_root/opt/wechat/ocr_model" \
+    "$runtime_root/opt/wechat-ocr-sdk/bin" \
+    "$runtime_root/opt/wechat-ocr-sdk/lib"
+for runtime_file in \
+    opt/wechat/wxocr \
+    opt/wechat/libwxocr.so \
+    opt/wechat/libmmmojo.so \
+    opt/wechat/libowl.so \
+    opt/wechat/ocr_model/text_det_fp16_v2.xnet \
+    opt/wechat/ocr_model/text_rec_zh13562_fp16_v2.xnet \
+    opt/wechat-ocr-sdk/bin/wechatocr-worker \
+    opt/wechat-ocr-sdk/lib/libWeChatOCR.so.0.2.1; do
+    printf runtime > "$runtime_root/$runtime_file"
+done
+ln -s libWeChatOCR.so.0.2.1 "$runtime_root/opt/wechat-ocr-sdk/lib/libWeChatOCR.so"
+ln -s libWeChatOCR.so.0.2.1 "$runtime_root/opt/wechat-ocr-sdk/lib/libWeChatOCR.so.1"
 cd "$work/local"
 : > Dockerfile
 : > .dockerignore
 printf new > pandora_server/target/server-1.0.0.jar
+(cd "$runtime_root" && tar -czf "$work/local/pandora_server/target/wechat-ocr-runtime.tar.gz" opt/wechat opt/wechat-ocr-sdk)
+(cd "$work/local/pandora_server/target" && sha256sum wechat-ocr-runtime.tar.gz > wechat-ocr-runtime.tar.gz.sha256)
 if [ "$MODE" = double ]; then
     printf old > pandora_server/target/server-0.0.1-SNAPSHOT.jar
 fi

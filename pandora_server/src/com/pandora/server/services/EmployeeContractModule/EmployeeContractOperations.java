@@ -284,7 +284,8 @@ public class EmployeeContractOperations {
         return new EmployeeContractDtos.Item(
                 contract.getId(), contract.getUserId(), contract.getContractNo(),
                 contract.getTermType(), contract.getSignedOn(), contract.getStartsOn(),
-                contract.getEndsOn(), contract.getSalary().setScale(2, java.math.RoundingMode.UNNECESSARY).toPlainString(),
+                contract.getEndsOn(),
+                contract.getSalary().setScale(2, RoundingMode.UNNECESSARY).toPlainString(),
                 status.name(),
                 EmployeeContractStatus.daysUntilExpiry(contract.getDisabledAt(),
                         contract.getStartsOn(), contract.getEndsOn(), today),

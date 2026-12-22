@@ -86,7 +86,8 @@ class EmployeeContractReminderBatchTest {
 
     static EmployeeContract contract(long id, User user, int days) {
         var row = new EmployeeContract(user.getId(), "key", "HT-" + id, "FIXED",
-                TODAY.minusMonths(1), TODAY.minusMonths(1), TODAY.plusDays(days));
+                TODAY.minusMonths(1), TODAY.minusMonths(1), TODAY.plusDays(days),
+                new java.math.BigDecimal("12000.00"));
         EntityIds.assign(row, "id", id);
         return row;
     }

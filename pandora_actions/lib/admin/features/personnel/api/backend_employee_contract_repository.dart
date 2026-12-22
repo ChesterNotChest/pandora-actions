@@ -101,9 +101,7 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     try {
       return EmployeeContractRecognition.fromJson(asJsonMap(data));
     } on Object {
-      throw AppFailure.malformedResponse(
-        message: '合同识别结果格式不正确。',
-      );
+      throw AppFailure.malformedResponse(message: '合同识别结果格式不正确。');
     }
   }
 
@@ -127,6 +125,33 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
   }
 
   @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    final id = _id(userId);
+    if (uploadReceipt.trim().isEmpty) {
+      throw AppFailure.validation('缺少已上传的附件凭据。');
+    }
+    final data = await _context.api.invoke(
+      (client, authorization) =>
+          client.apiUsersUserIdEmployeeContractRecognitionsPost(
+            authorization: authorization,
+            userId: id,
+            body: generated.EmployeeContractRecognitionRequest(
+              uploadReceipt: uploadReceipt,
+            ),
+          ),
+      requestTimeout: const Duration(seconds: 180),
+    );
+    try {
+      return EmployeeContractRecognition.fromJson(asJsonMap(data));
+    } on FormatException {
+      throw AppFailure.malformedResponse(message: '合同识别结果格式不正确。');
+    }
+  }
+
+  @override
   Future<EmployeeContract> createContract({
     required String userId,
     required EmployeeContractDraft draft,
@@ -145,9 +170,9 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (termType == EmployeeContractTermType.fixed && draft.endsOn == null) {
       throw AppFailure.validation('固定期限必须填写结束日期。');
     }
-    final salary = _normalizeSalary(draft.salary);
+    final salary = normalizeContractSalary(draft.salary);
     if (salary == null) {
-      throw AppFailure.validation('月薪必须大于 0，最多 16 位整数和 2 位小数。');
+      throw AppFailure.validation('月薪格式不正确。');
     }
     final data = await _context.api.invoke(
       (client, authorization) => client.apiUsersUserIdEmployeeContractsPost(
@@ -229,17 +254,6 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
           ),
     );
     return EmployeeContractReminderPage.fromJson(asJsonMap(data));
-  }
-
-  static String? _normalizeSalary(String raw) {
-    final value = raw.trim();
-    if (!RegExp(r'^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$').hasMatch(value)) {
-      return null;
-    }
-    final parts = value.split('.');
-    final fraction = parts.length > 1 ? parts[1].padRight(2, '0') : '00';
-    final normalized = '${parts[0]}.$fraction';
-    return normalized == '0.00' ? null : normalized;
   }
 
   int _id(String raw) {

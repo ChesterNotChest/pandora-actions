@@ -29,15 +29,26 @@ def read(path):
 class DeploymentContractTest(unittest.TestCase):
     def test_runtime_image_contains_only_the_application_jar(self):
         docker = read(DOCKERFILE)
-        self.assertIn("FROM eclipse-temurin:21-jre-alpine", docker)
+        self.assertIn("FROM eclipse-temurin:21-jre-noble@sha256:", docker)
         self.assertIn(
             "COPY --chown=pandora:pandora pandora_server/target/server-*.jar app.jar",
             docker,
         )
+        self.assertIn("DEBIAN_FRONTEND=noninteractive apt-get install", docker)
+        self.assertIn("libglib2.0-0t64", docker)
+        self.assertIn("wget", docker)
+        self.assertIn("LD_LIBRARY_PATH=/opt/wechat", docker)
+        self.assertIn(
+            "COPY pandora_server/target/wechat-ocr-runtime.tar.gz /tmp/wechat-ocr-runtime.tar.gz",
+            docker,
+        )
+        self.assertIn("tar -xzf /tmp/wechat-ocr-runtime.tar.gz -C /", docker)
+        self.assertIn("test -x /opt/wechat/wxocr", docker)
+        self.assertIn("ldd /opt/wechat/wxocr", docker)
         self.assertNotRegex(docker.lower(), r"\b(maven|gradle|flutter|dart|jdk|javac)\b")
         self.assertNotRegex(
             docker.lower(),
-            r"\b(?:apk|apt-get|yum|dnf|microdnf)\s+(?:add|install)\b",
+            r"\b(?:apk|yum|dnf|microdnf)\s+(?:add|install)\b",
         )
         self.assertNotIn("pandora_actions", docker)
 
@@ -51,6 +62,7 @@ class DeploymentContractTest(unittest.TestCase):
             ".cache",
             "certs",
             ".env*",
+            "!pandora_server/target/wechat-ocr-runtime.tar.gz",
         ):
             with self.subTest(entry=entry):
                 self.assertIn(entry, ignore)
@@ -61,9 +73,9 @@ class DeploymentContractTest(unittest.TestCase):
         docker = read(DOCKERFILE)
         combined = "\n".join((jenkins, init, docker)).lower()
 
-        # Offline preflight/migration containers are ephemeral, never additional services.
+        # Offline preflight/migration/test containers are ephemeral, never additional services.
         self.assertEqual(jenkins.count("docker run -d"), 1)
-        self.assertEqual(jenkins.count("docker run --rm"), 3)
+        self.assertEqual(jenkins.count("docker run --rm"), 4)
         self.assertEqual(init.count("docker run"), 1)
         self.assertEqual(jenkins.count("docker run -d --init --name pandora"), 1)
         self.assertEqual(init.count('docker run -d --name "${DB_CONTAINER}"'), 1)

@@ -156,9 +156,7 @@ void main() {
         find.descendant(of: dialog, matching: find.text(day)).first,
       );
       await pumpFrames(tester);
-      await tester.tap(
-        find.descendant(of: dialog, matching: find.text('确定')),
-      );
+      await tester.tap(find.descendant(of: dialog, matching: find.text('确定')));
       await pumpFrames(tester);
     }
     await reveal(
@@ -488,7 +486,10 @@ void main() {
       expect(repository.records.single.position, PositionName.staff);
       expect(repository.lastCreateDraft!.phone, '13800138000');
       expect(repository.lastCreateDraft!.firstContract, isNotNull);
-      expect(repository.lastCreateDraft!.firstContract!.uploadReceipt, 'receipt-1');
+      expect(
+        repository.lastCreateDraft!.firstContract!.uploadReceipt,
+        'receipt-1',
+      );
       expect(repository.lastCreateDraft!.firstContract!.salary, '8000.00');
 
       // 一次性交付浮层：只有「我已交付，关闭」，没有取消。
@@ -515,9 +516,10 @@ void main() {
         tester,
         repository: repository,
         viewer: adminViewer,
-        onOpenOrganization: ({String? userId, String? departmentId, String? teamId}) async {
-          assignedUserId = userId;
-        },
+        onOpenOrganization:
+            ({String? userId, String? departmentId, String? teamId}) async {
+              assignedUserId = userId;
+            },
       );
 
       await tester.tap(find.byKey(const Key('personnel-create')));
@@ -531,7 +533,10 @@ void main() {
       expect(repository.lastCreateDraft!.firstContract!.salary, '8000.00');
       await tester.tap(find.text('我已交付，关闭'));
       await pumpFrames(tester);
-      expect(find.byKey(const Key('personnel-assignment-continue')), findsOneWidget);
+      expect(
+        find.byKey(const Key('personnel-assignment-continue')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('personnel-assignment-continue')));
       await pumpFrames(tester);
       expect(assignedUserId, 'u-new-1');
@@ -1263,6 +1268,14 @@ void main() {
         );
         await pumpFrames(tester);
       }
+      await tester.ensureVisible(
+        find.byKey(const Key('employee-contract-salary')),
+      );
+      await tester.enterText(
+        find.byKey(const Key('employee-contract-salary')),
+        '12000',
+      );
+      await pumpFrames(tester);
       await tester.tap(find.byKey(const Key('employee-contract-select-file')));
       await pumpFrames(tester);
       expect(

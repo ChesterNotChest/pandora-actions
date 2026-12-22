@@ -44,11 +44,11 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   AppFailure? nextListFailure;
   AppFailure? nextLoadFailure;
   AppFailure? nextUploadFailure;
+  AppFailure? nextRecognitionFailure;
   AppFailure? nextCreateFailure;
   AppFailure? nextDisableFailure;
   AppFailure? nextDownloadFailure;
   AppFailure? nextRemindersFailure;
-  AppFailure? nextRecognitionFailure;
 
   /// 延迟门：让列表响应可以在测试断言后再完成，验证代数丢弃。
   Completer<void>? listGate;
@@ -63,8 +63,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   Completer<void>? recognitionGate;
 
   /// 待入职识别脚本；未配置为全空字段成功。
-  EmployeeContractRecognition recognition =
-      const EmployeeContractRecognition();
+  EmployeeContractRecognition recognition = const EmployeeContractRecognition();
 
   /// 每次待入职识别收到的凭据。
   final List<String> recognizedOnboardingReceipts = <String>[];
@@ -164,6 +163,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }
 
   /// 既有员工识别端口（基础变更）共用同一识别脚本。
+  @override
   Future<EmployeeContractRecognition> recognizeContract({
     required String userId,
     required String uploadReceipt,
@@ -282,6 +282,7 @@ EmployeeContract contractFixture({
   EmployeeContractStatus status = EmployeeContractStatus.active,
   DateTime? startsOn,
   DateTime? endsOn,
+  String salary = '12000.00',
   String attachmentName = 'contract-1.pdf',
 }) => EmployeeContract(
   contractId: contractId,
@@ -293,6 +294,7 @@ EmployeeContract contractFixture({
   signedOn: startsOn ?? DateTime(2026, 1, 1),
   startsOn: startsOn ?? DateTime(2026, 1, 1),
   endsOn: endsOn,
+  salary: salary,
   disabledAt: status == EmployeeContractStatus.disabled
       ? DateTime(2026, 6, 1)
       : null,

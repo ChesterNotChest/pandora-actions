@@ -305,7 +305,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final repository = FakePersonnelRepository();
-    await openForm(tester, repository);
+    await openForm(
+      tester,
+      repository,
+      editing: testPersonnel(id: 'u-1', name: '张三'),
+    );
 
     await tester.enterText(
       find.byKey(const Key('personnel-form-idcard')),
@@ -477,11 +481,17 @@ void main() {
     expect(controller.contractDraft.salary, '9000.50');
     expect(find.text('已识别并预填，请核对后提交。'), findsOneWidget);
     final nameField = tester.widget<TextField>(
-      find.byKey(const Key('personnel-form-name')),
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-name')),
+        matching: find.byType(TextField),
+      ),
     );
     expect(nameField.controller?.text, '王五');
     final salaryField = tester.widget<TextField>(
-      find.byKey(const Key('personnel-form-contract-salary')),
+      find.descendant(
+        of: find.byKey(const Key('personnel-form-contract-salary')),
+        matching: find.byType(TextField),
+      ),
     );
     expect(salaryField.controller?.text, '9000.50');
   });

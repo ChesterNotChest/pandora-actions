@@ -19,10 +19,14 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 合同附件的 PDF 准入、Key 形状与签名凭据身份绑定（不触达真实 OSS）。
@@ -147,6 +151,46 @@ public class EmployeeContractOssTest {
         assertThrows(BusinessException.class, () -> late.verify(receipt.token(), 1L, 2L));
         assertTrue(receipt.objectKey().contains("/employee-contracts/2/"));
         assertTrue(receipt.objectKey().endsWith(".pdf"));
+    }
+
+    @Test
+    @DisplayName("识别读取在 deadline 内完整读取并校验大小与摘要")
+    void readVerifiedChecksObjectSizeAndDigest() throws Exception {
+        byte[] content = pdf();
+        EmployeeContractAttachments.Receipt receipt = attachments.upload(1L, 2L,
+                new MockMultipartFile("file", "a.pdf", "application/pdf", content));
+        EmployeeContractAttachments.Uploaded uploaded =
+                attachments.verify(receipt.token(), 1L, 2L);
+        Instant deadline = NOW.plusSeconds(10);
+        when(storage.read(anyString(), any())).thenReturn(content);
+        assertArrayEquals(content, attachments.readVerified(uploaded, deadline));
+
+        byte[] sizeMismatch = java.util.Arrays.copyOf(content, content.length - 1);
+        when(storage.read(anyString(), any())).thenReturn(sizeMismatch);
+        BusinessException sizeFailure = assertThrows(BusinessException.class,
+                () -> attachments.readVerified(uploaded, deadline));
+        assertEquals("VALIDATION_FAILED", sizeFailure.code());
+        assertTrue(sizeFailure.fields().containsKey("uploadReceipt"));
+
+        byte[] digestMismatch = content.clone();
+        digestMismatch[digestMismatch.length - 1] ^= 0x01;
+        when(storage.read(anyString(), any())).thenReturn(digestMismatch);
+        BusinessException digestFailure = assertThrows(BusinessException.class,
+                () -> attachments.readVerified(uploaded, deadline));
+        assertEquals("VALIDATION_FAILED", digestFailure.code());
+        assertTrue(digestFailure.fields().containsKey("uploadReceipt"));
+
+        when(storage.read(anyString(), any())).thenThrow(
+                new OssStorage.OssStorageException(
+                        OssStorage.OssStorageException.Reason.TIMEOUT_UNKNOWN,
+                        "read", null, "timed out"));
+        BusinessException timeout = assertThrows(BusinessException.class,
+                () -> attachments.readVerified(uploaded, deadline));
+        assertEquals("AI_UPSTREAM_FAILED", timeout.code());
+
+        BusinessException expired = assertThrows(BusinessException.class,
+                () -> attachments.readVerified(uploaded, NOW.minusSeconds(1)));
+        assertEquals("AI_UPSTREAM_FAILED", expired.code());
     }
 
     private static OssStorageProperties properties() {

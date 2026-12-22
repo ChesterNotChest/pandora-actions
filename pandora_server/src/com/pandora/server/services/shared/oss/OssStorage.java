@@ -30,6 +30,7 @@ import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,6 +50,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.SSLException;
 
 /**
@@ -183,6 +185,70 @@ public class OssStorage implements AutoCloseable {
     }
 
     /**
+     * 在绝对 deadline 前完整读取对象正文并关闭流/响应。
+     *
+     * <p>复用既有有界任务与错误分类；预算取现有总超时与剩余 deadline 较小值。
+     * 不改变 {@link #get(String)} 的惰性流语义。
+     */
+    public byte[] read(String key, Instant deadline) {
+        properties.requireManagedKey(key);
+        if (deadline == null) {
+            throw invalidArgument("deadline is required");
+        }
+        long remainingNanos;
+        try {
+            remainingNanos = java.time.Duration.between(Instant.now(), deadline).toNanos();
+        } catch (ArithmeticException ex) {
+            remainingNanos = Long.MAX_VALUE;
+        }
+        if (remainingNanos <= 0) {
+            throw new OssStorageException(OssStorageException.Reason.TIMEOUT_UNKNOWN,
+                    "read", null, "request budget exhausted before the attempt started");
+        }
+        long configuredNanos = TimeUnit.MILLISECONDS.toNanos(properties.getTotalTimeoutMs());
+        long budgetNanos = Math.min(configuredNanos, remainingNanos);
+        long readDeadlineNanos = System.nanoTime() + budgetNanos;
+        AtomicReference<Closeable> active = new AtomicReference<>();
+        Callable<byte[]> action = () -> {
+            OSSObject object = client.getObject(properties.getBucket(), key);
+            active.set(object);
+            try (OSSObject ignored = object) {
+                InputStream content = object.getObjectContent();
+                if (content == null) {
+                    throw new IllegalStateException("OSS returned an empty object stream");
+                }
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                while (true) {
+                    if (Thread.currentThread().isInterrupted()
+                            || System.nanoTime() >= readDeadlineNanos) {
+                        throw new OssStorageException(OssStorageException.Reason.TIMEOUT_UNKNOWN,
+                                "read", null, "request budget exhausted while reading body");
+                    }
+                    int read = content.read(buffer);
+                    if (read < 0) {
+                        break;
+                    }
+                    if (read > 0) {
+                        out.write(buffer, 0, read);
+                    }
+                }
+                return out.toByteArray();
+            } catch (Exception ex) {
+                try {
+                    object.forcedClose();
+                } catch (IOException ignored) {
+                    // 已中止的连接不再覆盖主错误
+                }
+                throw ex;
+            } finally {
+                active.compareAndSet(object, null);
+            }
+        };
+        return executeWithBudget("read", key, budgetNanos, action, active);
+    }
+
+    /**
      * 删除对象；对象已不存在也按幂等成功处理。
      */
     public void delete(String key) {
@@ -275,9 +341,14 @@ public class OssStorage implements AutoCloseable {
     }
 
     private <T> T execute(String operation, String key, Callable<T> action) {
+        long budgetNanos = TimeUnit.MILLISECONDS.toNanos(properties.getTotalTimeoutMs());
+        return executeWithBudget(operation, key, budgetNanos, action, null);
+    }
+
+    private <T> T executeWithBudget(String operation, String key, long budgetNanos,
+                                    Callable<T> action, AtomicReference<Closeable> active) {
         ensureOpen();
-        long deadline = System.nanoTime()
-                + TimeUnit.MILLISECONDS.toNanos(properties.getTotalTimeoutMs());
+        long deadline = System.nanoTime() + Math.max(0L, budgetNanos);
         OssStorageException last = null;
         boolean putResultUnknown = false;
         int maxAttempts = properties.getMaxAttempts();
@@ -288,7 +359,7 @@ public class OssStorage implements AutoCloseable {
                 break;
             }
             try {
-                return executeAttempt(operation, deadline, action);
+                return executeAttempt(operation, deadline, action, active);
             } catch (Exception ex) {
                 OssStorageException failure = map(operation, ex);
                 if ("put".equals(operation)
@@ -328,7 +399,8 @@ public class OssStorage implements AutoCloseable {
      * 同一调用执行上下文完成凭证准备与 SDK 同步签名/请求，调用侧按剩余
      * deadline 有界等待；超时取消后在任务完成时关闭晚到的读取结果。
      */
-    private <T> T executeAttempt(String operation, long deadlineNanos, Callable<T> action)
+    private <T> T executeAttempt(String operation, long deadlineNanos, Callable<T> action,
+                                 AtomicReference<Closeable> active)
             throws Exception {
         long remaining = deadlineNanos - System.nanoTime();
         if (remaining <= 0) {
@@ -343,11 +415,13 @@ public class OssStorage implements AutoCloseable {
         } catch (TimeoutException ex) {
             attempt.timeout();
             future.cancel(true);
+            closeActiveAsync(active);
             throw new OssStorageException(attempt.timeoutReason(operation), operation, null,
                     "request budget exhausted while " + attempt.phaseName());
         } catch (InterruptedException ex) {
             attempt.timeout();
             future.cancel(true);
+            closeActiveAsync(active);
             Thread.currentThread().interrupt();
             throw new OssStorageException(OssStorageException.Reason.TIMEOUT_UNKNOWN,
                     operation, null, "request interrupted before completion");
@@ -360,6 +434,31 @@ public class OssStorage implements AutoCloseable {
         } catch (CancellationException ex) {
             throw new OssStorageException(OssStorageException.Reason.TIMEOUT_UNKNOWN,
                     operation, null, "request was cancelled before completion");
+        }
+    }
+
+    private void closeActiveAsync(AtomicReference<Closeable> active) {
+        if (active == null) {
+            return;
+        }
+        Closeable resource = active.getAndSet(null);
+        if (resource == null) {
+            return;
+        }
+        Runnable close = () -> {
+            try {
+                if (resource instanceof OSSObject object) {
+                    object.forcedClose();
+                }
+                resource.close();
+            } catch (Exception ignored) {
+                // 超时取消时关闭底层流；清理失败不覆盖既有超时错误
+            }
+        };
+        try {
+            requestExecutor.execute(close);
+        } catch (RuntimeException rejected) {
+            close.run();
         }
     }
 

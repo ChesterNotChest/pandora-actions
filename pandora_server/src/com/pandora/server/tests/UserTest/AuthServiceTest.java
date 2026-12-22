@@ -108,7 +108,8 @@ public class AuthServiceTest {
         admin.setEmail("admin@example.com");
         var today = dates.today();
         var contract = new EmployeeContract(admin.getId(), "key", "HT-1", "FIXED",
-                today.minusMonths(1), today.minusMonths(1), today);
+                today.minusMonths(1), today.minusMonths(1), today,
+                new java.math.BigDecimal("12000.00"));
         EntityIds.assign(contract, "id", 42L);
         when(contracts.findByEndsOnIn(anyCollection())).thenReturn(List.of(contract));
         return admin;

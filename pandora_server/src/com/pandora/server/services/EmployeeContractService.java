@@ -46,10 +46,10 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
 
     private final EmployeeContractOperations operations;
     private final EmployeeContractAttachments attachments;
+    private final EmployeeContractRecognition recognition;
     private final PermissionService permissions;
     private final AdminAuditRecorder audit;
     private final Clock clock;
-    private final EmployeeContractRecognition recognition;
     private final UserLifecycleLockPort userLocks;
     private final UserOperations userOperations;
     private final TransactionTemplate onboardingTx;
@@ -57,10 +57,10 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
 
     public EmployeeContractService(EmployeeContractOperations operations,
                                    EmployeeContractAttachments attachments,
+                                   EmployeeContractRecognition recognition,
                                    PermissionService permissions,
                                    AdminAuditRecorder audit,
                                    Clock clock,
-                                   EmployeeContractRecognition recognition,
                                    UserLifecycleLockPort userLocks,
                                    UserOperations userOperations,
                                    PlatformTransactionManager transactionManager,
@@ -68,10 +68,10 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
                                    long aiReadTimeoutSeconds) {
         this.operations = operations;
         this.attachments = attachments;
+        this.recognition = recognition;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
-        this.recognition = recognition;
         this.userLocks = userLocks;
         this.userOperations = userOperations;
         this.aiReadTimeoutSeconds = aiReadTimeoutSeconds;
@@ -101,6 +101,21 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
                 com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
         EmployeeContract contract = operations.create(actor, userId, request);
         return operations.detail(userId, contract.getId());
+    }
+
+    /**
+     * 识别：不占用数据库事务；统一绝对截止时间覆盖 OSS 完整读取、OCR 串行等待与模型调用。
+     */
+    public EmployeeContractDtos.Recognition recognize(UserFact actor, long userId,
+                                                      String uploadReceipt) {
+        Instant deadline = clock.instant().plusSeconds(Math.min(aiReadTimeoutSeconds, 180L));
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        operations.requireTargetUser(userId);
+        EmployeeContractAttachments.Uploaded uploaded =
+                attachments.verify(uploadReceipt, actor.id(), userId);
+        byte[] bytes = attachments.readVerified(uploaded, deadline);
+        return recognition.recognize(bytes, deadline);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

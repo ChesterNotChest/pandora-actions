@@ -110,6 +110,7 @@ class EmployeeContract {
     required this.signedOn,
     required this.startsOn,
     required this.endsOn,
+    required this.salary,
     required this.disabledAt,
     required this.status,
     required this.attachmentName,
@@ -137,6 +138,7 @@ class EmployeeContract {
       signedOn: _requireDate(json['signedOn'], '签订日期'),
       startsOn: _requireDate(json['startsOn'], '开始日期'),
       endsOn: _optionalDate(json['endsOn']),
+      salary: _requireString(json['salary'], '月薪'),
       disabledAt: _optionalTimestamp(json['disabledAt']),
       status: status,
       attachmentName: _requireString(json['attachmentName'], '附件名'),
@@ -154,6 +156,7 @@ class EmployeeContract {
   final DateTime signedOn;
   final DateTime startsOn;
   final DateTime? endsOn;
+  final String salary;
   final DateTime? disabledAt;
   final EmployeeContractStatus status;
 
@@ -178,6 +181,7 @@ class EmployeeContract {
         signedOn: signedOn,
         startsOn: startsOn,
         endsOn: endsOn,
+        salary: salary,
         disabledAt: disabledAt,
         status: status ?? this.status,
         attachmentName: attachmentName,
@@ -194,6 +198,7 @@ class EmployeeContract {
           other.signedOn == signedOn &&
           other.startsOn == startsOn &&
           other.endsOn == endsOn &&
+          other.salary == salary &&
           other.disabledAt == disabledAt &&
           other.status == status &&
           other.attachmentName == attachmentName;
@@ -207,6 +212,7 @@ class EmployeeContract {
     signedOn,
     startsOn,
     endsOn,
+    salary,
     disabledAt,
     status,
     attachmentName,
@@ -359,6 +365,79 @@ class EmployeeContractPage {
   }
 }
 
+/// 金额全程使用十进制字符串，避免大额月薪经浮点数舍入。
+String? normalizeContractSalary(String input) {
+  final value = input.trim();
+  if (!RegExp(r'^(0|[1-9][0-9]{0,15})(\.[0-9]{1,2})?$').hasMatch(value)) {
+    return null;
+  }
+  final parts = value.split('.');
+  final fraction = parts.length == 1 ? '00' : parts.last.padRight(2, '0');
+  if (parts.first == '0' && fraction == '00') return null;
+  return '${parts.first}.$fraction';
+}
+
+/// 识别端点返回的六字段候选；任一字段缺失或无效均为 null。
+@immutable
+class EmployeeContractRecognition {
+  const EmployeeContractRecognition({
+    this.idCard,
+    this.name,
+    this.phone,
+    this.startsOn,
+    this.endsOn,
+    this.salary,
+  });
+
+  factory EmployeeContractRecognition.fromJson(Map<String, dynamic> json) {
+    String? field(String key) {
+      final value = json[key];
+      if (value == null) return null;
+      if (value is! String) throw const FormatException('识别字段格式错误');
+      return value;
+    }
+
+    DateTime? date(String key) {
+      final value = field(key);
+      if (value == null) return null;
+      if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+        final parts = value.split('-').map(int.parse).toList();
+        final result = DateTime(parts[0], parts[1], parts[2]);
+        if (result.year == parts[0] &&
+            result.month == parts[1] &&
+            result.day == parts[2]) {
+          return result;
+        }
+      }
+      throw const FormatException('识别日期格式错误');
+    }
+
+    final salary = field('salary');
+    if (salary != null && normalizeContractSalary(salary) != salary) {
+      throw const FormatException('识别月薪格式错误');
+    }
+    return EmployeeContractRecognition(
+      idCard: field('idCard'),
+      name: field('name'),
+      phone: field('phone'),
+      startsOn: date('startsOn'),
+      endsOn: date('endsOn'),
+      salary: salary,
+    );
+  }
+
+  final String? idCard, name, phone, salary;
+  final DateTime? startsOn, endsOn;
+
+  bool get hasRecognizableFields =>
+      idCard != null ||
+      name != null ||
+      phone != null ||
+      startsOn != null ||
+      endsOn != null ||
+      salary != null;
+}
+
 /// 未提交新合同的输入；`receipt` 只在本次附件上传成功后出现。
 @immutable
 class EmployeeContractDraft {
@@ -368,6 +447,7 @@ class EmployeeContractDraft {
     required this.signedOn,
     required this.startsOn,
     required this.endsOn,
+    this.salary = '',
     this.uploadReceipt,
   });
 
@@ -384,6 +464,7 @@ class EmployeeContractDraft {
   final DateTime? signedOn;
   final DateTime? startsOn;
   final DateTime? endsOn;
+  final String salary;
   final String? uploadReceipt;
 
   bool get isBlank =>
@@ -391,7 +472,8 @@ class EmployeeContractDraft {
       termType == null &&
       signedOn == null &&
       startsOn == null &&
-      endsOn == null;
+      endsOn == null &&
+      salary.isEmpty;
 
   EmployeeContractDraft copyWith({
     String? contractNo,
@@ -399,6 +481,8 @@ class EmployeeContractDraft {
     DateTime? signedOn,
     DateTime? startsOn,
     DateTime? endsOn,
+    String? salary,
+    bool clearReceipt = false,
     String? uploadReceipt,
   }) => EmployeeContractDraft(
     contractNo: contractNo ?? this.contractNo,
@@ -406,7 +490,8 @@ class EmployeeContractDraft {
     signedOn: signedOn ?? this.signedOn,
     startsOn: startsOn ?? this.startsOn,
     endsOn: endsOn ?? this.endsOn,
-    uploadReceipt: uploadReceipt ?? this.uploadReceipt,
+    salary: salary ?? this.salary,
+    uploadReceipt: clearReceipt ? null : uploadReceipt ?? this.uploadReceipt,
   );
 
   @override
@@ -418,6 +503,7 @@ class EmployeeContractDraft {
           other.signedOn == signedOn &&
           other.startsOn == startsOn &&
           other.endsOn == endsOn &&
+          other.salary == salary &&
           other.uploadReceipt == uploadReceipt;
 
   @override
@@ -427,6 +513,7 @@ class EmployeeContractDraft {
     signedOn,
     startsOn,
     endsOn,
+    salary,
     uploadReceipt,
   );
 }
@@ -438,6 +525,7 @@ enum EmployeeContractField {
   signedOn('签订日期'),
   startsOn('开始日期'),
   endsOn('结束日期'),
+  salary('月薪'),
   attachment('附件');
 
   const EmployeeContractField(this.label);
@@ -700,4 +788,73 @@ bool employeeContractListEquals<T>(List<T> left, List<T> right) {
     if (left[i] != right[i]) return false;
   }
   return true;
+}
+
+/// 合同草稿/PDF/月薪的共享纯校验，供已有员工合同与首份合同表单复用。
+abstract final class EmployeeContractRules {
+  static const int maxContractNoCodePoints = 64;
+  static const int maxAttachmentBytes = 20 * 1024 * 1024;
+
+  static String? normalizeSalary(String input) =>
+      normalizeContractSalary(input);
+
+  static Map<EmployeeContractField, String> validateDraft(
+    EmployeeContractDraft draft,
+  ) {
+    final errors = <EmployeeContractField, String>{};
+    final salaryError = normalizeSalary(draft.salary) == null
+        ? '月薪必须大于 0，最多 16 位整数和 2 位小数。'
+        : null;
+    if (salaryError != null) errors[EmployeeContractField.salary] = salaryError;
+    final contractNo = draft.contractNo.trim();
+    if (contractNo.isEmpty) {
+      errors[EmployeeContractField.contractNo] = '请填写合同编号。';
+    } else if (contractNo.runes.length > maxContractNoCodePoints) {
+      errors[EmployeeContractField.contractNo] =
+          '合同编号不能超过 $maxContractNoCodePoints 码点。';
+    }
+    if (draft.termType == null) {
+      errors[EmployeeContractField.termType] = '请选择期限类型。';
+    }
+    if (draft.signedOn == null) {
+      errors[EmployeeContractField.signedOn] = '请选择签订日期。';
+    }
+    if (draft.startsOn == null) {
+      errors[EmployeeContractField.startsOn] = '请选择开始日期。';
+    }
+    if (draft.termType == EmployeeContractTermType.fixed) {
+      if (draft.endsOn == null) {
+        errors[EmployeeContractField.endsOn] = '固定期限请选择结束日期。';
+      } else if (draft.startsOn != null &&
+          _dateOnly(draft.endsOn!).isBefore(_dateOnly(draft.startsOn!))) {
+        errors[EmployeeContractField.endsOn] = '结束日期不能早于开始日期。';
+      }
+    } else if (draft.termType == EmployeeContractTermType.indefinite &&
+        draft.endsOn != null) {
+      errors[EmployeeContractField.endsOn] = '无固定期限不填写结束日期。';
+    }
+    return errors;
+  }
+
+  static String? validateFile({
+    required String fileName,
+    required List<int> bytes,
+  }) {
+    final name = fileName.trim().toLowerCase();
+    if (!name.endsWith('.pdf')) return '只支持 PDF 文件。';
+    if (bytes.isEmpty) return '请选择非空 PDF 文件。';
+    if (bytes.length > maxAttachmentBytes) return 'PDF 不能超过 20 MiB。';
+    final bool pdfHeader =
+        bytes.length >= 5 &&
+        bytes[0] == 0x25 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x44 &&
+        bytes[3] == 0x46 &&
+        bytes[4] == 0x2d;
+    if (!pdfHeader) return '文件不是有效的 PDF。';
+    return null;
+  }
+
+  static DateTime _dateOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
 }

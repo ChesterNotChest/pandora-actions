@@ -5664,6 +5664,52 @@ abstract class Openapi extends ChopperService {
     ),
   });
 
+  ///用本次上传凭据识别人员与合同候选字段
+  ///@param Authorization
+  ///@param userId
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  apiUsersUserIdEmployeeContractRecognitionsPost({
+    String? authorization,
+    required int? userId,
+    required EmployeeContractRecognitionRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractRecognition,
+      () => ApiResponseEmployeeContractRecognition.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractRecognitionsPost(
+      authorization: authorization?.toString(),
+      userId: userId,
+      body: body,
+    );
+  }
+
+  ///用本次上传凭据识别人员与合同候选字段
+  ///@param Authorization
+  ///@param userId
+  @POST(
+    path: '/api/users/{userId}/employee-contract-recognitions',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  _apiUsersUserIdEmployeeContractRecognitionsPost({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @Body() required EmployeeContractRecognitionRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用本次上传凭据识别人员与合同候选字段',
+      operationId: 'employeeContractRecognition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  });
+
   ///上传真实 PDF 并取得绑定管理员、员工与对象的提交凭据
   ///@param Authorization
   ///@param userId

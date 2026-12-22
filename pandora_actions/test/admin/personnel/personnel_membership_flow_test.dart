@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/admin/features/organization/organization_failure.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
+import 'package:pandora_actions/admin/features/personnel/contract_file_picker.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_affiliation_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_detail_controller.dart';
@@ -12,6 +14,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization/organization_test_support.dart' hide adminViewer;
+import 'support/fake_employee_contract_repository.dart';
 import 'support/fake_personnel_repository.dart';
 
 void main() {
@@ -41,6 +44,17 @@ void main() {
     final organization =
         organizationOverride?.repository ??
         FakeOrganizationRepository(overview: overview);
+    const pdfBytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37];
+    final contracts = FakeEmployeeContractRepository(
+      receipts: <String, EmployeeContractUploadReceipt>{
+        'contract.pdf': EmployeeContractUploadReceipt(
+          receipt: 'receipt-1',
+          fileName: 'contract.pdf',
+          size: pdfBytes.length,
+          expiresAt: DateTime.now().add(const Duration(hours: 1)),
+        ),
+      },
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -50,11 +64,46 @@ void main() {
             repository: repository,
             viewer: viewer,
             organizationRepository: organization,
+            contractRepository: contracts,
+            contractFilePicker: () async => const EmployeeContractFilePick(
+              fileName: 'contract.pdf',
+              bytes: pdfBytes,
+            ),
             initialUserId: initialUserId,
             onOpenOrganization: onOpenOrganization,
           ),
         ),
       ),
+    );
+    await pumpFrames(tester);
+  }
+
+  Future<void> fillFirstContract(WidgetTester tester) async {
+    for (final key in <String>[
+      'personnel-form-contract-starts-on',
+      'personnel-form-contract-ends-on',
+    ]) {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.tap(find.byKey(Key(key)));
+      await pumpFrames(tester);
+      final dialog = find.byType(DatePickerDialog);
+      expect(dialog, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('2')).first,
+      );
+      await pumpFrames(tester);
+      await tester.tap(find.descendant(of: dialog, matching: find.text('确定')));
+      await pumpFrames(tester);
+    }
+    await tester.ensureVisible(
+      find.byKey(const Key('personnel-form-contract-salary')),
+    );
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-contract-salary')),
+      '8000',
+    );
+    await tester.tap(
+      find.byKey(const Key('personnel-form-contract-select-file')),
     );
     await pumpFrames(tester);
   }
@@ -573,6 +622,8 @@ void main() {
         '110101199001011237',
       );
       expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+      await fillFirstContract(tester);
+      await tester.ensureVisible(find.widgetWithText(PaperButton, '创建人员'));
       await tester.tap(find.widgetWithText(PaperButton, '创建人员'));
       await pumpFrames(tester, frames: 40);
 
@@ -617,6 +668,8 @@ void main() {
         '110101199001011237',
       );
       expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+      await fillFirstContract(tester);
+      await tester.ensureVisible(find.widgetWithText(PaperButton, '创建人员'));
       await tester.tap(find.widgetWithText(PaperButton, '创建人员'));
       await pumpFrames(tester, frames: 40);
       await tester.tap(find.widgetWithText(PaperButton, '我已交付，关闭'));

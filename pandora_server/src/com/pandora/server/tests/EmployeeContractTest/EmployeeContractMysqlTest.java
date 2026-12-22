@@ -41,6 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -451,7 +453,14 @@ public class EmployeeContractMysqlTest {
                                                      String receipt) {
         return new EmployeeContractDtos.CreateRequest(no, "FIXED",
                 LocalDate.parse(start), LocalDate.parse(start),
-                end == null ? null : LocalDate.parse(end), receipt);
+                end == null ? null : LocalDate.parse(end), "12000", receipt);
+    }
+
+    private EmployeeContractDtos.CreateRequest fixed(String no, String start, String end,
+                                                     String receipt, String salary) {
+        return new EmployeeContractDtos.CreateRequest(no, "FIXED",
+                LocalDate.parse(start), LocalDate.parse(start),
+                end == null ? null : LocalDate.parse(end), salary, receipt);
     }
 
     @Test
@@ -463,7 +472,8 @@ public class EmployeeContractMysqlTest {
         contracts.create(admin, userId, fixed("HT-1", "2026-01-01", "2026-12-31", "r1"));
         stubUpload("emp-key-indefinite");
         contracts.create(admin, userId, new EmployeeContractDtos.CreateRequest(
-                "HT-2", "INDEFINITE", LocalDate.parse("2026-01-01"), LocalDate.parse("2027-01-01"), null, "r2"));
+                "HT-2", "INDEFINITE", LocalDate.parse("2026-01-01"), LocalDate.parse("2027-01-01"),
+                null, "12000.5", "r2"));
 
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from information_schema.columns where table_schema=database() "
@@ -492,7 +502,7 @@ public class EmployeeContractMysqlTest {
                 fixed("HT-3", "2026-12-31", "2026-01-01", "r")));
         assertThrows(BusinessException.class, () -> contracts.create(admin, userId,
                 new EmployeeContractDtos.CreateRequest("HT-4", "INDEFINITE", LocalDate.parse("2026-01-01"),
-                        LocalDate.parse("2026-01-01"), LocalDate.of(2027, 1, 1), "r")));
+                        LocalDate.parse("2026-01-01"), LocalDate.of(2027, 1, 1), "12000", "r")));
         assertEquals(0, jdbc.queryForObject(
                 "select count(*) from employee_contract where user_id=?", Integer.class, userId));
     }
@@ -559,7 +569,7 @@ public class EmployeeContractMysqlTest {
         stubUpload("emp-key-release");
         EmployeeContractDtos.Item first = contracts.create(admin, userId,
                 new EmployeeContractDtos.CreateRequest("U1", "INDEFINITE", LocalDate.parse("2026-01-01"),
-                        LocalDate.parse("2026-01-01"), null, "r"));
+                        LocalDate.parse("2026-01-01"), null, "12000", "r"));
         stubUpload("emp-key-overlap");
         assertThrows(BusinessException.class, () -> contracts.create(admin, userId,
                 fixed("U2", "2027-01-01", "2027-12-31", "r")));
@@ -779,23 +789,23 @@ public class EmployeeContractMysqlTest {
             LocalDate start = today.minusDays(10);
             LocalDate end = today.plusDays(offset);
             contracts.create(admin, user.id(), new EmployeeContractDtos.CreateRequest(
-                    "REM-" + offset, "FIXED", start, start, end, "rem-" + offset));
+                    "REM-" + offset, "FIXED", start, start, end, "12000", "rem-" + offset));
             cases.add(new Case("REM-" + offset, user.id(), start, end, false));
         }
         UserFact pending = users.create(Role.EMPLOYEE);
         contracts.create(admin, pending.id(), new EmployeeContractDtos.CreateRequest(
                 "REM-PENDING", "FIXED", today.plusDays(5), today.plusDays(5),
-                today.plusDays(20), "rem-pending"));
+                today.plusDays(20), "12000", "rem-pending"));
         UserFact disabled = users.create(Role.EMPLOYEE);
         EmployeeContractDtos.Item disabledContract = contracts.create(admin, disabled.id(),
                 new EmployeeContractDtos.CreateRequest("REM-DISABLED", "FIXED",
                         today.minusDays(10), today.minusDays(10), today.plusDays(1),
-                        "rem-disabled"));
+                        "12000", "rem-disabled"));
         contracts.disable(admin, disabled.id(), disabledContract.contractId());
         UserFact indefinite = users.create(Role.EMPLOYEE);
         contracts.create(admin, indefinite.id(), new EmployeeContractDtos.CreateRequest(
                 "REM-INDEFINITE", "INDEFINITE", today.minusDays(10), today.minusDays(10),
-                null, "rem-indefinite"));
+                null, "12000", "rem-indefinite"));
 
         List<Long> ids = new ArrayList<>();
         for (Case item : cases) {
@@ -841,5 +851,159 @@ public class EmployeeContractMysqlTest {
         verify(contractRepository, times(1)).findByUserIdIn(any());
         assertNull(contracts.reminders(admin, List.of(0L, -1L)).items().stream().findAny()
                 .orElse(null));
+    }
+
+    @Test
+    @DisplayName("合法月薪入库与读回")
+    void salaryPersistedAndReturned() {
+        UserFact admin = users.create(Role.ADMIN);
+        UserFact fixedUser = users.create(Role.EMPLOYEE);
+        UserFact indefiniteUser = users.create(Role.EMPLOYEE);
+        UserFact maxUser = users.create(Role.EMPLOYEE);
+
+        stubUpload("emp-key-salary-fixed");
+        EmployeeContractDtos.Item fixed = contracts.create(admin, fixedUser.id(),
+                fixed("SAL-FIXED", "2026-01-01", "2026-12-31", "r-fixed", "12000"));
+        assertEquals("12000.00", fixed.salary());
+        assertEquals("12000.00",
+                contracts.detail(admin, fixedUser.id(), fixed.contractId()).salary());
+        assertEquals("12000.00",
+                contracts.page(admin, fixedUser.id(), 0, 10).items().get(0).salary());
+        assertEquals(new BigDecimal("12000.00"), jdbc.queryForObject(
+                "select salary from employee_contract where contract_id=?", BigDecimal.class,
+                fixed.contractId()));
+
+        stubUpload("emp-key-salary-indefinite");
+        EmployeeContractDtos.Item indefinite = contracts.create(admin, indefiniteUser.id(),
+                new EmployeeContractDtos.CreateRequest("SAL-INDEFINITE", "INDEFINITE",
+                        LocalDate.parse("2026-01-01"), LocalDate.parse("2026-01-01"),
+                        null, "12000.5", "r-indefinite"));
+        assertEquals("12000.50", indefinite.salary());
+        assertEquals("12000.50",
+                contracts.detail(admin, indefiniteUser.id(), indefinite.contractId()).salary());
+        assertEquals(new BigDecimal("12000.50"), jdbc.queryForObject(
+                "select salary from employee_contract where contract_id=?", BigDecimal.class,
+                indefinite.contractId()));
+
+        stubUpload("emp-key-salary-max");
+        EmployeeContractDtos.Item max = contracts.create(admin, maxUser.id(),
+                fixed("SAL-MAX", "2026-01-01", "2026-12-31", "r-max",
+                        "9999999999999999.99"));
+        assertEquals("9999999999999999.99", max.salary());
+        assertEquals(new BigDecimal("9999999999999999.99"), jdbc.queryForObject(
+                "select salary from employee_contract where contract_id=?", BigDecimal.class,
+                max.contractId()));
+    }
+
+    @Test
+    @DisplayName("非法月薪整单拒绝")
+    void salaryValidationRejects() {
+        UserFact admin = users.create(Role.ADMIN);
+        UserFact target = users.create(Role.EMPLOYEE);
+        stubUpload("emp-key-salary-bad");
+        List<String> invalid = new ArrayList<>();
+        invalid.add(null);
+        invalid.add("");
+        invalid.add("   ");
+        invalid.add("0");
+        invalid.add("-1");
+        invalid.add("12.345");
+        invalid.add("1e3");
+        invalid.add("12345678901234567");
+        invalid.add("10000000000000000.00");
+        for (String salary : invalid) {
+            BusinessException failure = assertThrows(BusinessException.class,
+                    () -> contracts.create(admin, target.id(),
+                            fixed("SAL-BAD", "2026-01-01", "2026-12-31", "r-bad", salary)));
+            assertEquals(400, failure.status());
+            assertEquals("VALIDATION_FAILED", failure.code());
+            assertTrue(failure.fields().containsKey("salary"), String.valueOf(salary));
+        }
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from employee_contract where user_id=?", Integer.class,
+                target.id()));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("旧测试合同清退后单向升级薪资")
+    void salaryMigrationClearsLegacyContracts() throws Exception {
+        UserFact admin = users.create(Role.ADMIN);
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        String table = "employee_contract_mig_" + suffix;
+        try {
+            jdbc.execute("CREATE TABLE " + table + " ("
+                    + "contract_id BIGINT NOT NULL AUTO_INCREMENT,"
+                    + "user_id BIGINT NOT NULL,"
+                    + "attachment_object_key VARCHAR(255) NOT NULL,"
+                    + "contract_no VARCHAR(64) NOT NULL,"
+                    + "term_type VARCHAR(16) NOT NULL,"
+                    + "signed_on DATE NOT NULL,"
+                    + "starts_on DATE NOT NULL,"
+                    + "ends_on DATE NULL,"
+                    + "disabled_at DATETIME(3) NULL,"
+                    + "created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),"
+                    + "updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),"
+                    + "PRIMARY KEY (contract_id),"
+                    + "UNIQUE KEY uk_" + table + "_object (attachment_object_key)"
+                    + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            jdbc.update("INSERT INTO " + table
+                            + "(user_id,attachment_object_key,contract_no,term_type,signed_on,starts_on,ends_on) "
+                            + "VALUES(?,?,?,?,?,?,?)",
+                    admin.id(), "legacy-" + suffix, "LEGACY-1", "FIXED",
+                    java.sql.Date.valueOf("2025-01-01"), java.sql.Date.valueOf("2025-01-01"),
+                    java.sql.Date.valueOf("2025-12-31"));
+            String sql;
+            try (var in = EmployeeContractMysqlTest.class.getResourceAsStream(
+                    "/db/migration/V69__employee_contract_salary.sql")) {
+                assertNotNull(in);
+                sql = new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                        .replace("employee_contract", table)
+                        .replace("ck_" + table + "_salary", "ck_" + table + "_salary");
+            }
+            String withoutComments = java.util.Arrays.stream(sql.split("\\R"))
+                    .filter(line -> !line.trim().startsWith("--"))
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            for (String statement : withoutComments.split(";")) {
+                if (!statement.trim().isEmpty()) {
+                    jdbc.execute(statement);
+                }
+            }
+            assertEquals(0, jdbc.queryForObject("select count(*) from " + table, Integer.class));
+            assertEquals(1, jdbc.queryForObject(
+                    "select count(*) from app_user where user_id=?", Integer.class, admin.id()));
+            assertEquals("decimal(18,2)", jdbc.queryForObject(
+                    "select column_type from information_schema.columns where table_schema=database() "
+                            + "and table_name=? and column_name='salary'",
+                    String.class, table));
+            assertEquals("NO", jdbc.queryForObject(
+                    "select is_nullable from information_schema.columns where table_schema=database() "
+                            + "and table_name=? and column_name='salary'",
+                    String.class, table));
+            jdbc.update("INSERT INTO " + table
+                            + "(user_id,attachment_object_key,contract_no,term_type,signed_on,starts_on,"
+                            + "ends_on,salary) VALUES(?,?,?,?,?,?,?,?)",
+                    admin.id(), "new-" + suffix, "NEW-1", "FIXED",
+                    java.sql.Date.valueOf("2026-01-01"), java.sql.Date.valueOf("2026-01-01"),
+                    java.sql.Date.valueOf("2026-12-31"), new BigDecimal("12000.00"));
+            assertEquals(new BigDecimal("12000.00"), jdbc.queryForObject(
+                    "select salary from " + table + " where contract_no='NEW-1'", BigDecimal.class));
+            assertThrows(org.springframework.dao.DataAccessException.class,
+                    () -> jdbc.update("INSERT INTO " + table
+                                    + "(user_id,attachment_object_key,contract_no,term_type,signed_on,starts_on,"
+                                    + "ends_on,salary) VALUES(?,?,?,?,?,?,?,?)",
+                            admin.id(), "zero-" + suffix, "ZERO-1", "FIXED",
+                            java.sql.Date.valueOf("2027-01-01"), java.sql.Date.valueOf("2027-01-01"),
+                            java.sql.Date.valueOf("2027-12-31"), BigDecimal.ZERO));
+            assertThrows(org.springframework.dao.DataAccessException.class,
+                    () -> jdbc.update("INSERT INTO " + table
+                                    + "(user_id,attachment_object_key,contract_no,term_type,signed_on,starts_on,"
+                                    + "ends_on,salary) VALUES(?,?,?,?,?,?,?,?)",
+                            admin.id(), "neg-" + suffix, "NEG-1", "FIXED",
+                            java.sql.Date.valueOf("2028-01-01"), java.sql.Date.valueOf("2028-01-01"),
+                            java.sql.Date.valueOf("2028-12-31"), new BigDecimal("-1.00")));
+        } finally {
+            jdbc.execute("DROP TABLE IF EXISTS " + table);
+        }
     }
 }

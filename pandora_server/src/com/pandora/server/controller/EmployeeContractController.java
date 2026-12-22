@@ -107,6 +107,18 @@ public class EmployeeContractController {
         return ApiResponse.ok(contracts.upload(actor, userId, file));
     }
 
+    @PostMapping("/users/{userId}/employee-contract-recognitions")
+    @Operation(operationId = "employeeContractRecognition",
+            summary = "用本次上传凭据识别人员与合同候选字段")
+    public ApiResponse<EmployeeContractDtos.Recognition> recognize(
+            @RequestHeader(name = AUTHORIZATION_HEADER, required = false) String token,
+            @PathVariable long userId,
+            @RequestBody EmployeeContractDtos.RecognitionRequest request) {
+        UserFact actor = permissions.currentActor(token);
+        return ApiResponse.ok(contracts.recognize(actor, userId,
+                request == null ? null : request.uploadReceipt()));
+    }
+
     @PostMapping("/users/{userId}/employee-contracts")
     @Operation(operationId = "employeeContractCreate",
             summary = "用本次上传凭据创建合同事实")
