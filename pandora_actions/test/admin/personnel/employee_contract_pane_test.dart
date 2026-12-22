@@ -1,9 +1,10 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/employee_contract_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
+import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/employee_contract_attachment_preview_stub.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/employee_contract_pane.dart';
 import 'package:pandora_actions/admin/features/personnel/widgets/personnel_field_grid.dart';
@@ -12,6 +13,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import 'support/fake_employee_contract_repository.dart';
+import 'support/fake_personnel_repository.dart';
 
 void main() {
   /// 有限帧推进；不使用 `pumpAndSettle`（光标等持续动画会超时）。
@@ -23,8 +25,9 @@ void main() {
 
   Future<EmployeeContractController> openPane(
     WidgetTester tester,
-    FakeEmployeeContractRepository repository,
-  ) async {
+    FakeEmployeeContractRepository repository, {
+    Personnel? employee,
+  }) async {
     final controller = EmployeeContractController(repository: repository);
     addTearDown(controller.dispose);
     await tester.pumpWidget(
@@ -37,6 +40,7 @@ void main() {
               controller: controller,
               userId: '1',
               employeeName: '张三',
+              employee: employee,
               onBack: () {},
             ),
           ),
@@ -47,6 +51,192 @@ void main() {
     await pumpFrames(tester);
     return controller;
   }
+
+  group('合同识别提示', () {
+    late FakeEmployeeContractRepository repo;
+    final employee = testPersonnel(
+      id: '1',
+      name: '张三',
+      idCard: ' 1234x ',
+      phone: '',
+    );
+    const different = EmployeeContractRecognition(
+      idCard: ' 5678x ',
+      name: '李明',
+      phone: '13900000000',
+      salary: '8100.25',
+    );
+    final retry = find.byKey(const Key('employee-contract-retry-recognition'));
+    final submit = find.byKey(const Key('employee-contract-submit'));
+    final warnings = find.textContaining('与当前员工不一致');
+    setUp(() {
+      final selected = contractFixture(contractId: 7);
+      repo = buildSingleContractRepository(selected)
+        ..createdContract = selected
+        ..onRecognize = () async => different;
+      for (final file in ['合同.pdf', '新合同.pdf']) {
+        repo.receipts[file] = EmployeeContractUploadReceipt(
+          receipt: 'receipt-$file',
+          fileName: file,
+          size: 6,
+          expiresAt: DateTime.now().add(const Duration(days: 1)),
+        );
+      }
+    });
+
+    Future<void> upload(
+      WidgetTester tester,
+      EmployeeContractController controller, [
+      String file = '合同.pdf',
+    ]) async {
+      controller.startCreate();
+      await controller.selectFile(
+        fileName: file,
+        bytes: const [37, 80, 68, 70, 45, 49],
+      );
+      await pumpFrames(tester);
+    }
+
+    Future<void> press(WidgetTester tester, Finder button) async {
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await pumpFrames(tester);
+    }
+
+    testWidgets('识别失败或无可识别字段显示提示与重新识别入口且保留附件状态', (tester) async {
+      final controller = await openPane(tester, repo, employee: employee);
+      repo.onRecognize = () async => throw AppFailure.timeout(message: '请求超时');
+      await upload(tester, controller);
+      expect(find.text('识别失败：请求超时'), findsOneWidget);
+      expect(find.text('上传成功：合同.pdf'), findsOneWidget);
+      expect(retry, findsOneWidget);
+      repo.onRecognize = null;
+      await press(tester, retry);
+      expect(find.textContaining('未识别到可识别字段'), findsOneWidget);
+      expect(find.textContaining('识别失败'), findsNothing);
+      expect(find.text('上传成功：合同.pdf'), findsOneWidget);
+      expect(controller.draft.salary, isEmpty);
+      await tester.enterText(
+        find.byKey(const Key('employee-contract-salary')),
+        '9000',
+      );
+      await tester.pump();
+      expect(controller.canSubmit, isTrue);
+      repo.onRecognize = () async => different;
+      await press(tester, retry);
+      expect(find.text('识别完成，请确认预填内容'), findsOneWidget);
+      expect(find.text('9000'), findsOneWidget);
+      expect(retry, findsNothing);
+      expect(repo.uploadCallCount, 1);
+      expect(repo.recognitionCalls, hasLength(3));
+      expect(
+        repo.recognitionCalls,
+        everyElement((userId: '1', uploadReceipt: 'receipt-合同.pdf')),
+      );
+    });
+
+    testWidgets('附件后按字段显示身份证号姓名手机号差异警告并同时显示识别值与员工值', (tester) async {
+      final controller = await openPane(tester, repo, employee: employee);
+      await upload(tester, controller);
+      expect(find.text('8100.25'), findsOneWidget);
+      expect(find.textContaining('识别失败'), findsNothing);
+      expect(warnings, findsNWidgets(3));
+      var bottom = tester
+          .getBottomLeft(
+            find.byKey(const Key('employee-contract-recognition-state')),
+          )
+          .dy;
+      for (final entry in {
+        'idCard': '身份证号与当前员工不一致：识别值 5678x，员工值 1234x',
+        'name': '姓名与当前员工不一致：识别值 李明，员工值 张三',
+        'phone': '手机号与当前员工不一致：识别值 13900000000，员工值 未填写',
+      }.entries) {
+        final row = find.byKey(
+          Key('employee-contract-identity-warning-${entry.key}'),
+        );
+        expect(tester.widget<Text>(row).data, entry.value);
+        expect(tester.getTopLeft(row).dy, greaterThan(bottom));
+        bottom = tester.getBottomLeft(row).dy;
+      }
+      expect(tester.getTopLeft(submit).dy, greaterThan(bottom));
+      expect(controller.fieldErrors, isEmpty);
+    });
+
+    testWidgets('身份差异警告不阻断人工提交且不修改员工资料', (tester) async {
+      final controller = await openPane(tester, repo, employee: employee);
+      await upload(tester, controller);
+      controller.updateSalary('8700');
+      await tester.pump();
+      expect(warnings, findsNWidgets(3));
+      expect(controller.canSubmit, isTrue);
+      final expected = controller.draft.copyWith(salary: '8700.00');
+      await press(tester, submit);
+      expect(repo.createdUserIds, ['1']);
+      expect(repo.createdDrafts, [expected]);
+      expect(employee.name, '张三');
+      expect(employee.idCard, ' 1234x ');
+      expect(employee.phone, isEmpty);
+      expect(warnings, findsNothing);
+      controller.startCreate();
+      await tester.pump();
+      expect(warnings, findsNothing);
+    });
+
+    testWidgets('识别匹配或 null 字段不显示警告', (tester) async {
+      final controller = await openPane(
+        tester,
+        repo,
+        employee: testPersonnel(id: '1', idCard: ' 1234x ', phone: ' 123 '),
+      );
+      for (final result in [
+        const EmployeeContractRecognition(
+          idCard: '1234X',
+          name: ' 张三 ',
+          phone: '123',
+        ),
+        const EmployeeContractRecognition(name: '张三', phone: '  '),
+      ]) {
+        repo.onRecognize = () async => result;
+        await upload(tester, controller);
+        expect(warnings, findsNothing);
+        expect(find.text('识别完成，请确认预填内容'), findsOneWidget);
+      }
+    });
+
+    testWidgets('无 employee 快照或识别未成功时不显示警告', (tester) async {
+      final without = await openPane(tester, repo);
+      await upload(tester, without);
+      expect(without.recognition, different);
+      expect(warnings, findsNothing);
+      final controller = await openPane(tester, repo, employee: employee);
+      final pending = Completer<EmployeeContractRecognition>();
+      repo.onRecognize = () => pending.future;
+      await upload(tester, controller);
+      expect(find.text('正在识别合同内容…'), findsOneWidget);
+      expect(warnings, findsNothing);
+      pending.completeError(AppFailure.timeout());
+      await pumpFrames(tester);
+      expect(find.textContaining('识别失败'), findsOneWidget);
+      expect(warnings, findsNothing);
+    });
+
+    testWidgets('切换员工或替换文件后旧警告消失', (tester) async {
+      final controller = await openPane(tester, repo, employee: employee);
+      await upload(tester, controller);
+      expect(warnings, findsNWidgets(3));
+      repo.onRecognize = null;
+      await upload(tester, controller, '新合同.pdf');
+      expect(warnings, findsNothing);
+      repo.onRecognize = () async => different;
+      await upload(tester, controller);
+      expect(warnings, findsNWidgets(3));
+      await controller.load('2');
+      controller.startCreate();
+      await pumpFrames(tester);
+      expect(warnings, findsNothing);
+    });
+  });
 
   testWidgets('合同事实只读且新建表单使用同一值列', (tester) async {
     final selected = contractFixture(
@@ -658,6 +848,7 @@ void main() {
     controller.updateSignedOn(DateTime(2026, 5, 1));
     controller.updateStartsOn(DateTime(2026, 5, 2));
     controller.updateSalary('12000');
+
     await controller.selectFile(
       fileName: 'contract.pdf',
       bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
@@ -837,6 +1028,7 @@ void main() {
     final controller = await openPane(tester, repository);
     controller.startCreate();
     controller.updateSalary('12000');
+
     await controller.selectFile(
       fileName: 'contract.pdf',
       bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
@@ -901,13 +1093,15 @@ void main() {
 
   testWidgets('识别或字段普通通知不关闭草稿预览', (tester) async {
     final selected = contractFixture(contractId: 7);
+    final firstRecognition = Completer<EmployeeContractRecognition>();
     final repository = buildSingleContractRepository(selected)
       ..receipts['contract.pdf'] = EmployeeContractUploadReceipt(
         receipt: 'receipt-draft',
         fileName: 'contract.pdf',
         size: 6,
         expiresAt: DateTime.now().add(const Duration(days: 7)),
-      );
+      )
+      ..onRecognize = () => firstRecognition.future;
     final controller = await openPane(tester, repository);
     controller.startCreate();
     await controller.selectFile(
@@ -917,6 +1111,41 @@ void main() {
     await pumpFrames(tester);
     await tester.tap(find.byKey(const Key('employee-contract-draft-preview')));
     await pumpFrames(tester);
+
+    final pdfView = tester.widget<EmployeeContractPdfView>(
+      find.byType(EmployeeContractPdfView),
+    );
+    expect(
+      controller.recognitionPhase,
+      EmployeeContractRecognitionPhase.recognizing,
+    );
+    firstRecognition.completeError(AppFailure.server());
+    await pumpFrames(tester);
+    expect(
+      controller.recognitionPhase,
+      EmployeeContractRecognitionPhase.failed,
+    );
+    expect(tester.widget(find.byType(EmployeeContractPdfView)), same(pdfView));
+
+    final retryRecognition = Completer<EmployeeContractRecognition>();
+    repository.onRecognize = () => retryRecognition.future;
+    final retry = controller.retryRecognition();
+    await pumpFrames(tester);
+    expect(
+      controller.recognitionPhase,
+      EmployeeContractRecognitionPhase.recognizing,
+    );
+    expect(tester.widget(find.byType(EmployeeContractPdfView)), same(pdfView));
+    retryRecognition.complete(
+      const EmployeeContractRecognition(salary: '8100.25'),
+    );
+    await retry;
+    await pumpFrames(tester);
+    expect(
+      controller.recognitionPhase,
+      EmployeeContractRecognitionPhase.succeeded,
+    );
+    expect(tester.widget(find.byType(EmployeeContractPdfView)), same(pdfView));
 
     // 普通字段编辑触发 controller 通知，isCurrent() 仍为真，预览保持。
     controller.updateContractNo('HT-EDIT');

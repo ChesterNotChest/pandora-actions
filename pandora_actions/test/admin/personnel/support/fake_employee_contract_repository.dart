@@ -76,6 +76,21 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
       <int, EmployeeContractReminderPage>{};
   final Map<int, AppFailure> reminderFailuresByCall = <int, AppFailure>{};
 
+  final recognitionCalls = <({String userId, String uploadReceipt})>[];
+  Future<EmployeeContractRecognition> Function()? onRecognize;
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    recognitionCalls.add((userId: userId, uploadReceipt: uploadReceipt));
+    final recognize = onRecognize;
+    return recognize == null
+        ? const EmployeeContractRecognition()
+        : await recognize();
+  }
+
   int listCallCount = 0;
   int loadCallCount = 0;
   int uploadCallCount = 0;
@@ -151,16 +166,6 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
       throw AppFailure.server(message: '替身未配置文件 $fileName 的上传。');
     }
     return receipt;
-  }
-
-  @override
-  Future<EmployeeContractRecognition> recognizeContract({
-    required String userId,
-    required String uploadReceipt,
-  }) async {
-    recognitionCallCount += 1;
-    if (nextRecognitionFailure != null) throw nextRecognitionFailure!;
-    return recognition ?? const EmployeeContractRecognition();
   }
 
   @override

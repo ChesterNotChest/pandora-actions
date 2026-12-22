@@ -160,6 +160,50 @@ void main() {
     expect(disabled.disabledAt, DateTime(2026, 6, 1, 8, 30));
   });
 
+  test('合同识别仅发送上传凭据并保留本地日期与空字段', () async {
+    backend.handler = (_) async => ok({
+      'startsOn': '2028-02-29',
+      'salary': '8000.00',
+      'name': '王明',
+      'endsOn': null,
+    });
+    final result = await repository.recognizeContract(
+      userId: '7',
+      uploadReceipt: 'receipt',
+    );
+    final request = backend.requests.single;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/users/7/employee-contract-recognitions');
+    expect(request.headers['Authorization'], 'Bearer test-token');
+    expect(requestJson(request), {'uploadReceipt': 'receipt'});
+    expect(backend.api.lastRequestTimeout, const Duration(seconds: 180));
+    expect(result.startsOn, DateTime(2028, 2, 29));
+    expect(result.startsOn!.isUtc, isFalse);
+    expect(result.endsOn, isNull);
+    expect(result.salary, '8000.00');
+    expect(result.name, '王明');
+    expect(result.phone, isNull);
+    expect(result.idCard, isNull);
+    for (final value in [
+      '2027-02-29',
+      '2026-1-01',
+      '2026-01-01T00:00:00Z',
+      123,
+    ]) {
+      backend.handler = (_) async => ok({'endsOn': value});
+      await expectLater(
+        repository.recognizeContract(userId: '7', uploadReceipt: 'r'),
+        throwsA(
+          isA<AppFailure>().having(
+            (e) => e.kind,
+            'kind',
+            FailureKind.malformedResponse,
+          ),
+        ),
+      );
+    }
+  });
+
   test('创建合同提交契约字段与上传凭据', () async {
     backend.handler = (http.Request request) async => ok(contractJson(id: 9));
     final draft = EmployeeContractDraft(
@@ -178,12 +222,24 @@ void main() {
     expect(backend.requests.single.method, 'POST');
     expect(backend.requests.single.url.path, '/api/users/1/employee-contracts');
     final body = requestJson(backend.requests.single);
+    expect(body['salary'], '12000.50');
+    expect(
+      body.keys,
+      unorderedEquals([
+        'contractNo',
+        'termType',
+        'signedOn',
+        'startsOn',
+        'endsOn',
+        'uploadReceipt',
+        'salary',
+      ]),
+    );
     expect(body['contractNo'], 'HT-009');
     expect(body['termType'], 'FIXED');
     expect(body['signedOn'], '2026-05-01');
     expect(body['startsOn'], '2026-05-02');
     expect(body['endsOn'], '2026-12-31');
-    expect(body['salary'], '12000.50');
     expect(body['uploadReceipt'], 'receipt-1');
   });
 
@@ -298,6 +354,7 @@ void main() {
       startsOn: DateTime(2026, 5, 2),
       endsOn: DateTime(2026, 12, 31),
       salary: '12000',
+
       uploadReceipt: 'receipt-1',
     );
 
@@ -608,6 +665,14 @@ void main() {
           'asOfDate': '2026-06-01',
         });
       }
+      if (path == '/api/users/1/employee-contract-recognitions') {
+        return ok({
+          'name': '李明',
+          'idCard': '5678X',
+          'phone': '13900000000',
+          'salary': '9700.00',
+        });
+      }
       if (path == '/api/users/1/employee-contract-uploads') {
         return ok(<String, dynamic>{
           'uploadReceipt': 'receipt-e2e',
@@ -688,8 +753,11 @@ void main() {
     controller.updateTermType(EmployeeContractTermType.indefinite);
     controller.updateSignedOn(DateTime(2026, 5, 1));
     controller.updateStartsOn(DateTime(2026, 5, 2));
-    controller.updateSalary('12000');
+    controller.updateSalary('8500');
+
     await controller.selectFile(fileName: 'contract.pdf', bytes: pdfBytes);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.recognition?.name, '李明');
     expect(controller.receipt?.receipt, 'receipt-e2e');
     expect(controller.canSubmit, isTrue);
 
@@ -701,7 +769,12 @@ void main() {
       (http.Request r) =>
           r.method == 'POST' && r.url.path == '/api/users/1/employee-contracts',
     );
-    expect(requestJson(firstCreate)['uploadReceipt'], 'receipt-e2e');
+    final body = requestJson(firstCreate);
+    expect(body['uploadReceipt'], 'receipt-e2e');
+    expect(body['salary'], '8500.00');
+    expect(body.keys, isNot(contains('name')));
+    expect(body.keys, isNot(contains('idCard')));
+    expect(body.keys, isNot(contains('phone')));
 
     expect(await controller.submit(), isTrue);
     expect(createCalls, 2);
