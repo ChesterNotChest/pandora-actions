@@ -26,6 +26,7 @@ public final class EmployeeContractDtos {
             LocalDate signedOn,
             LocalDate startsOn,
             LocalDate endsOn,
+            String salary,
             @Schema(description = "DISABLED / PENDING / ACTIVE / EXPIRED") String status,
             @Schema(description = "仅在生效中且 0–30 天内非空") Integer daysRemaining,
             String attachmentName,
@@ -51,6 +52,24 @@ public final class EmployeeContractDtos {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate signedOn,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDate startsOn,
             @Schema(description = "INDEFINITE 必须为空；FIXED 必须不早于 startsOn") LocalDate endsOn,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "人民币月薪，最多 16 位整数与 2 位小数且大于 0") String salary,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "本员工本次上传返回的签名凭据") String uploadReceipt) {
+    }
+
+    @Schema(name = "EmployeeContractRecognition")
+    public record Recognition(
+            String idCard,
+            String name,
+            String phone,
+            LocalDate startsOn,
+            LocalDate endsOn,
+            String salary) {
+    }
+
+    @Schema(name = "EmployeeContractRecognitionRequest")
+    public record RecognitionRequest(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                     description = "本员工本次上传返回的签名凭据") String uploadReceipt) {
     }

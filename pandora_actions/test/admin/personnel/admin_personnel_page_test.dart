@@ -1178,6 +1178,14 @@ void main() {
         );
         await pumpFrames(tester);
       }
+      await tester.ensureVisible(
+        find.byKey(const Key('employee-contract-salary')),
+      );
+      await tester.enterText(
+        find.byKey(const Key('employee-contract-salary')),
+        '12000',
+      );
+      await pumpFrames(tester);
       await tester.tap(find.byKey(const Key('employee-contract-select-file')));
       await pumpFrames(tester);
       expect(

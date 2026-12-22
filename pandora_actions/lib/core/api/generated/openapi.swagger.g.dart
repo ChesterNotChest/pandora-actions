@@ -469,6 +469,28 @@ Map<String, dynamic> _$ApiResponseEmployeeContractPageToJson(
   'success': instance.success,
 };
 
+ApiResponseEmployeeContractRecognition
+_$ApiResponseEmployeeContractRecognitionFromJson(Map<String, dynamic> json) =>
+    ApiResponseEmployeeContractRecognition(
+      data: json['data'] == null
+          ? null
+          : EmployeeContractRecognition.fromJson(
+              json['data'] as Map<String, dynamic>,
+            ),
+      error: json['error'] == null
+          ? null
+          : ApiError.fromJson(json['error'] as Map<String, dynamic>),
+      success: json['success'] as bool?,
+    );
+
+Map<String, dynamic> _$ApiResponseEmployeeContractRecognitionToJson(
+  ApiResponseEmployeeContractRecognition instance,
+) => <String, dynamic>{
+  'data': instance.data?.toJson(),
+  'error': instance.error?.toJson(),
+  'success': instance.success,
+};
+
 ApiResponseEmployeeContractReminderResponse
 _$ApiResponseEmployeeContractReminderResponseFromJson(
   Map<String, dynamic> json,
@@ -2436,6 +2458,7 @@ EmployeeContractCreateRequest _$EmployeeContractCreateRequestFromJson(
   endsOn: json['endsOn'] == null
       ? null
       : DateTime.parse(json['endsOn'] as String),
+  salary: json['salary'] as String,
   signedOn: DateTime.parse(json['signedOn'] as String),
   startsOn: DateTime.parse(json['startsOn'] as String),
   termType: json['termType'] as String,
@@ -2447,6 +2470,7 @@ Map<String, dynamic> _$EmployeeContractCreateRequestToJson(
 ) => <String, dynamic>{
   'contractNo': instance.contractNo,
   'endsOn': _dateToJson(instance.endsOn),
+  'salary': instance.salary,
   'signedOn': _dateToJson(instance.signedOn),
   'startsOn': _dateToJson(instance.startsOn),
   'termType': instance.termType,
@@ -2483,6 +2507,7 @@ EmployeeContractItem _$EmployeeContractItemFromJson(
   endsOn: json['endsOn'] == null
       ? null
       : DateTime.parse(json['endsOn'] as String),
+  salary: json['salary'] as String?,
   signedOn: json['signedOn'] == null
       ? null
       : DateTime.parse(json['signedOn'] as String),
@@ -2504,6 +2529,7 @@ Map<String, dynamic> _$EmployeeContractItemToJson(
   'disabledAt': instance.disabledAt?.toIso8601String(),
   'downloadPath': instance.downloadPath,
   'endsOn': _dateToJson(instance.endsOn),
+  'salary': instance.salary,
   'signedOn': _dateToJson(instance.signedOn),
   'startsOn': _dateToJson(instance.startsOn),
   'status': instance.status,
@@ -2538,6 +2564,42 @@ Map<String, dynamic> _$EmployeeContractPageToJson(
   'size': instance.size,
   'total': instance.total,
 };
+
+EmployeeContractRecognition _$EmployeeContractRecognitionFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractRecognition(
+  endsOn: json['endsOn'] == null
+      ? null
+      : DateTime.parse(json['endsOn'] as String),
+  idCard: json['idCard'] as String?,
+  name: json['name'] as String?,
+  phone: json['phone'] as String?,
+  salary: json['salary'] as String?,
+  startsOn: json['startsOn'] == null
+      ? null
+      : DateTime.parse(json['startsOn'] as String),
+);
+
+Map<String, dynamic> _$EmployeeContractRecognitionToJson(
+  EmployeeContractRecognition instance,
+) => <String, dynamic>{
+  'endsOn': _dateToJson(instance.endsOn),
+  'idCard': instance.idCard,
+  'name': instance.name,
+  'phone': instance.phone,
+  'salary': instance.salary,
+  'startsOn': _dateToJson(instance.startsOn),
+};
+
+EmployeeContractRecognitionRequest _$EmployeeContractRecognitionRequestFromJson(
+  Map<String, dynamic> json,
+) => EmployeeContractRecognitionRequest(
+  uploadReceipt: json['uploadReceipt'] as String,
+);
+
+Map<String, dynamic> _$EmployeeContractRecognitionRequestToJson(
+  EmployeeContractRecognitionRequest instance,
+) => <String, dynamic>{'uploadReceipt': instance.uploadReceipt};
 
 EmployeeContractReminderItem _$EmployeeContractReminderItemFromJson(
   Map<String, dynamic> json,

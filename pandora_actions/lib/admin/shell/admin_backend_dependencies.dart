@@ -175,8 +175,9 @@ class _BackendAdminApi implements AdminApi {
   @override
   Future<dynamic> invoke(
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
-    request,
-  ) => _backend.invoke(request);
+    request, {
+    Duration? requestTimeout,
+  }) => _backend.invoke(request, requestTimeout: requestTimeout);
 
   @override
   Future<Uint8List> fetchBinary(String path, {String? label}) =>
