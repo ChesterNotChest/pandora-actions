@@ -37,3 +37,10 @@ VERDICT: APPROVE
   - `SmtpEmailDeliveryTest.plainSmtpWithTlsExplicitlyDisabledStillAuthenticatesAndSends`：显式关闭 STARTTLS/SSL 时仍完成 AUTH 与邮件提交并返回 `ACCEPTED`。
   - `MessageDeliveryConfigurationTest`：校验 587 开启时 `starttls.enable` 与 `starttls.required` 均为 `true`，465/25 关闭时均为 `false`，并校验 `application.yml` 的两个键均绑定 `${SMTP_STARTTLS_ENABLED:false}`。
 - 验证证据：在 `outputs/worktrees/pr158/pandora_server` 运行 `.\mvnw.cmd "-Dtest=MessageDeliveryConfigurationTest,TextbeltSmsDeliveryTest,SmtpEmailDeliveryTest" test`，15 项全部通过（配置 4、SMTP 6、Textbelt 5），退出码 0；未执行真实短信/邮件外发、未运行全量测试。当前修复未自行批准，等待父代理复核后推送。
+
+## 归档收尾记录（2026-12-22）
+
+- PR #158 当前审批为 APPROVED，正文迟到超时与 STARTTLS 两项修复已纳入分支。
+- 核对 12 项任务全部完成，三个现有 Surefire 报告合计 15 项通过，失败、错误和跳过均为 0。
+- 主规格 `standard--backend-message-delivery/spec.md` 已同步全部五项需求及场景，保留原 Purpose；对应 `test-plan.md` 已按实际测试定位器同步。
+- `openspec validate --specs` 为 79 项通过，变更 strict 校验通过；随后归档至本目录，保留全部规划与审查记录。
