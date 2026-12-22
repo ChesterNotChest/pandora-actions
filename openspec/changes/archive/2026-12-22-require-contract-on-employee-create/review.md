@@ -67,3 +67,11 @@ None.
 ## Verdict
 
 VERDICT: APPROVE
+## 2026-12-22 基础能力接入与收尾验收
+
+- 已将最新 dev（66094ca8，含 #165 基础识别/薪资/OCR 与 #163 共享预览）合入本分支，合并提交 72defaa2；保留原 PR160 贡献提交作者与时钟。
+- 冲突解决保留 PR160 待入职上传/识别、清理互斥、人员与首份合同原子创建、表单与共享预览流程，同时接入 dev 的生成客户端、月薪模型、基础识别/OCR 与清理实现。
+- 修复基础能力接入后暴露的接口缺口：在合同模型中补齐共享 EmployeeContractRules 草稿/PDF/月薪校验；BackendApi 解码 2xx 原始 JSON 并稳定映射生成响应格式/类型错误为 malformedResponse；去重测试合同替身识别字段/方法；按首份合同必填规则更新既有人员表单/页面测试夹具。
+- 通过现有 scripts/ci/check_contract.py --refresh 刷新 OpenAPI（含待入职上传/识别端点）与生成客户端。
+- 验证：相关前端测试文件 128 项通过，全量 lutter test --no-pub 4168 项通过（2 项既定跳过），lutter analyze --no-pub 无问题，Dart 格式检查通过；相关后端套件通过（EmployeeContractHttpTest 26 项新流程/回归用例通过，真实 native OCR 用例在无 /opt 运行包的 Windows 本机不可执行，已由 #165 容器验收；EmployeeContractMysqlTest、EmployeeContractCleanupTest、EmployeeContractOssTest、用户/审计/ConditionalReadRevision 相关测试类全部通过）；openspec validate --specs 79 项全部通过。
+- 任务与测试清单全部完成，主规格已同步，ackend--user、ackend--employee-contract、rontend--admin-personnel Anvil sidecar 已按本变更更新，按流程归档本 change。无遗留阻塞项。
