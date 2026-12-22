@@ -64,7 +64,6 @@ class _Repository extends NotificationRepository {
   Future<void> delete(int id) async {}
 }
 
-
 class _LiaisonCustomerRepository implements CustomerRepository {
   _LiaisonCustomerRepository({required this.locate, required this.list});
 
@@ -307,7 +306,11 @@ void main() {
             customerId: 44,
             authorUserId: 7,
             authorName: '王敏',
-            liaisonAt: DateTime.utc(2026, 12, 1).subtract(Duration(minutes: id)),
+            liaisonAt: DateTime.utc(
+              2026,
+              12,
+              1,
+            ).subtract(Duration(minutes: id)),
             content: id == 66 ? '目标正文' : '对接内容 $id',
             status: id == 66
                 ? CustomerLiaisonStatus.pending
@@ -363,8 +366,10 @@ void main() {
         routes: <RouteBase>[
           GoRoute(
             path: '/notifications/:id',
-            builder: (_, _) =>
-                NotificationDetailPage(repository: notificationRepository, id: 101),
+            builder: (_, _) => NotificationDetailPage(
+              repository: notificationRepository,
+              id: 101,
+            ),
           ),
           GoRoute(
             path: '/customers/:id',
@@ -387,7 +392,11 @@ void main() {
       await tester.tap(action);
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/customers/44', reason: event);
-      expect(router.state.uri.queryParameters['liaisonId'], '66', reason: event);
+      expect(
+        router.state.uri.queryParameters['liaisonId'],
+        '66',
+        reason: event,
+      );
       expect(locateCalls, [(66, 20)], reason: event);
       expect(listCalls, [(2, 20)], reason: event);
       expect(find.byKey(const ValueKey('liaison-timeline-66')), findsOneWidget);

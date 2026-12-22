@@ -54,6 +54,24 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  # ── SMTP 邮件（公共消息能力）─────────────────────────────────
+  # 主机与发件人为空时邮件发送返回 UNCONFIGURED；465 SSL、587 STARTTLS
+  # 与 25/普通 SMTP 认证均通过以下环境变量显式配置。
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:25}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS_ENABLED:false}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS_ENABLED:false}
+      mail.smtp.ssl.enable: ${SMTP_SSL_ENABLED:false}
+      mail.smtp.connectiontimeout: ${SMTP_CONNECTION_TIMEOUT_MS:5000}
+      mail.smtp.timeout: ${SMTP_READ_TIMEOUT_MS:5000}
+      mail.smtp.writetimeout: ${SMTP_WRITE_TIMEOUT_MS:5000}
+
   # 传输层需容纳劳动合同 20 MiB 上限与 multipart 封装开销；
   # 头像原有 2 MiB 业务限制继续由头像入口单独校验。
   servlet:
@@ -152,6 +170,17 @@ pandora:
     request-timeout-ms: ${OSS_REQUEST_TIMEOUT_MS:10000}
     total-timeout-ms: ${OSS_TOTAL_TIMEOUT_MS:30000}
     max-attempts: ${OSS_MAX_ATTEMPTS:2}
+
+  # ── 公共消息发送 ────────────────────────────────────────────
+  # Textbelt key 默认为空（官方公共测试 key textbelt 仅在显式配置时使用）；
+  # 邮箱发件人与 spring.mail.* 配合判断邮件配置是否完整。
+  messaging:
+    textbelt:
+      api-key: ${TEXTBELT_API_KEY:}
+      connect-timeout-ms: ${TEXTBELT_CONNECT_TIMEOUT_MS:3000}
+      request-timeout-ms: ${TEXTBELT_REQUEST_TIMEOUT_MS:8000}
+    mail:
+      from: ${SMTP_FROM:}
 
   # ── 节假日来源自动更新 ──────────────────────────────────────
   # 生产 profile 默认开启；开发和测试默认读取本地快照，避免测试访问外网。

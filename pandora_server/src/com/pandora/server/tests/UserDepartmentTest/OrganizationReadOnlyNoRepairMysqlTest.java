@@ -163,11 +163,11 @@ public class OrganizationReadOnlyNoRepairMysqlTest {
         long viewer12 = base + 6;
         long departed = base + 7;
         long crossOwner = base + 8;
-        int dept1 = 51_000 + (int) (base % 1_000);
+        int dept1 = jdbc.queryForObject("select coalesce(max(dept_id),0)+1 from department", Integer.class);
         int dept2 = dept1 + 1;
         int dept3 = dept1 + 2;
-        int team1 = dept1 + 100;
-        int team2 = dept2 + 100;
+        int team1 = jdbc.queryForObject("select coalesce(max(team_id),0)+1 from team", Integer.class);
+        int team2 = team1 + 1;
         jdbc.update("insert into app_user(user_id,username,password_hash,real_name,position_name,"
                         + "status,department_id,team_id) values(?,?,?,?,?,'ENABLED',?,?)",
                 founder, "ro_founder_" + base, "x", "创始人", "创始人", null, null);

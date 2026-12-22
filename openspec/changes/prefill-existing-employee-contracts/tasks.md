@@ -9,7 +9,7 @@
 
 - [X] 2.1 按 design D1/D3 从当前员工快照逐项比较身份证号、姓名、手机号，在附件之后分别显示不符字段的识别值和员工值；匹配及 null 项不提示，合同提交保持原权限及校验。扩展并运行 `employee_contract_pane_test.dart` 对应三项差异用例，断言提交不带身份字段且未调用人员更新接口；覆盖同一 Requirement 的 `三个身份字段分别显示差异警告且不阻断提交`。
 - [X] 2.2.1 按 design D2 将手改集合和识别草稿按员工保存、恢复；替换、放弃、失权及成功提交按相应生命周期清理，提交成功后递增识别代数并隔离下一份草稿。按 design D1 明确识别日期严格解析为本地 `DateTime?`、不做时区漂移；在 `pandora_actions/lib/admin/pages/admin_personnel_page.dart` 传递员工快照。运行 test-plan 中手改保护、提交清理、跨员工、替换迟到响应及无 employee/未成功不显示警告 controller/pane 用例；覆盖同一 Requirement 的 `手改保护、提交清理与迟到结果丢弃` 与身份差异警告相关断言。
-- [ ] 2.2.2 等 `preview-employee-contract-inline` 提供共享入口后，按 design D3 在 `EmployeeContractPane` 复用 `showEmployeeContractAttachmentPreview` 及 `closeSignal` / `isCurrent` 关闭契约，保留独立下载。运行共享预览变更在 `employee_contract_pane_test.dart` 中的相关用例，并在管理端验收已保存合同和已上传草稿的同页预览。确认识别中、成功、失败及普通字段通知均保持同一附件预览，替换附件或切换员工后关闭旧预览。
+- [X] 2.2.2 等 `preview-employee-contract-inline` 提供共享入口后，按 design D3 在 `EmployeeContractPane` 复用 `showEmployeeContractAttachmentPreview` 及 `closeSignal` / `isCurrent` 关闭契约，保留独立下载。运行共享预览变更在 `employee_contract_pane_test.dart` 中的相关用例，并在管理端验收已保存合同和已上传草稿的同页预览。确认识别中、成功、失败及普通字段通知均保持同一附件预览，替换附件或切换员工后关闭旧预览。
 
 ## Workflow follow-up
 
