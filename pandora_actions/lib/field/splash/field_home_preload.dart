@@ -1,5 +1,6 @@
 import '../../core/time/business_time.dart';
 import '../api/field_data_sources.dart';
+import '../features/calendar/calendar_date_math.dart';
 import '../features/home/home_models.dart';
 import '../features/home/home_repository.dart';
 import '../features/daily_plans/daily_plan_models.dart';
@@ -86,12 +87,21 @@ class _Home implements FieldHomeRepository {
 class _Daily implements DailyPlansRepository {
   _Daily(this.original, BusinessTime time, DateTime Function() now) {
     final day = time.today(now);
-    // 与首页ensureLoaded保持同一窗口：当前月及相邻两个月。
-    for (final delta in [-1, 0, 1]) {
-      final range = DailyPlanTimes.monthRange(
-        time,
-        DateTime.utc(day.year, day.month + delta),
-      );
+    final DateTime month = DateTime.utc(day.year, day.month);
+    final DateTime firstVisibleMonth = CalendarDateMath.startOfMonth(
+      CalendarDateMath.startOfWeek(month),
+    );
+    final DateTime firstActiveMonth = CalendarDateMath.addMonths(
+      firstVisibleMonth,
+      -1,
+    );
+    final DateTime lastActiveMonth = CalendarDateMath.addMonths(month, 1);
+    for (
+      DateTime cursor = firstActiveMonth;
+      !cursor.isAfter(lastActiveMonth);
+      cursor = CalendarDateMath.addMonths(cursor, 1)
+    ) {
+      final range = DailyPlanTimes.monthRange(time, cursor);
       _plans[range] = _start(
         () => original.readRange(start: range.start, end: range.end),
       );

@@ -53,6 +53,11 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<!-- 公共消息能力使用 Spring Boot 管理的 JavaMailSender 发送纯文本 SMTP 邮件。 -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 		<!--
 			OpenAPI 契约生成。3.x 线对应 Spring Boot 4（2.x 线对应 Boot 3）。
 			契约由控制器代码派生，是本项目两端 API 客户端的唯一真相来源。
@@ -68,6 +73,12 @@
 			<groupId>org.apache.pdfbox</groupId>
 			<artifactId>pdfbox</artifactId>
 			<version>3.0.3</version>
+		</dependency>
+		<!-- 本地微信 OCR SDK 的固定 JNA 版本；不引入云 OCR SDK。 -->
+		<dependency>
+			<groupId>net.java.dev.jna</groupId>
+			<artifactId>jna</artifactId>
+			<version>5.14.0</version>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>

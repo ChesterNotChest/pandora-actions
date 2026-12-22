@@ -11,6 +11,8 @@ import '../attachment_downloader.dart';
 import '../contract_file_picker.dart';
 import '../employee_contract_controller.dart';
 import '../employee_contract_models.dart';
+import '../personnel_models.dart';
+import 'employee_contract_attachment_preview.dart';
 
 /// 离开新建合同草稿时的三种决策（窗格内确认，宿主只接收最终 onBack）。
 enum _ContractsLeaveDecision { save, discard, cancel }
@@ -26,6 +28,7 @@ class EmployeeContractPane extends StatefulWidget {
     required this.userId,
     required this.onBack,
     this.employeeName = '',
+    this.employee,
     this.onPickPdf,
     this.onCreateDisabled,
     this.onDisableSelected,
@@ -40,6 +43,7 @@ class EmployeeContractPane extends StatefulWidget {
 
   /// 当前选中员工名；只用于标题，不承担授权。
   final String employeeName;
+  final Personnel? employee;
 
   final VoidCallback onBack;
 
@@ -67,7 +71,16 @@ class EmployeeContractPane extends StatefulWidget {
 }
 
 class _EmployeeContractPaneState extends State<EmployeeContractPane> {
+  final _salaryController = TextEditingController();
   final TextEditingController _contractNoController = TextEditingController();
+
+  /// 本窗格当前是否打开了附件预览；防止叠加多个预览窗。
+  bool _previewOpen = false;
+
+  /// 本窗格打开的预览路由引用；卸载时据此精确移除，不误关其它弹窗。
+  final ValueNotifier<Route<void>?> _previewRoute = ValueNotifier<Route<void>?>(
+    null,
+  );
 
   @override
   void initState() {
@@ -81,6 +94,8 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   void didUpdateWidget(EmployeeContractPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      // 控制器被替换：旧预览已失效，兜底关闭本窗格打开的预览路由。
+      _closeOwnPreview();
       oldWidget.controller.removeListener(_handleChanged);
       widget.controller.addListener(_handleChanged);
       _syncControllerText();
@@ -94,9 +109,78 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     unawaited(widget.controller.load(widget.userId));
   }
 
+  /// 兜底关闭本窗格打开的预览路由；只移除本预览 route，不误关其它弹窗。
+  void _closeOwnPreview() {
+    if (!_previewOpen) return;
+    _previewOpen = false;
+    final Route<void>? route = _previewRoute.value;
+    _previewRoute.value = null;
+    if (route != null && route.isActive) {
+      route.navigator!.removeRoute(route);
+    }
+  }
+
+  /// 打开已保存合同的受控附件预览。
+  Future<void> _openSavedPreview(EmployeeContract contract) async {
+    if (_previewOpen) return;
+    final EmployeeContractController controller = widget.controller;
+    final String? userId = controller.userId;
+    final int? contractId = controller.selectedContractId;
+    _previewOpen = true;
+    try {
+      await showEmployeeContractAttachmentPreview(
+        context,
+        contract.attachmentName,
+        loadBytes: () => controller.loadSelectedAttachmentForPreview(),
+        closeSignal: controller,
+        routeRef: _previewRoute,
+        isCurrent: () =>
+            mounted &&
+            identical(widget.controller, controller) &&
+            controller.userId == userId &&
+            controller.selectedContractId == contractId &&
+            controller.selectedContract?.contractId == contractId &&
+            controller.mode == EmployeeContractPaneMode.list,
+      );
+    } finally {
+      _previewOpen = false;
+    }
+  }
+
+  /// 打开上传成功但未提交草稿的本地字节预览。
+  Future<void> _openDraftPreview(EmployeeContractSelectedFile file) async {
+    if (_previewOpen) return;
+    final EmployeeContractController controller = widget.controller;
+    final String? userId = controller.userId;
+    _previewOpen = true;
+    try {
+      await showEmployeeContractAttachmentPreview(
+        context,
+        file.fileName,
+        bytes: file.bytes,
+        closeSignal: controller,
+        routeRef: _previewRoute,
+        isCurrent: () =>
+            mounted &&
+            identical(widget.controller, controller) &&
+            controller.userId == userId &&
+            controller.mode == EmployeeContractPaneMode.create &&
+            identical(controller.selectedFile, file) &&
+            controller.attachmentPhase ==
+                EmployeeContractAttachmentPhase.uploaded,
+      );
+    } finally {
+      _previewOpen = false;
+    }
+  }
+
   @override
   void dispose() {
+    // 窗格卸载：先精确移除本预览路由，再释放引用。
+    _closeOwnPreview();
+    _previewRoute.dispose();
     widget.controller.removeListener(_handleChanged);
+    _salaryController.dispose();
     _contractNoController.dispose();
     super.dispose();
   }
@@ -107,6 +191,10 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
   }
 
   void _syncControllerText() {
+    final salary = widget.controller.draft.salary;
+    if (_salaryController.text != salary) {
+      _salaryController.text = salary;
+    }
     final value = widget.controller.draft.contractNo;
     if (_contractNoController.text != value) {
       _contractNoController.text = value;
@@ -390,16 +478,24 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                   ? '无固定期限'
                   : AppDate.dayShort(contract.endsOn!),
             ),
+            _FactRow(label: '月薪（人民币元）', value: contract.salary),
             const SizedBox(height: AppSpace.sm),
             Row(
               children: <Widget>[
                 Text('附件', style: text.dense),
                 const SizedBox(width: AppSpace.xs),
                 Expanded(
-                  child: AdminOverflowText(
-                    text: contract.attachmentName,
-                    style: text.body,
-                    semanticsLabel: '附件 ${contract.attachmentName}',
+                  child: InkWell(
+                    key: const Key('employee-contract-attachment-preview'),
+                    onTap: () => unawaited(_openSavedPreview(contract)),
+                    child: AdminOverflowText(
+                      text: contract.attachmentName,
+                      style: text.body.copyWith(
+                        color: colors.focus,
+                        decoration: TextDecoration.underline,
+                      ),
+                      semanticsLabel: '附件 ${contract.attachmentName}，点击预览',
+                    ),
                   ),
                 ),
               ],
@@ -441,6 +537,20 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     EmployeeContractController controller,
   ) {
     final errors = controller.fieldErrors;
+    final employee = widget.employee;
+    final recognition = controller.recognition;
+    final warnings =
+        employee != null &&
+            employee.id == widget.userId &&
+            employee.id == controller.userId &&
+            recognition != null
+        ? identityMismatches(
+            recognition,
+            idCard: employee.idCard,
+            name: employee.name,
+            phone: employee.phone,
+          )
+        : const <EmployeeContractIdentityMismatch>[];
     return PaperCard(
       outerBorder: true,
       child: Padding(
@@ -533,11 +643,38 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                   onChanged: controller.updateEndsOn,
                 ),
               ),
+            const SizedBox(height: AppSpace.xs),
+            PersonnelFieldGridRow(
+              label: '月薪（人民币元）',
+              child: PaperTextField(
+                key: const Key('employee-contract-salary'),
+                semanticLabel: '月薪（人民币元）',
+                controller: _salaryController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                dense: true,
+                enabled: !controller.isSubmitting,
+                errorText: errors[EmployeeContractField.salary],
+                onChanged: controller.updateSalary,
+              ),
+            ),
             const SizedBox(height: AppSpace.md),
             PersonnelFieldGridRow(
               label: '附件',
               child: _buildAttachment(context, text, colors, controller),
             ),
+            for (final warning in warnings)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xs),
+                child: Text(
+                  '${warning.field.label}与当前员工不一致：识别值 ${warning.recognizedValue}，员工值 ${warning.employeeValue.isEmpty ? "未填写" : warning.employeeValue}',
+                  key: Key(
+                    'employee-contract-identity-warning-${warning.field.name}',
+                  ),
+                  style: text.dense.copyWith(color: colors.danger),
+                ),
+              ),
             const SizedBox(height: AppSpace.md),
             if (controller.formMessage != null)
               Text(
@@ -580,6 +717,18 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
     // 凭据过期是可达状态：上传成功但超过有效期（本地时钟或服务端判定）。
     // 明确提示过期并提供保留原文件与其他输入的重传，不再显示“上传成功”。
     final bool receiptExpired = receipt != null && controller.isReceiptExpired;
+    final recognition = controller.recognitionPhase;
+    final emptyResult = controller.recognition?.hasRecognizableFields == false;
+    final recognitionFailed =
+        recognition == EmployeeContractRecognitionPhase.failed;
+    final recognitionText = switch (recognition) {
+      EmployeeContractRecognitionPhase.idle => null,
+      EmployeeContractRecognitionPhase.recognizing => '正在识别合同内容…',
+      EmployeeContractRecognitionPhase.failed =>
+        '识别失败：${controller.recognitionError ?? "请重试或手工填写"}',
+      EmployeeContractRecognitionPhase.succeeded =>
+        emptyResult ? '未识别到可识别字段，请手工填写或重新识别' : '识别完成，请确认预填内容',
+    };
     final bool canRetryUpload =
         file != null &&
         (phase == EmployeeContractAttachmentPhase.failed || receiptExpired);
@@ -634,6 +783,49 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
               color: receiptExpired ? colors.danger : null,
             ),
           ),
+          if (recognitionText != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              recognitionText,
+              key: const Key('employee-contract-recognition-state'),
+              style: text.dense.copyWith(
+                color: recognitionFailed ? colors.danger : null,
+              ),
+            ),
+          ],
+          if (recognitionFailed || emptyResult || receiptExpired) ...[
+            const SizedBox(height: AppSpace.xs),
+            PaperButton(
+              key: const Key('employee-contract-retry-recognition'),
+              label: '重新识别',
+              variant: PaperButtonVariant.secondary,
+              height: 32,
+              onPressed:
+                  receipt == null ||
+                      receiptExpired ||
+                      controller.isSubmitting ||
+                      recognition ==
+                          EmployeeContractRecognitionPhase.recognizing
+                  ? null
+                  : () => unawaited(controller.retryRecognition()),
+            ),
+          ],
+          // 上传成功即可预览本地草稿字节；凭据过期不阻止本地预览。
+          if (phase == EmployeeContractAttachmentPhase.uploaded && file != null)
+            InkWell(
+              key: const Key('employee-contract-draft-preview'),
+              onTap: () => unawaited(_openDraftPreview(file)),
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xxs),
+                child: Text(
+                  '预览 ${file.fileName}',
+                  style: text.dense.copyWith(
+                    color: colors.focus,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

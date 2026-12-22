@@ -77,6 +77,20 @@ public final class EmployeeContractTestOss {
         }
 
         @Override
+        public byte[] read(String key, Instant deadline) {
+            Stored stored = objects.get(key);
+            if (stored == null) {
+                throw new OssStorageException(OssStorageException.Reason.NOT_FOUND,
+                        "read", null, "object not found");
+            }
+            if (deadline == null || !Instant.now().isBefore(deadline)) {
+                throw new OssStorageException(OssStorageException.Reason.TIMEOUT_UNKNOWN,
+                        "read", null, "request budget exhausted before the attempt started");
+            }
+            return stored.bytes().clone();
+        }
+
+        @Override
         public void delete(String key) {
             objects.remove(key);
         }

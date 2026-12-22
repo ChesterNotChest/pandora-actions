@@ -83,6 +83,33 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
   }
 
   @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    final id = _id(userId);
+    if (uploadReceipt.trim().isEmpty) {
+      throw AppFailure.validation('缺少已上传的附件凭据。');
+    }
+    final data = await _context.api.invoke(
+      (client, authorization) =>
+          client.apiUsersUserIdEmployeeContractRecognitionsPost(
+            authorization: authorization,
+            userId: id,
+            body: generated.EmployeeContractRecognitionRequest(
+              uploadReceipt: uploadReceipt,
+            ),
+          ),
+      requestTimeout: const Duration(seconds: 180),
+    );
+    try {
+      return EmployeeContractRecognition.fromJson(asJsonMap(data));
+    } on FormatException {
+      throw AppFailure.malformedResponse(message: '合同识别结果格式不正确。');
+    }
+  }
+
+  @override
   Future<EmployeeContract> createContract({
     required String userId,
     required EmployeeContractDraft draft,
@@ -101,6 +128,10 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     if (termType == EmployeeContractTermType.fixed && draft.endsOn == null) {
       throw AppFailure.validation('固定期限必须填写结束日期。');
     }
+    final salary = normalizeContractSalary(draft.salary);
+    if (salary == null) {
+      throw AppFailure.validation('月薪格式不正确。');
+    }
     final data = await _context.api.invoke(
       (client, authorization) => client.apiUsersUserIdEmployeeContractsPost(
         authorization: authorization,
@@ -113,6 +144,7 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
           endsOn: termType == EmployeeContractTermType.indefinite
               ? null
               : draft.endsOn,
+          salary: salary,
           uploadReceipt: receipt,
         ),
       ),

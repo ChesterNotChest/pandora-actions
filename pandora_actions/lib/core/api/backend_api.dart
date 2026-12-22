@@ -197,20 +197,33 @@ class BackendApi {
       Openapi client,
       String? authorization,
     )
-    request,
-  ) async {
+    request, {
+    Duration? requestTimeout,
+  }) async {
     final usedAuthorization = authorization;
     try {
       final response = await request(
         client,
         usedAuthorization,
-      ).timeout(requestTimeout);
+      ).timeout(requestTimeout ?? this.requestTimeout);
       return _decode(response, usedAuthorization);
     } on TimeoutException catch (error, stackTrace) {
       throw AppFailure.timeout(
         message: '请求超时，请稍后重试。',
         cause: error,
         stackTrace: stackTrace,
+      );
+    } on FormatException catch (error, stackTrace) {
+      throw AppFailure.malformedResponse(
+        cause: error,
+        stackTrace: stackTrace,
+        developerDetail: '响应数据不符合生成契约。',
+      );
+    } on TypeError catch (error, stackTrace) {
+      throw AppFailure.malformedResponse(
+        cause: error,
+        stackTrace: stackTrace,
+        developerDetail: '响应数据不符合生成契约。',
       );
     } on AppFailure {
       rethrow;
@@ -459,15 +472,28 @@ class BackendApi {
     final status = response.statusCode;
     dynamic body;
     try {
-      // Chopper 对非 2xx 把转换后的错误放在 response.error，body 为 null；
-      // 未提供 errorConverter 时 error 是原始字符串，bodyString 同样可读。
-      final raw = response.body ?? response.error;
-      body = raw != null
-          ? _asResponseBody(raw, parseString: status < 200 || status >= 300)
-          : _asResponseBody(
-              response.bodyString,
-              parseString: status < 200 || status >= 300,
-            );
+      // 2xx 优先解析原始 JSON 字符串：generated DTO 会把日期字段先转成
+      // DateTime（非法日期被归一化、带时区串丢失原始字面量），而手写领域
+      // 模型要求按协议原始 `yyyy-MM-dd` 严格解析并拒绝非法日期/时区漂移。
+      final rawText = response.bodyString.trim();
+      if (status >= 200 && status < 300 && rawText.isNotEmpty) {
+        try {
+          body = _asJson(jsonDecode(rawText));
+        } on FormatException {
+          final raw = response.body ?? response.error;
+          body = _asResponseBody(raw, parseString: false);
+        }
+      } else {
+        // Chopper 对非 2xx 把转换后的错误放在 response.error，body 为 null；
+        // 未提供 errorConverter 时 error 是原始字符串，bodyString 同样可读。
+        final raw = response.body ?? response.error;
+        body = raw != null
+            ? _asResponseBody(raw, parseString: status < 200 || status >= 300)
+            : _asResponseBody(
+                response.bodyString,
+                parseString: status < 200 || status >= 300,
+              );
+      }
     } on Object {
       if (status >= 200 && status < 300) {
         throw AppFailure.malformedResponse(

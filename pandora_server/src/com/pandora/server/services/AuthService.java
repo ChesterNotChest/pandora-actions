@@ -8,6 +8,7 @@ import com.pandora.server.services.UserModule.CurrentActorPort;
 
 import com.pandora.server.repositories.UserRepository.UserRepository;
 import com.pandora.server.requests.AuthDtos;
+import com.pandora.server.schema.Position;
 import com.pandora.server.services.UserModule.AuthOperations;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -47,14 +48,17 @@ public class AuthService {
 
     private final AuthSessionService sessions;
     private final AuthOperations operations;
+    private final EmployeeContractExpiryReminderService reminders;
 
     /**
      * 门面注入真实实现对象与会话门面；刷新经会话门面的代理事务执行。
      */
     @Autowired
-    public AuthService(AuthSessionService sessions, AuthOperations operations) {
+    public AuthService(AuthSessionService sessions, AuthOperations operations,
+                       EmployeeContractExpiryReminderService reminders) {
         this.sessions = sessions;
         this.operations = operations;
+        this.reminders = reminders;
     }
 
     /**
@@ -62,8 +66,9 @@ public class AuthService {
      * 事务内逻辑回接为本次组装的实现（同一实例，行为与原单类一致）。
      */
     public AuthService(UserRepository users, AuthSessionService sessions,
-                       LoginAttemptGuard guard, AuthMetrics metrics, Clock clock) {
-        this(sessions, new AuthOperations(users, sessions.operations, guard, metrics, clock));
+                       LoginAttemptGuard guard, AuthMetrics metrics, Clock clock,
+                       EmployeeContractExpiryReminderService reminders) {
+        this(sessions, new AuthOperations(users, sessions.operations, guard, metrics, clock), reminders);
         sessions.authOperations = this.operations;
     }
 
@@ -80,7 +85,11 @@ public class AuthService {
      * <p>持有效凭据的管理员可取得管理端会话与 GRANTED 结论。
      */
     public AuthDtos.LoginResult loginAdminConsole(String username, String password, String source) {
-        return operations.loginAdminConsole(username, password, source);
+        AuthDtos.LoginResult result = operations.loginAdminConsole(username, password, source);
+        if (Position.ADMIN.label().equals(result.user().position())) {
+            reminders.onAdminLogin(result.user().userId());
+        }
+        return result;
     }
 
     /**

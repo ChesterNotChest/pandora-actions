@@ -1153,6 +1153,10 @@ void main() {
     /// 走真实表单填出一份可提交草稿（日期选与初值不同的日期才会写回）。
     Future<void> fillDraft(WidgetTester tester) async {
       await tester.enterText(
+        find.byKey(const Key('employee-contract-salary')),
+        '8500',
+      );
+      await tester.enterText(
         find.byKey(const Key('employee-contract-no')),
         'HT-NEW',
       );
@@ -1178,6 +1182,14 @@ void main() {
         );
         await pumpFrames(tester);
       }
+      await tester.ensureVisible(
+        find.byKey(const Key('employee-contract-salary')),
+      );
+      await tester.enterText(
+        find.byKey(const Key('employee-contract-salary')),
+        '12000',
+      );
+      await pumpFrames(tester);
       await tester.tap(find.byKey(const Key('employee-contract-select-file')));
       await pumpFrames(tester);
       expect(
@@ -1316,7 +1328,11 @@ void main() {
       await pumpFrames(tester);
       await tester.tap(find.byKey(const Key('employee-contract-empty-create')));
       await pumpFrames(tester);
+      contracts.onRecognize = () async =>
+          const EmployeeContractRecognition(name: '李明', idCard: '5678X');
       await fillDraft(tester);
+      expect(find.text('姓名与当前员工不一致：识别值 李明，员工值 张三'), findsOneWidget);
+      expect(find.textContaining('员工值 110101199001011237'), findsOneWidget);
 
       contracts.reminders = EmployeeContractReminderPage(
         asOfDate: DateTime(2026, 6, 1),
@@ -1330,6 +1346,7 @@ void main() {
       await pumpFrames(tester, frames: 40);
 
       expect(contracts.createCallCount, 1);
+      expect(repository.updateCallCount, 0);
       expect(find.text('合同将在5天后到期'), findsOneWidget);
       expect(find.byKey(const Key('personnel-sort-username')), findsOneWidget);
     });

@@ -4578,6 +4578,44 @@ final class _$Openapi extends Openapi {
   }
 
   @override
+  Future<Response<ApiResponseEmployeeContractRecognition>>
+  _apiUsersUserIdEmployeeContractRecognitionsPost({
+    String? authorization,
+    required int? userId,
+    required EmployeeContractRecognitionRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用本次上传凭据识别人员与合同候选字段',
+      operationId: 'employeeContractRecognition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse(
+      '/api/users/${userId}/employee-contract-recognitions',
+    );
+    final Map<String, String> $headers = {
+      if (authorization != null) 'Authorization': authorization,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<
+      ApiResponseEmployeeContractRecognition,
+      ApiResponseEmployeeContractRecognition
+    >($request);
+  }
+
+  @override
   Future<Response<ApiResponseEmployeeContractUpload>>
   _apiUsersUserIdEmployeeContractUploadsPost({
     String? authorization,

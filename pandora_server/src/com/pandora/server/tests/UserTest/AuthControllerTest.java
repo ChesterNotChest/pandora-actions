@@ -10,6 +10,8 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
+import com.pandora.server.services.EmployeeContractExpiryReminderService;
+import static org.mockito.Mockito.mock;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.controller.ClientAddress;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
@@ -40,7 +42,8 @@ public class AuthControllerTest {
     private MockMvc mvc() {
         AuthSessionService sessions = new AuthSessionService(sessionRepository, clock, 3600);
         LoginAttemptGuard guard = new LoginAttemptGuard(clock, 10, 50, 900, 300, 600);
-        AuthService auth = new AuthService(users, sessions, guard, new AuthMetrics(), clock);
+        AuthService auth = new AuthService(users, sessions, guard, new AuthMetrics(), clock,
+                mock(EmployeeContractExpiryReminderService.class));
         return MockMvcBuilders.standaloneSetup(new AuthController(auth, new ClientAddress("")))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

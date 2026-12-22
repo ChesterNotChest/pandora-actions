@@ -365,6 +365,20 @@
         },
         "type": "object"
       },
+      "ApiResponseEmployeeContractRecognition": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmployeeContractRecognition"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ApiResponseEmployeeContractReminderResponse": {
         "properties": {
           "data": {
@@ -2476,6 +2490,10 @@
             "format": "date",
             "type": "string"
           },
+          "salary": {
+            "description": "人民币月薪，最多 16 位整数与 2 位小数且大于 0",
+            "type": "string"
+          },
           "signedOn": {
             "format": "date",
             "type": "string"
@@ -2495,6 +2513,7 @@
         },
         "required": [
           "contractNo",
+          "salary",
           "signedOn",
           "startsOn",
           "termType",
@@ -2541,6 +2560,9 @@
           },
           "endsOn": {
             "format": "date",
+            "type": "string"
+          },
+          "salary": {
             "type": "string"
           },
           "signedOn": {
@@ -2595,6 +2617,43 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "EmployeeContractRecognition": {
+        "properties": {
+          "endsOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "idCard": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "salary": {
+            "type": "string"
+          },
+          "startsOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmployeeContractRecognitionRequest": {
+        "properties": {
+          "uploadReceipt": {
+            "description": "本员工本次上传返回的签名凭据",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uploadReceipt"
+        ],
         "type": "object"
       },
       "EmployeeContractReminderItem": {
@@ -11018,6 +11077,56 @@
         },
         "tags": [
           "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/employee-contract-recognitions": {
+      "post": {
+        "operationId": "employeeContractRecognition",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeContractRecognitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractRecognition"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "用本次上传凭据识别人员与合同候选字段",
+        "tags": [
+          "employee-contract-controller"
         ]
       }
     },

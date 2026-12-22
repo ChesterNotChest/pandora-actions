@@ -3,6 +3,7 @@ package com.pandora.server.tests.EmployeeContractTest;
 import com.pandora.server.schema.EmployeeContract;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractReminderClassifier;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractReminderKind;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractStatus;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -12,6 +13,24 @@ import static org.mockito.Mockito.*;
 
 class EmployeeContractReminderClassifierTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 4);
+
+    @Test void webReminderWindowRemainsZeroToThirty() {
+        assertEquals(30, EmployeeContractStatus.REMINDER_WINDOW_DAYS);
+        var start = TODAY.minusDays(1);
+        for (int days : new int[]{0, 1, 30, 31, 60}) {
+            var end = TODAY.plusDays(days);
+            var result = EmployeeContractReminderClassifier.classify(List.of(contract(1, start, end, false)), TODAY);
+            var remaining = EmployeeContractStatus.daysUntilExpiry(null, start, end, TODAY);
+            if (days <= 30) {
+                assertEquals(EmployeeContractReminderKind.EXPIRING, result.kind());
+                assertEquals(days, result.daysRemaining());
+                assertEquals(days, remaining);
+            } else {
+                assertNull(result);
+                assertNull(remaining);
+            }
+        }
+    }
     private static EmployeeContract contract(long id, LocalDate start, LocalDate end, boolean disabled) {
         EmployeeContract c = mock(EmployeeContract.class);
         when(c.getId()).thenReturn(id);

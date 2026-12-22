@@ -78,7 +78,58 @@ pipeline {
                     withCredentials([string(
                         credentialsId: 'pandora-dev-ci-environment',
                         variable: 'PANDORA_CI_ENV')]) {
-                        sh 'PATH="$WORKSPACE/.cache/web-font-venv/bin:$PATH" bash scripts/ci/run_backend_with_mysql_tunnel.sh'
+                        sh '''
+                            set -eu
+                            # The OCR runtime package is assembled once on the
+                            # build side with fixed checksums; the test and
+                            # deploy stages consume the same archive.
+                            bash deploy/prepare-wechat-ocr-runtime.sh .cache/wechat-ocr/wechat-ocr-runtime.tar.gz
+                            runtime_archive="$WORKSPACE/.cache/wechat-ocr/wechat-ocr-runtime.tar.gz"
+                            test -s "$runtime_archive"
+                            test -s "$runtime_archive.sha256"
+                            (cd "$(dirname "$runtime_archive")" && sha256sum -c "$(basename "$runtime_archive").sha256")
+                            test -n "${SSH_AUTH_SOCK:-}"
+                            socket_dir=$(dirname "$SSH_AUTH_SOCK")
+                            mkdir -p /root/.m2
+                            container_name="ci-backend-test-${BUILD_NUMBER:-local}-$$"
+                            cleanup() {
+                                docker rm -f "$container_name" >/dev/null 2>&1 || true
+                            }
+                            trap cleanup EXIT
+                            docker run --rm --init --name "$container_name" \
+                                --network host \
+                                -v "$WORKSPACE:$WORKSPACE" -w "$WORKSPACE" \
+                                -v "$runtime_archive:/tmp/wechat-ocr-runtime.tar.gz:ro" \
+                                -v /root/.m2:/root/.m2 \
+                                -v /root/.ssh:/root/.ssh:ro \
+                                -v "$socket_dir:$socket_dir" \
+                                -e SSH_AUTH_SOCK="$SSH_AUTH_SOCK" \
+                                -e PANDORA_CI_ENV \
+                                -e WORKSPACE="$WORKSPACE" \
+                                -e LD_LIBRARY_PATH=/opt/wechat \
+                                eclipse-temurin:21-jdk-noble@sha256:556d626dddad01c657e16f8b7f65f0bfec64fb499dbf85278ef3a29ab05f3a9a \
+                                bash -lc '
+                                    set -eu
+                                    apt-get update
+                                    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                                        libglib2.0-0t64 \
+                                        python3 \
+                                        python3-pymysql \
+                                        python3-cryptography \
+                                        openssh-client \
+                                        ca-certificates \
+                                        curl \
+                                        unzip
+                                    rm -rf /var/lib/apt/lists/*
+                                    ln -sf /usr/bin/python3 /usr/local/bin/python
+                                    tar -xzf /tmp/wechat-ocr-runtime.tar.gz -C /
+                                    test -x /opt/wechat/wxocr
+                                    export PYTHON=python3
+                                    bash scripts/ci/run_backend_with_mysql_tunnel.sh
+                                '
+                            mkdir -p pandora_server/target
+                            cp "$runtime_archive" "$runtime_archive.sha256" pandora_server/target/
+                        '''
                     }
                 }
             }
@@ -110,14 +161,23 @@ pipeline {
                             fi
                             server_jar="$1"
                             server_name=$(basename "$server_jar")
+                            runtime_name=wechat-ocr-runtime.tar.gz
+                            runtime_archive="pandora_server/target/$runtime_name"
+                            runtime_sha_file="$runtime_archive.sha256"
+                            if [ ! -s "$runtime_archive" ] || [ ! -s "$runtime_sha_file" ]; then
+                                echo "Missing packaged WeChat OCR runtime archive or checksum: $runtime_archive"
+                                exit 1
+                            fi
+                            (cd pandora_server/target && sha256sum -c "$runtime_name.sha256")
+                            runtime_sha=$(awk 'NR == 1 { print $1 }' "$runtime_sha_file")
                             stage_dir="$DEPLOY_DIR/.deploy-staging-$BUILD_NUMBER"
 
                             ssh -o StrictHostKeyChecking=accept-new \
                                 "$DEPLOY_USER@$DEPLOY_HOST" \
                                 "rm -rf '$stage_dir' && mkdir -p '$stage_dir'"
 
-                            scp "$server_jar" \
-                                "$DEPLOY_USER@$DEPLOY_HOST:$stage_dir/$server_name"
+                            scp "$server_jar" "$runtime_archive" "$runtime_sha_file" \
+                                "$DEPLOY_USER@$DEPLOY_HOST:$stage_dir/"
                             ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_DIR/organization-migration'"
                             scp pandora_server/scripts/legacy-affiliation-preflight.py pandora_server/scripts/legacy-affiliation-requirements.txt \
                                 "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_DIR/organization-migration/"
@@ -129,9 +189,32 @@ pipeline {
                             ssh "$DEPLOY_USER@$DEPLOY_HOST" "
                                 set -e
                                 test -s '$stage_dir/$server_name'
+                                test -s '$stage_dir/$runtime_name'
+                                test -s '$stage_dir/$runtime_name.sha256'
+                                grep -qx '$runtime_sha  $runtime_name' '$stage_dir/$runtime_name.sha256'
+                                (cd '$stage_dir' && sha256sum -c '$runtime_name.sha256')
+                                list=/tmp/wechat-ocr-runtime.$BUILD_NUMBER.list
+                                tar -tvzf '$stage_dir/$runtime_name' > \"\$list\"
+                                for required in \
+                                    opt/wechat/wxocr \
+                                    opt/wechat/libwxocr.so \
+                                    opt/wechat/libmmmojo.so \
+                                    opt/wechat/libowl.so \
+                                    opt/wechat/ocr_model/text_det_fp16_v2.xnet \
+                                    opt/wechat/ocr_model/text_rec_zh13562_fp16_v2.xnet \
+                                    opt/wechat-ocr-sdk/bin/wechatocr-worker \
+                                    opt/wechat-ocr-sdk/lib/libWeChatOCR.so.0.2.1; do
+                                    awk -v path=\"\$required\" '\$1 !~ /^l/ && \$NF == path && \$3 > 0 { found=1 } END { exit !found }' \"\$list\" >/dev/null \
+                                        || { echo \"OCR runtime missing or empty: \$required\" >&2; rm -f \"\$list\"; exit 1; }
+                                done
+                                grep -Fq 'opt/wechat-ocr-sdk/lib/libWeChatOCR.so -> libWeChatOCR.so.0.2.1' \"\$list\"
+                                grep -Fq 'opt/wechat-ocr-sdk/lib/libWeChatOCR.so.1 -> libWeChatOCR.so.0.2.1' \"\$list\"
+                                rm -f \"\$list\"
                                 mkdir -p '$DEPLOY_DIR/pandora_server/target'
                                 rm -f '$DEPLOY_DIR/pandora_server/target'/server-*.jar
                                 mv '$stage_dir/$server_name' '$DEPLOY_DIR/pandora_server/target/'
+                                mv '$stage_dir/$runtime_name' '$DEPLOY_DIR/pandora_server/target/'
+                                mv '$stage_dir/$runtime_name.sha256' '$DEPLOY_DIR/pandora_server/target/'
                                 rmdir '$stage_dir'
                             "
 
