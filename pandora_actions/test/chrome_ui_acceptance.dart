@@ -4,6 +4,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'admin/goal/admin_goal_page_test.dart' as goals;
+import 'admin/personnel/employee_contract_preview_browser_acceptance.dart'
+    as contract_preview;
 import 'core/auth/shared_login_page_test.dart' as login;
 import 'core/ui/refresh_interaction_regression_test.dart' as refresh;
 import 'field/journal/field_journal_page_test.dart' as journal;
@@ -17,4 +19,5 @@ void main() {
   group('Browser: journal', journal.main);
   group('Browser: ranking', ranking.main);
   group('Browser: goals', goals.main);
+  group('Browser:', contract_preview.main);
 }

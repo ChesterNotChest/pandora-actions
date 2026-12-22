@@ -679,6 +679,52 @@ class EmployeeContractController extends ChangeNotifier {
     }
   }
 
+  /// 为同页预览读取当前选中合同的受控附件字节。
+  ///
+  /// 与 [downloadSelected] 同级职责但状态完全独立：不触碰 [_isDownloading]、
+  /// [_downloadFailure]、[_actionMessage]，也不交给浏览器保存。请求携带用户与
+  /// 所选合同代数，切换员工/合同、失权时丢弃迟到结果；读取失败原样抛给预览窗
+  /// 在窗内呈现，权限撤销则收束合同内容由窗格关闭预览。
+  Future<List<int>> loadSelectedAttachmentForPreview() async {
+    final String? userId = _userId;
+    final int? contractId = _selectedContractId;
+    if (userId == null || contractId == null) {
+      throw AppFailure.validation('请先选择合同。');
+    }
+    if (_isLoadingSelected || _selectedContract?.contractId != contractId) {
+      throw AppFailure.busy(message: '合同详情尚未就绪。');
+    }
+    final int epoch = _userEpoch;
+    final int selectEpoch = _selectEpoch;
+    late final EmployeeContractAttachment attachment;
+    try {
+      attachment = await repository.downloadAttachment(
+        userId: userId,
+        contractId: '$contractId',
+      );
+    } on AppFailure catch (failure) {
+      if (epoch != _userEpoch || selectEpoch != _selectEpoch || _disposed) {
+        throw AppFailure.cancelled(message: '预览目标已变化。');
+      }
+      // 权限撤销同样收束合同内容；窗格监听通知后由 isCurrent 关闭预览。
+      if (_isPermissionRevoked(failure)) {
+        _revokeContractContent();
+        _notify();
+      }
+      rethrow;
+    }
+    if (epoch != _userEpoch ||
+        selectEpoch != _selectEpoch ||
+        _disposed ||
+        _mode == EmployeeContractPaneMode.create) {
+      throw AppFailure.cancelled(message: '预览目标已变化。');
+    }
+    if (attachment.contractId != contractId) {
+      throw AppFailure.malformedResponse(message: '附件与所选合同不一致。');
+    }
+    return attachment.bytes;
+  }
+
   /// 静态校验；不发起创建请求。
   Map<EmployeeContractField, String> validateDraft(
     EmployeeContractDraft draft,

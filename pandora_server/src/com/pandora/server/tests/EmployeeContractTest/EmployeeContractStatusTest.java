@@ -7,6 +7,12 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Set;
+import java.util.stream.IntStream;
+
+import static com.pandora.server.tests.EmployeeContractTest.EmployeeContractReminderBatchTest.contract;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -17,6 +23,27 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 public class EmployeeContractStatusTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 27);
+
+    @Test
+    void adminReminderTargetDatesCoverToday30And60() {
+        var batch = new EmployeeContractReminderBatchTest.Batch();
+        var today = EmployeeContractReminderBatchTest.TODAY;
+        var rows = IntStream.of(-1, 0, 29, 30, 31, 59, 60, 61)
+                .mapToObj(days -> contract(days + 2, batch.employee, days))
+                .toArray(com.pandora.server.schema.EmployeeContract[]::new);
+        batch.candidates(rows);
+        assertEquals("""
+                Pandora 劳动合同到期提醒（2026-12-04），共 3 份
+                李明，合同 HT-2，2026-12-04 到期，剩余 0 天
+                李明，合同 HT-32，2027-01-03 到期，剩余 30 天
+                李明，合同 HT-62，2027-02-02 到期，剩余 60 天""", batch.dailyText());
+        verify(batch.contracts).findByEndsOnIn(Set.of(today, today.plusDays(30), today.plusDays(60)));
+        verifyNoMoreInteractions(batch.contracts);
+        for (var row : rows) {
+            assertEquals(today.plusDays(row.getId() - 2), row.getEndsOn());
+            assertNull(row.getDisabledAt());
+        }
+    }
 
     @Test
     @DisplayName("日期边界与开放结束")

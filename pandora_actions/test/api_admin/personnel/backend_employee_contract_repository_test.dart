@@ -367,6 +367,49 @@ void main() {
     expect(request.headers['content-type'], contains('multipart/form-data'));
   });
 
+  test('预览沿用受控附件路径与认证', () async {
+    const pdfBytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d];
+    backend.handler = (request) async {
+      if (request.url.path == '/api/users/1/employee-contracts') {
+        return ok(<String, dynamic>{
+          'items': [contractJson(id: 7)],
+          'page': 0,
+          'size': 20,
+          'total': 1,
+          'defaultContractId': 7,
+          'asOfDate': '2026-06-01',
+        });
+      }
+      if (request.url.path == '/api/users/1/employee-contracts/7') {
+        return ok(
+          contractJson(
+            id: 7,
+            downloadPath: '/api/users/1/employee-contracts/7/attachment',
+          ),
+        );
+      }
+      return http.Response.bytes(
+        pdfBytes,
+        200,
+        headers: {'content-type': 'application/pdf'},
+      );
+    };
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+    await controller.load('1');
+    backend.requests.clear();
+    expect(await controller.loadSelectedAttachmentForPreview(), pdfBytes);
+    expect(backend.requests.map((request) => request.url.path), [
+      '/api/users/1/employee-contracts/7',
+      '/api/users/1/employee-contracts/7/attachment',
+    ]);
+    for (final request in backend.requests) {
+      expect(request.method, 'GET');
+      expect(request.headers['authorization'], 'Bearer test-token');
+    }
+    expect(controller.isDownloading, isFalse);
+  });
+
   test('下载读取服务端 downloadPath 的原始 PDF 字节；空内容报失败', () async {
     const pdfBytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
     backend.handler = (http.Request request) async {

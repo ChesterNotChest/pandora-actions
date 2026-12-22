@@ -14,6 +14,8 @@ import com.pandora.server.requests.TaskCreateRequest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.TaskScheduler;
+import org.mockito.Mockito;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.*;
@@ -24,6 +26,7 @@ import java.util.stream.Collectors;
 
 /** 测试身份落入真实组织表，登录令牌仍由测试夹具提供。 */
 @TestConfiguration(proxyBeanMethods=false)
+@Import(ControlledSchedulerConfiguration.class)
 public class ModuleTestConfiguration {
     @Bean @Primary
     public TestUsers moduleTestUsers(JdbcTemplate jdbc, OrganizationHierarchy hierarchy) {
@@ -347,5 +350,15 @@ public class ModuleTestConfiguration {
             return find(id).orElseThrow(() ->
                     new BusinessException("UNAUTHENTICATED",401,"测试身份未认证"));
         }
+    }
+}
+
+/** 独立于测试身份夹具，使用真实认证的全应用测试也能在 test 环境捕获任务。 */
+@Configuration(proxyBeanMethods = false)
+@Profile("test")
+class ControlledSchedulerConfiguration {
+    @Bean
+    TaskScheduler controlledTaskScheduler() {
+        return Mockito.mock(TaskScheduler.class);
     }
 }

@@ -11,6 +11,19 @@ import com.pandora.server.schema.Position;
 import com.pandora.server.schema.User;
 import com.pandora.server.services.UserModule.AuthMetrics;
 import com.pandora.server.services.AuthService;
+import com.pandora.server.repositories.EmployeeContractRepository.EmployeeContractRepository;
+import com.pandora.server.schema.EmployeeContract;
+import com.pandora.server.services.EmployeeContractExpiryReminderService;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractExpiryReminderOperations;
+import com.pandora.server.services.EmployeeContractModule.EmployeeContractExpiryReminderSender;
+import com.pandora.server.services.UserModule.AuthOperations;
+import com.pandora.server.services.UserModule.AuthSessionOperations;
+import com.pandora.server.services.shared.BusinessDate;
+import com.pandora.server.services.shared.messaging.MessageDelivery;
+import org.mockito.ArgumentCaptor;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 import com.pandora.server.services.AuthSessionService;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.UserModule.LoginAttemptGuard;
@@ -21,6 +34,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
 
 /**
  * 认证合同：统一失败、真实凭据、管理端准入、会话撤销与停用校验。
@@ -46,6 +65,15 @@ public class AuthServiceTest {
     private final InMemoryAuthSessionRepository sessionRepository = new InMemoryAuthSessionRepository();
     private final MutableClock clock = MutableClock.utc("2026-10-18T00:00:00Z");
     private final AuthMetrics metrics = new AuthMetrics();
+    private final TaskScheduler scheduler = mock(TaskScheduler.class);
+    private final EmployeeContractRepository contracts = mock(EmployeeContractRepository.class);
+    private final MessageDelivery delivery = mock(MessageDelivery.class);
+    private final BusinessDate dates = new BusinessDate(clock, "+08:00");
+    private final EmployeeContractExpiryReminderOperations reminderOperations = spy(
+            new EmployeeContractExpiryReminderOperations(contracts, users, dates,
+                    new EmployeeContractExpiryReminderSender(delivery)));
+    private final EmployeeContractExpiryReminderService reminders =
+            new EmployeeContractExpiryReminderService(reminderOperations, scheduler, clock);
 
     private AuthSessionService sessionService;
     private AuthService auth;
@@ -60,7 +88,7 @@ public class AuthServiceTest {
         LoginAttemptGuard guard = new LoginAttemptGuard(
                 clock, accountThreshold, sourceThreshold, 900, 300, 600);
         sessionService = new AuthSessionService(sessionRepository, clock, 3600);
-        return new AuthService(users, sessionService, guard, metrics, clock);
+        return new AuthService(users, sessionService, guard, metrics, clock, reminders);
     }
 
     private User givenUser(String username, Position position, String password) {
@@ -73,6 +101,113 @@ public class AuthServiceTest {
 
     private static String bearer(AuthDtos.LoginResult result) {
         return "Bearer " + result.token();
+    }
+
+    private User adminWithExpiringContract() {
+        var admin = givenUser("admin", Position.ADMIN, PASSWORD);
+        admin.setEmail("admin@example.com");
+        var today = dates.today();
+        var contract = new EmployeeContract(admin.getId(), "key", "HT-1", "FIXED",
+                today.minusMonths(1), today.minusMonths(1), today);
+        EntityIds.assign(contract, "id", 42L);
+        when(contracts.findByEndsOnIn(anyCollection())).thenReturn(List.of(contract));
+        return admin;
+    }
+
+    @Test
+    void adminWebLoginSchedulesContractDigestAfterSessionCommit() {
+        var admin = adminWithExpiringContract();
+        when(delivery.sendEmail(anyString(), anyString(), anyString()))
+                .thenReturn(new MessageDelivery.SendResult(MessageDelivery.Status.ACCEPTED, ""));
+        var transactions = mock(PlatformTransactionManager.class);
+        var read = mock(TransactionStatus.class);
+        var write = mock(TransactionStatus.class);
+        when(transactions.getTransaction(any())).thenReturn(read, write);
+        var sessions = new AuthSessionOperations(sessionRepository, clock, 3600);
+        var operations = new AuthOperations(users, sessions,
+                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), metrics, clock, transactions);
+        var service = new AuthService(sessionService, operations, reminders);
+
+        var result = service.loginAdminConsole("admin", PASSWORD, SOURCE);
+
+        assertEquals(Position.ADMIN.label(), result.user().position());
+        assertEquals(admin.getId(), result.user().userId());
+        assertEquals(AuthChannel.ADMIN, sessionService.resolve(bearer(result)).orElseThrow().getChannel());
+        var task = ArgumentCaptor.forClass(Runnable.class);
+        var order = inOrder(transactions, scheduler);
+        order.verify(transactions).commit(write);
+        order.verify(scheduler).schedule(task.capture(), eq(clock.instant()));
+        verifyNoMoreInteractions(scheduler);
+        verifyNoInteractions(contracts, delivery, reminderOperations);
+        task.getValue().run();
+        verify(reminderOperations).runForAdmin(admin.getId());
+        verify(contracts).findByEndsOnIn(anyCollection());
+        verify(delivery).sendEmail(eq(admin.getEmail()), anyString(), contains("HT-1"));
+    }
+
+    @Test
+    void fieldLoginAndSessionOperationsDoNotScheduleContractDigest() {
+        var admin = givenUser("admin", Position.ADMIN, PASSWORD);
+        var result = loginField("admin", PASSWORD);
+        assertEquals(admin.getId(), auth.currentActorId(bearer(result)));
+        assertEquals(admin.getId(), auth.currentSession(bearer(result), false).user().userId());
+        var refreshed = auth.refresh("Bearer " + result.refreshToken());
+        assertEquals(admin.getId(), auth.currentActorId(bearer(refreshed)));
+        auth.logout(bearer(refreshed));
+        verifyNoInteractions(scheduler, contracts, delivery);
+    }
+
+    @Test
+    void failedAdminLoginDoesNotScheduleContractDigest() {
+        givenUser("admin", Position.ADMIN, PASSWORD);
+        givenUser("disabled", Position.ADMIN, PASSWORD).setStatus(AccountStatus.DISABLED);
+        givenUser("employee", Position.STAFF, PASSWORD);
+        assertEquals(401, assertThrows(BusinessException.class,
+                () -> auth.loginAdminConsole("admin", "wrong", SOURCE)).status());
+        assertEquals(401, assertThrows(BusinessException.class,
+                () -> auth.loginAdminConsole("disabled", PASSWORD, SOURCE)).status());
+        assertEquals("DENIED", assertThrows(BusinessException.class,
+                () -> auth.loginAdminConsole("employee", PASSWORD, SOURCE)).fields().get("adminAdmission"));
+        verifyNoInteractions(scheduler, contracts, delivery);
+    }
+
+    @Test
+    void contractDigestFailureOrPendingTaskKeepsLoginSuccessful() throws Exception {
+        var admin = adminWithExpiringContract();
+        var sending = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(delivery.sendEmail(anyString(), anyString(), anyString())).thenAnswer(call -> {
+            sending.countDown();
+            assertTrue(release.await(5, TimeUnit.SECONDS));
+            throw new IllegalStateException();
+        });
+        var first = auth.loginAdminConsole("admin", PASSWORD, SOURCE);
+        assertEquals(admin.getId(), auth.currentActorId(bearer(first)));
+        verifyNoInteractions(contracts, delivery);
+        var task = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(task.capture(), eq(clock.instant()));
+        var pending = CompletableFuture.runAsync(task.getValue());
+        try {
+            assertTrue(sending.await(5, TimeUnit.SECONDS));
+            assertFalse(pending.isDone());
+            assertEquals(admin.getId(), auth.currentActorId(bearer(first)));
+        } finally {
+            release.countDown();
+        }
+        pending.get(5, TimeUnit.SECONDS);
+        verify(delivery).sendEmail(eq(admin.getEmail()), anyString(), anyString());
+        assertEquals(admin.getId(), auth.currentActorId(bearer(first)));
+
+        when(contracts.findByEndsOnIn(anyCollection())).thenThrow(new IllegalStateException());
+        clearInvocations(scheduler);
+        var second = auth.loginAdminConsole("admin", PASSWORD, SOURCE);
+        verify(scheduler).schedule(task.capture(), eq(clock.instant()));
+        task.getValue().run();
+        assertEquals(admin.getId(), auth.currentActorId(bearer(second)));
+
+        doThrow(new RejectedExecutionException()).when(scheduler).schedule(any(Runnable.class), any(Instant.class));
+        var third = auth.loginAdminConsole("admin", PASSWORD, SOURCE);
+        assertEquals(admin.getId(), auth.currentActorId(bearer(third)));
     }
 
     @Test
@@ -273,7 +408,7 @@ public class AuthServiceTest {
                 .thenReturn(true);
         org.mockito.Mockito.when(disabledUser.isActive()).thenReturn(false);
         AuthService underTest = new AuthService(repository, sessionService,
-                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), metrics, clock);
+                new LoginAttemptGuard(clock, 10, 50, 900, 300, 600), metrics, clock, reminders);
 
         for (String[] attempt : new String[][]{{"wrong", "bad"}, {"disabled", PASSWORD}}) {
             BusinessException failure = assertThrows(BusinessException.class,
@@ -470,7 +605,7 @@ public class AuthServiceTest {
                 new AuthSessionService(localSessions, clock, 3600);
         AuthService localAuth = new AuthService(repository, localSessionService,
                 new LoginAttemptGuard(clock, 10, 50, 900, 300, 600),
-                new AuthMetrics(), clock);
+                new AuthMetrics(), clock, reminders);
 
         BusinessException failure = assertThrows(BusinessException.class,
                 () -> localAuth.login("legacy-reset", PASSWORD, SOURCE));
