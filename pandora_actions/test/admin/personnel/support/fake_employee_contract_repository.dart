@@ -61,6 +61,8 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   /// 详情延迟门：挂起详情响应，验证并发的合同选择按代数丢弃旧响应。
   Completer<void>? loadGate;
 
+  Completer<void>? downloadGate;
+
   /// 提醒延迟门：挂起提醒响应，验证条件变化后旧响应按代数丢弃。
   Completer<void>? remindersGate;
 
@@ -189,6 +191,8 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }) async {
     downloadCallCount += 1;
     downloadedContractIds.add(contractId);
+    final gate = downloadGate;
+    if (gate != null) await gate.future;
     if (nextDownloadFailure != null) throw nextDownloadFailure!;
     final id = int.tryParse(contractId);
     final attachment = id == null ? null : attachments[id];
