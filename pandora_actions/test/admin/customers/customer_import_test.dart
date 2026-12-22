@@ -883,14 +883,52 @@ void main() {
     ]);
     await tester.tap(find.widgetWithText(PaperButton, '预览'));
     await tester.pumpAndSettle();
-    // 新客户默认普通类型、备注为空；既有客户类型/备注回填
-    expect(find.text('普通'), findsOneWidget);
+    // 新客户默认个人类型、备注为空；既有客户类型/备注回填
+    expect(find.text('个人'), findsOneWidget);
     expect(find.text('企业'), findsOneWidget);
+    expect(find.text('普通'), findsNothing);
     expect(find.text('原备注'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
     // 无联系方式/地址/会员名称列
     expect(find.text('联系方式'), findsNothing);
     expect(find.text('收货地址'), findsNothing);
+  });
+
+  testWidgets('客户类型下拉显示个人和企业并发送新字面量', (tester) async {
+    for (final option in const [('个人', 'PERSONAL'), ('企业', 'ENTERPRISE')]) {
+      final gateway = _ImportGateway(mixedResults: true);
+      await _openDraft(tester, gateway, [
+        _draftRow(4, '新客户', '2028-01-01', '20'),
+      ]);
+      final dropdown = find.byType(DropdownButton<String>);
+      expect(dropdown, findsOneWidget);
+      expect(tester.widget<DropdownButton<String>>(dropdown).value, 'PERSONAL');
+      expect(find.text('普通'), findsNothing);
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      expect(find.text('个人'), findsWidgets);
+      expect(find.text('企业'), findsOneWidget);
+      await tester.tap(find.text(option.$1).last);
+      await tester.pumpAndSettle();
+      expect(tester.widget<DropdownButton<String>>(dropdown).value, option.$2);
+      expect(find.text('普通'), findsNothing);
+
+      await tester.tap(find.widgetWithText(PaperButton, '预览'));
+      await tester.pumpAndSettle();
+      final previewCustomer =
+          gateway.previewed!.single['customer'] as Map<String, Object?>;
+      expect(previewCustomer['customerType'], option.$2);
+      expect(jsonEncode(gateway.previewed), isNot(contains('ORDINARY')));
+      expect(jsonEncode(gateway.previewed), isNot(contains('普通')));
+
+      await tester.tap(find.text('确认导入'));
+      await tester.pumpAndSettle();
+      final commitCustomer =
+          gateway.committed!.single['customer'] as Map<String, Object?>;
+      expect(commitCustomer['customerType'], option.$2);
+      expect(jsonEncode(gateway.committed), isNot(contains('ORDINARY')));
+      expect(find.text('普通'), findsNothing);
+    }
   });
 
   testWidgets('X图标与客户匹配行色', (tester) async {

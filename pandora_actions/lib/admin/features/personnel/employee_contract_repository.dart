@@ -40,6 +40,12 @@ abstract interface class EmployeeContractRepository {
     required List<int> bytes,
   });
 
+  /// 使用本次上传凭据读取人员与合同六字段候选（不落库、不消耗凭据）。
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  });
+
   /// 用本次上传凭据创建合同；同 receipt 同字段可由 A 幂等复核。
   Future<EmployeeContract> createContract({
     required String userId,
@@ -102,6 +108,12 @@ class UnavailableEmployeeContractRepository
     required String userId,
     required String fileName,
     required List<int> bytes,
+  }) async => throw failureFor();
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
   }) async => throw failureFor();
 
   @override

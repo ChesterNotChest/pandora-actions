@@ -34,7 +34,7 @@ class _PreviewRepository implements CustomerRepository {
   static const individual = CustomerView(
     id: 2,
     name: '陈雨',
-    type: CustomerType.ordinary,
+    type: CustomerType.personal,
   );
 
   @override

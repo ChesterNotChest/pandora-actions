@@ -408,6 +408,64 @@ void main() {
     );
   });
 
+  test('编辑空身份证账号保持原值，显式填重复仍由后端返回 409', () async {
+    backend.handler = (http.Request request) async {
+      final body = requestJson(request);
+      if (body['idCard'] != null) {
+        return apiFail('STATE_CONFLICT', '当前状态不允许此操作，请刷新后重试', status: 409);
+      }
+      return ok(<String, dynamic>{
+        ...user(id: 28, username: 'admin', name: '管理员甲', status: 'ENABLED'),
+        'idCard': null,
+        'email': 'admin@example.com',
+        'phone': '13800138000',
+        'mbti': 'INTJ',
+      });
+    };
+
+    final updated = await repository.updatePersonnel(
+      userId: '28',
+      draft: const PersonnelDraft(
+        name: '',
+        idCard: '',
+        email: 'admin@example.com',
+        phone: '13800138000',
+        mbti: MbtiType.intj,
+      ),
+    );
+    expect(updated.idCard, isEmpty);
+    expect(updated.email, 'admin@example.com');
+    expect(updated.phone, '13800138000');
+    expect(updated.mbti, MbtiType.intj);
+    final omittedBody = requestJson(backend.requests.single);
+    expect(omittedBody['idCard'], isNull);
+    expect(omittedBody['realName'], isNull);
+    expect(omittedBody['email'], 'admin@example.com');
+    expect(omittedBody['phone'], '13800138000');
+    expect(omittedBody['mbti'], 'INTJ');
+
+    final form = PersonnelFormController(
+      repository: repository,
+      access: const PersonnelAccess(
+        canView: true,
+        canManageOthers: true,
+        canResetOthersPassword: true,
+      ),
+      editing: const Personnel(
+        id: '28',
+        name: '管理员甲',
+        position: PositionName.admin,
+        phone: '',
+      ),
+    );
+    addTearDown(form.dispose);
+    form.updateIdCard('11010519491231002X');
+    expect(await form.submit(), isNull);
+    expect(form.failure?.kind, PersonnelFailureKind.stateConflict);
+    final duplicateBody = requestJson(backend.requests.last);
+    expect(duplicateBody['idCard'], '11010519491231002X');
+  });
+
   test('离职保留记录并返回 DISABLED；重置密码交付一次性凭据', () async {
     var detailCalls = 0;
     backend.handler = (http.Request request) async {

@@ -17,8 +17,9 @@ abstract interface class AdminApi {
   /// 只返回 `success=true` 的 data；失败抛 `AppFailure`。
   Future<dynamic> invoke(
     Future<Response<dynamic>> Function(Openapi client, String? authorization)
-    request,
-  );
+    request, {
+    Duration? requestTimeout,
+  });
 
   /// 经同一认证、超时与失败映射读取服务端下发的原始字节响应。
   ///

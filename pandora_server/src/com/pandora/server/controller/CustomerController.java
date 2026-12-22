@@ -55,10 +55,11 @@ public class CustomerController {
     public ApiResponse<CustomerDtos.DirectoryView> directory(
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String customerType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.ok(
-                customers.directory(permissions.currentActor(token), keyword, page, size));
+                customers.directory(permissions.currentActor(token), keyword, customerType, page, size));
     }
 
     @PostMapping

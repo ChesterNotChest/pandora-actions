@@ -110,6 +110,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
   bool _openingForm = false;
   String? _selectedUserId;
   bool _showContracts = false;
+  Personnel? _contractEmployee;
   bool _narrowDetailVisible = false;
   GlobalKey<PersonnelDetailPaneState> _detailKey =
       GlobalKey<PersonnelDetailPaneState>();
@@ -169,6 +170,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       _reportedAdmissionDenied = false;
       _selectedUserId = widget.initialUserId;
       _showContracts = false;
+      _contractEmployee = null;
       _detailKey = GlobalKey<PersonnelDetailPaneState>();
       _contractController.removeListener(_handleContractControllerChanged);
       _contractController.dispose();
@@ -261,6 +263,10 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     final AsyncPhase phase = _controller.phase;
     final bool refreshed =
         _lastPersonnelPhase != AsyncPhase.ready && phase == AsyncPhase.ready;
+    if (refreshed && _showContracts) {
+      // 列表投影不含完整身份信息，刷新后等待重新进入详情获取快照。
+      _contractEmployee = null;
+    }
     _lastPersonnelPhase = phase;
     _syncReminders(verify: refreshed);
     if (_reportedAdmissionDenied) return;
@@ -304,15 +310,27 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     return controller;
   }
 
-  /// 把当前可见人员（含顶层管理员）交给提醒控制器；已查过的 id 不重发，
-  /// 正常刷新时由控制器用第一批探针核对服务器业务日。
+  /// 把当前可见员工交给提醒控制器；管理员与创始人不展示合同状态，不进入
+  /// 提醒请求。已查过的 id 不重发，正常刷新时由控制器用第一批探针核对业务日。
   void _syncReminders({bool verify = false}) {
     final List<String> ids = <String>[
-      for (final Personnel person in _controller.rootPersonnel) person.id,
-      for (final Personnel person in _controller.items) person.id,
+      for (final Personnel person in _controller.rootPersonnel)
+        if (!person.isRoot) person.id,
+      for (final Personnel person in _controller.items)
+        if (!person.isRoot) person.id,
     ];
     if (ids.isEmpty) return;
     unawaited(_reminderController.syncVisible(ids, verify: verify));
+  }
+
+  bool _isRootUser(String userId) {
+    for (final Personnel person in _controller.rootPersonnel) {
+      if (person.id == userId) return person.isRoot;
+    }
+    for (final Personnel person in _controller.items) {
+      if (person.id == userId) return person.isRoot;
+    }
+    return false;
   }
 
   /// 所有成功创建/停用路径共用：作废旧提醒批次并重查该员工。
@@ -446,6 +464,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       _selectedUserId = userId;
       _narrowDetailVisible = true;
       _showContracts = false;
+      _contractEmployee = null;
       _detailKey = GlobalKey<PersonnelDetailPaneState>();
     });
     if (_leaveGuard?.owns(this) == true) _leaveGuard!.selectedUserId = userId;
@@ -461,6 +480,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     }
     setState(() {
       _showContracts = false;
+      _contractEmployee = null;
       _narrowDetailVisible = false;
     });
   }
@@ -476,6 +496,7 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
       controller: _contractController,
       userId: userId,
       employeeName: _personName(userId),
+      employee: _contractEmployee?.id == userId ? _contractEmployee : null,
       onBack: onBack,
       onPickPdf: widget.contractFilePicker,
       onDisableSelected: _confirmDisableContract,
@@ -619,6 +640,8 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
     final PersonnelContractsPaneBuilder? contractsPane =
         widget.contractsPaneBuilder ??
         (_access.canManageOthers ? _buildContractsPane : null);
+    final bool selectedIsRoot =
+        _selectedUserId != null && _isRootUser(_selectedUserId!);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
@@ -692,11 +715,14 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
           padding: EdgeInsets.zero,
           child: _selectedUserId == null
               ? const Center(child: Text('请选择人员查看资料'))
-              : _showContracts && contractsPane != null
+              : _showContracts && contractsPane != null && !selectedIsRoot
               ? contractsPane(
                   context,
                   _selectedUserId!,
-                  () => setState(() => _showContracts = false),
+                  () => setState(() {
+                    _showContracts = false;
+                    _contractEmployee = null;
+                  }),
                 )
               : PersonnelDetailPane(
                   key: _detailKey,
@@ -705,9 +731,13 @@ class _AdminPersonnelPageState extends State<AdminPersonnelPage>
                   access: _access,
                   organizationRepository: widget.organizationRepository,
                   onOpenOrganization: widget.onOpenOrganization,
-                  onOpenContracts: contractsPane == null
+                  onOpenContracts: contractsPane == null || selectedIsRoot
                       ? null
-                      : () => setState(() => _showContracts = true),
+                      : () => setState(() {
+                          _contractEmployee =
+                              _detailKey.currentState?.personnel;
+                          _showContracts = true;
+                        }),
                   onChanged: _controller.refresh,
                 ),
         );

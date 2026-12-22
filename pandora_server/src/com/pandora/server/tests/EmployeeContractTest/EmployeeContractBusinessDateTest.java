@@ -98,7 +98,8 @@ public class EmployeeContractBusinessDateTest {
         var today = businessDate.today();
         userRepository.findById(admin.id()).orElseThrow().setEmail("admin@example.com");
         contractRepository.save(new EmployeeContract(employee.id(), "digest-key", "DIGEST-60", "FIXED",
-                today, today.plusDays(1), today.plusDays(60)));
+                today, today.plusDays(1), today.plusDays(60),
+                new java.math.BigDecimal("12000.00")));
         when(delivery.sendEmail(anyString(), anyString(), anyString()))
                 .thenReturn(new MessageDelivery.SendResult(MessageDelivery.Status.ACCEPTED, ""));
         reminderService.onAdminLogin(admin.id());
@@ -155,7 +156,7 @@ public class EmployeeContractBusinessDateTest {
         EmployeeContractDtos.Item created = contracts.create(admin, admin.id(),
                 new EmployeeContractDtos.CreateRequest("MIDNIGHT", "FIXED",
                         LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 1),
-                        LocalDate.of(2026, 11, 28), upload.uploadReceipt()));
+                        LocalDate.of(2026, 11, 28), "12000", upload.uploadReceipt()));
 
         // UTC 仍是 11 月 27 日，但 +08:00 已是 11 月 27 日 23:59。
         assertEquals(LocalDate.of(2026, 11, 27), businessDate.today());

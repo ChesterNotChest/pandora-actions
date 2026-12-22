@@ -1462,10 +1462,6 @@
       },
       "CreateRequest": {
         "properties": {
-          "contract": {
-            "$ref": "#/components/schemas/EmployeeContractCreateRequest",
-            "description": "首份劳动合同；与人员在同一事务原子创建"
-          },
           "email": {
             "description": "邮箱，可空；须为单个 @ 的地址形状",
             "maxLength": 128,
@@ -1499,7 +1495,6 @@
           }
         },
         "required": [
-          "contract",
           "idCard",
           "realName"
         ],
@@ -1570,10 +1565,10 @@
             "type": "string"
           },
           "customerType": {
-            "description": "ENTERPRISE 或 ORDINARY",
+            "description": "ENTERPRISE 或 PERSONAL",
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -1642,7 +1637,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -1741,7 +1736,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -1775,7 +1770,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -2069,7 +2064,7 @@
           "customerType": {
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -2122,7 +2117,7 @@
             "description": "缺省保持；显式 null 拒绝",
             "enum": [
               "ENTERPRISE",
-              "ORDINARY"
+              "PERSONAL"
             ],
             "type": "string"
           },
@@ -2496,7 +2491,7 @@
             "type": "string"
           },
           "salary": {
-            "description": "人民币月薪，最多 16 位整数与 2 位小数",
+            "description": "人民币月薪，最多 16 位整数与 2 位小数且大于 0",
             "type": "string"
           },
           "signedOn": {
@@ -2652,7 +2647,7 @@
       "EmployeeContractRecognitionRequest": {
         "properties": {
           "uploadReceipt": {
-            "description": "本次上传返回的签名凭据",
+            "description": "本员工本次上传返回的签名凭据",
             "type": "string"
           }
         },
@@ -6101,6 +6096,18 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "customerType",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ENTERPRISE",
+                "PERSONAL"
+              ]
+            }
           }
         ],
         "responses": {
@@ -7360,96 +7367,6 @@
         "summary": "任命部门负责人",
         "tags": [
           "organization-personnel-controller"
-        ]
-      }
-    },
-    "/api/employee-contract-recognitions": {
-      "post": {
-        "operationId": "employeeContractOnboardingRecognition",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmployeeContractRecognitionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseEmployeeContractRecognition"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "用待入职上传凭据识别人员与首份合同候选字段",
-        "tags": [
-          "employee-contract-controller"
-        ]
-      }
-    },
-    "/api/employee-contract-uploads": {
-      "post": {
-        "operationId": "employeeContractOnboardingUpload",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "Authorization",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "file": {
-                    "format": "binary",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "file"
-                ],
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponseEmployeeContractUpload"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "summary": "上传待入职员工首份劳动合同 PDF",
-        "tags": [
-          "employee-contract-controller"
         ]
       }
     },
@@ -11160,6 +11077,56 @@
         },
         "tags": [
           "user-controller"
+        ]
+      }
+    },
+    "/api/users/{userId}/employee-contract-recognitions": {
+      "post": {
+        "operationId": "employeeContractRecognition",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeContractRecognitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractRecognition"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "用本次上传凭据识别人员与合同候选字段",
+        "tags": [
+          "employee-contract-controller"
         ]
       }
     },

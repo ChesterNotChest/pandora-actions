@@ -35,7 +35,13 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public CustomerDtos.DirectoryView directory(PermissionEvaluator.UserFact actor,
                                                  String keyword, int page, int size) {
-        return operations.directory(actor, keyword, page, size);
+        return operations.directory(actor, keyword, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerDtos.DirectoryView directory(PermissionEvaluator.UserFact actor,
+                                                 String keyword, String customerType, int page, int size) {
+        return operations.directory(actor, keyword, customerType, page, size);
     }
 
     @Transactional(readOnly = true)

@@ -335,7 +335,7 @@ class FakeCustomerCandidates implements CustomerRepository {
           customers ??
           const <CustomerView>[
             CustomerView(id: 4, name: '星河科技', type: CustomerType.enterprise),
-            CustomerView(id: 5, name: '林记', type: CustomerType.ordinary),
+            CustomerView(id: 5, name: '林记', type: CustomerType.personal),
           ];
 
   List<CustomerView> customers;

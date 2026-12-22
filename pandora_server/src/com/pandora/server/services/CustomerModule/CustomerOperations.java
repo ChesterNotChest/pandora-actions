@@ -191,7 +191,7 @@ public class CustomerOperations {
         boolean full = viewAll(actor);
         Long visibleUser = full ? null : actor.id();
         java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
-        long total = customers.countSearch(pattern, visibleUser, now);
+        long total = customers.countSearch(pattern, visibleUser, now, null);
         long offset = (long) page * size;
         if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
             return new PageResult<>(List.of(), page, size, total, true);
@@ -210,6 +210,11 @@ public class CustomerOperations {
      */
     public CustomerDtos.DirectoryView directory(PermissionEvaluator.UserFact actor,
                                                  String keyword, int page, int size) {
+        return directory(actor, keyword, null, page, size);
+    }
+
+    public CustomerDtos.DirectoryView directory(PermissionEvaluator.UserFact actor,
+                                                 String keyword, String customerType, int page, int size) {
         requireView(actor);
         Paging.requireValid(page, size);
         String pattern = likePattern(keyword);
@@ -217,14 +222,15 @@ public class CustomerOperations {
         Long visibleUser = full ? null : actor.id();
         java.time.Instant now = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
 
-        long total = customers.countSearch(pattern, visibleUser, now);
-        List<CustomerDtos.DirectorySection> sections = sections(pattern, visibleUser, now);
+        CustomerType type = optionalCustomerType(customerType);
+        long total = customers.countSearch(pattern, visibleUser, now, type);
+        List<CustomerDtos.DirectorySection> sections = sections(pattern, visibleUser, now, type);
         long offset = (long) page * size;
         if (offset >= total || com.pandora.server.services.shared.Paging.beyondIntOffset(offset)) {
             return new CustomerDtos.DirectoryView(sections,
                     new PageResult<>(List.of(), page, size, total, true));
         }
-        List<Customer> rows = customers.searchDirectoryPage(pattern, visibleUser, now, PageRequest.of(page, size));
+        List<Customer> rows = customers.searchDirectoryPage(pattern, visibleUser, now, type, PageRequest.of(page, size));
         List<Map<String, Object>> items = projectRows(rows, actor, full, now);
         PageResult<Map<String, Object>> result = PageResult.of(items, page, size, total);
 
@@ -236,9 +242,10 @@ public class CustomerOperations {
 
     /** 计算非空分组：key 为 A–Z 或 #，count 与 firstOffset 来自同一快照的计数前缀和。 */
     private List<CustomerDtos.DirectorySection> sections(String pattern, Long visibleUser,
-                                                          java.time.Instant now) {
+                                                          java.time.Instant now, CustomerType customerType) {
         List<CustomerDtos.DirectorySection> result = new java.util.ArrayList<>();
-        for (Object[] row : customers.aggregateDirectorySections(pattern, visibleUser, now)) {
+        String typeName = customerType == null ? null : customerType.name();
+        for (Object[] row : customers.aggregateDirectorySections(pattern, visibleUser, now, typeName)) {
             int group = ((Number) row[0]).intValue();
             long count = ((Number) row[1]).longValue();
             long offset = ((Number) row[2]).longValue();
@@ -552,6 +559,17 @@ public class CustomerOperations {
         return value == null ? null : value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
+    private static CustomerType optionalCustomerType(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return CustomerType.valueOf(value.strip());
+        } catch (IllegalArgumentException ex) {
+            throw BusinessException.invalid("customerType", "客户类型必须为 ENTERPRISE 或 PERSONAL");
+        }
+    }
+
     private static CustomerType customerType(String value) {
         if (value == null || value.isBlank()) {
             throw BusinessException.invalid("customerType", "客户类型不能为空");
@@ -559,7 +577,7 @@ public class CustomerOperations {
         try {
             return CustomerType.valueOf(value.strip());
         } catch (IllegalArgumentException ex) {
-            throw BusinessException.invalid("customerType", "客户类型必须为 ENTERPRISE 或 ORDINARY");
+            throw BusinessException.invalid("customerType", "客户类型必须为 ENTERPRISE 或 PERSONAL");
         }
     }
 

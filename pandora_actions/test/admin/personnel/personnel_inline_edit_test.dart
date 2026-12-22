@@ -619,7 +619,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final repository = FakePersonnelRepository(
-      records: [testPersonnel(id: 'a', name: '张三')],
+      records: [
+        testPersonnel(id: 'a', name: '张三'),
+        testPersonnel(id: 'root', name: '管理员甲', position: PositionName.admin),
+      ],
     );
     Widget page(PersonnelOperator viewer) => MaterialApp(
       theme: AppTheme.light(),
@@ -644,6 +647,12 @@ void main() {
     await tester.tap(find.text('返回资料'));
     await tester.pumpAndSettle();
     expect(find.text('编辑资料'), findsOneWidget);
+    // 注入实现也必须按目标人员职位隐藏管理员/创始人的合同入口。
+    await tester.tap(find.text('管理员甲 · 管理员'));
+    await tester.pumpAndSettle();
+    expect(find.text('编辑资料'), findsOneWidget);
+    expect(find.text('管理合同'), findsNothing);
+    expect(find.text('合同测试实现 root'), findsNothing);
     await tester.pumpWidget(page(headViewer));
     await tester.pumpAndSettle();
     expect(find.text('管理合同'), findsNothing);

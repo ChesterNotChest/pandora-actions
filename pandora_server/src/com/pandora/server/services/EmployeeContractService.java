@@ -55,6 +55,26 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
     private final TransactionTemplate onboardingTx;
     private final long aiReadTimeoutSeconds;
 
+    /** 兼容既有识别单测的轻量构造；首合同原子入口需使用完整 Spring 构造。 */
+    public EmployeeContractService(EmployeeContractOperations operations,
+                                   EmployeeContractAttachments attachments,
+                                   EmployeeContractRecognition recognition,
+                                   PermissionService permissions,
+                                   AdminAuditRecorder audit,
+                                   Clock clock,
+                                   long aiReadTimeoutSeconds) {
+        this.operations = operations;
+        this.attachments = attachments;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.clock = clock;
+        this.recognition = recognition;
+        this.userLocks = null;
+        this.userOperations = null;
+        this.onboardingTx = null;
+        this.aiReadTimeoutSeconds = aiReadTimeoutSeconds;
+    }
+
     public EmployeeContractService(EmployeeContractOperations operations,
                                    EmployeeContractAttachments attachments,
                                    PermissionService permissions,
@@ -101,6 +121,19 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
                 com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
         EmployeeContract contract = operations.create(actor, userId, request);
         return operations.detail(userId, contract.getId());
+    }
+
+    /** 已有员工合同识别：不占事务，统一截止时间覆盖对象读取和 OCR/模型。 */
+    public EmployeeContractDtos.Recognition recognize(UserFact actor, long userId,
+                                                      String uploadReceipt) {
+        Instant deadline = clock.instant().plusSeconds(Math.min(aiReadTimeoutSeconds, 180L));
+        permissions.require(actor, PermissionOperation.edit, PermissionResource.ectr,
+                com.pandora.server.services.RolePermissionModule.PermissionEvaluator.ResourceFacts.ownedBy(actor));
+        operations.requireTargetUser(userId);
+        EmployeeContractAttachments.Uploaded uploaded =
+                attachments.verify(uploadReceipt, actor.id(), userId);
+        byte[] bytes = attachments.readVerified(uploaded, deadline);
+        return recognition.recognize(bytes, deadline);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

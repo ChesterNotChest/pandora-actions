@@ -44,6 +44,8 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   AppFailure? nextListFailure;
   AppFailure? nextLoadFailure;
   AppFailure? nextUploadFailure;
+  AppFailure? nextRecognitionFailure;
+  EmployeeContractRecognition? recognition;
   AppFailure? nextCreateFailure;
   AppFailure? nextDisableFailure;
   AppFailure? nextDownloadFailure;
@@ -84,6 +86,21 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   final Map<int, EmployeeContractReminderPage> remindersByCall =
       <int, EmployeeContractReminderPage>{};
   final Map<int, AppFailure> reminderFailuresByCall = <int, AppFailure>{};
+
+  final recognitionCalls = <({String userId, String uploadReceipt})>[];
+  Future<EmployeeContractRecognition> Function()? onRecognize;
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    recognitionCalls.add((userId: userId, uploadReceipt: uploadReceipt));
+    final recognize = onRecognize;
+    return recognize == null
+        ? const EmployeeContractRecognition()
+        : await recognize();
+  }
 
   int listCallCount = 0;
   int loadCallCount = 0;
@@ -282,6 +299,7 @@ EmployeeContract contractFixture({
   EmployeeContractStatus status = EmployeeContractStatus.active,
   DateTime? startsOn,
   DateTime? endsOn,
+  String salary = '12000.00',
   String attachmentName = 'contract-1.pdf',
 }) => EmployeeContract(
   contractId: contractId,
@@ -293,6 +311,7 @@ EmployeeContract contractFixture({
   signedOn: startsOn ?? DateTime(2026, 1, 1),
   startsOn: startsOn ?? DateTime(2026, 1, 1),
   endsOn: endsOn,
+  salary: salary,
   disabledAt: status == EmployeeContractStatus.disabled
       ? DateTime(2026, 6, 1)
       : null,

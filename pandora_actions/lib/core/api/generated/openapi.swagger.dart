@@ -1239,12 +1239,14 @@ abstract class Openapi extends ChopperService {
   ///@param keyword
   ///@param page
   ///@param size
+  ///@param customerType
   Future<chopper.Response<ApiResponseCustomerDirectoryView>>
   apiCustomersDirectoryGet({
     String? authorization,
     String? keyword,
     int? page,
     int? size,
+    enums.ApiCustomersDirectoryGetCustomerType? customerType,
   }) {
     generatedMapping.putIfAbsent(
       ApiResponseCustomerDirectoryView,
@@ -1256,6 +1258,7 @@ abstract class Openapi extends ChopperService {
       keyword: keyword,
       page: page,
       size: size,
+      customerType: customerType?.value?.toString(),
     );
   }
 
@@ -1264,6 +1267,7 @@ abstract class Openapi extends ChopperService {
   ///@param keyword
   ///@param page
   ///@param size
+  ///@param customerType
   @GET(path: '/api/customers/directory')
   Future<chopper.Response<ApiResponseCustomerDirectoryView>>
   _apiCustomersDirectoryGet({
@@ -1271,6 +1275,7 @@ abstract class Openapi extends ChopperService {
     @Query('keyword') String? keyword,
     @Query('page') int? page,
     @Query('size') int? size,
+    @Query('customerType') String? customerType,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -5660,6 +5665,52 @@ abstract class Openapi extends ChopperService {
       produces: [],
       security: [],
       tags: ["user-controller"],
+      deprecated: false,
+    ),
+  });
+
+  ///用本次上传凭据识别人员与合同候选字段
+  ///@param Authorization
+  ///@param userId
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  apiUsersUserIdEmployeeContractRecognitionsPost({
+    String? authorization,
+    required int? userId,
+    required EmployeeContractRecognitionRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(
+      ApiResponseEmployeeContractRecognition,
+      () => ApiResponseEmployeeContractRecognition.fromJsonFactory,
+    );
+
+    return _apiUsersUserIdEmployeeContractRecognitionsPost(
+      authorization: authorization?.toString(),
+      userId: userId,
+      body: body,
+    );
+  }
+
+  ///用本次上传凭据识别人员与合同候选字段
+  ///@param Authorization
+  ///@param userId
+  @POST(
+    path: '/api/users/{userId}/employee-contract-recognitions',
+    optionalBody: true,
+  )
+  Future<chopper.Response<ApiResponseEmployeeContractRecognition>>
+  _apiUsersUserIdEmployeeContractRecognitionsPost({
+    @Header('Authorization') String? authorization,
+    @Path('userId') required int? userId,
+    @Body() required EmployeeContractRecognitionRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '用本次上传凭据识别人员与合同候选字段',
+      operationId: 'employeeContractRecognition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["employee-contract-controller"],
       deprecated: false,
     ),
   });
@@ -26281,6 +26332,93 @@ apiCommentsGetTargetTypeNullableListFromJson(
 
   return apiCommentsGetTargetType
       .map((e) => apiCommentsGetTargetTypeFromJson(e.toString()))
+      .toList();
+}
+
+String? apiCustomersDirectoryGetCustomerTypeNullableToJson(
+  enums.ApiCustomersDirectoryGetCustomerType?
+  apiCustomersDirectoryGetCustomerType,
+) {
+  return apiCustomersDirectoryGetCustomerType?.value;
+}
+
+String? apiCustomersDirectoryGetCustomerTypeToJson(
+  enums.ApiCustomersDirectoryGetCustomerType
+  apiCustomersDirectoryGetCustomerType,
+) {
+  return apiCustomersDirectoryGetCustomerType.value;
+}
+
+enums.ApiCustomersDirectoryGetCustomerType
+apiCustomersDirectoryGetCustomerTypeFromJson(
+  Object? apiCustomersDirectoryGetCustomerType, [
+  enums.ApiCustomersDirectoryGetCustomerType? defaultValue,
+]) {
+  return enums.ApiCustomersDirectoryGetCustomerType.values.firstWhereOrNull(
+        (e) => e.value == apiCustomersDirectoryGetCustomerType,
+      ) ??
+      defaultValue ??
+      enums.ApiCustomersDirectoryGetCustomerType.swaggerGeneratedUnknown;
+}
+
+enums.ApiCustomersDirectoryGetCustomerType?
+apiCustomersDirectoryGetCustomerTypeNullableFromJson(
+  Object? apiCustomersDirectoryGetCustomerType, [
+  enums.ApiCustomersDirectoryGetCustomerType? defaultValue,
+]) {
+  if (apiCustomersDirectoryGetCustomerType == null) {
+    return null;
+  }
+  return enums.ApiCustomersDirectoryGetCustomerType.values.firstWhereOrNull(
+        (e) => e.value == apiCustomersDirectoryGetCustomerType,
+      ) ??
+      defaultValue;
+}
+
+String apiCustomersDirectoryGetCustomerTypeExplodedListToJson(
+  List<enums.ApiCustomersDirectoryGetCustomerType>?
+  apiCustomersDirectoryGetCustomerType,
+) {
+  return apiCustomersDirectoryGetCustomerType?.map((e) => e.value!).join(',') ??
+      '';
+}
+
+List<String> apiCustomersDirectoryGetCustomerTypeListToJson(
+  List<enums.ApiCustomersDirectoryGetCustomerType>?
+  apiCustomersDirectoryGetCustomerType,
+) {
+  if (apiCustomersDirectoryGetCustomerType == null) {
+    return [];
+  }
+
+  return apiCustomersDirectoryGetCustomerType.map((e) => e.value!).toList();
+}
+
+List<enums.ApiCustomersDirectoryGetCustomerType>
+apiCustomersDirectoryGetCustomerTypeListFromJson(
+  List? apiCustomersDirectoryGetCustomerType, [
+  List<enums.ApiCustomersDirectoryGetCustomerType>? defaultValue,
+]) {
+  if (apiCustomersDirectoryGetCustomerType == null) {
+    return defaultValue ?? [];
+  }
+
+  return apiCustomersDirectoryGetCustomerType
+      .map((e) => apiCustomersDirectoryGetCustomerTypeFromJson(e.toString()))
+      .toList();
+}
+
+List<enums.ApiCustomersDirectoryGetCustomerType>?
+apiCustomersDirectoryGetCustomerTypeNullableListFromJson(
+  List? apiCustomersDirectoryGetCustomerType, [
+  List<enums.ApiCustomersDirectoryGetCustomerType>? defaultValue,
+]) {
+  if (apiCustomersDirectoryGetCustomerType == null) {
+    return defaultValue;
+  }
+
+  return apiCustomersDirectoryGetCustomerType
+      .map((e) => apiCustomersDirectoryGetCustomerTypeFromJson(e.toString()))
       .toList();
 }
 

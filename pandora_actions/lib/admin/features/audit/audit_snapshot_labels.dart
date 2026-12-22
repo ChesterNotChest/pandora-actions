@@ -102,7 +102,7 @@ String? auditValueLabel(String key, Object? value) {
       'TERMINATED': '已终止',
     }[value],
     'termType' => const {'FIXED': '固定期限', 'INDEFINITE': '无固定期限'}[value],
-    'customerType' => const {'ENTERPRISE': '企业客户', 'ORDINARY': '普通客户'}[value],
+    'customerType' => const {'ENTERPRISE': '企业客户', 'PERSONAL': '个人客户'}[value],
     _ => null,
   };
 }

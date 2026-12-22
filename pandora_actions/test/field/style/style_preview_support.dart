@@ -160,6 +160,7 @@ class PreviewCustomers implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async {
     final matches = view.name.contains(keyword)
         ? <CustomerView>[view]

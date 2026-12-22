@@ -40,7 +40,7 @@
 
 ### D2：真实数据库旧值一次性单向硬迁移
 
-- 在 V68 之后新增 Flyway 迁移 `V69__customer_personal_type.sql`：先用信息模式/固定约束名安全地 `DROP CHECK ck_customer_type`，执行 `UPDATE customer SET customer_type='PERSONAL', updated_at=updated_at WHERE customer_type='ORDINARY'`，再添加 `CHECK (customer_type IN ('ENTERPRISE','PERSONAL'))` 并更新列注释。
+- 在 V68 之后、最新 dev 的 V69 劳动合同月薪迁移之后新增 Flyway 迁移 `V70__customer_personal_type.sql`：先用信息模式/固定约束名安全地 `DROP CHECK ck_customer_type`，执行 `UPDATE customer SET customer_type='PERSONAL', updated_at=updated_at WHERE customer_type='ORDINARY'`，再添加 `CHECK (customer_type IN ('ENTERPRISE','PERSONAL'))` 并更新列注释。
 - 显式写回 `updated_at=updated_at`，避免 `ON UPDATE CURRENT_TIMESTAMP(3)` 改写时间戳而影响导入 `expectedCustomerUpdatedAt`、审计与历史核对；不触碰客户 ID、名称、目录排序键、联系方式、会员/来源字段和授权关系。
 - 不创建备份表/备份列，不保留 `ORDINARY` 读映射、双写或回退路径；普通客户 API 由服务层字符串枚举校验拒绝旧值，导入 API 沿用现有 DTO/Jackson 请求体绑定失败整单拒绝（不新增逐行解析），数据库 CHECK 拦住绕过服务的旧值写入。旧客户端或旧数据行在升级后必须重新使用新字面量。
 - 启动前 `CustomerDirectoryReadiness` 等现有结构校验继续生效；新迁移测试按真实 Flyway 从 V68 前结构升级并重复启动验证只执行一次、约束拒旧值。

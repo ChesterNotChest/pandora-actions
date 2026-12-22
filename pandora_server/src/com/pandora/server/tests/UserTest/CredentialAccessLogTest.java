@@ -148,7 +148,7 @@ public class CredentialAccessLogTest {
         assertFalse(log.contains("initialPassword="), "正常认证 URL 不应带一次性口令参数");
     }
 
-    private HttpResponse<String> postJson(String path, String authorization, Map<String, String> body)
+    private HttpResponse<String> postJson(String path, String authorization, Map<String, ?> body)
             throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(uri(path))
                 .timeout(Duration.ofSeconds(10))

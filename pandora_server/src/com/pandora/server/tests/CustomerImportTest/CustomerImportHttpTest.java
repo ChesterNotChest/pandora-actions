@@ -64,7 +64,7 @@ class CustomerImportHttpTest {
         var viewer = users.create(Role.EMPLOYEE);
         String name = "denied-" + UUID.randomUUID();
         var customer = customers.create(founder, new CustomerDtos.CreateRequest(
-                name, "ORDINARY", null, null, null, null));
+                name, "PERSONAL", null, null, null, null));
         customerUsers.create(founder, ((Number) customer.get("id")).longValue(),
                 new CustomerDtos.CustomerUserCreateRequest(viewer.id(), true, false, false, false, null));
         var before = counts();
@@ -122,6 +122,31 @@ class CustomerImportHttpTest {
     }
 
     @Test
+    void rejectsOrdinaryAtExistingDtoBinding() throws Exception {
+        String token = users.authorization(users.create(Role.ADMIN));
+        String name = "legacy-import-" + UUID.randomUUID();
+        String payload = """
+                {"rows":[{"row":2,"sourceOrderAt":1790814600000,
+                "customer":{"name":"%s","customerType":"ORDINARY","notes":"memo",
+                "membershipExpiresOn":"2027-12-01","benefitsReturnedAmount":"99.10",
+                "activityParticipationCount":7,"noWinCount":2}}]}
+                """.formatted(name);
+        var before = counts();
+        for (String path : new String[]{"/api/customers/import/preview", "/api/customers/import"}) {
+            mvc.perform(post(path).header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields.body").exists())
+                    .andExpect(jsonPath("$.error.fields['rows.2.customerType']").doesNotExist())
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+        assertEquals(before, counts());
+        assertEquals(0, jdbc.queryForObject(
+                "select count(*) from customer where name=?", Integer.class, name));
+    }
+
+    @Test
     void 管理员预览与提交通过() throws Exception {
         String token = users.authorization(users.create(Role.ADMIN));
         String payload = payload("import-http-" + UUID.randomUUID());
@@ -141,7 +166,7 @@ class CustomerImportHttpTest {
         mvc.perform(post("/api/customers").header("Authorization", users.authorization(users.create(Role.FOUNDER)))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"普通写不得携带源时间","customerType":"ORDINARY","sourceOrderAt":0}
+                                {"name":"普通写不得携带源时间","customerType":"PERSONAL","sourceOrderAt":0}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.sourceOrderAt").exists());

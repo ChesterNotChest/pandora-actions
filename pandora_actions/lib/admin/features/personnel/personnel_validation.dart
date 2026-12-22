@@ -7,8 +7,8 @@ import 'personnel_models.dart';
 /// 员工资料录入规则，与服务端字段校验保持一致：
 /// - 姓名：必填（去首尾空白后非空）、单行，最多 **32 个 Unicode 代码点**；
 ///   只允许汉字与间隔号 `·`，字母、数字、空格、连字符与撇号都拒绝；
-/// - 身份证号：必填，18 位；出生日期有效，GB 11643 校验位正确，小写 `x`
-///   按大写归一；
+/// - 身份证号：创建时必填；编辑原空账号可留空，原非空不可清空；非空时 18 位，
+///   出生日期有效，GB 11643 校验位正确，小写 `x` 按大写归一；
 /// - 邮箱：可留空；非空时需符合单个 `@` 的地址形状，长度不超过 **128**；
 /// - 电话号码：可留空；非空时为 11 位中国大陆手机号；
 /// - 生日只从身份证号推导，不是独立可写字段；
@@ -113,6 +113,10 @@ class PersonnelValidation {
   }
 
   /// 汇总表单校验结果；返回空表表示通过。
+  ///
+  /// [allowEmptyIdCard] 只用于编辑原有身份证号即为空的账号：保留空值并传 null 给
+  /// `idCard`，由服务端保持原值。创建与原有号码非空的编辑仍要求合法证件号；
+  /// 主动填写非空值时无论何种模式都按原有规则校验。
   static Map<PersonnelField, String> validateForm({
     required String name,
     required String idCard,
@@ -121,11 +125,15 @@ class PersonnelValidation {
     required String phone,
     MbtiType? mbti,
     DateTime? today,
+    bool allowEmptyIdCard = false,
   }) {
     final Map<PersonnelField, String> errors = <PersonnelField, String>{};
     final String? nameError = validateName(name);
     if (nameError != null) errors[PersonnelField.name] = nameError;
-    final String? idCardError = validateIdCard(idCard, today: today);
+    final bool idCardEmpty = normalizeIdCard(idCard).isEmpty;
+    final String? idCardError = allowEmptyIdCard && idCardEmpty
+        ? null
+        : validateIdCard(idCard, today: today);
     if (idCardError != null) errors[PersonnelField.idCard] = idCardError;
     final String? emailError = validateEmail(email);
     if (emailError != null) errors[PersonnelField.email] = emailError;

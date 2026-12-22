@@ -373,7 +373,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       key: const Key('personnel-form-idcard'),
                       label: '身份证号',
                       controller: _idCard,
-                      helperText: '必填；18 位有效身份证号，末位可为 X；生日由证件号推导',
+                      helperText: '新建必填；编辑原无证件可留空；18 位有效身份证号，末位可为 X；生日由证件号推导',
                       errorText: controller.fieldError(PersonnelField.idCard),
                       onChanged: controller.updateIdCard,
                       textInputAction: TextInputAction.next,

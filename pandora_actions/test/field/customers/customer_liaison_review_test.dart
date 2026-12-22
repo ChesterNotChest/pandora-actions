@@ -18,7 +18,7 @@ class _ReviewRepository implements CustomerRepository {
 
   @override
   Future<CustomerView> loadCustomer(int id) async =>
-      CustomerView(id: id, name: '客户 $id', type: CustomerType.ordinary);
+      CustomerView(id: id, name: '客户 $id', type: CustomerType.personal);
 
   @override
   Future<CustomerPage<CustomerLiaison>> listCustomerLiaisons(
