@@ -42,7 +42,10 @@ void main() {
     final bytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 1, 2];
     showEmployeeContractAttachmentPreview(host, 'a.pdf', bytes: bytes);
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsOneWidget);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
     expect(find.byType(EmployeeContractPdfView), findsOneWidget);
     await closePreview(tester);
 
@@ -52,7 +55,10 @@ void main() {
       loadBytes: () async => bytes,
     );
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsOneWidget);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
     expect(find.byType(EmployeeContractPdfView), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -69,6 +75,24 @@ void main() {
     expect(find.byKey(const Key('employee-contract-pdf-stub')), findsOneWidget);
   });
 
+  testWidgets('本地字节直接显示且不调用附件读取', (tester) async {
+    final host = await pumpHost(tester);
+    final bytes = <int>[0x25, 0x50, 0x44, 0x46, 0x2d];
+    showEmployeeContractAttachmentPreview(host, 'local.pdf', bytes: bytes);
+    await tester.pump();
+    expect(
+      find.byKey(const Key('employee-contract-preview-loading')),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<EmployeeContractPdfView>(find.byType(EmployeeContractPdfView))
+          .bytes,
+      same(bytes),
+    );
+    await closePreview(tester);
+  });
+
   testWidgets('加载失败窗内提示且可关闭', (tester) async {
     final host = await pumpHost(tester);
     showEmployeeContractAttachmentPreview(
@@ -77,7 +101,10 @@ void main() {
       loadBytes: () async => throw AppFailure.forbidden(message: '无权读取该附件。'),
     );
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-error')), findsOneWidget);
+    expect(
+      find.byKey(const Key('employee-contract-preview-error')),
+      findsOneWidget,
+    );
     expect(find.text('无权读取该附件。'), findsOneWidget);
     expect(find.byType(EmployeeContractPdfView), findsNothing);
     await closePreview(tester);
@@ -96,7 +123,10 @@ void main() {
       loadBytes: () => gate.future,
     );
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-loading')), findsOneWidget);
+    expect(
+      find.byKey(const Key('employee-contract-preview-loading')),
+      findsOneWidget,
+    );
     await closePreview(tester);
     gate.complete(<int>[0x25, 0x50, 0x44, 0x46, 0x2d]);
     await pumpFrames(tester);
@@ -108,8 +138,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('closeSignal通知且isCurrent为假时关闭当前预览并丢弃迟到加载',
-      (tester) async {
+  testWidgets('closeSignal通知且isCurrent为假时关闭当前预览并丢弃迟到加载', (tester) async {
     final host = await pumpHost(tester);
     final notifier = ValueNotifier<int>(0);
     addTearDown(notifier.dispose);
@@ -122,7 +151,10 @@ void main() {
       isCurrent: () => notifier.value == 0,
     );
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsOneWidget);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
     notifier.value = 1;
     await pumpFrames(tester);
     expect(
@@ -152,7 +184,10 @@ void main() {
     notifier.value = 0;
     notifier.notifyListeners();
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsOneWidget);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
     expect(find.byType(EmployeeContractPdfView), findsOneWidget);
   });
 
@@ -204,13 +239,19 @@ void main() {
       ),
     );
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsOneWidget);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('upper-confirm-dialog')), findsOneWidget);
 
     // 控制器变化使 isCurrent 为假：只移除预览路由，上层弹窗必须保留。
     notifier.value = 1;
     await pumpFrames(tester);
-    expect(find.byKey(const Key('employee-contract-preview-dialog')), findsNothing);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsNothing,
+    );
     expect(find.byKey(const Key('upper-confirm-dialog')), findsOneWidget);
     expect(previewRoute!.isActive, isFalse);
     expect(routeRef.value, isNull);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/admin/features/personnel/employee_contract_controller.dart';
@@ -612,7 +614,9 @@ void main() {
     final repository = buildSingleContractRepository(selected);
     final controller = await openPane(tester, repository);
 
-    await tester.tap(find.byKey(const Key('employee-contract-attachment-preview')));
+    await tester.tap(
+      find.byKey(const Key('employee-contract-attachment-preview')),
+    );
     await pumpFrames(tester);
 
     expect(
@@ -625,13 +629,115 @@ void main() {
     expect(controller.selectedContractId, 7);
   });
 
+  testWidgets('预览失败窗内提示且不泄露存储信息', (tester) async {
+    final repository =
+        buildSingleContractRepository(contractFixture(contractId: 7))
+      ..nextDownloadFailure = AppFailure.server(
+        cause: StateError('private-bucket/contracts/7.pdf'),
+      );
+    final controller = await openPane(tester, repository);
+    await tester.tap(
+      find.byKey(const Key('employee-contract-attachment-preview')),
+    );
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-error')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('private-bucket'), findsNothing);
+    expect(controller.selectedContractId, 7);
+    expect(controller.isDownloading, isFalse);
+    await tester.tap(find.byKey(const Key('employee-contract-preview-close')));
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('切换员工或合同关闭旧预览且不串附件', (tester) async {
+    final first = contractFixture(contractId: 7);
+    final second = contractFixture(contractId: 8);
+    final third = contractFixture(contractId: 9, userId: 2);
+    final repository = buildSingleContractRepository(first)
+      ..contracts[8] = second
+      ..contracts[9] = third
+      ..attachments[8] = EmployeeContractAttachment(
+        contractId: 8,
+        fileName: 'second.pdf',
+        bytes: [0x25, 0x50, 0x44, 0x46],
+      );
+    final controller = EmployeeContractController(repository: repository);
+    addTearDown(controller.dispose);
+    var userId = '1';
+    late StateSetter updateHost;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              updateHost = setState;
+              return EmployeeContractPane(
+                controller: controller,
+                userId: userId,
+                employeeName: '员工',
+                onBack: () {},
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await pumpFrames(tester);
+    final gate = Completer<void>();
+    repository.downloadGate = gate;
+    await tester.tap(
+      find.byKey(const Key('employee-contract-attachment-preview')),
+    );
+    await pumpFrames(tester);
+    await controller.selectContract(8);
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsNothing,
+    );
+    gate.complete();
+    await pumpFrames(tester);
+    expect(find.byType(EmployeeContractPdfView), findsNothing);
+    repository.downloadGate = null;
+    await tester.tap(
+      find.byKey(const Key('employee-contract-attachment-preview')),
+    );
+    await pumpFrames(tester);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsOneWidget,
+    );
+    repository.pages[0] = pageFixture(
+      items: [third],
+      page: 0,
+      defaultContractId: 9,
+    );
+    updateHost(() => userId = '2');
+    await pumpFrames(tester);
+    expect(controller.selectedContractId, 9);
+    expect(
+      find.byKey(const Key('employee-contract-preview-dialog')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('预览与下载按钮互不替代', (tester) async {
     final selected = contractFixture(contractId: 7);
     final repository = buildSingleContractRepository(selected);
     final controller = await openPane(tester, repository);
 
     // 预览只读取字节，不触发浏览器下载，也不改变下载状态。
-    await tester.tap(find.byKey(const Key('employee-contract-attachment-preview')));
+    await tester.tap(
+      find.byKey(const Key('employee-contract-attachment-preview')),
+    );
     await pumpFrames(tester);
     expect(controller.isDownloading, isFalse);
     expect(controller.actionMessage, isNull);
@@ -664,7 +770,10 @@ void main() {
       bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
     );
     await pumpFrames(tester);
-    expect(controller.attachmentPhase, EmployeeContractAttachmentPhase.uploaded);
+    expect(
+      controller.attachmentPhase,
+      EmployeeContractAttachmentPhase.uploaded,
+    );
 
     final downloadsBefore = repository.downloadCallCount;
     await tester.tap(find.byKey(const Key('employee-contract-draft-preview')));
@@ -679,7 +788,10 @@ void main() {
     await tester.tap(find.byKey(const Key('employee-contract-preview-close')));
     await pumpFrames(tester);
     expect(controller.selectedFile, isNotNull);
-    expect(controller.attachmentPhase, EmployeeContractAttachmentPhase.uploaded);
+    expect(
+      controller.attachmentPhase,
+      EmployeeContractAttachmentPhase.uploaded,
+    );
     expect(controller.canSubmit, isTrue);
   });
 
@@ -744,7 +856,10 @@ void main() {
   });
 
   testWidgets('窗格卸载时精确关闭本预览路由', (tester) async {
-    final selected = contractFixture(contractId: 7, attachmentName: 'unload.pdf');
+    final selected = contractFixture(
+      contractId: 7,
+      attachmentName: 'unload.pdf',
+    );
     final repository = buildSingleContractRepository(selected);
     final controller = EmployeeContractController(repository: repository);
     addTearDown(controller.dispose);
@@ -778,7 +893,9 @@ void main() {
     await controller.load('1');
     await pumpFrames(tester);
 
-    await tester.tap(find.byKey(const Key('employee-contract-attachment-preview')));
+    await tester.tap(
+      find.byKey(const Key('employee-contract-attachment-preview')),
+    );
     await pumpFrames(tester);
     expect(
       find.byKey(const Key('employee-contract-preview-dialog')),

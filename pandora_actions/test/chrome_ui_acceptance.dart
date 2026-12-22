@@ -19,5 +19,5 @@ void main() {
   group('Browser: journal', journal.main);
   group('Browser: ranking', ranking.main);
   group('Browser: goals', goals.main);
-  group('Browser: 合同附件同页预览', contract_preview.main);
+  group('Browser:', contract_preview.main);
 }

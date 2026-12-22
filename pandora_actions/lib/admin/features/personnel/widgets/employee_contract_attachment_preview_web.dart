@@ -61,11 +61,10 @@ class _EmployeeContractPdfViewState extends State<EmployeeContractPdfView> {
       ..style.width = '100%'
       ..style.height = '100%';
     _holder.iframe = iframe;
-    // 工厂闭包只捕获 holder（可变引用），不直接捕获 iframe 元素；这样工厂常驻
-    // 全局也不会长期持有本实例的元素，dispose 清空 holder 后即可被 GC。
+    final holder = _holder;
     ui_web.platformViewRegistry.registerViewFactory(
       _viewType,
-      (int viewId) => _holder.iframe ?? web.HTMLIFrameElement(),
+      (int viewId) => holder.iframe ?? web.HTMLIFrameElement(),
     );
     _registered = true;
   }
