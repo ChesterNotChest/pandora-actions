@@ -28,6 +28,8 @@ final class CustomerDirectoryController extends ChangeNotifier {
   bool _manualRefreshRequired = false;
   String _keyword = '';
   String? _keywordError;
+  String? _customerType;
+  String? get customerType => _customerType;
   List<CustomerDirectorySection> _sections = const [];
   int _total = 0;
   final Map<int, List<CustomerView>> _pages = <int, List<CustomerView>>{};
@@ -88,6 +90,13 @@ final class CustomerDirectoryController extends ChangeNotifier {
   Future<void> loadInitial() {
     if (_disposed || _loadingInitial || _hasSnapshot) return Future.value();
     return _loadFirst(clearKeyword: false);
+  }
+
+  /// 切换客户类型筛选（null=全部，PERSONAL，ENTERPRISE），保留关键词。
+  Future<void> selectCustomerType(String? type) async {
+    if (_disposed || _customerType == type) return;
+    _customerType = type;
+    await _loadFirst(clearKeyword: false);
   }
 
   Future<void> search(String input) async {
@@ -347,6 +356,7 @@ final class CustomerDirectoryController extends ChangeNotifier {
         keyword: _keyword,
         page: page,
         size: pageSize,
+        customerType: _customerType,
       );
       if (_disposed || generation != _generation) return false;
       if (_conflicts(page, result)) {

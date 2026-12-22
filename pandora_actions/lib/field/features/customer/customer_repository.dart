@@ -12,6 +12,7 @@ abstract interface class CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   });
 
   /// 同一登录会话内客户资料被成功修改的次数；详情返回据此判断是否刷新目录。

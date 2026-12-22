@@ -272,7 +272,7 @@ public class CustomerFoundationMigrationMysqlTest {
                  Statement rows = connection.createStatement()) {
                 rows.executeUpdate("insert into app_user(user_id,username,password_hash,real_name,position_name)"
                         + " values (901,'liaison-migration','x','迁移测试','员工')");
-                rows.executeUpdate("insert into customer(id,name,customer_type) values (901,'迁移客户','PERSONAL')");
+                rows.executeUpdate("insert into customer(id,name,customer_type) values (901,'迁移客户','ORDINARY')");
                 rows.executeUpdate("insert into liaison(id,customer_id,author_user_id,liaison_at,content)"
                         + " values (901,901,901,'2026-01-01 08:00:00.123','历史正文')");
             }
@@ -370,7 +370,7 @@ public class CustomerFoundationMigrationMysqlTest {
                     + "(830001002,'迁移客户二','ENTERPRISE','111'),"
                     + "(830001003,'迁移客户三','ENTERPRISE','  '),"
                     + "(830001004,'迁移客户四','ENTERPRISE','138000000001'),"
-                    + "(830001005,'迁移客户五','PERSONAL',null)");
+                    + "(830001005,'迁移客户五','ORDINARY',null)");
             statement.execute("insert into membership(id,name,benefits_content) values "
                     + "(830002001,'迁移会员','迁移权益')");
             statement.execute("insert into customer_membership(customer_id,membership_id,contract_no,"

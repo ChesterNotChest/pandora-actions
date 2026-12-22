@@ -183,7 +183,7 @@ public class CustomerDirectoryMigrationMysqlTest {
                 execute(connection,
                         "insert into customer(id,name,customer_type,updated_at) values "
                                 + "(901,'张三','ENTERPRISE','2024-05-06 07:08:09.123'),"
-                                + "(902,'阿明','PERSONAL','2024-05-06 07:08:09.456')");
+                                + "(902,'阿明','ORDINARY','2024-05-06 07:08:09.456')");
             }
             migrateTo(config, "68");
             List<String> directoryBefore = directorySnapshot(config);
@@ -219,7 +219,7 @@ public class CustomerDirectoryMigrationMysqlTest {
                 execute(connection,
                         "insert into customer(id,name,customer_type,updated_at) values "
                                 + "(901,'阿明','ENTERPRISE','2024-03-04 05:06:07.890'),"
-                                + "(902,'张三','PERSONAL','2024-03-04 05:06:08.123')");
+                                + "(902,'张三','ORDINARY','2024-03-04 05:06:08.123')");
                 // 模拟上次迁移已建列并留下不完整数据：901 已填但键错误，902 仍缺失。
                 execute(connection,
                         "create table customer_directory_migration_state ("
@@ -731,4 +731,31 @@ public class CustomerDirectoryMigrationMysqlTest {
             return value;
         }
     }
+
+    @Test
+    @DisplayName("V69：旧值 ORDINARY 单向迁移为 PERSONAL，updated_at 不变，旧值写入被 CHECK 拒绝")
+    void personalTypeMigrationRewritesOrdinaryAndRejectsOldValue() throws Exception {
+        Config config = Config.require();
+        recreateSchema(config);
+        migrateTo(config, "48");
+        runOrganizationPreflight(config);
+        migrateTo(config, "67.1");
+        try (Connection connection = connect(config)) {
+            execute(connection,
+                    "insert into customer(id,name,customer_type,updated_at) values "
+                            + "(901,'个人客户','ORDINARY','2024-05-06 07:08:09.123')");
+        }
+
+        migrateTo(config, null);
+
+        try (Connection connection = connect(config)) {
+            assertEquals("PERSONAL",
+                    queryString(connection, "select customer_type from customer where id=901"));
+            assertEquals("2024-05-06 07:08:09.123",
+                    queryTimestamp(connection, "select updated_at from customer where id=901").toString());
+            assertThrows(SQLException.class, () -> execute(connection,
+                    "insert into customer(id,name,customer_type) values (902,'旧值客户','ORDINARY')"));
+        }
+    }
+
 }

@@ -684,4 +684,43 @@ void main() {
     );
     expect(repository.directoryRevision, 1);
   });
+
+  test('目录接口按客户类型筛选发送 customerType，全部时不发送', () async {
+    final queries = <Map<String, String>>[];
+    final harness = FieldApiTestHarness((request) async {
+      expect(request.url.path, '/api/customers/directory');
+      queries.add(Map<String, String>.from(request.url.queryParameters));
+      return jsonResponse({
+        'sections': <Object>[],
+        'result': {'items': <Object>[], 'page': 0, 'size': 20, 'total': 0},
+      });
+    });
+    addTearDown(harness.dispose);
+    final repository = FieldDataSources.fromApi(await harness.build())
+        .customerRepository!;
+
+    await repository.listCustomerDirectory(
+      keyword: '商贸',
+      page: 0,
+      size: 20,
+      customerType: 'PERSONAL',
+    );
+    await repository.listCustomerDirectory(
+      keyword: '商贸',
+      page: 0,
+      size: 20,
+    );
+    await repository.listCustomerDirectory(
+      keyword: '商贸',
+      page: 0,
+      size: 20,
+      customerType: 'ENTERPRISE',
+    );
+
+    expect(queries[0]['customerType'], 'PERSONAL');
+    expect(queries[0]['keyword'], '商贸');
+    expect(queries[1].containsKey('customerType'), isFalse);
+    expect(queries[2]['customerType'], 'ENTERPRISE');
+  });
+
 }

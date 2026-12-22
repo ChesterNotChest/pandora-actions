@@ -43,6 +43,7 @@ class _Directory implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async {
     final result = await listCustomers(
       keyword: keyword,

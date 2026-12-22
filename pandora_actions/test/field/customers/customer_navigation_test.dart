@@ -47,6 +47,7 @@ class _Repository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async {
     final matches = view.name.contains(keyword)
         ? const <CustomerView>[view]
@@ -132,6 +133,7 @@ class _RevisionRepository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async {
     directoryRequests.add((keyword, page));
     return _page(keyword, page, size);

@@ -8,7 +8,7 @@
 
 ### Requirement: 客户基础字段与类型
 
-客户 SHALL 保存 id、name、customer_type、contact_name、contact_phone、address、notes、created_at、updated_at。类型 SHALL 为 ENTERPRISE 或 ORDINARY；客户表不得重复保存会员 id。名称 trim 后必填且最多 128 码点；联系人 64、电话 11、地址 512、备注 2000，均按 Unicode 码点校验。电话可空；非空时 trim 后 MUST 匹配 `^1[3-9][0-9]{9}$`；空串/纯空白清除，更新缺省保持。非法类型、超限、非法电话或未知写字段 MUST 整单拒绝。时间为 UTC 毫秒。
+客户 SHALL 保存 id、name、customer_type、contact_name、contact_phone、address、notes、created_at、updated_at。类型 SHALL 为 ENTERPRISE 或 PERSONAL；客户表不得重复保存会员 id。名称 trim 后必填且最多 128 码点；联系人 64、电话 11、地址 512、备注 2000，均按 Unicode 码点校验。电话可空；非空时 trim 后 MUST 匹配 `^1[3-9][0-9]{9}$`；空串/纯空白清除，更新缺省保持。非法类型、超限、非法电话或未知写字段 MUST 整单拒绝。时间为 UTC 毫秒。
 
 #### Scenario: 客户类型往返
 - **WHEN** 创始人创建企业和普通客户后读取

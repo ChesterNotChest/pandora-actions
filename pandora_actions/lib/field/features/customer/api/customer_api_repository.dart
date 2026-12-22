@@ -67,12 +67,18 @@ final class CustomerApiRepository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) => _decode(
     (client, auth) => client.apiCustomersDirectoryGet(
       authorization: auth,
       keyword: keyword,
       page: page,
       size: size,
+      customerType: switch (customerType) {
+        'PERSONAL' => enums.ApiCustomersDirectoryGetCustomerType.personal,
+        'ENTERPRISE' => enums.ApiCustomersDirectoryGetCustomerType.enterprise,
+        _ => null,
+      },
     ),
     CustomerProjectionCodec.directory,
   );

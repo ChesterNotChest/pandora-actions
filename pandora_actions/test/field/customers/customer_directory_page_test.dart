@@ -121,6 +121,7 @@ class _FakeRepository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async {
     requests.add((keyword, page));
     final call = _calls++;

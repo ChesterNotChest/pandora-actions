@@ -1551,7 +1551,7 @@
             "type": "string"
           },
           "customerType": {
-            "description": "ENTERPRISE 或 ORDINARY",
+            "description": "ENTERPRISE 或 PERSONAL",
             "enum": [
               "ENTERPRISE",
               "PERSONAL"

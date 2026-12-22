@@ -22,6 +22,7 @@ class _Repository implements CustomerRepository {
     required String keyword,
     required int page,
     required int size,
+    String? customerType,
   }) async => CustomerDirectoryPage(
     sections: const [],
     result: CustomerPage(items: const [], page: page, size: size, total: 0),
