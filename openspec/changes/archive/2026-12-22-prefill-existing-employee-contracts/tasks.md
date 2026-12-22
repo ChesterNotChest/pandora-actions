@@ -14,3 +14,4 @@
 ## Workflow follow-up
 
 - 接入 `add-contract-recognition-and-salary` 提供的基础识别能力，完成 2.2.2 的共享预览接线和界面验收，再执行官方 verify。通过后同步主规格及 Anvil sidecar，最后归档本 change。
+- [X] 2026-12-22 已合入最新 dev（含 #163 共享预览与 #165 基础识别/薪资/OCR 交付），采用生成客户端并保留严格日期字面量解码；完成五份相关前端测试、静态分析与格式检查，按 review 记录验收并执行主规格同步、sidecar 更新及归档。
