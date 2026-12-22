@@ -145,6 +145,14 @@ Future<void> _runCaptureSet(WidgetTester tester, String suffix) async {
   if (!dark) {
     await captureScreenshot('customer-access-bulk-config-dialog');
   }
+  await tester.tap(find.byTooltip('继续选择授权人员'));
+  await tester.pumpAndSettle();
+  expect(find.text('已选 2 人'), findsOneWidget);
+  expect(find.byKey(const ValueKey('people-selected-8')), findsOneWidget);
+  expect(find.byKey(const ValueKey('people-selected-9')), findsOneWidget);
+  if (!dark) {
+    await captureScreenshot('customer-access-people-picker-reselected');
+  }
 
   // 新增授权：紧凑表单与六项开关。
   final createRepository = _Repository()..users = [];
