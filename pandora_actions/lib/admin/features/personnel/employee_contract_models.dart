@@ -110,6 +110,7 @@ class EmployeeContract {
     required this.signedOn,
     required this.startsOn,
     required this.endsOn,
+    required this.salary,
     required this.disabledAt,
     required this.status,
     required this.attachmentName,
@@ -137,6 +138,7 @@ class EmployeeContract {
       signedOn: _requireDate(json['signedOn'], '签订日期'),
       startsOn: _requireDate(json['startsOn'], '开始日期'),
       endsOn: _optionalDate(json['endsOn']),
+      salary: _requireString(json['salary'], '月薪'),
       disabledAt: _optionalTimestamp(json['disabledAt']),
       status: status,
       attachmentName: _requireString(json['attachmentName'], '附件名'),
@@ -154,6 +156,7 @@ class EmployeeContract {
   final DateTime signedOn;
   final DateTime startsOn;
   final DateTime? endsOn;
+  final String salary;
   final DateTime? disabledAt;
   final EmployeeContractStatus status;
 
@@ -178,6 +181,7 @@ class EmployeeContract {
         signedOn: signedOn,
         startsOn: startsOn,
         endsOn: endsOn,
+        salary: salary,
         disabledAt: disabledAt,
         status: status ?? this.status,
         attachmentName: attachmentName,
@@ -194,6 +198,7 @@ class EmployeeContract {
           other.signedOn == signedOn &&
           other.startsOn == startsOn &&
           other.endsOn == endsOn &&
+          other.salary == salary &&
           other.disabledAt == disabledAt &&
           other.status == status &&
           other.attachmentName == attachmentName;
@@ -207,6 +212,7 @@ class EmployeeContract {
     signedOn,
     startsOn,
     endsOn,
+    salary,
     disabledAt,
     status,
     attachmentName,
@@ -371,6 +377,7 @@ String? normalizeContractSalary(String input) {
   return '${parts.first}.$fraction';
 }
 
+/// 识别端点返回的六字段候选；任一字段缺失或无效均为 null。
 @immutable
 class EmployeeContractRecognition {
   const EmployeeContractRecognition({

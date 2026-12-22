@@ -466,6 +466,7 @@ class EmployeeContractController extends ChangeNotifier {
     _notify();
   }
 
+  /// 更新月薪；人工编辑受保护，提交前按与服务端一致的正两位十进制规则校验。
   void updateSalary(String value) {
     _currentRecognition.edits.add(EmployeeContractField.salary);
     _draft = _draft.copyWith(salary: value);

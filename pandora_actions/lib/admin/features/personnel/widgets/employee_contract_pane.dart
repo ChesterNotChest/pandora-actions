@@ -192,7 +192,9 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
 
   void _syncControllerText() {
     final salary = widget.controller.draft.salary;
-    if (_salaryController.text != salary) _salaryController.text = salary;
+    if (_salaryController.text != salary) {
+      _salaryController.text = salary;
+    }
     final value = widget.controller.draft.contractNo;
     if (_contractNoController.text != value) {
       _contractNoController.text = value;
@@ -476,6 +478,7 @@ class _EmployeeContractPaneState extends State<EmployeeContractPane> {
                   ? '无固定期限'
                   : AppDate.dayShort(contract.endsOn!),
             ),
+            _FactRow(label: '月薪（人民币元）', value: contract.salary),
             const SizedBox(height: AppSpace.sm),
             Row(
               children: <Widget>[

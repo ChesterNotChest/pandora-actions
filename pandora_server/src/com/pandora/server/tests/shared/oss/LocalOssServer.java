@@ -52,6 +52,10 @@ final class LocalOssServer implements AutoCloseable {
     private volatile long putDelayMs;
     private volatile String truncatedGetKey;
     private volatile int truncatedGetBytes;
+    private volatile String slowBodyKey;
+    private volatile long slowBodyChunkDelayMs;
+    private volatile int slowBodyChunkBytes;
+    private volatile boolean slowBodyClosed;
 
     LocalOssServer(String bucket) throws IOException {
         this.bucket = bucket;
@@ -114,6 +118,17 @@ final class LocalOssServer implements AutoCloseable {
     void truncateGet(String key, int bytes) {
         this.truncatedGetKey = key;
         this.truncatedGetBytes = bytes;
+    }
+
+    void setSlowBody(String key, int chunkBytes, long chunkDelayMs) {
+        this.slowBodyKey = key;
+        this.slowBodyChunkBytes = Math.max(1, chunkBytes);
+        this.slowBodyChunkDelayMs = Math.max(1, chunkDelayMs);
+        this.slowBodyClosed = false;
+    }
+
+    boolean slowBodyClosed() {
+        return slowBodyClosed;
     }
 
     void putObject(String key, byte[] content, String contentType) {
@@ -239,6 +254,27 @@ final class LocalOssServer implements AutoCloseable {
             return;
         }
         exchange.sendResponseHeaders(200, stored.content().length);
+        if (key.equals(slowBodyKey)) {
+            try (OutputStream out = exchange.getResponseBody()) {
+                byte[] content = stored.content();
+                for (int offset = 0; offset < content.length;
+                     offset += slowBodyChunkBytes) {
+                    int count = Math.min(slowBodyChunkBytes, content.length - offset);
+                    out.write(content, offset, count);
+                    out.flush();
+                    if (offset + count < content.length) {
+                        Thread.sleep(slowBodyChunkDelayMs);
+                    }
+                }
+            } catch (IOException ex) {
+                slowBodyClosed = true;
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                slowBodyClosed = true;
+            }
+            exchange.close();
+            return;
+        }
         try (OutputStream out = exchange.getResponseBody()) {
             out.write(stored.content());
         }

@@ -29,6 +29,7 @@ abstract interface class EmployeeContractRepository {
     required List<int> bytes,
   });
 
+  /// 使用本次上传凭据读取人员与合同六字段候选（不落库、不消耗凭据）。
   Future<EmployeeContractRecognition> recognizeContract({
     required String userId,
     required String uploadReceipt,

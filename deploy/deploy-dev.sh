@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Jenkins 上传本次构建的 JAR、Dockerfile、.dockerignore 和本脚本后调用。
+# Jenkins 上传本次构建的 JAR、固定 OCR 运行包（含 .sha256）、Dockerfile、
+# .dockerignore 和本脚本后调用；运行包与权重不进入版本库。
 set -Eeuo pipefail
 umask 077
 
-[[ $# == 4 ]] || { echo "usage: $0 <commit> <server.jar> <jar-sha256> <build-number>" >&2; exit 2; }
+[[ $# == 4 || $# == 5 ]] || { echo "usage: $0 <commit> <server.jar> <jar-sha256> <build-number> [runtime-sha256]" >&2; exit 2; }
 SHA=$1
 JAR_NAME=$2
 JAR_SHA=$3
 BUILD_NUMBER=$4
+RUNTIME_SHA=${5:-}
 [[ $SHA =~ ^[0-9a-f]{40}$ && $JAR_NAME =~ ^server-[A-Za-z0-9._-]+\.jar$ && $JAR_SHA =~ ^[0-9a-f]{64}$ ]]
 [[ $BUILD_NUMBER =~ ^[0-9A-Za-z._-]+$ ]]
+[[ -z $RUNTIME_SHA || $RUNTIME_SHA =~ ^[0-9a-f]{64}$ ]]
 
 STAGING=/opt/pandora/dev-staging/${SHA:0:8}
 ENV_FILE=/opt/pandora/dev.env
@@ -24,8 +27,10 @@ write_status() {
   printf 'deploy_status=%s\nsha=%s\nbuild_number=%s\nimage=%s\ndb_name=pandora_dev\n' \
     "$1" "$SHA" "$BUILD_NUMBER" "$IMAGE" > "$RELEASE/deploy-status.txt"
 }
+runtime_list=
 failed() {
   local code=$?
+  rm -f -- "${runtime_list:-}"
   write_status FAILED
   docker logs --tail 100 "$CONTAINER" > "$RELEASE/app-failure.log" 2>&1 || true
   exit "$code"
@@ -33,6 +38,34 @@ failed() {
 trap failed ERR
 
 printf '%s  %s\n' "$JAR_SHA" "$STAGING/pandora_server/target/$JAR_NAME" | sha256sum -c -
+RUNTIME_DIR="$STAGING/pandora_server/target"
+RUNTIME_NAME=wechat-ocr-runtime.tar.gz
+RUNTIME_ARCHIVE="$RUNTIME_DIR/$RUNTIME_NAME"
+test -s "$RUNTIME_ARCHIVE"
+if [[ -n $RUNTIME_SHA ]]; then
+  printf '%s  %s\n' "$RUNTIME_SHA" "$RUNTIME_ARCHIVE" | sha256sum -c -
+else
+  test -s "$RUNTIME_ARCHIVE.sha256"
+  (cd "$RUNTIME_DIR" && sha256sum -c "$RUNTIME_NAME.sha256")
+fi
+runtime_list=$(mktemp /tmp/pandora-wechat-ocr-runtime.XXXXXX)
+tar -tvzf "$RUNTIME_ARCHIVE" > "$runtime_list"
+for required in \
+  opt/wechat/wxocr \
+  opt/wechat/libwxocr.so \
+  opt/wechat/libmmmojo.so \
+  opt/wechat/libowl.so \
+  opt/wechat/ocr_model/text_det_fp16_v2.xnet \
+  opt/wechat/ocr_model/text_rec_zh13562_fp16_v2.xnet \
+  opt/wechat-ocr-sdk/bin/wechatocr-worker \
+  opt/wechat-ocr-sdk/lib/libWeChatOCR.so.0.2.1; do
+  awk -v path="$required" '$1 !~ /^l/ && $NF == path && $3 > 0 { found=1 } END { exit !found }' \
+    "$runtime_list" || { echo "OCR runtime missing or empty: $required" >&2; exit 1; }
+done
+grep -Fq 'opt/wechat-ocr-sdk/lib/libWeChatOCR.so -> libWeChatOCR.so.0.2.1' "$runtime_list"
+grep -Fq 'opt/wechat-ocr-sdk/lib/libWeChatOCR.so.1 -> libWeChatOCR.so.0.2.1' "$runtime_list"
+rm -f -- "$runtime_list"
+runtime_list=
 test -s "$STAGING/Dockerfile"
 test -f "$STAGING/.dockerignore"
 test -s "$CERTS/server.crt"
