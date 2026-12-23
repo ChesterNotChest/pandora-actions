@@ -78,8 +78,10 @@ class EmployeeContractController extends ChangeNotifier {
 
   static const int defaultPageSize = 20;
 
-  static const int maxContractNoCodePoints = 64;
-  static const int maxAttachmentBytes = 20 * 1024 * 1024;
+  static const int maxContractNoCodePoints =
+      EmployeeContractRules.maxContractNoCodePoints;
+  static const int maxAttachmentBytes =
+      EmployeeContractRules.maxAttachmentBytes;
 
   final EmployeeContractRepository repository;
   final int pageSize;
@@ -808,62 +810,11 @@ class EmployeeContractController extends ChangeNotifier {
   /// 静态校验；不发起创建请求。
   Map<EmployeeContractField, String> validateDraft(
     EmployeeContractDraft draft,
-  ) {
-    final errors = <EmployeeContractField, String>{};
-    final salaryError = _salaryError(draft.salary);
-    if (salaryError != null) errors[EmployeeContractField.salary] = salaryError;
-    final String contractNo = draft.contractNo.trim();
-    if (contractNo.isEmpty) {
-      errors[EmployeeContractField.contractNo] = '请填写合同编号。';
-    } else if (contractNo.runes.length > maxContractNoCodePoints) {
-      errors[EmployeeContractField.contractNo] =
-          '合同编号不能超过 $maxContractNoCodePoints 码点。';
-    }
-    if (draft.termType == null) {
-      errors[EmployeeContractField.termType] = '请选择期限类型。';
-    }
-    if (draft.signedOn == null) {
-      errors[EmployeeContractField.signedOn] = '请选择签订日期。';
-    }
-    if (draft.startsOn == null) {
-      errors[EmployeeContractField.startsOn] = '请选择开始日期。';
-    }
-    if (draft.termType == EmployeeContractTermType.fixed) {
-      if (draft.endsOn == null) {
-        errors[EmployeeContractField.endsOn] = '固定期限请选择结束日期。';
-      } else if (draft.startsOn != null &&
-          _dateOnly(draft.endsOn!).isBefore(_dateOnly(draft.startsOn!))) {
-        errors[EmployeeContractField.endsOn] = '结束日期不能早于开始日期。';
-      }
-    } else if (draft.termType == EmployeeContractTermType.indefinite &&
-        draft.endsOn != null) {
-      errors[EmployeeContractField.endsOn] = '无固定期限不填写结束日期。';
-    }
-    return errors;
-  }
+  ) => EmployeeContractRules.validateDraft(draft);
 
   /// 前置 PDF 校验：扩展名、文件头与 20 MiB。A 最终按真实字节解析。
-  String? validateFile({required String fileName, required List<int> bytes}) {
-    final String name = fileName.trim().toLowerCase();
-    if (!name.endsWith('.pdf')) {
-      return '只支持 PDF 文件。';
-    }
-    if (bytes.isEmpty) return '请选择非空 PDF 文件。';
-    if (bytes.length > maxAttachmentBytes) {
-      return 'PDF 不能超过 20 MiB。';
-    }
-    final bool pdfHeader =
-        bytes.length >= 5 &&
-        bytes[0] == 0x25 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x44 &&
-        bytes[3] == 0x46 &&
-        bytes[4] == 0x2d;
-    if (!pdfHeader) {
-      return '文件不是有效的 PDF。';
-    }
-    return null;
-  }
+  String? validateFile({required String fileName, required List<int> bytes}) =>
+      EmployeeContractRules.validateFile(fileName: fileName, bytes: bytes);
 
   void clearActionMessage() {
     _actionMessage = null;
@@ -1259,9 +1210,6 @@ class EmployeeContractController extends ChangeNotifier {
     }
     return parsed;
   }
-
-  DateTime _dateOnly(DateTime value) =>
-      DateTime(value.year, value.month, value.day);
 
   void _notify() {
     if (!_disposed) notifyListeners();

@@ -45,12 +45,10 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   AppFailure? nextLoadFailure;
   AppFailure? nextUploadFailure;
   AppFailure? nextRecognitionFailure;
-  EmployeeContractRecognition? recognition;
   AppFailure? nextCreateFailure;
   AppFailure? nextDisableFailure;
   AppFailure? nextDownloadFailure;
   AppFailure? nextRemindersFailure;
-  AppFailure? nextRecognitionFailure;
 
   /// 延迟门：让列表响应可以在测试断言后再完成，验证代数丢弃。
   Completer<void>? listGate;
@@ -65,8 +63,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   Completer<void>? recognitionGate;
 
   /// 待入职识别脚本；未配置为全空字段成功。
-  EmployeeContractRecognition recognition =
-      const EmployeeContractRecognition();
+  EmployeeContractRecognition recognition = const EmployeeContractRecognition();
 
   /// 每次待入职识别收到的凭据。
   final List<String> recognizedOnboardingReceipts = <String>[];
@@ -97,9 +94,7 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }) async {
     recognitionCalls.add((userId: userId, uploadReceipt: uploadReceipt));
     final recognize = onRecognize;
-    return recognize == null
-        ? const EmployeeContractRecognition()
-        : await recognize();
+    return recognize == null ? _recognizeScripted() : await recognize();
   }
 
   int listCallCount = 0;
@@ -172,6 +167,11 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
   }) async {
     recognitionCallCount += 1;
     recognizedOnboardingReceipts.add(uploadReceipt);
+    return _recognizeScripted();
+  }
+
+  /// 既有员工识别端口（基础变更）共用同一识别脚本。
+  Future<EmployeeContractRecognition> _recognizeScripted() async {
     final gate = recognitionGate;
     if (gate != null) {
       await gate.future;
@@ -179,12 +179,6 @@ class FakeEmployeeContractRepository implements EmployeeContractRepository {
     if (nextRecognitionFailure != null) throw nextRecognitionFailure!;
     return recognition;
   }
-
-  /// 既有员工识别端口（基础变更）共用同一识别脚本。
-  Future<EmployeeContractRecognition> recognizeContract({
-    required String userId,
-    required String uploadReceipt,
-  }) => recognizeOnboardingContract(uploadReceipt: uploadReceipt);
 
   @override
   Future<EmployeeContractUploadReceipt> uploadAttachment({

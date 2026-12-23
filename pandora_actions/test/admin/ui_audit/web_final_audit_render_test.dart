@@ -353,7 +353,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(PaperOptionalDateField), findsNothing);
+    expect(find.byKey(const Key('personnel-form-birthday')), findsNothing);
 
     final Directory output = Directory(
       '${Directory.current.parent.path}${Platform.pathSeparator}.cache'
