@@ -17,6 +17,7 @@ import com.pandora.server.services.UserModule.UserLifecycleLockPort;
 import com.pandora.server.services.UserModule.UserOperations;
 import com.pandora.server.services.shared.BusinessException;
 import com.pandora.server.services.shared.oss.OssStorage;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -75,6 +76,7 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
         this.aiReadTimeoutSeconds = aiReadTimeoutSeconds;
     }
 
+    @Autowired
     public EmployeeContractService(EmployeeContractOperations operations,
                                    EmployeeContractAttachments attachments,
                                    PermissionService permissions,
