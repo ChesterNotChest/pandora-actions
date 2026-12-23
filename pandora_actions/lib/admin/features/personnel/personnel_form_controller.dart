@@ -316,9 +316,8 @@ class PersonnelFormController extends ChangeNotifier {
 
   void _clearContractError(EmployeeContractField field) {
     if (_contractFieldErrors.containsKey(field)) {
-      final next = Map<EmployeeContractField, String>.from(
-        _contractFieldErrors,
-      )..remove(field);
+      final next = Map<EmployeeContractField, String>.from(_contractFieldErrors)
+        ..remove(field);
       _contractFieldErrors = next;
     }
   }
@@ -532,7 +531,10 @@ class PersonnelFormController extends ChangeNotifier {
       _recognitionError = null;
       _recognitionPhase = ContractRecognitionPhase.idle;
       _notify();
-      await _recognizeOnboarding(fileEpoch: fileEpoch, uploadEpoch: uploadEpoch);
+      await _recognizeOnboarding(
+        fileEpoch: fileEpoch,
+        uploadEpoch: uploadEpoch,
+      );
     } on Object catch (failure) {
       if (_disposed ||
           fileEpoch != _fileEpoch ||
@@ -619,7 +621,8 @@ class PersonnelFormController extends ChangeNotifier {
   }
 
   void _applyRecognition(EmployeeContractRecognition result) {
-    if (result.name != null && !_manualPersonEdits.contains(PersonnelField.name)) {
+    if (result.name != null &&
+        !_manualPersonEdits.contains(PersonnelField.name)) {
       _values = _values.copyWith(name: result.name!);
     }
     if (result.idCard != null &&
@@ -729,7 +732,8 @@ class PersonnelFormController extends ChangeNotifier {
       final contractErrors = Map<EmployeeContractField, String>.from(
         EmployeeContractRules.validateDraft(_contractDraft),
       );
-      if (_contractAttachmentPhase != EmployeeContractAttachmentPhase.uploaded ||
+      if (_contractAttachmentPhase !=
+              EmployeeContractAttachmentPhase.uploaded ||
           _contractReceipt == null) {
         contractErrors[EmployeeContractField.attachment] =
             _attachmentError ?? '请先上传首份劳动合同 PDF。';

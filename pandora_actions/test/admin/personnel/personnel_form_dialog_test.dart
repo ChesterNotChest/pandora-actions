@@ -313,7 +313,7 @@ void main() {
     );
     await pumpFrames(tester);
 
-    expect(find.byType(PaperOptionalDateField), findsNothing);
+    expect(find.byKey(const Key('personnel-form-birthday')), findsNothing);
     expect(find.text('1990.01.01'), findsOneWidget);
     expect(find.text('只从有效身份证号推导，不能单独录入或修改'), findsOneWidget);
   });
@@ -476,11 +476,11 @@ void main() {
     expect(controller.contractDraft.endsOn, DateTime(2027, 1, 31));
     expect(controller.contractDraft.salary, '9000.50');
     expect(find.text('已识别并预填，请核对后提交。'), findsOneWidget);
-    final nameField = tester.widget<TextField>(
+    final nameField = tester.widget<PaperTextField>(
       find.byKey(const Key('personnel-form-name')),
     );
     expect(nameField.controller?.text, '王五');
-    final salaryField = tester.widget<TextField>(
+    final salaryField = tester.widget<PaperTextField>(
       find.byKey(const Key('personnel-form-contract-salary')),
     );
     expect(salaryField.controller?.text, '9000.50');
