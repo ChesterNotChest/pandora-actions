@@ -17,9 +17,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.TaskScheduler;
-import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -34,22 +31,9 @@ import java.util.List;
  * 路径不会触发 HTTP。
  */
 @Configuration
-@EnableScheduling
 @ConditionalOnProperty(prefix = "pandora.holiday.remote", name = "enabled",
         havingValue = "true")
 public class HolidayRemoteSourceConfig {
-
-    /** 单个后台刷新线程；不与其他业务共享调度线程池。 */
-    @Bean
-    @ConditionalOnMissingBean(TaskScheduler.class)
-    public TaskScheduler holidayCalendarTaskScheduler() {
-        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(1);
-        scheduler.setThreadNamePrefix("holiday-refresh-");
-        scheduler.setWaitForTasksToCompleteOnShutdown(true);
-        scheduler.initialize();
-        return scheduler;
-    }
 
     @Bean
     @ConditionalOnMissingBean(HolidayHttpTransport.class)

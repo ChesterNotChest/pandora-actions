@@ -358,6 +358,7 @@ public class ModuleTestConfiguration {
 @Profile("test")
 class ControlledSchedulerConfiguration {
     @Bean
+    @Primary
     TaskScheduler controlledTaskScheduler() {
         return Mockito.mock(TaskScheduler.class);
     }

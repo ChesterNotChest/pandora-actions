@@ -98,6 +98,10 @@ server:
     key-store-type: ${SSL_KEYSTORE_TYPE:PKCS12}
 
 management:
+  health:
+    mail:
+      # SMTP 为可选外部消息配置；未配置或配置不完整时不应使服务健康检查失败
+      enabled: false
   endpoint:
     health:
       # 暴露各依赖的详细状态，数据库不可用时可直接定位到是哪个依赖
