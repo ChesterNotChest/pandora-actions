@@ -44,14 +44,17 @@ INITIAL_COPY_FILES = (
     'pandora_actions/lib/core/auth/login/shared_login_page.dart',
     'pandora_actions/lib/core/auth/auth_session_controller.dart',
     'pandora_actions/lib/core/errors/app_failure.dart',
-    'pandora_actions/lib/admin/shell/admin_login_gate.dart',
-    'pandora_actions/lib/admin/shell/admin_session.dart',
-)
-OPTIONAL_COPY_FILES = (
+    'pandora_actions/lib/admin/loading/admin_font_manifest_bootstrap.dart',
     'pandora_actions/lib/admin/loading/admin_workspace_preparation_gate.dart',
+    'pandora_actions/lib/admin/shell/admin_login_gate.dart',
+    'pandora_actions/lib/admin/shell/admin_setup_gate.dart',
+    'pandora_actions/lib/admin/shell/admin_session.dart',
 )
 INITIAL_VISIBLE_TEXT = (
     'Pandora Actions · 管理后台',
+    '管理后台',
+    '组织、人员、目标与运行记录的统一工作台',
+    '请稍候',
     '管理端登录',
     '正在确认管理端登录…',
     '请使用管理端账号登录。',
@@ -98,11 +101,24 @@ INITIAL_VISIBLE_TEXT = (
     '无法保存或读取本机登录状态，请稍后重试。',
     '操作正在处理中，请稍候。',
     '操作失败，请重试。',
+    '无法查询管理员设置状态',
+    '注册管理员账号',
+    '请输入内部设置码。注册成功后，原管理员将降为普通员工。',
+    '登录名',
+    '姓名',
+    '邮箱（选填）',
+    '手机号（选填）',
+    '确认密码',
+    '内部设置码',
+    '注册失败，请重试',
+    '正在注册',
+    '注册管理员',
+    '返回登录',
+    '两次输入的密码不一致',
+    '正在准备工作区',
+    '准备工作区失败，请稍后重试。',
+    '重试',
 )
-# The preparation gate is delivered by the later workspace-gate task. These
-# literals are validated once that file exists; including them now keeps the
-# known gate copy in the initial set without scanning hidden pages.
-PREPARATION_GATE_TEXT = ('正在准备工作区',)
 INITIAL_SYMBOLS = '，。！？：；、（）【】《》“”‘’…—·'
 
 # FreeType's CJK auto-hinter derives stem widths/blue zones from these glyphs.
@@ -304,13 +320,7 @@ def initial_codepoints(cmap, text_root=ROOT):
     for text in INITIAL_VISIBLE_TEXT:
         if text not in literals:
             raise ValueError(f'Missing login copy from allowlist: {text}')
-    gate = text_root / OPTIONAL_COPY_FILES[0]
-    if gate.is_file():
-        gate_text = _copy_literals(gate)
-        for text in PREPARATION_GATE_TEXT:
-            if text not in gate_text:
-                raise ValueError(f'Missing preparation copy from allowlist: {text}')
-    chars = ''.join(INITIAL_VISIBLE_TEXT) + ''.join(PREPARATION_GATE_TEXT) + INITIAL_SYMBOLS
+    chars = ''.join(INITIAL_VISIBLE_TEXT) + INITIAL_SYMBOLS
     codepoints = {ord(char) for char in chars} | set(range(0x20, 0x7F))
     missing = codepoints - set(cmap)
     if missing:

@@ -162,6 +162,25 @@ class WebFontsTest(unittest.TestCase):
         self.assertEqual(fonts.initial_codepoints(real_cmap, copied), baseline)
         self.assertNotIn(ord('龘'), baseline)
 
+    def test_firstScreenVisibleCopyIsInInitialSubset(self):
+        with TTFont(fonts.SOURCE) as font:
+            initial = fonts.initial_codepoints(set(font.getBestCmap()))
+        for text in (
+            '管理后台',
+            '组织、人员、目标与运行记录的统一工作台',
+            '请稍候',
+            '无法查询管理员设置状态',
+            '注册管理员账号',
+            '请输入内部设置码。注册成功后，原管理员将降为普通员工。',
+            '注册失败，请重试',
+            '两次输入的密码不一致',
+            '正在准备工作区',
+            '准备工作区失败，请稍后重试。',
+            '重试',
+        ):
+            missing = {c for c in text if not c.isspace() and ord(c) not in initial}
+            self.assertFalse(missing, f'{text}: missing {sorted(missing)}')
+
     def test_dynamic_missing_glyph_weights(self):
         with TTFont(fonts.SOURCE) as source:
             expected_axes = fonts.axes(source)

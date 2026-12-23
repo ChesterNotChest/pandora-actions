@@ -316,9 +316,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 非首屏文字不扩大初始字体
 - Test/check:
   - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_unrelated_text_does_not_expand_primary`
+  - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_firstScreenVisibleCopyIsInInitialSubset`
   - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_initialThenFullBackgroundFontPreparation`
   - [X] `scripts/ci/tests/test_web_fonts.py::WebFontsTest.test_disjointShardCoverageAndBudget`
-- Assertion scope: 首屏字集由登录/准备允许列表与可见文案确定；在员工端、注释或隐藏页新增独有字不会扩大初始字集；首屏字体 identity 与编码后合计不超过 512 KiB，同时全部规范分片不重叠覆盖源字体字符、候选 URL 归并到规范分片且每分片有唯一 family。
+- Assertion scope: 首屏字集按可见文案清单生成，逐字校验管理端登录标题和副标题、加载提示、管理员注册提示及工作区准备和重试文案。员工端、注释或隐藏页新增的独有字不会扩大初始字集。首屏字体 identity 与编码后合计不超过 512 KiB，全部规范分片不重叠覆盖源字体字符，候选 URL 归并到规范分片且每分片有唯一 family。
 
 #### Scenario: 缺字映射和字重保持
 - Test/check:
