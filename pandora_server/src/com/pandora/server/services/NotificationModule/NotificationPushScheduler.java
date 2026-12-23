@@ -93,7 +93,9 @@ public class NotificationPushScheduler {
         List<NotificationPushMessage> messages = new ArrayList<>();
         for (Long recipient : new LinkedHashSet<>(recipients)) {
             if (recipient == null) continue;
-            messages.add(NotificationPushMessage.of(event.getId(), recipient, title, body));
+            messages.add(NotificationPushMessage.of(
+                    event.getId(), recipient, title, body,
+                    event.getEventType(), event.getActorNameSnapshot(), event.getTargetNameSnapshot()));
         }
         return messages;
     }

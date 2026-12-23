@@ -7,6 +7,8 @@ pandora:
     emas:
       # 审核期间使用厂商平台登记的测试设备，在线推送仍由 EMAS 路由。
       test-message: ${EMAS_PUSH_TEST_MESSAGE:true}
+      approval-template-id: ${EMAS_PUSH_APPROVAL_TEMPLATE_ID:t1-358rjt-acc}
+      notice-template-id: ${EMAS_PUSH_NOTICE_TEMPLATE_ID:t1-358rjt-acd}
 
 spring:
   datasource:

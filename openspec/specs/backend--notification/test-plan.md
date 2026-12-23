@@ -638,6 +638,15 @@ Spec: [spec.md](spec.md)
 - Assertion scope: after-commit 才调用；每个收件人一次；`PushTask.Target`、`Notification.Android.ChannelId`、`Notification.Android.VendorChannelActivity`、`Notification.Android.ExtParameters`、顶层 `IdempotentToken` 与合同一致；不出现 V1 平铺字段。参数化覆盖现有 10 个事件与同 PR 对接的 3 个事件，共 13 个枚举：`TASK_REVIEW_REQUESTED`、`TASK_REVIEW_APPROVED`、`TASK_REVIEW_REJECTED`、`TASK_CLOSE_REQUESTED`、`TASK_CLOSED`、`TASK_CLOSE_REJECTED`、`TASK_COMMENT_CREATED`、`JOURNAL_COMMENT_CREATED`、`TASK_ASSIGNED`、`TASK_HANDOVER_REQUESTED`、`CUSTOMER_LIAISON_REQUESTED`、`CUSTOMER_LIAISON_APPROVED`、`CUSTOMER_LIAISON_REJECTED`。逐事件按实际收件人断言；创始人免审查不产生三事件、不推送；回滚/重放/关系刷新不推送；即时通过使用 `TASK_REVIEW_APPROVED`，即时完成使用 `TASK_CLOSED`。
 - Coverage note: `NotificationPushTest`、`NotificationPushContractTest`
 
+#### Scenario: vivo 按通知事件选择审批或告知模板
+
+- Test/check:
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::eventTypeAndSnapshotsChooseVivoTemplate`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationPushContractTest.java::blankTemplateIdsPreserveOriginalRequest`
+  - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/EmasPushConfigurationTest.java::effectiveTemplateConfigResolutionRespectsProfileAndEnvironment`
+- Assertion scope: 按事件类型和持久化快照生成 vivo 模板参数，核对无模板配置时的请求以及配置的 dev 默认值和环境变量覆盖。账号目标、公共标题正文、测试模式和点击 payload 沿用原有请求字段。
+- Coverage note: 真机上的 vivo 送达与点击通过 EMAS 回执和手机验证。
+
 #### Scenario: 结案产生结果事件时按新事件推送
 
 - Test/check:

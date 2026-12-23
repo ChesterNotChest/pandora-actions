@@ -9,6 +9,7 @@ import com.aliyun.tea.TeaException;
 import com.aliyun.teaopenapi.models.Config;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pandora.server.schema.NotificationEventType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +26,7 @@ import java.util.Map;
  *   <li>`Notification.Android.ChannelId=work_updates`</li>
  *   <li>`Notification.Android.VendorChannelActivity=com.pandora.actions.push.PushPopupActivity`</li>
  *   <li>`Notification.Android.ExtParameters={"payload":"&lt;ownerUserId&gt;:&lt;notificationId&gt;"}`</li>
+ *   <li>`Notification.Android.Options.Vivo.TemplateId/TemplateParams`：按事件类型选择的厂商模板</li>
  * </ul>
  *
  * <p>凭证：`EcsRamRoleCredentialProvider` → `credentials.Client` → `Config.setCredential`。
@@ -35,10 +37,13 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
 
     private static final Logger LOG = LoggerFactory.getLogger(EmasNotificationPushAdapter.class);
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String DEFAULT_ACTOR_NAME = "Pandora";
 
     private final com.aliyun.push20160801.Client client;
     private final long appKey;
     private final boolean testMessage;
+    private final String approvalTemplateId;
+    private final String noticeTemplateId;
 
     /** 直接注入已装配的 PushV2 客户端（测试与联调用）。 */
     public EmasNotificationPushAdapter(com.aliyun.push20160801.Client client, long appKey) {
@@ -46,9 +51,16 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
     }
 
     public EmasNotificationPushAdapter(com.aliyun.push20160801.Client client, long appKey, boolean testMessage) {
+        this(client, appKey, testMessage, "", "");
+    }
+
+    public EmasNotificationPushAdapter(com.aliyun.push20160801.Client client, long appKey, boolean testMessage,
+                                       String approvalTemplateId, String noticeTemplateId) {
         this.client = client;
         this.appKey = appKey;
         this.testMessage = testMessage;
+        this.approvalTemplateId = cleanTemplateId(approvalTemplateId);
+        this.noticeTemplateId = cleanTemplateId(noticeTemplateId);
     }
 
     /** 用 ECS RAM 角色凭证装配 PushV2 客户端；构造过程不发起网络请求。 */
@@ -63,7 +75,8 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
                 .setReadTimeout(properties.getRequestTimeoutMs());
         try {
             return new EmasNotificationPushAdapter(
-                    new com.aliyun.push20160801.Client(config), properties.appKeyValue(), properties.isTestMessage());
+                    new com.aliyun.push20160801.Client(config), properties.appKeyValue(), properties.isTestMessage(),
+                    properties.getApprovalTemplateId(), properties.getNoticeTemplateId());
         } catch (Exception failure) {
             throw new IllegalStateException("EMAS PushV2 客户端装配失败", failure);
         }
@@ -80,6 +93,15 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
 
     @Override
     public void push(NotificationPushMessage message) {
+        PushTask.PushTaskNotificationAndroid android = new PushTask.PushTaskNotificationAndroid()
+                .setTestMessage(testMessage)
+                .setChannelId(NotificationPushMessage.CHANNEL_ID)
+                .setVendorChannelActivity(NotificationPushMessage.VENDOR_CHANNEL_ACTIVITY)
+                .setExtParameters(extParameters(message));
+        PushTask.PushTaskNotificationAndroidOptions options = androidOptions(message);
+        if (options != null) {
+            android.setOptions(options);
+        }
         PushTask task = new PushTask()
                 .setTarget(new PushTask.PushTaskTarget()
                         .setType("ACCOUNT")
@@ -88,11 +110,7 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
                 .setNotification(new PushTask.PushTaskNotification()
                         .setTitle(message.title())
                         .setBody(message.body())
-                        .setAndroid(new PushTask.PushTaskNotificationAndroid()
-                                .setTestMessage(testMessage)
-                                .setChannelId(NotificationPushMessage.CHANNEL_ID)
-                                .setVendorChannelActivity(NotificationPushMessage.VENDOR_CHANNEL_ACTIVITY)
-                                .setExtParameters(extParameters(message))));
+                        .setAndroid(android));
         PushV2Request request = new PushV2Request()
                 .setAppKey(appKey)
                 .setIdempotentToken(message.idempotentToken())
@@ -155,6 +173,70 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
             }
         }
         return failure.getClass().getSimpleName();
+    }
+
+    /**
+     * 按事件类型选择 vivo 模板；模板 ID 为空或事件类型缺失时返回 null，保留原请求。
+     * 审批模板仅用于任务审核/验收/交接/客户对接审批请求，其余事件使用告知模板。
+     */
+    private PushTask.PushTaskNotificationAndroidOptions androidOptions(NotificationPushMessage message) {
+        NotificationEventType eventType = message.eventType();
+        if (eventType == null) {
+            return null;
+        }
+        boolean approval = switch (eventType) {
+            case TASK_REVIEW_REQUESTED, TASK_CLOSE_REQUESTED, TASK_HANDOVER_REQUESTED,
+                 CUSTOMER_LIAISON_REQUESTED -> true;
+            default -> false;
+        };
+        if (approval) {
+            if (approvalTemplateId.isEmpty()) {
+                return null;
+            }
+            Map<String, String> parameters = new LinkedHashMap<>();
+            parameters.put("keywords1", approvalItemType(eventType));
+            parameters.put("keywords2", actorName(message.actorNameSnapshot()));
+            parameters.put("keywords3", message.targetNameSnapshot() == null ? "" : message.targetNameSnapshot());
+            return templateOptions(approvalTemplateId, parameters);
+        }
+        if (noticeTemplateId.isEmpty()) {
+            return null;
+        }
+        Map<String, String> parameters = new LinkedHashMap<>();
+        parameters.put("keywords1", actorName(message.actorNameSnapshot()));
+        return templateOptions(noticeTemplateId, parameters);
+    }
+
+    private static String approvalItemType(NotificationEventType eventType) {
+        return switch (eventType) {
+            case TASK_REVIEW_REQUESTED -> "任务";
+            case TASK_CLOSE_REQUESTED -> "验收";
+            case TASK_HANDOVER_REQUESTED -> "交接";
+            case CUSTOMER_LIAISON_REQUESTED -> "客户对接";
+            default -> throw new IllegalArgumentException("非审批事件: " + eventType);
+        };
+    }
+
+    private static String actorName(String snapshot) {
+        return snapshot == null || snapshot.isBlank() ? DEFAULT_ACTOR_NAME : snapshot;
+    }
+
+    private static String cleanTemplateId(String templateId) {
+        return templateId == null ? "" : templateId.trim();
+    }
+
+    private static PushTask.PushTaskNotificationAndroidOptions templateOptions(
+            String templateId, Map<String, String> parameters) {
+        final String templateParams;
+        try {
+            templateParams = JSON.writeValueAsString(parameters);
+        } catch (JsonProcessingException failure) {
+            throw new IllegalStateException("EMAS TemplateParams 序列化失败", failure);
+        }
+        return new PushTask.PushTaskNotificationAndroidOptions()
+                .setVivo(new PushTask.PushTaskNotificationAndroidOptionsVivo()
+                        .setTemplateId(templateId)
+                        .setTemplateParams(templateParams));
     }
 
     /**

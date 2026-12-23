@@ -117,6 +117,14 @@ public class EmasPushConfigurationTest {
                 yamlProperty("src/resources/application.yml", "pandora.push.emas.test-message"));
         assertEquals("${EMAS_PUSH_TEST_MESSAGE:true}",
                 yamlProperty("src/resources/application-dev.yml", "pandora.push.emas.test-message"));
+        assertEquals("${EMAS_PUSH_APPROVAL_TEMPLATE_ID:}",
+                yamlProperty("src/resources/application.yml", "pandora.push.emas.approval-template-id"));
+        assertEquals("${EMAS_PUSH_NOTICE_TEMPLATE_ID:}",
+                yamlProperty("src/resources/application.yml", "pandora.push.emas.notice-template-id"));
+        assertEquals("${EMAS_PUSH_APPROVAL_TEMPLATE_ID:t1-358rjt-acc}",
+                yamlProperty("src/resources/application-dev.yml", "pandora.push.emas.approval-template-id"));
+        assertEquals("${EMAS_PUSH_NOTICE_TEMPLATE_ID:t1-358rjt-acd}",
+                yamlProperty("src/resources/application-dev.yml", "pandora.push.emas.notice-template-id"));
         assertTrue(shared.contains("role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}"));
         assertTrue(shared.contains("endpoint: ${EMAS_PUSH_ENDPOINT:cloudpush.aliyuncs.com}"));
         assertTrue(shared.contains("region-id: ${EMAS_PUSH_REGION_ID:cn-hangzhou}"));
@@ -129,6 +137,8 @@ public class EmasPushConfigurationTest {
 
         EmasPushProperties defaults = new EmasPushProperties();
         assertFalse(defaults.isTestMessage());
+        assertEquals("", defaults.getApprovalTemplateId());
+        assertEquals("", defaults.getNoticeTemplateId());
         assertEquals("PandoraEcs", defaults.getRoleName());
         assertEquals("cloudpush.aliyuncs.com", defaults.getEndpoint());
         assertEquals("cn-hangzhou", defaults.getRegionId());
@@ -155,31 +165,69 @@ public class EmasPushConfigurationTest {
     }
 
     @Test
+    @DisplayName("有效配置解析：dev 默认实训模板 ID，基础/生产默认空且可覆盖")
+    void effectiveTemplateConfigResolutionRespectsProfileAndEnvironment() throws Exception {
+        assertEquals("t1-358rjt-acc",
+                effectiveProperty("dev", Map.of(), "pandora.push.emas.approval-template-id"));
+        assertEquals("t1-358rjt-acd",
+                effectiveProperty("dev", Map.of(), "pandora.push.emas.notice-template-id"));
+        assertEquals("custom-acc",
+                effectiveProperty("dev", Map.of("EMAS_PUSH_APPROVAL_TEMPLATE_ID", "custom-acc"),
+                        "pandora.push.emas.approval-template-id"));
+        assertEquals("custom-acd",
+                effectiveProperty("dev", Map.of("EMAS_PUSH_NOTICE_TEMPLATE_ID", "custom-acd"),
+                        "pandora.push.emas.notice-template-id"));
+        assertEquals("", effectiveProperty("prod", Map.of(), "pandora.push.emas.approval-template-id"));
+        assertEquals("", effectiveProperty("prod", Map.of(), "pandora.push.emas.notice-template-id"));
+    }
+
+    @Test
     @DisplayName("Spring 配置绑定装配 test-message=true/false")
     void springBindingAssemblesTrueAndFalseTestMessage() throws Exception {
         Map<String, Object> base = Map.of(
                 "pandora.push.emas.enabled", "true",
                 "pandora.push.emas.app-key", "123456",
                 "pandora.push.emas.endpoint", "cloudpush.aliyuncs.com",
-                "pandora.push.emas.region-id", "cn-hangzhou");
+                "pandora.push.emas.region-id", "cn-hangzhou",
+                "pandora.push.emas.approval-template-id", "t1-358rjt-acc",
+                "pandora.push.emas.notice-template-id", "t1-358rjt-acd");
         for (boolean expected : new boolean[] {true, false}) {
             Map<String, Object> properties = new HashMap<>(base);
             properties.put("pandora.push.emas.test-message", Boolean.toString(expected));
             try (AnnotationConfigApplicationContext context = context(properties)) {
                 EmasPushProperties bound = context.getBean(EmasPushProperties.class);
                 assertEquals(expected, bound.isTestMessage());
+                assertEquals("t1-358rjt-acc", bound.getApprovalTemplateId());
+                assertEquals("t1-358rjt-acd", bound.getNoticeTemplateId());
 
                 NotificationPushPort port = context.getBean(NotificationPushPort.class);
                 assertEquals("com.pandora.server.services.NotificationModule.EmasNotificationPushAdapter",
                         port.getClass().getName());
-                Field testMessageField = port.getClass().getDeclaredField("testMessage");
-                testMessageField.setAccessible(true);
-                assertEquals(expected, testMessageField.getBoolean(port));
+                assertEquals(expected, field(port, "testMessage"));
+                assertEquals("t1-358rjt-acc", field(port, "approvalTemplateId"));
+                assertEquals("t1-358rjt-acd", field(port, "noticeTemplateId"));
             }
         }
     }
 
+    private Object field(Object target, String name) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
     private boolean effectiveTestMessage(String profile, Map<String, Object> environmentValues) throws Exception {
+        return Boolean.TRUE.equals(effectiveEnvironment(profile, environmentValues)
+                .getProperty("pandora.push.emas.test-message", Boolean.class));
+    }
+
+    private String effectiveProperty(String profile, Map<String, Object> environmentValues, String key)
+            throws Exception {
+        return effectiveEnvironment(profile, environmentValues).getProperty(key);
+    }
+
+    private StandardEnvironment effectiveEnvironment(String profile, Map<String, Object> environmentValues)
+            throws Exception {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
         environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
@@ -193,7 +241,7 @@ public class EmasPushConfigurationTest {
         if (!environmentValues.isEmpty()) {
             environment.getPropertySources().addFirst(new MapPropertySource("test-env", environmentValues));
         }
-        return Boolean.TRUE.equals(environment.getProperty("pandora.push.emas.test-message", Boolean.class));
+        return environment;
     }
 
     private static void addLast(StandardEnvironment environment, List<PropertySource<?>> sources) {

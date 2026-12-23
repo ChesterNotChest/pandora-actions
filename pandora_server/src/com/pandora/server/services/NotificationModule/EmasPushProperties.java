@@ -18,6 +18,12 @@ public class EmasPushProperties {
     /** PushV2 的 Android 厂商通道测试通知。 */
     private boolean testMessage;
 
+    /** vivo 审批类事项模板 ID；空值表示保留原 PushV2 请求。 */
+    private String approvalTemplateId = "";
+
+    /** vivo 告知类消息模板 ID；空值表示保留原 PushV2 请求。 */
+    private String noticeTemplateId = "";
+
     /** EMAS 应用 AppKey（服务端 PushV2 的 `appKey`，数值型字符串）。 */
     private String appKey = "";
 
@@ -50,6 +56,22 @@ public class EmasPushProperties {
 
     public void setTestMessage(boolean testMessage) {
         this.testMessage = testMessage;
+    }
+
+    public String getApprovalTemplateId() {
+        return approvalTemplateId;
+    }
+
+    public void setApprovalTemplateId(String approvalTemplateId) {
+        this.approvalTemplateId = approvalTemplateId;
+    }
+
+    public String getNoticeTemplateId() {
+        return noticeTemplateId;
+    }
+
+    public void setNoticeTemplateId(String noticeTemplateId) {
+        this.noticeTemplateId = noticeTemplateId;
     }
 
     public String getAppKey() {

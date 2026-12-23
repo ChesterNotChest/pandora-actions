@@ -200,6 +200,9 @@ public class NotificationPushTest {
         NotificationPushMessage message = pushed.get(0);
         assertEquals(event.getTitle(), message.title());
         assertEquals(NotificationOperations.displayBody(event), message.body());
+        assertEquals(event.getEventType(), message.eventType());
+        assertEquals(event.getActorNameSnapshot(), message.actorNameSnapshot());
+        assertEquals(event.getTargetNameSnapshot(), message.targetNameSnapshot());
         assertFalse(message.body() == null || message.body().isBlank(), "正文与应用内通知同一来源且非空");
     }
 
@@ -443,6 +446,9 @@ public class NotificationPushTest {
         assertEquals(1, pushed.size());
         assertEquals(103L, pushed.get(0).notificationId());
         assertEquals(1L, pushed.get(0).recipientUserId());
+        assertEquals(NotificationEventType.TASK_HANDOVER_REQUESTED, pushed.get(0).eventType());
+        assertEquals("creator", pushed.get(0).actorNameSnapshot());
+        assertEquals("任务标题", pushed.get(0).targetNameSnapshot());
     }
 
     @Test
@@ -541,6 +547,9 @@ public class NotificationPushTest {
             assertEquals(1, pushed.size(), type + " 必须按实际收件人推送一次");
             assertEquals(eventId, pushed.get(0).notificationId());
             assertEquals(7L, pushed.get(0).recipientUserId());
+            assertEquals(type, pushed.get(0).eventType());
+            assertEquals(event.getActorNameSnapshot(), pushed.get(0).actorNameSnapshot());
+            assertEquals(event.getTargetNameSnapshot(), pushed.get(0).targetNameSnapshot());
         }
         assertEquals(13, expected.size());
     }
@@ -562,6 +571,9 @@ public class NotificationPushTest {
 
         assertEquals(2, pushed.size());
         assertTrue(pushed.stream().allMatch(message -> message.notificationId() == 301L));
+        assertTrue(pushed.stream().allMatch(message ->
+                message.eventType() == NotificationEventType.CUSTOMER_LIAISON_REQUESTED
+                        && "客户对接记录".equals(message.targetNameSnapshot())));
         assertEquals(java.util.Set.of(1L, 2L),
                 pushed.stream().map(NotificationPushMessage::recipientUserId)
                         .collect(java.util.stream.Collectors.toSet()));
