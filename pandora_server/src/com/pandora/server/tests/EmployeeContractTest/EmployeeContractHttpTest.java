@@ -1174,6 +1174,23 @@ public class EmployeeContractHttpTest {
         byte[] pdf = pdf(2);
         String receipt = upload(admin.id(), adminToken, pdf, "role-valid.pdf");
         String pendingReceipt = uploadPending(adminToken, pdf, "role-pending.pdf");
+        EmployeeContractAttachments expiredSigner = new EmployeeContractAttachments(storage,
+                ossProperties, Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC),
+                SIGNING_KEY, Duration.ofHours(1));
+        String expiredReceipt = expiredSigner.upload(admin.id(), admin.id(),
+                new MockMultipartFile("file", "expired.pdf", "application/pdf", pdf)).token();
+        String employeeReceipt = upload(employee.id(), adminToken, pdf, "foreign-target.pdf");
+        long foreignActor = admin.id() + 1;
+        EmployeeContractAttachments foreignSigner = new EmployeeContractAttachments(storage,
+                ossProperties, Clock.fixed(Instant.now(), ZoneOffset.UTC),
+                SIGNING_KEY, Duration.ofHours(1));
+        String foreignReceipt = foreignSigner.upload(foreignActor, admin.id(),
+                new MockMultipartFile("file", "foreign-actor.pdf", "application/pdf", pdf)).token();
+        String mismatchReceipt = upload(admin.id(), adminToken, pdf, "mismatch.pdf");
+        String mismatchKey = objectKeyFromReceipt(mismatchReceipt);
+        ((EmployeeContractTestOss.MemoryOssStorage) storage).put(mismatchKey,
+                "tampered".getBytes(StandardCharsets.UTF_8), 8, "application/pdf");
+
         long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
         long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
         long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
@@ -1211,11 +1228,6 @@ public class EmployeeContractHttpTest {
                     .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
         }
 
-        EmployeeContractAttachments expiredSigner = new EmployeeContractAttachments(storage,
-                ossProperties, Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC),
-                SIGNING_KEY, Duration.ofHours(1));
-        String expiredReceipt = expiredSigner.upload(admin.id(), admin.id(),
-                new MockMultipartFile("file", "expired.pdf", "application/pdf", pdf)).token();
         mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
                         .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1224,7 +1236,6 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
 
-        String employeeReceipt = upload(employee.id(), adminToken, pdf, "foreign-target.pdf");
         mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
                         .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1233,12 +1244,6 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
 
-        long foreignActor = admin.id() + 1;
-        EmployeeContractAttachments foreignSigner = new EmployeeContractAttachments(storage,
-                ossProperties, Clock.fixed(Instant.now(), ZoneOffset.UTC),
-                SIGNING_KEY, Duration.ofHours(1));
-        String foreignReceipt = foreignSigner.upload(foreignActor, admin.id(),
-                new MockMultipartFile("file", "foreign-actor.pdf", "application/pdf", pdf)).token();
         mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
                         .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1247,10 +1252,6 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
 
-        String mismatchReceipt = upload(admin.id(), adminToken, pdf, "mismatch.pdf");
-        String mismatchKey = objectKeyFromReceipt(mismatchReceipt);
-        ((EmployeeContractTestOss.MemoryOssStorage) storage).put(mismatchKey,
-                "tampered".getBytes(StandardCharsets.UTF_8), 8, "application/pdf");
         mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
                         .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1797,13 +1798,18 @@ public class EmployeeContractHttpTest {
         var admin = users.create(Role.ADMIN);
         String token = users.authorization(admin);
         String pendingReceipt = uploadPending(token, pdf(1), "role-pending.pdf");
-        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
-        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
-        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
+        record NonAdmin(UserFact actor, String token) {}
+        List<NonAdmin> nonAdmins = new ArrayList<>();
         for (Role role : Role.values()) {
             if (role == Role.ADMIN) continue;
             var actor = users.create(role);
-            String actorToken = users.authorization(actor);
+            nonAdmins.add(new NonAdmin(actor, users.authorization(actor)));
+        }
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
+        for (var nonAdmin : nonAdmins) {
+            String actorToken = nonAdmin.token();
             mvc.perform(multipart(ONBOARDING_UPLOAD)
                             .file(new MockMultipartFile("file", "first.pdf", "application/pdf", pdf(1)))
                             .header("Authorization", actorToken))
