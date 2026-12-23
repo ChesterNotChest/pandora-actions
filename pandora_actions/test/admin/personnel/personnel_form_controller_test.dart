@@ -66,10 +66,7 @@ void main() {
     bool fillFields = true,
   }) async {
     await form.selectContractFile(fileName: fileName, bytes: validPdfBytes);
-    expect(
-      form.attachmentPhase,
-      EmployeeContractAttachmentPhase.uploaded,
-    );
+    expect(form.attachmentPhase, EmployeeContractAttachmentPhase.uploaded);
     expect(form.recognitionPhase, ContractRecognitionPhase.succeeded);
     if (!fillFields) return;
     if (form.contractDraft.startsOn == null) {
@@ -226,6 +223,7 @@ void main() {
       form.updateIdCard(' 110101199001011237 ');
 
       form.updatePhone('  $phone11  ');
+      await prepareContract(form);
 
       final PersonnelFormResult? result = await form.submit();
 
@@ -621,23 +619,25 @@ void main() {
   group('新增人员首份劳动合同', () {
     test('上传识别后预填人员与首份合同且可修改', () async {
       final repository = FakePersonnelRepository();
-      final contractRepository = FakeEmployeeContractRepository(
-        receipts: <String, EmployeeContractUploadReceipt>{
-          'recognized.pdf': EmployeeContractUploadReceipt(
-            receipt: 'receipt-recognized',
-            fileName: 'recognized.pdf',
-            size: validPdfBytes.length,
-            expiresAt: DateTime.now().add(const Duration(hours: 1)),
-          ),
-        },
-      )..recognition = EmployeeContractRecognition(
-        name: '王五',
-        idCard: '11010519491231002X',
-        phone: '13900139000',
-        startsOn: DateTime(2026, 2, 1),
-        endsOn: DateTime(2027, 1, 31),
-        salary: '9000.5',
-      );
+      final contractRepository =
+          FakeEmployeeContractRepository(
+              receipts: <String, EmployeeContractUploadReceipt>{
+                'recognized.pdf': EmployeeContractUploadReceipt(
+                  receipt: 'receipt-recognized',
+                  fileName: 'recognized.pdf',
+                  size: validPdfBytes.length,
+                  expiresAt: DateTime.now().add(const Duration(hours: 1)),
+                ),
+              },
+            )
+            ..recognition = EmployeeContractRecognition(
+              name: '王五',
+              idCard: '11010519491231002X',
+              phone: '13900139000',
+              startsOn: DateTime(2026, 2, 1),
+              endsOn: DateTime(2027, 1, 31),
+              salary: '9000.5',
+            );
       final form = buildCreate(
         repository,
         contractRepository: contractRepository,
@@ -697,10 +697,9 @@ void main() {
       expect(form.recognitionEmpty, isTrue);
       expect(contractRepository.uploadCallCount, 1);
       expect(contractRepository.recognitionCallCount, 2);
-      expect(
-        contractRepository.recognizedOnboardingReceipts.toSet(),
-        <String>{'receipt-1'},
-      );
+      expect(contractRepository.recognizedOnboardingReceipts.toSet(), <String>{
+        'receipt-1',
+      });
 
       await fillValid(form, withContract: false);
       form.updateContractStartsOn(DateTime(2026, 1, 1));
@@ -708,7 +707,10 @@ void main() {
       form.updateContractSalary('8500');
       final result = await form.submit();
       expect(result, isNotNull);
-      expect(repository.lastCreateDraft!.firstContract?.uploadReceipt, 'receipt-1');
+      expect(
+        repository.lastCreateDraft!.firstContract?.uploadReceipt,
+        'receipt-1',
+      );
       expect(repository.lastCreateDraft!.firstContract?.salary, '8500.00');
     });
 
@@ -726,13 +728,22 @@ void main() {
       form.updateContractSalary('8000');
 
       expect(await form.submit(), isNull);
-      expect(form.contractFieldError(EmployeeContractField.attachment), isNotNull);
+      expect(
+        form.contractFieldError(EmployeeContractField.attachment),
+        isNotNull,
+      );
       expect(contractRepository.uploadCallCount, 0);
       expect(repository.createCallCount, 0);
 
-      await form.selectContractFile(fileName: 'not-pdf.txt', bytes: validPdfBytes);
+      await form.selectContractFile(
+        fileName: 'not-pdf.txt',
+        bytes: validPdfBytes,
+      );
       expect(form.selectedContractFile, isNull);
-      expect(form.contractFieldError(EmployeeContractField.attachment), isNotNull);
+      expect(
+        form.contractFieldError(EmployeeContractField.attachment),
+        isNotNull,
+      );
       expect(contractRepository.uploadCallCount, 0);
 
       contractRepository.nextUploadFailure = AppFailure.server(message: '上传失败');
@@ -741,7 +752,10 @@ void main() {
         bytes: validPdfBytes,
       );
       expect(form.attachmentPhase, EmployeeContractAttachmentPhase.failed);
-      expect(form.contractFieldError(EmployeeContractField.attachment), isNotNull);
+      expect(
+        form.contractFieldError(EmployeeContractField.attachment),
+        isNotNull,
+      );
       expect(await form.submit(), isNull);
       expect(repository.createCallCount, 0);
     });

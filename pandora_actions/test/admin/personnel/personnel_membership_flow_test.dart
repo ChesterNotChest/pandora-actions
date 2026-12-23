@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pandora_actions/core/errors/app_failure.dart';
 import 'package:pandora_actions/admin/features/organization/organization_failure.dart';
 import 'package:pandora_actions/admin/features/organization/organization_models.dart';
+import 'package:pandora_actions/admin/features/personnel/contract_file_picker.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_models.dart';
+import 'package:pandora_actions/admin/features/personnel/employee_contract_repository.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_models.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_affiliation_controller.dart';
 import 'package:pandora_actions/admin/features/personnel/personnel_detail_controller.dart';
@@ -12,6 +15,7 @@ import 'package:pandora_actions/core/theme/app_theme.dart';
 import 'package:pandora_actions/core/ui/paper_ui.dart';
 
 import '../organization/organization_test_support.dart' hide adminViewer;
+import 'support/fake_employee_contract_repository.dart';
 import 'support/fake_personnel_repository.dart';
 
 void main() {
@@ -34,8 +38,12 @@ void main() {
     })?
     onOpenOrganization,
     OrganizationRepositoryOverride? organizationOverride,
+    EmployeeContractRepository contractRepository =
+        const UnavailableEmployeeContractRepository(),
+    Future<EmployeeContractFilePick?> Function()? contractFilePicker,
+    Size viewportSize = const Size(1400, 900),
   }) async {
-    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.physicalSize = viewportSize;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final organization =
@@ -45,11 +53,13 @@ void main() {
       MaterialApp(
         theme: AppTheme.light(),
         home: MediaQuery(
-          data: const MediaQueryData(size: Size(1400, 900)),
+          data: MediaQueryData(size: viewportSize),
           child: AdminPersonnelPage(
             repository: repository,
             viewer: viewer,
             organizationRepository: organization,
+            contractRepository: contractRepository,
+            contractFilePicker: contractFilePicker,
             initialUserId: initialUserId,
             onOpenOrganization: onOpenOrganization,
           ),
@@ -544,6 +554,40 @@ void main() {
     });
   });
 
+  const List<int> validPdfBytes = <int>[
+    0x25,
+    0x50,
+    0x44,
+    0x46,
+    0x2d,
+    0x31,
+    0x2e,
+    0x37,
+  ];
+
+  FakeEmployeeContractRepository contractRepositoryFixture() =>
+      FakeEmployeeContractRepository(
+          receipts: <String, EmployeeContractUploadReceipt>{
+            'contract.pdf': EmployeeContractUploadReceipt(
+              receipt: 'receipt-1',
+              fileName: 'contract.pdf',
+              size: validPdfBytes.length,
+              expiresAt: DateTime.now().add(const Duration(hours: 1)),
+            ),
+          },
+        )
+        ..recognition = EmployeeContractRecognition(
+          startsOn: DateTime(2026, 1, 1),
+          endsOn: DateTime(2026, 12, 31),
+          salary: '8000.00',
+        );
+
+  Future<EmployeeContractFilePick?> pickContractPdf() async =>
+      const EmployeeContractFilePick(
+        fileName: 'contract.pdf',
+        bytes: validPdfBytes,
+      );
+
   group('新增后继续分配', () {
     testWidgets('新增人员继续分配上下文', (tester) async {
       final repository = FakePersonnelRepository();
@@ -552,6 +596,9 @@ void main() {
         tester,
         repository: repository,
         overview: overviewFor(includeMember: false),
+        contractRepository: contractRepositoryFixture(),
+        contractFilePicker: pickContractPdf,
+        viewportSize: const Size(1400, 1400),
         onOpenOrganization:
             ({String? userId, String? departmentId, String? teamId}) async {
               calls.add(userId);
@@ -573,6 +620,11 @@ void main() {
         '110101199001011237',
       );
       expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+      final contractPicker = find.byKey(
+        const Key('personnel-form-contract-select-file'),
+      );
+      await tester.tap(contractPicker);
+      await pumpFrames(tester);
       await tester.tap(find.widgetWithText(PaperButton, '创建人员'));
       await pumpFrames(tester, frames: 40);
 
@@ -595,6 +647,9 @@ void main() {
         tester,
         repository: repository,
         overview: overviewFor(includeMember: false),
+        contractRepository: contractRepositoryFixture(),
+        contractFilePicker: pickContractPdf,
+        viewportSize: const Size(1400, 1400),
         onOpenOrganization: ({
           String? userId,
           String? departmentId,
@@ -617,6 +672,11 @@ void main() {
         '110101199001011237',
       );
       expect(find.byType(PaperDropdownField<PositionName>), findsNothing);
+      final contractPicker = find.byKey(
+        const Key('personnel-form-contract-select-file'),
+      );
+      await tester.tap(contractPicker);
+      await pumpFrames(tester);
       await tester.tap(find.widgetWithText(PaperButton, '创建人员'));
       await pumpFrames(tester, frames: 40);
       await tester.tap(find.widgetWithText(PaperButton, '我已交付，关闭'));
