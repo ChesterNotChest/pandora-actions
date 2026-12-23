@@ -1462,6 +1462,10 @@
       },
       "CreateRequest": {
         "properties": {
+          "contract": {
+            "$ref": "#/components/schemas/EmployeeContractCreateRequest",
+            "description": "首份劳动合同；与人员在同一事务原子创建"
+          },
           "email": {
             "description": "邮箱，可空；须为单个 @ 的地址形状",
             "maxLength": 128,
@@ -1495,6 +1499,7 @@
           }
         },
         "required": [
+          "contract",
           "idCard",
           "realName"
         ],
@@ -6102,11 +6107,11 @@
             "name": "customerType",
             "required": false,
             "schema": {
-              "type": "string",
               "enum": [
                 "ENTERPRISE",
                 "PERSONAL"
-              ]
+              ],
+              "type": "string"
             }
           }
         ],
@@ -7367,6 +7372,96 @@
         "summary": "任命部门负责人",
         "tags": [
           "organization-personnel-controller"
+        ]
+      }
+    },
+    "/api/employee-contract-recognitions": {
+      "post": {
+        "operationId": "employeeContractOnboardingRecognition",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmployeeContractRecognitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractRecognition"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "用待入职上传凭据识别人员与首份合同候选字段",
+        "tags": [
+          "employee-contract-controller"
+        ]
+      }
+    },
+    "/api/employee-contract-uploads": {
+      "post": {
+        "operationId": "employeeContractOnboardingUpload",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEmployeeContractUpload"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "上传待入职员工首份劳动合同 PDF",
+        "tags": [
+          "employee-contract-controller"
         ]
       }
     },

@@ -7,6 +7,8 @@ import com.pandora.server.services.CustomerLiaisonService;
 import com.pandora.server.services.CustomerService;
 import com.pandora.server.services.CustomerUserService;
 import com.pandora.server.services.PermissionService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -55,9 +57,11 @@ public class CustomerController {
     public ApiResponse<CustomerDtos.DirectoryView> directory(
             @RequestHeader(value = "Authorization", required = false) String token,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String customerType,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @Parameter(schema = @Schema(type = "string",
+                    allowableValues = {"ENTERPRISE", "PERSONAL"}))
+            @RequestParam(required = false) String customerType) {
         return ApiResponse.ok(
                 customers.directory(permissions.currentActor(token), keyword, customerType, page, size));
     }
