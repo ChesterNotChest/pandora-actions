@@ -16,7 +16,8 @@
 # ═══════════════════════════════════════════════════════════════
 
 # Ubuntu 24.04（glibc 2.39）提供 Tencent runtime 与 WeChatOCR-SDK 所需用户态。
-FROM eclipse-temurin:21-jre-noble@sha256:66bf81fe16ba358400e95fe05c0ed3be4e615cd9515fdf3732bb5a9998f1f777
+ARG JAVA_RUNTIME_IMAGE=eclipse-temurin:21-jre-noble@sha256:66bf81fe16ba358400e95fe05c0ed3be4e615cd9515fdf3732bb5a9998f1f777
+FROM ${JAVA_RUNTIME_IMAGE}
 
 # 最小运行依赖：libglib2.0-0t64 提供 libglib-2.0.so.0，wget 保留既有健康检查。
 RUN apt-get update \

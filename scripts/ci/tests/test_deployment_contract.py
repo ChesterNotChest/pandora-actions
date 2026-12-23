@@ -29,7 +29,8 @@ def read(path):
 class DeploymentContractTest(unittest.TestCase):
     def test_runtime_image_contains_only_the_application_jar(self):
         docker = read(DOCKERFILE)
-        self.assertIn("FROM eclipse-temurin:21-jre-noble@sha256:", docker)
+        self.assertIn("ARG JAVA_RUNTIME_IMAGE=eclipse-temurin:21-jre-noble@sha256:", docker)
+        self.assertIn("FROM ${JAVA_RUNTIME_IMAGE}", docker)
         self.assertIn(
             "COPY --chown=pandora:pandora pandora_server/target/server-*.jar app.jar",
             docker,

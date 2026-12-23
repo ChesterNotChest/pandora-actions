@@ -85,8 +85,17 @@ ensure_employee_contract_signing_key "$ENV_FILE"
 test "$(docker inspect -f '{{.State.Status}}' pandora)" = exited
 test "$(docker inspect -f '{{.State.Status}}' pandora-mysql)" = running
 
+JAVA_RUNTIME_IMAGE=${PANDORA_JAVA_RUNTIME_IMAGE:-}
+if [[ -z $JAVA_RUNTIME_IMAGE ]] && [[ -f $ENV_FILE ]]; then
+  JAVA_RUNTIME_IMAGE=$(sed -n 's/^PANDORA_JAVA_RUNTIME_IMAGE=//p' "$ENV_FILE" | tail -n 1)
+fi
+build_args=()
+if [[ -n $JAVA_RUNTIME_IMAGE ]]; then
+  build_args+=(--build-arg "JAVA_RUNTIME_IMAGE=$JAVA_RUNTIME_IMAGE")
+fi
+
 docker build --label "org.opencontainers.image.revision=$SHA" \
-  --label pandora.env=dev -t "$IMAGE" "$STAGING"
+  --label pandora.env=dev "${build_args[@]}" -t "$IMAGE" "$STAGING"
 # 先结束旧程序写入，再运行本次镜像的单向迁移。迁移失败即停止发布。
 if docker inspect "$CONTAINER" >/dev/null 2>&1; then
   docker stop -t 30 "$CONTAINER"
