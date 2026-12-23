@@ -74,7 +74,7 @@ class ConditionalReadRevisionMysqlTest {
     @Test
     void userCreateAdvancesAuthorizationRevisionAtCommit() {
         var admin = users.create(Role.ADMIN);
-        String adminUsername = "revision-admin-" + admin.id() + "-" + UUID.randomUUID();
+        String adminUsername = "revision-admin-" + admin.id();
         TestDatabaseFixtures.upsertUser(jdbc, admin.id(), adminUsername, "修订管理员", "管理员");
         String username = "revision-user-" + UUID.randomUUID();
         Map<String, Long> before = revisions.snapshot();

@@ -85,7 +85,7 @@
       "requiredTokens": [
         "likePattern(keyword)",
         "PageRequest.of(page, size)",
-        "countSearch(pattern, visibleUser, now)",
+        "countSearch(pattern, visibleUser, now, null)",
         "searchPage(pattern, visibleUser, now,"
       ],
       "forbiddenPatterns": [
@@ -118,12 +118,13 @@
       "file": "pandora_server/src/com/pandora/server/repositories/CustomerRepository/CustomerRepository.java",
       "symbolKind": "method",
       "symbol": "countSearch",
-      "signature": "(String,Long,Instant)",
+      "signature": "(String,Long,Instant,CustomerType)",
       "queryKind": "JPQL",
       "bindingForm": "named-parameters",
       "requiredTokens": [
         "c.name like :pattern escape '!'",
         ":pattern is null",
+        ":customerType is null or c.customerType = :customerType",
         ":visibleUserId is null",
         "cu.revokeAt is null or :now < cu.revokeAt"
       ],

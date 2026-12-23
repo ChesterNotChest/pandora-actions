@@ -189,7 +189,7 @@ public class CustomerDirectoryMigrationMysqlTest {
             List<String> directoryBefore = directorySnapshot(config);
             List<String> historyBefore = historySnapshot(config);
 
-            var second = migrateToResult(config, null);
+            var second = migrateToResult(config, "68");
             assertEquals(0, second.migrationsExecuted);
             assertEquals(directoryBefore, directorySnapshot(config));
             assertEquals(historyBefore, historySnapshot(config));
