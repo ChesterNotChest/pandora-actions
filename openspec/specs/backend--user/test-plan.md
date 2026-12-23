@@ -267,7 +267,8 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserLifecycleLockSqliteTest.java::不存在用户只空锁，不创建记录
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::missingUserDisableReturnsNotFoundWithoutCreatingRow
-- Assertion scope: 锁对不存在用户影响 0 行、不创建记录；服务入口随后返回 NOT_FOUND，不以锁结果泄露存在性。
+- Assertion scope: 锁对不存在目标用户影响 0 行、不创建记录；服务入口随后返回 `NOT_FOUND`，不以锁结果泄露存在性；复用既有已确认测试定位与断言。
+- Coverage note: 待入职创建为附件引用互斥锁定上传管理员已有行的行为，由 `backend--employee-contract / 待入职首份合同引用与待入职附件清理保护 / 创建与清理交错时按上传者行锁互斥` 场景承接。
 
 ### Requirement: 离职在同一事务置状态并清理组织引用
 
@@ -2096,5 +2097,59 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/AvatarHttpTest.java::avatarResponsesSetNosniff
 - Assertion scope: 现有 FILE-11 用例断言头像 200 响应的 `Content-Type=image/png` 与 `X-Content-Type-Options: nosniff` 存在；`authorizedReadReturnsPngAndPrivateVersionCaching` 断言头像读取 200 的 `Content-Type=image/png`、存在非空 ETag、PNG 魔数首字节，以及匹配 `If-None-Match` 再次读取返回 304；已实现的 `avatarResponsesSetNosniff` 断言 200 与 304 均含 nosniff、200 与 304 的 `Cache-Control` 同时包含 `private` 与 `no-cache`、304 无正文及版本 ETag，200 不泄露对象 Key/存储路径。
 - Coverage note: FILE-11 未覆盖 304 分支的响应头，`authorizedReadReturnsPngAndPrivateVersionCaching` 未断言 `Cache-Control` 与 nosniff；这些断言由已实现并勾选的 `avatarResponsesSetNosniff` 覆盖。FILE-11 端到端在同步 dev 后运行通过。
+
+
+### Requirement: 新增员工必须与首份劳动合同原子创建
+
+#### Scenario: 合法人员与首份合同原子创建
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::createSuccessLinksPendingObject
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::createAtomicCommitsUserAndFirstContract
+  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditTrailMysqlTest.java::mixedRolesAndChannelsAppendOneEach
+  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditRedactionTest.java::rawRequestAndSensitiveFieldsAreAbsent
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/ConditionalReadRevisionMysqlTest.java::userCreateAdvancesAuthorizationRevisionAtCommit
+- Assertion scope: 管理员通过 `POST /api/users` 提交合法人员字段、合法首份合同字段与本人有效待入职凭据，断言 HTTP 200 返回既有 `InitialPasswordDelivered` 形状且初始密码非空、后续详情/列表不出现密码、上传凭据（`uploadReceipt`/签名载荷）与对象信息（对象 Key/摘要/大小）不出现在后续用户详情、列表响应或合同投影；真实 MySQL 用例以方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)` 执行，断言恰好新增一名默认员工与一份引用上传对象 Key 的首份合同（编号/期限/起止/规范 `salary` 一致），同事务写入 `USER_CREATE` 与 `EMPLOYEE_CONTRACT_CREATE` 成功审计，合同详情与附件下载可正常读取；既有审计用例同步补合同 fixture、按新增合同审计更新断言并保持脱敏/单事件语义；生产入口的 `invalidateAuthorization()` 由 `UserService.create` 在可写事务内触发，提交时递增 authorization revision（既有 `NotificationTest/ConditionalReadRevisionMysqlTest.java::userCreateAdvancesAuthorizationRevisionAtCommit` 扩展并运行断言）。
+
+#### Scenario: 缺合同或合同非法整单拒绝
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::createRejectsMissingOrInvalidContract
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::createRejectsMissingContractAndKeepsUserCount
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::invalidMbtiOnCreateIsRejectedOverHttp
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserRequestJsonContractTest.java::birthdayOnCreateOrUpdateIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelJsonTest.java::forbiddenFieldsIncludingNullAreRejected
+- Assertion scope: 分别提交缺少 `contract`、缺合同编号/期限/签订日/开始日/固定结束日、非法月薪、凭据缺失/过期/跨管理员/非待入职凭据，断言 HTTP 400 `VALIDATION_FAILED` 且 `error.fields` 定位 `contract` 或 `contract.<字段>`/`contract.uploadReceipt`；断言用户数、合同数、成功审计数不变，已上传对象未被合同引用；既有 `UserControllerTest`/`UserServiceTest` 创建请求已补合法 `contract` 与测试 onboarding 端口，原 `username`/`idCard`/`mbti` 字段错误断言保持，且无合同请求不再被接受；既有 JSON 契约用例更新 `CreateRequest` 组件后继续拒绝生日/组织职位等禁用字段并接受 `contract`。
+
+#### Scenario: 冲突或审计失败整体回滚
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::createConflictRollsBack
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::createAtomicRollbackLeavesNoUserOrContract
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::onboardingAuditFailureRollsBackBoth
+  - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditFailureMysqlTest.java::failedCreateUsesNullTargetIdWithoutFabrication
+- Assertion scope: 构造登录名/身份证重复、对象已被引用、合同保存失败与 `USER_CREATE`/`EMPLOYEE_CONTRACT_CREATE` 审计写入失败，断言人员与合同均不提交、无半写成功审计、authorization revision 不递增、仓库/HTTP 保持冲突或错误映射；重复身份证在岗/离职文案与 `existingUserId` 冲突字段及既有复职提示数据保持；既有失败审计用例更新合同 fixture 后仍断言失败目标/原因/事务语义不变，上传对象未被引用。
+
+#### Scenario: 同凭据并发或复用仅成功一次
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractMysqlTest.java::sameReceiptConcurrentOnlyOneSucceeds
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::createRejectsMissingOrInvalidContract
+- Assertion scope: 两个并发事务/请求（方法级 `@Transactional(propagation = Propagation.NOT_SUPPORTED)`，与既有 `concurrentCreate` 同夹具模式）使用同一待入职凭据创建员工与首份合同，断言最多成功一条、仅一名用户、一份引用该对象的合同、对象只被引用一次，失败方整单回滚并返回冲突或字段/凭据错误；先后复用同一凭据并更改人员字段时同样不新增第二个用户/合同。
+
+### Requirement: 注册初始化与既有人员路径不受首合同约束
+
+#### Scenario: 首次管理员注册初始化无需合同
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AdminSetupHttpMysqlTest.java::emptyApplicationRegistersWithFixedCode
+- Assertion scope: 扩展现有唯一 fresh isolated database 用例（不新增第二个成功注册方法/getter）：调用 `POST /api/admin/auth/setup` 完成首次管理员注册并验证原有空库/固定码/重复设置保护；扩展断言该请求无需 `contract` 字段或待入职凭据、不创建合同记录、不产生 `EMPLOYEE_CONTRACT_CREATE` 审计；既有 `AdminSetupFixedCodeTest` 回归。
+
+#### Scenario: 既有资料编辑与复职无需合同
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserControllerTest.java::updateAndRestorePathsDoNotRequireContract
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::updateAndRestoreIgnoreFirstContractRequirement
+- Assertion scope: 分别调用 `PUT /api/users/{userId}` 更新既有人员资料与 `POST /api/users/{userId}/restore` 复职，断言请求体无需 `contract`、权限/字段校验/响应形状与既有行为一致，不创建合同、不写 `EMPLOYEE_CONTRACT_CREATE` 审计，也不因缺少合同返回 `VALIDATION_FAILED`；既有 UserService 构造/更新/复职回归用例同步新构造器端口后保持断言。
 
 ## backend--employee-contract
