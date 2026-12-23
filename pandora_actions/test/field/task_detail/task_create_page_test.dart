@@ -1166,7 +1166,7 @@ void main() {
     expect(find.text('星河科技'), findsOneWidget);
     expect(find.text('林记'), findsOneWidget);
     expect(find.text('企业'), findsOneWidget);
-    expect(find.text('普通'), findsOneWidget);
+    expect(find.text('个人'), findsOneWidget);
     await _submit(tester);
     expect(repo.calls, ['create']);
     expect(repo.lastDraft?.customerIds, <int>[4, 5]);

@@ -470,7 +470,10 @@ void main() {
     expect(recognized.endsOn, isNull);
     expect(recognized.salary, '9000.50');
     expect(recognized.hasRecognizableFields, isTrue);
-    expect(backend.requests.single.headers['Authorization'], 'Bearer test-token');
+    expect(
+      backend.requests.single.headers['Authorization'],
+      'Bearer test-token',
+    );
   });
 
   test('待入职识别拒绝空凭据且不请求；畸形响应报损坏', () async {
@@ -486,9 +489,7 @@ void main() {
     );
     expect(backend.requests, isEmpty);
 
-    backend.handler = (_) async => ok(<String, dynamic>{
-      'name': 123,
-    });
+    backend.handler = (_) async => ok(<String, dynamic>{'name': 123});
     await expectLater(
       repository.recognizeOnboardingContract(uploadReceipt: 'receipt-1'),
       throwsA(

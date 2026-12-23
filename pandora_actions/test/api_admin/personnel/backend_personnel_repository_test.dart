@@ -658,7 +658,11 @@ void main() {
       ),
       throwsA(
         isA<PersonnelFailure>()
-            .having((f) => f.kind, 'kind', PersonnelFailureKind.validationFailed)
+            .having(
+              (f) => f.kind,
+              'kind',
+              PersonnelFailureKind.validationFailed,
+            )
             .having(
               (f) => f.contractFieldErrors[EmployeeContractField.attachment],
               'attachment',
@@ -676,10 +680,7 @@ void main() {
           'STATE_CONFLICT',
           '请为其办理复职（已离职）',
           status: 409,
-          fields: {
-            'idCard': '请为其办理复职（已离职）',
-            'existingUserId': '9',
-          },
+          fields: {'idCard': '请为其办理复职（已离职）', 'existingUserId': '9'},
         );
       }
       return ok(user(id: 9, username: 'nine', name: '九', status: 'DISABLED'));
@@ -694,7 +695,10 @@ void main() {
             .having((f) => f.existingPerson?.isDisabled, 'disabled', true),
       ),
     );
-    expect(backend.requests.map((r) => r.url.path), ['/api/users', '/api/users/9']);
+    expect(backend.requests.map((r) => r.url.path), [
+      '/api/users',
+      '/api/users/9',
+    ]);
   });
 
   test('singleAffiliationDetail', () async {

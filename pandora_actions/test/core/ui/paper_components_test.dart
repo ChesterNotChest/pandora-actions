@@ -179,7 +179,7 @@ void main() {
       );
       final BoxDecoration plain = cardDecoration(
         tester,
-        find.ancestor(of: find.text('普通'), matching: find.byType(PaperCard)),
+        find.ancestor(of: find.text('个人'), matching: find.byType(PaperCard)),
       );
       final BoxDecoration strong = cardDecoration(
         tester,

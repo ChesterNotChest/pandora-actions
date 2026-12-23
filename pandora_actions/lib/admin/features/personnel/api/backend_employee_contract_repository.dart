@@ -101,9 +101,34 @@ class BackendEmployeeContractRepository implements EmployeeContractRepository {
     try {
       return EmployeeContractRecognition.fromJson(asJsonMap(data));
     } on Object {
-      throw AppFailure.malformedResponse(
-        message: '合同识别结果格式不正确。',
-      );
+      throw AppFailure.malformedResponse(message: '合同识别结果格式不正确。');
+    }
+  }
+
+  @override
+  Future<EmployeeContractRecognition> recognizeContract({
+    required String userId,
+    required String uploadReceipt,
+  }) async {
+    final receipt = uploadReceipt.trim();
+    if (receipt.isEmpty) {
+      throw AppFailure.validation('缺少已上传的附件凭据。');
+    }
+    final data = await _context.api.invoke(
+      (client, authorization) =>
+          client.apiUsersUserIdEmployeeContractRecognitionsPost(
+            authorization: authorization,
+            userId: _id(userId),
+            body: generated.EmployeeContractRecognitionRequest(
+              uploadReceipt: receipt,
+            ),
+          ),
+      requestTimeout: const Duration(seconds: 180),
+    );
+    try {
+      return EmployeeContractRecognition.fromJson(asJsonMap(data));
+    } on Object {
+      throw AppFailure.malformedResponse(message: '合同识别结果格式不正确。');
     }
   }
 
