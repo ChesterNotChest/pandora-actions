@@ -22,7 +22,7 @@ pipeline {
 
     environment {
         // 与提交的锁文件及 dev 流水线保持同一依赖源。
-        PUB_HOSTED_URL = 'https://pub.dev'
+        PUB_HOSTED_URL = 'https://pub.flutter-io.cn'
         FLUTTER_STORAGE_BASE_URL = 'https://storage.googleapis.com'
 
         // ── 环境相关的值：集中在此，流程中只引用变量 ──
