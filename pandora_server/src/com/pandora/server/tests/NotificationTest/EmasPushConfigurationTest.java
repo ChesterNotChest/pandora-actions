@@ -9,13 +9,19 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.FileSystemResource;
 
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,14 +113,22 @@ public class EmasPushConfigurationTest {
         String shared = Files.readString(Path.of("src/resources/application.yml"));
         assertEquals("${EMAS_PUSH_ENABLED:false}",
                 yamlProperty("src/resources/application.yml", "pandora.push.emas.enabled"));
+        assertEquals("${EMAS_PUSH_TEST_MESSAGE:false}",
+                yamlProperty("src/resources/application.yml", "pandora.push.emas.test-message"));
+        assertEquals("${EMAS_PUSH_TEST_MESSAGE:true}",
+                yamlProperty("src/resources/application-dev.yml", "pandora.push.emas.test-message"));
         assertTrue(shared.contains("role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}"));
         assertTrue(shared.contains("endpoint: ${EMAS_PUSH_ENDPOINT:cloudpush.aliyuncs.com}"));
         assertTrue(shared.contains("region-id: ${EMAS_PUSH_REGION_ID:cn-hangzhou}"));
         assertTrue(shared.contains("request-timeout-ms: ${EMAS_PUSH_REQUEST_TIMEOUT_MS:5000}"));
         assertTrue(prod.contains("role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}"));
         assertTrue(prod.contains("request-timeout-ms: ${EMAS_PUSH_REQUEST_TIMEOUT_MS:5000}"));
+        assertEquals(Boolean.FALSE,
+                yamlProperty("src/resources/application-prod.yml", "pandora.push.emas.test-message"),
+                "生产配置必须以字面量强制关闭测试消息");
 
         EmasPushProperties defaults = new EmasPushProperties();
+        assertFalse(defaults.isTestMessage());
         assertEquals("PandoraEcs", defaults.getRoleName());
         assertEquals("cloudpush.aliyuncs.com", defaults.getEndpoint());
         assertEquals("cn-hangzhou", defaults.getRegionId());
@@ -123,6 +137,71 @@ public class EmasPushConfigurationTest {
         assertEquals(Boolean.FALSE,
                 yamlProperty("src/resources/application-test.yml", "pandora.push.emas.enabled"),
                 "测试配置不得启用 EMAS");
+    }
+
+    @Test
+    @DisplayName("有效配置解析：prod 覆盖环境变量，dev 默认 true 且允许 env 切 false")
+    void effectiveConfigResolutionRespectsProfileAndEnvironment() throws Exception {
+        assertTrue(effectiveTestMessage("dev", Map.of()),
+                "dev 默认应为测试消息");
+        assertFalse(effectiveTestMessage("dev", Map.of("EMAS_PUSH_TEST_MESSAGE", "false")),
+                "dev 环境变量应可切为 false");
+        assertFalse(effectiveTestMessage("prod", Map.of("EMAS_PUSH_TEST_MESSAGE", "true")),
+                "prod 字面量 false 必须覆盖 EMAS_PUSH_TEST_MESSAGE=true");
+        assertFalse(effectiveTestMessage("prod", Map.of()),
+                "prod 默认必须为 false");
+        assertFalse(effectiveTestMessage("test", Map.of()),
+                "非 dev 配置默认必须为 false");
+    }
+
+    @Test
+    @DisplayName("Spring 配置绑定装配 test-message=true/false")
+    void springBindingAssemblesTrueAndFalseTestMessage() throws Exception {
+        Map<String, Object> base = Map.of(
+                "pandora.push.emas.enabled", "true",
+                "pandora.push.emas.app-key", "123456",
+                "pandora.push.emas.endpoint", "cloudpush.aliyuncs.com",
+                "pandora.push.emas.region-id", "cn-hangzhou");
+        for (boolean expected : new boolean[] {true, false}) {
+            Map<String, Object> properties = new HashMap<>(base);
+            properties.put("pandora.push.emas.test-message", Boolean.toString(expected));
+            try (AnnotationConfigApplicationContext context = context(properties)) {
+                EmasPushProperties bound = context.getBean(EmasPushProperties.class);
+                assertEquals(expected, bound.isTestMessage());
+
+                NotificationPushPort port = context.getBean(NotificationPushPort.class);
+                assertEquals("com.pandora.server.services.NotificationModule.EmasNotificationPushAdapter",
+                        port.getClass().getName());
+                Field testMessageField = port.getClass().getDeclaredField("testMessage");
+                testMessageField.setAccessible(true);
+                assertEquals(expected, testMessageField.getBoolean(port));
+            }
+        }
+    }
+
+    private boolean effectiveTestMessage(String profile, Map<String, Object> environmentValues) throws Exception {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        environment.setActiveProfiles(profile);
+
+        YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
+        addLast(environment, loader.load("common",
+                new FileSystemResource(Path.of("src/resources/application.yml"))));
+        addFirst(environment, loader.load("profile",
+                new FileSystemResource(Path.of("src/resources/application-" + profile + ".yml"))));
+        if (!environmentValues.isEmpty()) {
+            environment.getPropertySources().addFirst(new MapPropertySource("test-env", environmentValues));
+        }
+        return Boolean.TRUE.equals(environment.getProperty("pandora.push.emas.test-message", Boolean.class));
+    }
+
+    private static void addLast(StandardEnvironment environment, List<PropertySource<?>> sources) {
+        sources.forEach(environment.getPropertySources()::addLast);
+    }
+
+    private static void addFirst(StandardEnvironment environment, List<PropertySource<?>> sources) {
+        sources.forEach(environment.getPropertySources()::addFirst);
     }
 
     private Object yamlProperty(String path, String key) throws Exception {

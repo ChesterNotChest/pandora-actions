@@ -125,7 +125,7 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
         return operations.detail(userId, contract.getId());
     }
 
-    /** 已有员工合同识别：不占事务，统一截止时间覆盖对象读取和 OCR/模型。 */
+    /** 已有员工合同识别：不占事务，统一截止时间覆盖对象读取、页图渲染和模型调用。 */
     public EmployeeContractDtos.Recognition recognize(UserFact actor, long userId,
                                                       String uploadReceipt) {
         Instant deadline = clock.instant().plusSeconds(Math.min(aiReadTimeoutSeconds, 180L));
@@ -156,7 +156,7 @@ public class EmployeeContractService implements EmployeeOnboardingPort {
                 receipt.size(), receipt.expiresAt());
     }
 
-    /** 待入职识别：不占用数据库事务，统一绝对截止时间覆盖 OSS 读取与识别。 */
+    /** 待入职识别：不占用数据库事务，统一绝对截止时间覆盖 OSS 读取、页图渲染与模型调用。 */
     public EmployeeContractDtos.Recognition recognizeForNewEmployee(UserFact actor,
                                                                     String uploadReceipt) {
         permissions.require(actor, PermissionOperation.edit, PermissionResource.ectr,

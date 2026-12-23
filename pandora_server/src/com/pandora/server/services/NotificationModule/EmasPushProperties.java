@@ -15,6 +15,9 @@ public class EmasPushProperties {
     /** 是否启用服务端推送；false 时装配 Noop 端口，不获取凭证、不发起请求。 */
     private boolean enabled = false;
 
+    /** PushV2 的 Android 厂商通道测试通知。 */
+    private boolean testMessage;
+
     /** EMAS 应用 AppKey（服务端 PushV2 的 `appKey`，数值型字符串）。 */
     private String appKey = "";
 
@@ -39,6 +42,14 @@ public class EmasPushProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isTestMessage() {
+        return testMessage;
+    }
+
+    public void setTestMessage(boolean testMessage) {
+        this.testMessage = testMessage;
     }
 
     public String getAppKey() {

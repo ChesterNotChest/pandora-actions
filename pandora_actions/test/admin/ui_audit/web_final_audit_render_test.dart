@@ -365,6 +365,52 @@ void main() {
       directory: output,
     );
     auditNote('captured=$path');
+
+    final Finder salaryField = find.byKey(
+      const Key('personnel-form-contract-salary'),
+    );
+    await tester.ensureVisible(salaryField);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await expectClean(tester, '首份合同月薪截图前不应有布局异常');
+    final Rect salaryRect = tester.getRect(salaryField);
+    expect(salaryRect.top, greaterThanOrEqualTo(0));
+    expect(salaryRect.bottom, lessThanOrEqualTo(1100));
+    final String contractPath = await captureAuditPng(
+      tester,
+      'personnel-form-contract-salary',
+      directory: output,
+    );
+    auditNote('captured=$contractPath');
+  });
+
+  testWidgets('人员表单窄屏两倍字级：首段与合同填写段截图', (WidgetTester tester) async {
+    await pumpAuditPage(
+      tester,
+      viewport: const Size(800, 900),
+      location: AdminRoutes.personnel,
+      textScale: 2,
+      page: AdminPersonnelPage(
+        repository: auditPersonnelRepository(),
+        viewer: auditAdminViewer,
+      ),
+    );
+    final Finder createButton = find.byKey(const Key('personnel-create'));
+    await tester.ensureVisible(createButton);
+    await tester.tap(createButton);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await expectClean(tester, '窄屏人员表单首段不应有布局异常');
+    await capture(tester, 'personnel-form-narrow-800x900-scale-2.0');
+
+    final Finder salaryField = find.byKey(
+      const Key('personnel-form-contract-salary'),
+    );
+    await tester.ensureVisible(salaryField);
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    await expectClean(tester, '窄屏人员表单合同段不应有布局异常');
+    final Rect salaryRect = tester.getRect(salaryField);
+    expect(salaryRect.top, greaterThanOrEqualTo(0));
+    expect(salaryRect.bottom, lessThanOrEqualTo(900));
+    await capture(tester, 'personnel-form-contract-narrow-800x900-scale-2.0');
   });
 
   testWidgets('目标选择浮层 1024×768、1.3：宽度与动作可用', (WidgetTester tester) async {

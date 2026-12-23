@@ -10,19 +10,18 @@
 #
 # 构建前提：
 #   pandora_server/target/server-*.jar 已存在
-#   pandora_server/target/wechat-ocr-runtime.tar.gz 由 Jenkins 从固定版本
-#   SDK 与官方 Linux 微信解包产物组装（运行包与权重不进入版本库）
-# 构建上下文：仓库根目录（由 .dockerignore 收敛，只保留 jar 与运行包）
+# 构建上下文：仓库根目录（由 .dockerignore 收敛，只保留 jar）
 # ═══════════════════════════════════════════════════════════════
 
-# Ubuntu 24.04（glibc 2.39）提供 Tencent runtime 与 WeChatOCR-SDK 所需用户态。
+# Ubuntu 24.04（Java 21 JRE）提供 PDF 页图渲染所需的基础运行环境。
 ARG JAVA_RUNTIME_IMAGE=eclipse-temurin:21-jre-noble@sha256:66bf81fe16ba358400e95fe05c0ed3be4e615cd9515fdf3732bb5a9998f1f777
 FROM ${JAVA_RUNTIME_IMAGE}
 
-# 最小运行依赖：libglib2.0-0t64 提供 libglib-2.0.so.0，wget 保留既有健康检查。
+# 最小运行依赖：fontconfig/DejaVu 提供 Java AWT 字体能力，wget 保留既有健康检查。
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        libglib2.0-0t64 \
+        fontconfig \
+        fonts-dejavu-core \
         wget \
     && rm -rf /var/lib/apt/lists/*
 
@@ -34,26 +33,6 @@ RUN groupadd --system --gid 101 pandora \
 WORKDIR /app
 
 COPY --chown=pandora:pandora pandora_server/target/server-*.jar app.jar
-COPY pandora_server/target/wechat-ocr-runtime.tar.gz /tmp/wechat-ocr-runtime.tar.gz
-
-# 运行包在构建上下文内已完成固定输入校验；此处只解包、验证必需文件与运行库。
-RUN tar -xzf /tmp/wechat-ocr-runtime.tar.gz -C / \
-    && rm -f /tmp/wechat-ocr-runtime.tar.gz \
-    && test -x /opt/wechat/wxocr \
-    && test -x /opt/wechat-ocr-sdk/bin/wechatocr-worker \
-    && test -s /opt/wechat-ocr-sdk/lib/libWeChatOCR.so.0.2.1 \
-    && test -s /opt/wechat/libwxocr.so \
-    && test -s /opt/wechat/libmmmojo.so \
-    && test -s /opt/wechat/libowl.so \
-    && test -s /opt/wechat/ocr_model/text_det_fp16_v2.xnet \
-    && test -s /opt/wechat/ocr_model/text_rec_zh13562_fp16_v2.xnet \
-    && LD_LIBRARY_PATH=/opt/wechat ldd /opt/wechat/wxocr > /tmp/wxocr.ldd \
-    && ! grep -q 'not found' /tmp/wxocr.ldd \
-    && LD_LIBRARY_PATH=/opt/wechat ldd /opt/wechat-ocr-sdk/lib/libWeChatOCR.so.0.2.1 > /tmp/libwechatocr.ldd \
-    && ! grep -q 'not found' /tmp/libwechatocr.ldd \
-    && rm -f /tmp/wxocr.ldd /tmp/libwechatocr.ldd
-
-ENV LD_LIBRARY_PATH=/opt/wechat
 
 USER pandora
 

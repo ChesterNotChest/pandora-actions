@@ -21,10 +21,11 @@ val emasLocalProperties = Properties().apply {
 }
 
 fun emasValue(name: String): String =
-    emasLocalProperties.getProperty(name)
-        ?: providers.gradleProperty(name).orNull
-        ?: providers.environmentVariable(name).orNull
-        ?: ""
+    sequenceOf(
+        emasLocalProperties.getProperty(name),
+        providers.gradleProperty(name).orNull,
+        providers.environmentVariable(name).orNull,
+    ).firstOrNull { !it.isNullOrBlank() }?.trim() ?: ""
 
 /** 生成本地 Kotlin 字符串字面量；空值保持空串，不做默认值伪造。 */
 fun emasLiteral(name: String): String = "\"" + emasValue(name).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
@@ -57,9 +58,12 @@ android {
         manifestPlaceholders["VIVO_APP_ID"] = emasValue("VIVO_APP_ID")
 
         // 小米、OPPO、魅族在注册方法中传参，不写 Manifest 元数据。
+        // 华为、荣耀仅在配置非空时注册；vivo/iQOO 由 VivoRegister 自行判断。
         // EMAS AppKey/AppSecret 只经 PushInitConfig 传入，不使用 Manifest 元数据。
         buildConfigField("String", "EMAS_APP_KEY", emasLiteral("EMAS_APP_KEY"))
         buildConfigField("String", "EMAS_APP_SECRET", emasLiteral("EMAS_APP_SECRET"))
+        buildConfigField("String", "HUAWEI_APP_ID", emasLiteral("HUAWEI_APP_ID"))
+        buildConfigField("String", "HONOR_APP_ID", emasLiteral("HONOR_APP_ID"))
         buildConfigField("String", "XIAOMI_APP_ID", emasLiteral("XIAOMI_APP_ID"))
         buildConfigField("String", "XIAOMI_APP_KEY", emasLiteral("XIAOMI_APP_KEY"))
         buildConfigField("String", "OPPO_APP_KEY", emasLiteral("OPPO_APP_KEY"))

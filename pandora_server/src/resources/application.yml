@@ -250,6 +250,7 @@ pandora:
   push:
     emas:
       enabled: ${EMAS_PUSH_ENABLED:false}
+      test-message: ${EMAS_PUSH_TEST_MESSAGE:false}
       app-key: ${EMAS_PUSH_APP_KEY:}
       credential-mode: ecs_ram_role
       role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}

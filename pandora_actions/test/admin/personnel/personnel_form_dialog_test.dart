@@ -121,9 +121,14 @@ void main() {
     await openForm(tester, repository);
 
     expect(find.text('新建人员'), findsWidgets);
-    expect(find.textContaining('密码由系统生成'), findsOneWidget);
-    expect(find.textContaining('最多 32'), findsOneWidget);
-    expect(find.textContaining('18 位'), findsOneWidget);
+    expect(find.text('密码由系统生成。'), findsOneWidget);
+    expect(find.text('必填，创建后不可改'), findsOneWidget);
+    expect(find.text('必填，汉字或间隔号·，最多 32 字'), findsOneWidget);
+    expect(find.text('必填，18 位，末位可为 X'), findsOneWidget);
+    expect(find.text('由身份证号自动生成'), findsOneWidget);
+    expect(find.text('可选，如 name@example.com'), findsOneWidget);
+    expect(find.text('可选，11 位中国大陆手机号'), findsOneWidget);
+    expect(find.text('必填，正数，最多 2 位小数'), findsOneWidget);
     // 年龄是生日的派生值；生日只从身份证推导，没有独立日期输入。
     expect(find.byKey(const Key('personnel-form-age')), findsNothing);
     expect(find.byKey(const Key('personnel-form-birthday')), findsNothing);
@@ -315,7 +320,7 @@ void main() {
 
     expect(find.byKey(const Key('personnel-form-birthday')), findsNothing);
     expect(find.text('1990.01.01'), findsOneWidget);
-    expect(find.text('只从有效身份证号推导，不能单独录入或修改'), findsOneWidget);
+    expect(find.text('由身份证号自动生成'), findsOneWidget);
   });
 
   testWidgets('编辑表单无首份合同区段', (tester) async {
@@ -351,13 +356,40 @@ void main() {
     expect(find.text('1980.05.06'), findsNothing);
     expect(find.text('110101199001011237'), findsOneWidget);
     expect(find.text('zhangsan@example.com'), findsOneWidget);
-    expect(find.textContaining('密码由系统生成'), findsOneWidget);
+    expect(find.text('密码由系统生成。'), findsOneWidget);
+    expect(find.text('已登记，不可清空，18 位，末位可为 X'), findsOneWidget);
+    expect(find.text('由身份证号自动生成'), findsOneWidget);
+    expect(find.text('留空保存后清除'), findsOneWidget);
+    expect(find.text('可选，留空保存后清除，11 位中国大陆手机号'), findsOneWidget);
     expect(find.byType(PaperOptionalDateField), findsNothing);
+    await tester.enterText(find.byKey(const Key('personnel-form-idcard')), '');
+    await pumpFrames(tester);
+    expect(find.text('已登记，不可清空，18 位，末位可为 X'), findsOneWidget);
+    expect(find.text('可留空，填写时须为 18 位，末位可为 X'), findsNothing);
 
     final Iterable<TextField> fields = tester.widgetList<TextField>(
       find.byType(TextField),
     );
     expect(fields.where((TextField field) => field.obscureText), isEmpty);
+  });
+
+  testWidgets('编辑空身份证可留空并显示自动生成生日说明', (tester) async {
+    await openForm(
+      tester,
+      FakePersonnelRepository(),
+      editing: testPersonnel(id: 'u-1', name: '张三', idCard: ''),
+    );
+    expect(find.text('可留空，填写时须为 18 位，末位可为 X'), findsOneWidget);
+    expect(find.text('由身份证号自动生成'), findsOneWidget);
+    expect(find.text('留空保存后清除'), findsOneWidget);
+    expect(find.text('可选，留空保存后清除，11 位中国大陆手机号'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('personnel-form-idcard')),
+      '110101199001011237',
+    );
+    await pumpFrames(tester);
+    expect(find.text('可留空，填写时须为 18 位，末位可为 X'), findsOneWidget);
+    expect(find.text('已登记，不可清空，18 位，末位可为 X'), findsNothing);
   });
 
   testWidgets('取消不提交、不产生结果', (WidgetTester tester) async {
@@ -450,6 +482,7 @@ void main() {
     );
 
     expect(find.text('首份劳动合同'), findsOneWidget);
+    expect(find.text('必填，正数，最多 2 位小数'), findsOneWidget);
     expect(
       find.byKey(const Key('personnel-form-contract-attachment-state')),
       findsOneWidget,

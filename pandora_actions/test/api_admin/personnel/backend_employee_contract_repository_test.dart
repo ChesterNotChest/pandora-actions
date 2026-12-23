@@ -442,6 +442,20 @@ void main() {
     expect(receipt.fileName, 'contract.pdf');
   });
 
+  test('待入职识别调用显式传递requestTimeout预算', () async {
+    backend.handler = (http.Request request) async => ok(<String, dynamic>{
+      'idCard': null,
+      'name': null,
+      'phone': null,
+      'startsOn': null,
+      'endsOn': null,
+      'salary': null,
+    });
+
+    await repository.recognizeOnboardingContract(uploadReceipt: 'receipt-1');
+    expect(backend.api.lastRequestTimeout, const Duration(seconds: 180));
+  });
+
   test('待入职识别发送凭据并解析六字段空值', () async {
     backend.handler = (http.Request request) async {
       expect(request.method, 'POST');

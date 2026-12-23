@@ -71,12 +71,16 @@ class PandoraApplication : Application() {
             Log.e(TAG, "Xiaomi register failed", error)
         }
         try {
-            HuaWeiRegister.register(this)
+            if (BuildConfig.HUAWEI_APP_ID.isNotEmpty()) {
+                HuaWeiRegister.register(this)
+            }
         } catch (error: Throwable) {
             Log.e(TAG, "Huawei register failed", error)
         }
         try {
-            HonorRegister.register(this)
+            if (BuildConfig.HONOR_APP_ID.isNotEmpty()) {
+                HonorRegister.register(this)
+            }
         } catch (error: Throwable) {
             Log.e(TAG, "Honor register failed", error)
         }

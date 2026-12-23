@@ -36,16 +36,13 @@ class DeploymentContractTest(unittest.TestCase):
             docker,
         )
         self.assertIn("DEBIAN_FRONTEND=noninteractive apt-get install", docker)
-        self.assertIn("libglib2.0-0t64", docker)
+        self.assertIn("fontconfig", docker)
+        self.assertIn("fonts-dejavu-core", docker)
         self.assertIn("wget", docker)
-        self.assertIn("LD_LIBRARY_PATH=/opt/wechat", docker)
-        self.assertIn(
-            "COPY pandora_server/target/wechat-ocr-runtime.tar.gz /tmp/wechat-ocr-runtime.tar.gz",
-            docker,
-        )
-        self.assertIn("tar -xzf /tmp/wechat-ocr-runtime.tar.gz -C /", docker)
-        self.assertIn("test -x /opt/wechat/wxocr", docker)
-        self.assertIn("ldd /opt/wechat/wxocr", docker)
+        self.assertNotIn("libglib2.0-0t64", docker)
+        self.assertNotIn("LD_LIBRARY_PATH", docker)
+        self.assertNotIn("/opt/wechat", docker)
+        self.assertNotIn("wechat-ocr-runtime", docker)
         self.assertNotRegex(docker.lower(), r"\b(maven|gradle|flutter|dart|jdk|javac)\b")
         self.assertNotRegex(
             docker.lower(),
@@ -63,10 +60,40 @@ class DeploymentContractTest(unittest.TestCase):
             ".cache",
             "certs",
             ".env*",
-            "!pandora_server/target/wechat-ocr-runtime.tar.gz",
         ):
             with self.subTest(entry=entry):
                 self.assertIn(entry, ignore)
+        self.assertNotIn("!pandora_server/target/wechat-ocr-runtime.tar.gz", ignore)
+
+    def test_wechat_ocr_runtime_and_jna_are_absent_from_image_and_ci(self):
+        docker = read(DOCKERFILE)
+        ignore = read(DOCKERIGNORE)
+        jenkins = read(JENKINS)
+        deploy = read(ROOT / "deploy/deploy-dev.sh")
+        pom = read(ROOT / "pandora_server/pom.xml")
+
+        for token in (
+            "wechat-ocr",
+            "wechatocr",
+            "wxocr",
+            "/opt/wechat",
+            "LD_LIBRARY_PATH",
+            "ocr_model",
+            "libWeChatOCR",
+            "libwxocr",
+            "prepare-wechat-ocr-runtime",
+        ):
+            with self.subTest(path="Dockerfile", token=token):
+                self.assertNotIn(token, docker)
+            with self.subTest(path="Jenkinsfile", token=token):
+                self.assertNotIn(token, jenkins)
+            with self.subTest(path="deploy/deploy-dev.sh", token=token):
+                self.assertNotIn(token, deploy)
+
+        self.assertNotIn("!pandora_server/target", ignore)
+        self.assertNotIn("net.java.dev.jna", pom)
+        self.assertNotIn("<artifactId>jna</artifactId>", pom)
+        self.assertFalse((ROOT / "deploy/prepare-wechat-ocr-runtime.sh").exists())
 
     def test_single_application_container_and_no_frontend_server(self):
         jenkins = read(JENKINS)

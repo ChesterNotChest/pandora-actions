@@ -1,7 +1,7 @@
 # 生产环境
 #
 # 数据库连接参数必须由部署环境提供；缺少必填数据库变量时应用启动失败。
-# EMAS 推送沿用 application.yml 的参数默认值，并默认关闭。
+# EMAS 推送沿用 application.yml 的参数默认值；生产默认关闭推送，并强制关闭测试消息。
 
 pandora:
   holiday:
@@ -14,6 +14,9 @@ pandora:
       # 待控制台、ECS 角色与厂商参数齐全后把同一变量置 true；
       # 本文件不硬编码 true，回滚只需改这一处环境变量。
       enabled: ${EMAS_PUSH_ENABLED:false}
+      # 生产强制关闭测试消息：以字面量覆盖公共配置的
+      # ${EMAS_PUSH_TEST_MESSAGE:false}，避免父环境变量误开启 TestMessage。
+      test-message: false
       app-key: ${EMAS_PUSH_APP_KEY:}
       credential-mode: ecs_ram_role
       role-name: ${EMAS_PUSH_ROLE_NAME:PandoraEcs}

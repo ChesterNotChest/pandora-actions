@@ -38,11 +38,17 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
 
     private final com.aliyun.push20160801.Client client;
     private final long appKey;
+    private final boolean testMessage;
 
     /** 直接注入已装配的 PushV2 客户端（测试与联调用）。 */
     public EmasNotificationPushAdapter(com.aliyun.push20160801.Client client, long appKey) {
+        this(client, appKey, false);
+    }
+
+    public EmasNotificationPushAdapter(com.aliyun.push20160801.Client client, long appKey, boolean testMessage) {
         this.client = client;
         this.appKey = appKey;
+        this.testMessage = testMessage;
     }
 
     /** 用 ECS RAM 角色凭证装配 PushV2 客户端；构造过程不发起网络请求。 */
@@ -57,7 +63,7 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
                 .setReadTimeout(properties.getRequestTimeoutMs());
         try {
             return new EmasNotificationPushAdapter(
-                    new com.aliyun.push20160801.Client(config), properties.appKeyValue());
+                    new com.aliyun.push20160801.Client(config), properties.appKeyValue(), properties.isTestMessage());
         } catch (Exception failure) {
             throw new IllegalStateException("EMAS PushV2 客户端装配失败", failure);
         }
@@ -83,6 +89,7 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
                         .setTitle(message.title())
                         .setBody(message.body())
                         .setAndroid(new PushTask.PushTaskNotificationAndroid()
+                                .setTestMessage(testMessage)
                                 .setChannelId(NotificationPushMessage.CHANNEL_ID)
                                 .setVendorChannelActivity(NotificationPushMessage.VENDOR_CHANNEL_ACTIVITY)
                                 .setExtParameters(extParameters(message))));
@@ -110,6 +117,9 @@ public class EmasNotificationPushAdapter implements NotificationPushPort {
             throw new IllegalStateException(
                     "EMAS PushV2 返回非成功状态，requestId=" + requestId + ", errorCode=" + errorCode);
         }
+        LOG.info("EMAS PushV2 已受理 notificationId={} requestId={} messageId={} testMessage={}",
+                message.notificationId(), responseRequestId(response),
+                response.getBody() == null ? null : response.getBody().getMessageId(), testMessage);
     }
 
     private static String responseRequestId(PushV2Response response) {

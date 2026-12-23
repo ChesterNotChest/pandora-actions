@@ -2,11 +2,9 @@ package com.pandora.server.tests.EmployeeContractTest;
 
 import com.pandora.server.requests.EmployeeContractDtos;
 import com.pandora.server.schema.Role;
-import com.pandora.server.services.EmployeeContractModule.ContractOcrClient;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractAttachments;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractRecognition;
 import com.pandora.server.services.EmployeeContractModule.EmployeeContractStatus;
-import com.pandora.server.services.EmployeeContractModule.WechatContractOcrClient;
 import com.pandora.server.services.EmployeeContractService;
 import com.pandora.server.services.RolePermissionModule.PermissionEvaluator.UserFact;
 import com.pandora.server.services.shared.ApiErrors;
@@ -18,10 +16,11 @@ import com.pandora.server.tests.shared.ModuleTestConfiguration;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.multipdf.PDFMergerUtility;
+import com.sun.net.httpserver.HttpServer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -46,15 +45,18 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.lang.reflect.Field;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -66,6 +68,7 @@ import java.util.Base64;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -73,11 +76,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -110,6 +115,8 @@ public class EmployeeContractHttpTest {
 
     static final String SIGNING_KEY = "0123456789abcdef0123456789abcdef";
     static final AdjustableClock TEST_CLOCK = new AdjustableClock(Instant.now());
+    static final JsonMapper MODEL_JSON = JsonMapper.builder().build();
+    static final String JPEG_DATA_PREFIX = "data:image/jpeg;base64,";
 
     @Autowired
     MockMvc mvc;
@@ -126,14 +133,11 @@ public class EmployeeContractHttpTest {
     @Autowired
     EmployeeContractService contracts;
     @Autowired
-    FakeContractOcr fakeOcr;
-    @Autowired
     FakeModelClient fakeModel;
 
     @BeforeEach
     void resetTestDoubles() {
         TEST_CLOCK.set(Instant.now());
-        fakeOcr.reset();
         fakeModel.reset();
     }
 
@@ -154,40 +158,8 @@ public class EmployeeContractHttpTest {
 
         @Bean
         @Primary
-        FakeContractOcr fakeContractOcr() {
-            return new FakeContractOcr();
-        }
-
-        @Bean
-        @Primary
         FakeModelClient fakeModelClient() {
             return new FakeModelClient();
-        }
-    }
-
-    static final class FakeContractOcr implements ContractOcrClient {
-        String text = "甲方：示例公司\n乙方：林知远\n合同期限：2027-01-01 至 2029-12-31\n月薪：8500";
-        BusinessException failure;
-        Runnable onExtract;
-        int callCount;
-
-        void reset() {
-            text = "甲方：示例公司\n乙方：林知远\n合同期限：2027-01-01 至 2029-12-31\n月薪：8500";
-            failure = null;
-            onExtract = null;
-            callCount = 0;
-        }
-
-        @Override
-        public String extractText(byte[] pdfBytes, Instant deadline) {
-            callCount++;
-            if (onExtract != null) {
-                onExtract.run();
-            }
-            if (failure != null) {
-                throw failure;
-            }
-            return text;
         }
     }
 
@@ -195,7 +167,10 @@ public class EmployeeContractHttpTest {
         String response;
         BusinessException failure;
         Runnable onComplete;
+        boolean configured = true;
+        String lastSystemPrompt;
         String lastUserPrompt;
+        List<String> lastImageDataUrls = List.of();
         Duration lastTimeout;
         int callCount;
 
@@ -207,29 +182,58 @@ public class EmployeeContractHttpTest {
             response = null;
             failure = null;
             onComplete = null;
+            configured = true;
+            lastSystemPrompt = null;
             lastUserPrompt = null;
+            lastImageDataUrls = List.of();
             lastTimeout = null;
             callCount = 0;
         }
 
         @Override
         public boolean configured() {
-            return true;
+            return configured;
         }
 
         @Override
         public List<String> missingConfiguration() {
-            return List.of();
+            return configured ? List.of() : List.of("AI_BASE_URL", "AI_API_KEY", "AI_MODEL");
         }
 
         @Override
         public String completeJson(String systemPrompt, String userPrompt, String schemaName,
                                    String schemaJson, Duration timeout) {
             callCount++;
+            lastSystemPrompt = systemPrompt;
             lastUserPrompt = userPrompt;
             lastTimeout = timeout;
             if (onComplete != null) {
                 onComplete.run();
+            }
+            if (failure != null) {
+                throw failure;
+            }
+            if (response == null) {
+                throw ApiErrors.upstreamFailed("模型替身未配置响应");
+            }
+            return response;
+        }
+
+        @Override
+        public String completeJsonWithImages(String systemPrompt, String userPrompt,
+                                             List<String> imageDataUrls, String schemaName,
+                                             String schemaJson, Duration timeout) {
+            callCount++;
+            lastSystemPrompt = systemPrompt;
+            lastUserPrompt = userPrompt;
+            lastImageDataUrls = List.copyOf(imageDataUrls);
+            lastTimeout = timeout;
+            if (onComplete != null) {
+                onComplete.run();
+            }
+            if (!configured) {
+                return super.completeJsonWithImages(systemPrompt, userPrompt, imageDataUrls,
+                        schemaName, schemaJson, timeout);
             }
             if (failure != null) {
                 throw failure;
@@ -280,6 +284,224 @@ public class EmployeeContractHttpTest {
         @Override
         public Instant instant() {
             return current;
+        }
+    }
+
+    static final class SteppingClock extends Clock {
+        private Instant current;
+        private final Duration step;
+
+        SteppingClock(Instant start, Duration step) {
+            this.current = start;
+            this.step = step;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            Instant value = current;
+            current = current.plus(step);
+            return value;
+        }
+    }
+
+    static final class ModelServer implements AutoCloseable {
+        final HttpServer server;
+        final ExecutorService executor;
+        final List<JsonNode> requests = new CopyOnWriteArrayList<>();
+        volatile int status = 200;
+        volatile String body = "";
+        volatile Consumer<JsonNode> onRequest;
+
+        ModelServer() throws IOException {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            executor = Executors.newCachedThreadPool(runnable -> {
+                Thread thread = new Thread(runnable, "contract-model-http");
+                thread.setDaemon(true);
+                return thread;
+            });
+            server.setExecutor(executor);
+            server.createContext("/v1/chat/completions", exchange -> {
+                try {
+                    byte[] requestBytes = exchange.getRequestBody().readAllBytes();
+                    JsonNode request = MODEL_JSON.readTree(requestBytes);
+                    requests.add(request);
+                    Consumer<JsonNode> hook = onRequest;
+                    if (hook != null) {
+                        hook.accept(request);
+                    }
+                    byte[] responseBytes = body.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().add("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(status,
+                            responseBytes.length == 0 ? -1 : responseBytes.length);
+                    try (OutputStream out = exchange.getResponseBody()) {
+                        if (responseBytes.length > 0) {
+                            out.write(responseBytes);
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // 客户端超时或测试关闭服务器
+                } finally {
+                    exchange.close();
+                }
+            });
+            server.start();
+        }
+
+        String baseUrl() {
+            return "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+        }
+
+        @Override
+        public void close() {
+            server.stop(0);
+            executor.shutdownNow();
+        }
+    }
+
+    private static String chatResponse(String content, String finishReason) {
+        Map<String, Object> response = Map.of(
+                "choices", List.of(Map.of(
+                        "finish_reason", finishReason,
+                        "message", Map.of("content", content))));
+        return MODEL_JSON.writeValueAsString(response);
+    }
+
+    private static String validRecognitionResponse() {
+        return """
+                {"idCard":"110101199504160111","name":"林知远","phone":"13800001001",
+                 "startsOn":"2027-01-01","endsOn":"2029-12-31","salary":"8500"}
+                """;
+    }
+
+    private static byte[] coloredPagesPdf() throws Exception {
+        try (PDDocument document = new PDDocument()) {
+            addFilledPage(document, PDRectangle.A4, Color.RED);
+            document.addPage(new PDPage(PDRectangle.A4));
+            addFilledPage(document, new PDRectangle(PDRectangle.A4.getHeight(),
+                    PDRectangle.A4.getWidth()), Color.BLUE);
+            addFilledPage(document, new PDRectangle(2400f, 1200f), Color.GREEN);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static void addFilledPage(PDDocument document, PDRectangle size, Color color)
+            throws IOException {
+        PDPage page = new PDPage(size);
+        document.addPage(page);
+        try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+            content.setNonStrokingColor(color);
+            content.addRect(0, 0, size.getWidth(), size.getHeight());
+            content.fill();
+        }
+    }
+
+    private static JsonNode userContent(JsonNode request) {
+        for (JsonNode message : request.path("messages")) {
+            if ("user".equals(message.path("role").asText())) {
+                return message.path("content");
+            }
+        }
+        throw new AssertionError("missing user message in model request");
+    }
+
+    private static List<String> pageImageUrls(JsonNode request) {
+        JsonNode content = userContent(request);
+        List<String> urls = new ArrayList<>();
+        for (JsonNode block : content) {
+            if ("image_url".equals(block.path("type").asText())) {
+                urls.add(block.path("image_url").path("url").asText());
+            }
+        }
+        return urls;
+    }
+
+    private static List<BufferedImage> pageImages(JsonNode request) throws IOException {
+        List<BufferedImage> images = new ArrayList<>();
+        for (String url : pageImageUrls(request)) {
+            images.add(decodeJpegDataUrl(url));
+        }
+        return images;
+    }
+
+    private static BufferedImage decodeJpegDataUrl(String url) throws IOException {
+        assertTrue(url.startsWith(JPEG_DATA_PREFIX), "expected JPEG data URL");
+        byte[] jpeg = Base64.getDecoder().decode(url.substring(JPEG_DATA_PREFIX.length()));
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(jpeg));
+        assertTrue(image != null, "data URL is not a valid JPEG image");
+        return image;
+    }
+
+    private static void assertPageImagesAndTextPrompt(JsonNode request, int expectedPages)
+            throws IOException {
+        JsonNode content = userContent(request);
+        assertTrue(content.isArray(), "user content must be an array");
+        assertEquals(expectedPages + 1, content.size());
+        for (int i = 0; i < expectedPages; i++) {
+            JsonNode block = content.get(i);
+            assertEquals("image_url", block.path("type").asText());
+            String url = block.path("image_url").path("url").asText();
+            assertFalse(url.contains("http://") || url.contains("https://"));
+            decodeJpegDataUrl(url);
+        }
+        JsonNode text = content.get(expectedPages);
+        assertEquals("text", text.path("type").asText());
+        assertFalse(text.path("text").asText().isBlank());
+        assertTrue(text.path("text").asText().contains("JSON"));
+        for (JsonNode block : content) {
+            assertFalse("file".equals(block.path("type").asText()));
+        }
+    }
+
+    private static void assertA4Portrait(BufferedImage image) {
+        assertTrue(Math.abs(image.getWidth() - 1240) <= 3,
+                "A4 width expected ~1240, actual=" + image.getWidth());
+        assertTrue(Math.abs(image.getHeight() - 1754) <= 3,
+                "A4 height expected ~1754, actual=" + image.getHeight());
+    }
+
+    private static void assertA4Landscape(BufferedImage image) {
+        assertTrue(Math.abs(image.getWidth() - 1754) <= 3,
+                "landscape width expected ~1754, actual=" + image.getWidth());
+        assertTrue(Math.abs(image.getHeight() - 1240) <= 3,
+                "landscape height expected ~1240, actual=" + image.getHeight());
+    }
+
+    private static void assertWhitePage(BufferedImage image) {
+        int rgb = image.getRGB(image.getWidth() / 2, image.getHeight() / 2);
+        int red = (rgb >> 16) & 0xff;
+        int green = (rgb >> 8) & 0xff;
+        int blue = rgb & 0xff;
+        assertTrue(red > 240 && green > 240 && blue > 240,
+                "blank page should be white: " + red + "," + green + "," + blue);
+    }
+
+    private static void assertDominantColor(BufferedImage image, boolean red, boolean green,
+                                            boolean blue) {
+        int rgb = image.getRGB(image.getWidth() / 2, image.getHeight() / 2);
+        int r = (rgb >> 16) & 0xff;
+        int g = (rgb >> 8) & 0xff;
+        int b = rgb & 0xff;
+        if (red) {
+            assertTrue(r > 200 && g < 80 && b < 80,
+                    "expected red page: " + r + "," + g + "," + b);
+        } else if (green) {
+            assertTrue(g > 200 && r < 80 && b < 80,
+                    "expected green page: " + r + "," + g + "," + b);
+        } else if (blue) {
+            assertTrue(b > 200 && r < 80 && g < 80,
+                    "expected blue page: " + r + "," + g + "," + b);
         }
     }
 
@@ -889,10 +1111,10 @@ public class EmployeeContractHttpTest {
         var admin = users.create(Role.ADMIN);
         var employee = users.create(Role.EMPLOYEE);
         String token = users.authorization(admin);
-        String receipt = upload(employee.id(), token, pdf(1), "recognize.pdf");
+        String receipt = upload(employee.id(), token, pdf(2), "recognize.pdf");
         long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
         long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
-        fakeOcr.text = "第一页：身份证号 110101199504160111\n\n第二页：合同期限 2027-01-01 至 2029-12-31\n月薪 12000.5";
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
         fakeModel.response = """
                 {"idCard":"110101199504160111","name":" 林知远 ","phone":null,
                  "startsOn":"2027-01-01","endsOn":"2027-02-30","salary":"12000.5",
@@ -905,8 +1127,19 @@ public class EmployeeContractHttpTest {
         assertEquals("2027-01-01", result.path("startsOn").asText());
         assertTrue(result.path("endsOn").isNull());
         assertEquals("12000.50", result.path("salary").asText());
-        assertTrue(fakeModel.lastUserPrompt.contains("第一页：身份证号 110101199504160111"));
-        assertTrue(fakeModel.lastUserPrompt.contains("第二页：合同期限 2027-01-01 至 2029-12-31"));
+        assertEquals(1, fakeModel.callCount);
+        assertEquals(2, fakeModel.lastImageDataUrls.size());
+        for (String url : fakeModel.lastImageDataUrls) {
+            assertTrue(url.startsWith(JPEG_DATA_PREFIX));
+        }
+        assertTrue(fakeModel.lastTimeout != null && !fakeModel.lastTimeout.isNegative());
+        assertTrue(fakeModel.lastUserPrompt.contains("JSON"));
+        for (String key : List.of("idCard", "name", "phone", "startsOn", "endsOn", "salary")) {
+            assertTrue(fakeModel.lastSystemPrompt.contains(key));
+        }
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
 
         fakeModel.response = """
                 {"idCard":123,"name":"","phone":null,
@@ -919,14 +1152,17 @@ public class EmployeeContractHttpTest {
         assertTrue(allNull.path("startsOn").isNull());
         assertTrue(allNull.path("endsOn").isNull());
         assertTrue(allNull.path("salary").isNull());
+        assertEquals(2, fakeModel.callCount);
+        assertEquals(2, fakeModel.lastImageDataUrls.size());
         assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
         assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
         assertTrue(((EmployeeContractTestOss.MemoryOssStorage) storage)
                 .exists(objectKeyFromReceipt(receipt)));
     }
 
     @Test
-    @DisplayName("识别凭据、权限与对象校验拒绝且不调用 OCR/模型")
+    @DisplayName("识别凭据、权限与对象校验拒绝且不调用模型")
     void recognitionEndpointRequiresAdminAndValidReceipt() throws Exception {
         var admin = users.create(Role.ADMIN);
         var employee = users.create(Role.EMPLOYEE);
@@ -935,22 +1171,33 @@ public class EmployeeContractHttpTest {
         var dept = users.create(Role.DEPARTMENT_HEAD);
         var team = users.create(Role.TEAM_LEAD);
         String adminToken = users.authorization(admin);
-        String receipt = upload(admin.id(), adminToken, pdf(1), "role-valid.pdf");
+        byte[] pdf = pdf(2);
+        String receipt = upload(admin.id(), adminToken, pdf, "role-valid.pdf");
+        String pendingReceipt = uploadPending(adminToken, pdf, "role-pending.pdf");
         long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
         long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
 
         for (var nonAdmin : List.of(employee, founder, dept, team)) {
-            String body = json.writeValueAsString(
-                    new EmployeeContractDtos.RecognitionRequest(receipt));
-            MvcResult response = mvc.perform(post(
-                            "/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
-                            .header("Authorization", users.authorization(nonAdmin))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(body))
-                    .andExpect(status().isForbidden())
-                    .andReturn();
-            assertFalse(response.getResponse().getContentAsString().contains("idCard"));
-            assertFalse(response.getResponse().getContentAsString().contains("uploadReceipt"));
+            List<Map.Entry<String, String>> endpoints = List.of(
+                    Map.entry("/api/users/%d/employee-contract-recognitions".formatted(admin.id()),
+                            json.writeValueAsString(
+                                    new EmployeeContractDtos.RecognitionRequest(receipt))),
+                    Map.entry("/api/employee-contract-recognitions",
+                            json.writeValueAsString(
+                                    new EmployeeContractDtos.RecognitionRequest(pendingReceipt))));
+            for (var endpoint : endpoints) {
+                MvcResult response = mvc.perform(post(endpoint.getKey())
+                                .header("Authorization", users.authorization(nonAdmin))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(endpoint.getValue()))
+                        .andExpect(status().isForbidden())
+                        .andReturn();
+                String raw = response.getResponse().getContentAsString();
+                assertFalse(raw.contains("idCard"));
+                assertFalse(raw.contains("uploadReceipt"));
+                assertFalse(raw.contains("objectKey"));
+            }
         }
 
         for (String invalid : List.of("", "forged-token", "a.b")) {
@@ -968,7 +1215,7 @@ public class EmployeeContractHttpTest {
                 ossProperties, Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC),
                 SIGNING_KEY, Duration.ofHours(1));
         String expiredReceipt = expiredSigner.upload(admin.id(), admin.id(),
-                new MockMultipartFile("file", "expired.pdf", "application/pdf", pdf(1))).token();
+                new MockMultipartFile("file", "expired.pdf", "application/pdf", pdf)).token();
         mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
                         .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -977,7 +1224,7 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
 
-        String employeeReceipt = upload(employee.id(), adminToken, pdf(1), "foreign-target.pdf");
+        String employeeReceipt = upload(employee.id(), adminToken, pdf, "foreign-target.pdf");
         mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
                         .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -986,7 +1233,21 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
 
-        String mismatchReceipt = upload(admin.id(), adminToken, pdf(1), "mismatch.pdf");
+        long foreignActor = admin.id() + 1;
+        EmployeeContractAttachments foreignSigner = new EmployeeContractAttachments(storage,
+                ossProperties, Clock.fixed(Instant.now(), ZoneOffset.UTC),
+                SIGNING_KEY, Duration.ofHours(1));
+        String foreignReceipt = foreignSigner.upload(foreignActor, admin.id(),
+                new MockMultipartFile("file", "foreign-actor.pdf", "application/pdf", pdf)).token();
+        mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                new EmployeeContractDtos.RecognitionRequest(foreignReceipt))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+
+        String mismatchReceipt = upload(admin.id(), adminToken, pdf, "mismatch.pdf");
         String mismatchKey = objectKeyFromReceipt(mismatchReceipt);
         ((EmployeeContractTestOss.MemoryOssStorage) storage).put(mismatchKey,
                 "tampered".getBytes(StandardCharsets.UTF_8), 8, "application/pdf");
@@ -998,20 +1259,13 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
 
-        assertEquals(0, fakeOcr.callCount);
         assertEquals(0, fakeModel.callCount);
         assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
         assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
 
-        fakeModel.response = """
-                {"idCard":"110101199504160111","name":"林知远","phone":"13800001001",
-                 "startsOn":"2027-01-01","endsOn":"2029-12-31","salary":"8500"}
-                """;
-        JsonNode valid = recognize(admin.id(), adminToken, receipt);
-        assertEquals("林知远", valid.path("name").asText());
-        assertEquals(1, fakeOcr.callCount);
-        assertEquals(1, fakeModel.callCount);
-        MvcResult raw = mvc.perform(post(
+        fakeModel.response = validRecognitionResponse();
+        MvcResult validResponse = mvc.perform(post(
                         "/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
                         .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1019,32 +1273,30 @@ public class EmployeeContractHttpTest {
                                 new EmployeeContractDtos.RecognitionRequest(receipt))))
                 .andExpect(status().isOk())
                 .andReturn();
-        assertFalse(raw.getResponse().getContentAsString().contains(receipt));
-        assertFalse(raw.getResponse().getContentAsString().contains("objectKey"));
-    }
+        String validRaw = validResponse.getResponse().getContentAsString();
+        assertEquals("林知远", json.readTree(validRaw).path("data").path("name").asText());
+        assertFalse(validRaw.contains(receipt));
+        assertFalse(validRaw.contains(objectKeyFromReceipt(receipt)));
+        assertFalse(validRaw.contains("objectKey"));
+        assertEquals(1, fakeModel.callCount);
+        assertEquals(2, fakeModel.lastImageDataUrls.size());
 
-    @Test
-    @DisplayName("OCR 失败不调用模型且不造数据")
-    void recognitionOcrFailureDoesNotCallModel() throws Exception {
-        var admin = users.create(Role.ADMIN);
-        var employee = users.create(Role.EMPLOYEE);
-        String token = users.authorization(admin);
-        String receipt = upload(employee.id(), token, pdf(1), "ocr-fail.pdf");
-        fakeOcr.failure = ApiErrors.upstreamFailed("合同 OCR 识别失败");
-        fakeModel.response = "{\"idCard\":\"110101199504160111\"}";
-        MvcResult response = mvc.perform(post(
-                        "/api/users/%d/employee-contract-recognitions".formatted(employee.id()))
-                        .header("Authorization", token)
+        MvcResult validPending = mvc.perform(post("/api/employee-contract-recognitions")
+                        .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(
-                                new EmployeeContractDtos.RecognitionRequest(receipt))))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.error.code").value("AI_UPSTREAM_FAILED"))
+                                new EmployeeContractDtos.RecognitionRequest(pendingReceipt))))
+                .andExpect(status().isOk())
                 .andReturn();
-        assertEquals(0, fakeModel.callCount);
-        assertFalse(response.getResponse().getContentAsString().contains("idCard"));
-        assertEquals(0, jdbc.queryForObject(
-                "select count(*) from employee_contract where user_id=?", Integer.class, employee.id()));
+        String pendingRaw = validPending.getResponse().getContentAsString();
+        assertEquals("林知远", json.readTree(pendingRaw).path("data").path("name").asText());
+        assertFalse(pendingRaw.contains(pendingReceipt));
+        assertFalse(pendingRaw.contains(objectKeyFromReceipt(pendingReceipt)));
+        assertEquals(2, fakeModel.callCount);
+        assertEquals(2, fakeModel.lastImageDataUrls.size());
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
     }
 
     @Test
@@ -1053,18 +1305,26 @@ public class EmployeeContractHttpTest {
         var admin = users.create(Role.ADMIN);
         var employee = users.create(Role.EMPLOYEE);
         String token = users.authorization(admin);
-        String receipt = upload(employee.id(), token, pdf(1), "retry.pdf");
+        String receipt = upload(employee.id(), token, pdf(2), "retry.pdf");
         String key = objectKeyFromReceipt(receipt);
-        fakeOcr.failure = ApiErrors.upstreamFailed("合同 OCR 识别失败");
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
+        fakeModel.failure = ApiErrors.upstreamFailed("模型调用失败");
         mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(employee.id()))
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(
                                 new EmployeeContractDtos.RecognitionRequest(receipt))))
-                .andExpect(status().isBadGateway());
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error.code").value("AI_UPSTREAM_FAILED"));
+        assertEquals(1, fakeModel.callCount);
         byte[] content = ((EmployeeContractTestOss.MemoryOssStorage) storage).bytes(key);
         assertTrue(content != null && content.length > 0);
-        fakeOcr.failure = null;
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
+        fakeModel.failure = null;
         fakeModel.response = """
                 {"idCard":null,"name":"周映秋","phone":null,
                  "startsOn":"2026-07-01","endsOn":"2027-06-30","salary":"6200.5"}
@@ -1072,8 +1332,11 @@ public class EmployeeContractHttpTest {
         JsonNode retried = recognize(employee.id(), token, receipt);
         assertEquals("周映秋", retried.path("name").asText());
         assertEquals("6200.50", retried.path("salary").asText());
-        assertEquals(0, jdbc.queryForObject(
-                "select count(*) from employee_contract where user_id=?", Integer.class, employee.id()));
+        assertEquals(2, fakeModel.callCount);
+        assertEquals(2, fakeModel.lastImageDataUrls.size());
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
     }
 
     @Test
@@ -1083,6 +1346,9 @@ public class EmployeeContractHttpTest {
         var employee = users.create(Role.EMPLOYEE);
         String token = users.authorization(admin);
         String receipt = upload(employee.id(), token, pdf(1), "model-fail.pdf");
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
         fakeModel.failure = ApiErrors.upstreamFailed("模型调用失败");
         MvcResult failed = mvc.perform(post(
                         "/api/users/%d/employee-contract-recognitions".formatted(employee.id()))
@@ -1094,28 +1360,11 @@ public class EmployeeContractHttpTest {
                 .andExpect(jsonPath("$.error.code").value("AI_UPSTREAM_FAILED"))
                 .andReturn();
         assertFalse(failed.getResponse().getContentAsString().contains("idCard"));
-        assertEquals(1, fakeOcr.callCount);
         assertEquals(1, fakeModel.callCount);
-        fakeModel.failure = null;
-        fakeModel.response = """
-                {"idCard":"110101199504160111","name":null,"phone":null,
-                 "startsOn":null,"endsOn":null,"salary":null}
-                """;
-        JsonNode retried = recognize(employee.id(), token, receipt);
-        assertEquals("110101199504160111", retried.path("idCard").asText());
-        assertTrue(retried.path("name").isNull());
-    }
 
-    @Test
-    @DisplayName("统一 deadline 耗尽后停止后续识别且不调用模型")
-    void recognitionDeadlineStopsBeforeNextPageOrModel() throws Exception {
-        var admin = users.create(Role.ADMIN);
-        var employee = users.create(Role.EMPLOYEE);
-        String token = users.authorization(admin);
-        String receipt = upload(employee.id(), token, pdf(1), "deadline.pdf");
-        fakeOcr.onExtract = () -> TEST_CLOCK.set(TEST_CLOCK.instant().plusSeconds(200));
-        fakeModel.response = "{\"name\":\"不应返回\"}";
-        MvcResult result = mvc.perform(post(
+        fakeModel.failure = null;
+        fakeModel.configured = false;
+        MvcResult unconfigured = mvc.perform(post(
                         "/api/users/%d/employee-contract-recognitions".formatted(employee.id()))
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1124,11 +1373,45 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.error.code").value("AI_UPSTREAM_FAILED"))
                 .andReturn();
-        assertEquals(1, fakeOcr.callCount);
-        assertEquals(0, fakeModel.callCount);
-        assertFalse(result.getResponse().getContentAsString().contains("不应返回"));
+        assertFalse(unconfigured.getResponse().getContentAsString().contains("idCard"));
+        assertEquals(2, fakeModel.callCount);
 
-        // 后端配置 60/180/300 秒时预算分别为 60/180/180 秒。
+        fakeModel.configured = true;
+        fakeModel.response = """
+                {"idCard":"110101199504160111","name":null,"phone":null,
+                 "startsOn":null,"endsOn":null,"salary":null}
+                """;
+        JsonNode retried = recognize(employee.id(), token, receipt);
+        assertEquals("110101199504160111", retried.path("idCard").asText());
+        assertTrue(retried.path("name").isNull());
+        assertEquals(3, fakeModel.callCount);
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
+    }
+
+    @Test
+    @DisplayName("统一 deadline 耗尽后停止后续识别且不调用模型")
+    void recognitionDeadlineStopsBeforeNextPageOrModel() throws Exception {
+        Instant base = Instant.parse("2026-12-23T00:00:00Z");
+        FakeModelClient directModel = new FakeModelClient();
+        EmployeeContractRecognition stepped = new EmployeeContractRecognition(
+                directModel, new SteppingClock(base, Duration.ofSeconds(40)));
+        BusinessException stopped = assertThrows(BusinessException.class,
+                () -> stepped.recognize(pdf(2), base.plusSeconds(100)));
+        assertEquals("AI_UPSTREAM_FAILED", stopped.code());
+        assertEquals(0, directModel.callCount);
+
+        FakeModelClient expiredModel = new FakeModelClient();
+        EmployeeContractRecognition expiredRecognition = new EmployeeContractRecognition(
+                expiredModel, Clock.fixed(base, ZoneOffset.UTC));
+        BusinessException expired = assertThrows(BusinessException.class,
+                () -> expiredRecognition.recognize(pdf(1), base.minusSeconds(1)));
+        assertEquals("AI_UPSTREAM_FAILED", expired.code());
+        assertEquals(0, expiredModel.callCount);
+
+        var admin = users.create(Role.ADMIN);
+        // 后端配置 60/180/300 秒时预算分别为 60/180/180 秒，两入口在 OSS 读取前创建同一 deadline。
         for (long configured : new long[]{60, 180, 300}) {
             long expected = Math.min(configured, 180);
             var ops = org.mockito.Mockito.mock(
@@ -1142,22 +1425,36 @@ public class EmployeeContractHttpTest {
             Instant fixed = Instant.parse("2026-12-22T00:00:00Z");
             var uploaded = new EmployeeContractAttachments.Uploaded(
                     "key", 1, "sha", fixed, fixed.plusSeconds(3600));
-            org.mockito.Mockito.when(attach.verify(org.mockito.ArgumentMatchers.anyString(),
-                    org.mockito.ArgumentMatchers.anyLong(),
-                    org.mockito.ArgumentMatchers.anyLong())).thenReturn(uploaded);
-            org.mockito.Mockito.when(attach.readVerified(org.mockito.ArgumentMatchers.any(),
-                    org.mockito.ArgumentMatchers.any())).thenReturn(new byte[]{1});
-            org.mockito.Mockito.when(recognition.recognize(org.mockito.ArgumentMatchers.any(),
-                    org.mockito.ArgumentMatchers.any())).thenReturn(
+            var actor = new UserFact(admin.id(), Role.ADMIN);
+            org.mockito.Mockito.when(attach.verify(org.mockito.ArgumentMatchers.eq("receipt"),
+                    org.mockito.ArgumentMatchers.eq(admin.id()),
+                    org.mockito.ArgumentMatchers.eq(admin.id()))).thenReturn(uploaded);
+            org.mockito.Mockito.when(attach.verifyPending(org.mockito.ArgumentMatchers.eq("receipt"),
+                    org.mockito.ArgumentMatchers.eq(admin.id()))).thenReturn(uploaded);
+            org.mockito.Mockito.when(attach.readVerified(org.mockito.ArgumentMatchers.eq(uploaded),
+                    org.mockito.ArgumentMatchers.any(Instant.class))).thenReturn(new byte[]{1});
+            org.mockito.Mockito.when(recognition.recognize(
+                    org.mockito.ArgumentMatchers.any(byte[].class),
+                    org.mockito.ArgumentMatchers.any(Instant.class))).thenReturn(
                     new EmployeeContractDtos.Recognition(null, null, null, null, null, null));
             var service = new EmployeeContractService(ops, attach, recognition, permissions, audit,
                     Clock.fixed(fixed, ZoneOffset.UTC), configured);
-            var actor = new UserFact(admin.id(), Role.ADMIN);
             service.recognize(actor, admin.id(), "receipt");
+            service.recognizeForNewEmployee(actor, "receipt");
             var deadlineCaptor = org.mockito.ArgumentCaptor.forClass(Instant.class);
-            org.mockito.Mockito.verify(attach).readVerified(
+            org.mockito.Mockito.verify(attach, org.mockito.Mockito.times(2)).readVerified(
                     org.mockito.ArgumentMatchers.eq(uploaded), deadlineCaptor.capture());
-            assertEquals(expected, Duration.between(fixed, deadlineCaptor.getValue()).getSeconds());
+            assertEquals(2, deadlineCaptor.getAllValues().size());
+            for (Instant captured : deadlineCaptor.getAllValues()) {
+                assertEquals(expected, Duration.between(fixed, captured).getSeconds());
+            }
+            var recognitionDeadline = org.mockito.ArgumentCaptor.forClass(Instant.class);
+            org.mockito.Mockito.verify(recognition, org.mockito.Mockito.times(2)).recognize(
+                    org.mockito.ArgumentMatchers.any(byte[].class), recognitionDeadline.capture());
+            assertEquals(2, recognitionDeadline.getAllValues().size());
+            for (Instant captured : recognitionDeadline.getAllValues()) {
+                assertEquals(expected, Duration.between(fixed, captured).getSeconds());
+            }
         }
     }
 
@@ -1188,7 +1485,7 @@ public class EmployeeContractHttpTest {
                                 LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 1),
                                 LocalDate.of(2027, 12, 31), "12000", writerReceipt)).contractId();
             });
-            fakeOcr.onExtract = () -> {
+            fakeModel.onComplete = () -> {
                 sawTransaction.set(TransactionSynchronizationManager.isActualTransactionActive());
                 entered.countDown();
                 try {
@@ -1217,8 +1514,6 @@ public class EmployeeContractHttpTest {
         String token = users.authorization(admin);
         String receipt = upload(employee.id(), token, pdf(1), "log.pdf");
         String objectKey = objectKeyFromReceipt(receipt);
-        String ocrSecret = "OCR_SECRET_TEXT_隐私合同";
-        fakeOcr.text = ocrSecret;
         fakeModel.response = """
                 {"idCard":"110101199504160111","name":"林知远","phone":"13800001001",
                  "startsOn":"2027-01-01","endsOn":"2029-12-31","salary":"8500.00"}
@@ -1234,6 +1529,9 @@ public class EmployeeContractHttpTest {
         try {
             JsonNode result = recognize(employee.id(), token, receipt);
             assertEquals("林知远", result.path("name").asText());
+            String systemPrompt = fakeModel.lastSystemPrompt;
+            String userPrompt = fakeModel.lastUserPrompt;
+            String pageImageDataUrl = fakeModel.lastImageDataUrls.get(0);
             fakeModel.response = "MODEL_SECRET_RAW_NOT_JSON";
             MvcResult failed = mvc.perform(post(
                             "/api/users/%d/employee-contract-recognitions".formatted(employee.id()))
@@ -1246,10 +1544,12 @@ public class EmployeeContractHttpTest {
             String logs = appender.list.stream()
                     .map(ILoggingEvent::getFormattedMessage)
                     .reduce("", (a, b) -> a + b);
-            for (String secret : List.of(ocrSecret, "110101199504160111", "林知远",
-                    "13800001001", "8500.00", "MODEL_SECRET_RAW_NOT_JSON", receipt, objectKey)) {
+            String errorBody = failed.getResponse().getContentAsString();
+            for (String secret : List.of("110101199504160111", "林知远",
+                    "13800001001", "8500.00", "MODEL_SECRET_RAW_NOT_JSON", receipt, objectKey,
+                    systemPrompt, userPrompt, pageImageDataUrl, JPEG_DATA_PREFIX)) {
                 assertFalse(logs.contains(secret), "logs leaked: " + secret);
-                assertFalse(failed.getResponse().getContentAsString().contains(secret));
+                assertFalse(errorBody.contains(secret), "response leaked: " + secret);
             }
         } finally {
             recognitionLogger.detachAppender(appender);
@@ -1259,102 +1559,159 @@ public class EmployeeContractHttpTest {
     }
 
     @Test
-    @DisplayName("真实本地 OCR 读取中文多页 PDF 含空白页并清理子进程")
-    void wechatOcrRecognizesChinesePdfWithPackagedRuntime() throws Exception {
-        Path fixture = Path.of("src/com/pandora/server/tests/EmployeeContractTest/test_zh_1page.pdf");
-        assertTrue(Files.isRegularFile(fixture), "中文 OCR 测试 PDF 夹具缺失: " + fixture);
-        byte[] single = Files.readAllBytes(fixture);
-        byte[] multi;
-        try (PDDocument output = new PDDocument()) {
-            PDFMergerUtility merger = new PDFMergerUtility();
-            try (PDDocument first = Loader.loadPDF(single);
-                 PDDocument blank = new PDDocument();
-                 PDDocument last = Loader.loadPDF(single)) {
-                blank.addPage(new PDPage());
-                merger.appendDocument(output, first);
-                merger.appendDocument(output, blank);
-                merger.appendDocument(output, last);
+    @DisplayName("识别使用配置的 AI_MODEL 与三种响应格式且只调用一次")
+    void recognitionUsesConfiguredModelAndResponseFormatModes() throws Exception {
+        byte[] content = pdf(3);
+        for (String mode : List.of("json_object", "json_schema", "none")) {
+            try (ModelServer server = new ModelServer()) {
+                server.body = chatResponse("""
+                        {"idCard":null,"name":"林知远","phone":null,
+                         "startsOn":"2027-01-01","endsOn":"2029-12-31","salary":"8500.00"}
+                        """, "stop");
+                OpenAiCompatibleModelClient client = new OpenAiCompatibleModelClient(
+                        server.baseUrl(), "test-key", "configured-model-for-contract",
+                        1024, mode, 2, 30);
+                EmployeeContractRecognition recognition = new EmployeeContractRecognition(
+                        client, Clock.systemUTC());
+                EmployeeContractDtos.Recognition result =
+                        recognition.recognize(content, Instant.now().plusSeconds(60));
+                assertEquals("林知远", result.name());
+                assertEquals(1, server.requests.size());
+                JsonNode request = server.requests.get(0);
+                assertEquals("configured-model-for-contract", request.path("model").asText());
+                assertFalse(request.has("tools"));
+                if ("json_object".equals(mode)) {
+                    assertEquals("json_object",
+                            request.path("response_format").path("type").asText());
+                } else if ("json_schema".equals(mode)) {
+                    assertEquals("json_schema",
+                            request.path("response_format").path("type").asText());
+                    assertEquals("employee_contract_recognition",
+                            request.path("response_format").path("json_schema").path("name").asText());
+                } else {
+                    assertFalse(request.has("response_format"));
+                }
+                assertPageImagesAndTextPrompt(request, 3);
             }
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            output.save(bytes);
-            multi = bytes.toByteArray();
         }
-        var tempBefore = ocrTempDirs();
-        WechatContractOcrClient client = new WechatContractOcrClient();
-        String text = client.extractText(multi, Instant.now().plusSeconds(60));
-        assertTrue(text.contains("电子合同测试页"), text);
-        assertTrue(text.contains("合同编号"), text);
-        assertTrue(text.contains("PDF-TEST-2026-001"), text);
-        int firstIndex = text.indexOf("电子合同测试页");
-        int secondIndex = text.indexOf("电子合同测试页", firstIndex + 1);
-        assertTrue(secondIndex > firstIndex, "两页中文正文都应按页序保留: " + text);
-        long deadline = System.currentTimeMillis() + 2000;
-        while (System.currentTimeMillis() < deadline && ocrChildProcessCount() > 0) {
-            Thread.sleep(50);
-        }
-        assertEquals(0, ocrChildProcessCount(), "识别返回后不得残留 wxocr/worker 子进程");
-        assertEquals(tempBefore, ocrTempDirs(), "识别返回后不得残留临时目录");
     }
 
     @Test
-    @DisplayName("串行锁等待耗尽立即失败且不创建 engine 或临时目录")
-    void wechatOcrSerialLockWaitExhaustedFailsWithoutEngine() throws Exception {
-        Field field = WechatContractOcrClient.class.getDeclaredField("OCR_LOCK");
-        field.setAccessible(true);
-        var lock = (java.util.concurrent.locks.ReentrantLock) field.get(null);
-        CountDownLatch locked = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        ExecutorService pool = Executors.newSingleThreadExecutor();
-        try {
-            Future<?> holder = pool.submit(() -> {
-                lock.lock();
+    @DisplayName("模型按原页序读取多页中文 PDF 页图（含空白页与超长边等比缩放）")
+    void modelReadsChinesePdfPageImagesInOrder() throws Exception {
+        byte[] content = coloredPagesPdf();
+        try (ModelServer server = new ModelServer()) {
+            server.body = chatResponse(validRecognitionResponse(), "stop");
+            OpenAiCompatibleModelClient client = new OpenAiCompatibleModelClient(
+                    server.baseUrl(), "test-key", "configured-model", 1024, "json_object", 2, 30);
+            EmployeeContractRecognition recognition = new EmployeeContractRecognition(
+                    client, Clock.systemUTC());
+            EmployeeContractDtos.Recognition result =
+                    recognition.recognize(content, Instant.now().plusSeconds(60));
+            assertEquals("林知远", result.name());
+            assertEquals("110101199504160111", result.idCard());
+            assertEquals("8500.00", result.salary());
+            assertEquals(1, server.requests.size());
+            JsonNode request = server.requests.get(0);
+            assertPageImagesAndTextPrompt(request, 4);
+            List<BufferedImage> images = pageImages(request);
+            assertEquals(4, images.size());
+            assertA4Portrait(images.get(0));
+            assertDominantColor(images.get(0), true, false, false);
+            assertA4Portrait(images.get(1));
+            assertWhitePage(images.get(1));
+            assertA4Landscape(images.get(2));
+            assertDominantColor(images.get(2), false, false, true);
+            BufferedImage oversized = images.get(3);
+            assertTrue(Math.abs(Math.max(oversized.getWidth(), oversized.getHeight()) - 2000) <= 2,
+                    "长边应控制到约 2000px: " + oversized.getWidth() + "x" + oversized.getHeight());
+            assertTrue(oversized.getWidth() > oversized.getHeight());
+            assertEquals(2.0, (double) oversized.getWidth() / oversized.getHeight(), 0.02);
+            assertDominantColor(oversized, false, true, false);
+            JsonNode messages = request.path("messages");
+            String system = messages.get(0).path("content").asText();
+            for (String key : List.of("idCard", "name", "phone", "startsOn", "endsOn", "salary")) {
+                assertTrue(system.contains(key));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("模型 HTTP 失败与畸形响应统一映射 AI_UPSTREAM_FAILED 且不重试")
+    void recognitionModelHttpFailureMapsToUpstreamFailed() throws Exception {
+        List<Map.Entry<Integer, String>> cases = List.of(
+                Map.entry(500, "PRIVATE_UPSTREAM_BODY"),
+                Map.entry(200, "not-json"),
+                Map.entry(200, chatResponse("", "stop")),
+                Map.entry(200, chatResponse("{\"idCard\":\"a\"}", "length")),
+                Map.entry(200, chatResponse("[1,2]", "stop")),
+                Map.entry(200, chatResponse("{\"idCard\":\"a\",\"idCard\":\"b\"}", "stop")));
+        for (var modelCase : cases) {
+            try (ModelServer server = new ModelServer()) {
+                server.status = modelCase.getKey();
+                server.body = modelCase.getValue();
+                OpenAiCompatibleModelClient client = new OpenAiCompatibleModelClient(
+                        server.baseUrl(), "test-key", "configured-model", 1024, "json_object",
+                        1, 2);
+                EmployeeContractRecognition recognition = new EmployeeContractRecognition(
+                        client, Clock.systemUTC());
+                BusinessException failure = assertThrows(BusinessException.class,
+                        () -> recognition.recognize(pdf(1), Instant.now().plusSeconds(30)));
+                assertEquals("AI_UPSTREAM_FAILED", failure.code());
+                assertEquals(1, server.requests.size(), "must not retry model request");
+                assertFalse(failure.getMessage() != null
+                        && failure.getMessage().contains("PRIVATE_UPSTREAM_BODY"));
+                assertFalse(failure.getMessage() != null
+                        && failure.getMessage().contains("not-json"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("模型请求实际超时取配置读取超时与剩余 deadline 的较小值")
+    void recognitionModelRequestTimeoutUsesRemainingDeadline() throws Exception {
+        assertBlockingModelTimeout(30, Duration.ofSeconds(1));
+        assertBlockingModelTimeout(1, Duration.ofSeconds(30));
+    }
+
+    private static void assertBlockingModelTimeout(long configuredReadSeconds, Duration budget)
+            throws Exception {
+        try (ModelServer server = new ModelServer()) {
+            CountDownLatch entered = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            server.onRequest = request -> {
+                entered.countDown();
                 try {
-                    locked.countDown();
-                    release.await(5, TimeUnit.SECONDS);
+                    release.await(10, TimeUnit.SECONDS);
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
-                } finally {
-                    lock.unlock();
                 }
-            });
-            assertTrue(locked.await(5, TimeUnit.SECONDS));
-            var tempBefore = ocrTempDirs();
-            WechatContractOcrClient client = new WechatContractOcrClient();
-            long started = System.nanoTime();
-            BusinessException failure = assertThrows(BusinessException.class,
-                    () -> client.extractText(new byte[]{1}, Instant.now().plusMillis(80)));
-            long elapsedMs = (System.nanoTime() - started) / 1_000_000;
-            assertEquals("AI_UPSTREAM_FAILED", failure.code());
-            assertTrue(elapsedMs < 1000, "lock wait must fail promptly, actual=" + elapsedMs);
-            assertEquals(tempBefore, ocrTempDirs());
-            assertEquals(0, ocrChildProcessCount());
-            release.countDown();
-            holder.get(5, TimeUnit.SECONDS);
-        } finally {
-            release.countDown();
-            pool.shutdownNow();
+            };
+            OpenAiCompatibleModelClient client = new OpenAiCompatibleModelClient(
+                    server.baseUrl(), "test-key", "configured-model", 1024, "json_object",
+                    1, configuredReadSeconds);
+            EmployeeContractRecognition recognition = new EmployeeContractRecognition(
+                    client, Clock.systemUTC());
+            long[] elapsedMs = new long[1];
+            BusinessException[] failureRef = new BusinessException[1];
+            try {
+                assertTimeoutPreemptively(Duration.ofSeconds(8), () -> {
+                    long started = System.nanoTime();
+                    failureRef[0] = assertThrows(BusinessException.class,
+                            () -> recognition.recognize(pdf(2), Instant.now().plus(budget)));
+                    elapsedMs[0] = (System.nanoTime() - started) / 1_000_000;
+                });
+                assertEquals("AI_UPSTREAM_FAILED", failureRef[0].code());
+                assertTrue(entered.await(5, TimeUnit.SECONDS), "model request should be sent");
+                assertEquals(1, server.requests.size());
+                assertEquals(2, pageImageUrls(server.requests.get(0)).size());
+                assertTrue(elapsedMs[0] < 5000,
+                        "timeout should use min(read timeout, remaining budget), elapsedMs="
+                                + elapsedMs[0]);
+            } finally {
+                release.countDown();
+            }
         }
-    }
-
-    private static java.util.Set<String> ocrTempDirs() throws IOException {
-        Path tmp = Path.of(System.getProperty("java.io.tmpdir"));
-        if (!Files.isDirectory(tmp)) {
-            return java.util.Set.of();
-        }
-        try (var stream = Files.list(tmp)) {
-            return stream.map(path -> path.getFileName().toString())
-                    .filter(name -> name.startsWith("pandora-contract-ocr-"))
-                    .collect(java.util.stream.Collectors.toSet());
-        }
-    }
-
-    private static long ocrChildProcessCount() {
-        return ProcessHandle.current().descendants()
-                .filter(process -> {
-                    String command = process.info().commandLine().orElse("");
-                    return command.contains("wxocr") || command.contains("wechatocr-worker");
-                })
-                .count();
     }
 
     @Test
@@ -1386,13 +1743,14 @@ public class EmployeeContractHttpTest {
     @Test
     void pendingUploadAndRecognitionWithoutUserId() throws Exception {
         var admin = users.create(Role.ADMIN);
+        String adminToken = users.authorization(admin);
         long before = jdbc.queryForObject("select count(*) from app_user", Long.class);
         long audits = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
         long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
-        byte[] bytes = pdf(1);
+        byte[] bytes = pdf(2);
         MvcResult uploaded = mvc.perform(multipart(ONBOARDING_UPLOAD)
                         .file(new MockMultipartFile("file", "first.pdf", "application/pdf", bytes))
-                        .header("Authorization", users.authorization(admin)))
+                        .header("Authorization", adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.uploadReceipt").isNotEmpty())
                 .andExpect(jsonPath("$.data.fileName").value("first.pdf"))
@@ -1403,11 +1761,32 @@ public class EmployeeContractHttpTest {
         String receipt = json.readTree(uploaded.getResponse().getContentAsString())
                 .path("data").path("uploadReceipt").asText();
         mvc.perform(post("/api/employee-contract-recognitions")
-                        .header("Authorization", users.authorization(admin))
+                        .header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"uploadReceipt\":\"" + receipt + "x\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+        assertEquals(0, fakeModel.callCount);
+        assertEquals(before, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(audits, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+
+        fakeModel.response = validRecognitionResponse();
+        MvcResult recognized = mvc.perform(post("/api/employee-contract-recognitions")
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                new EmployeeContractDtos.RecognitionRequest(receipt))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String recognizedRaw = recognized.getResponse().getContentAsString();
+        JsonNode data = json.readTree(recognizedRaw).path("data");
+        assertEquals("林知远", data.path("name").asText());
+        assertEquals("8500.00", data.path("salary").asText());
+        assertFalse(recognizedRaw.contains(receipt));
+        assertFalse(recognizedRaw.contains("objectKey"));
+        assertEquals(1, fakeModel.callCount);
+        assertEquals(2, fakeModel.lastImageDataUrls.size());
         assertEquals(before, jdbc.queryForObject("select count(*) from app_user", Long.class));
         assertEquals(audits, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
         assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
@@ -1415,14 +1794,74 @@ public class EmployeeContractHttpTest {
 
     @Test
     void pendingReceiptScopeAndRoleMatrix() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+        String pendingReceipt = uploadPending(token, pdf(1), "role-pending.pdf");
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
         for (Role role : Role.values()) {
             if (role == Role.ADMIN) continue;
             var actor = users.create(role);
+            String actorToken = users.authorization(actor);
             mvc.perform(multipart(ONBOARDING_UPLOAD)
                             .file(new MockMultipartFile("file", "first.pdf", "application/pdf", pdf(1)))
-                            .header("Authorization", users.authorization(actor)))
+                            .header("Authorization", actorToken))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/employee-contract-recognitions")
+                            .header("Authorization", actorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(
+                                    new EmployeeContractDtos.RecognitionRequest(pendingReceipt))))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
+                            .header("Authorization", actorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(
+                                    new EmployeeContractDtos.RecognitionRequest(pendingReceipt))))
                     .andExpect(status().isForbidden());
         }
+        assertEquals(0, fakeModel.callCount);
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
+    }
+
+    @Test
+    @DisplayName("待入职识别一次发送全部页图并复用 OSS 读取前创建的 180 秒预算")
+    void pendingRecognitionSendsPageImagesAndUsesUnifiedDeadline() throws Exception {
+        var admin = users.create(Role.ADMIN);
+        String token = users.authorization(admin);
+        Instant base = Instant.now();
+        TEST_CLOCK.set(base);
+        String receipt = uploadPending(token, coloredPagesPdf(), "pending-recognize.pdf");
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
+        fakeModel.response = validRecognitionResponse();
+        MvcResult recognized = mvc.perform(post("/api/employee-contract-recognitions")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                new EmployeeContractDtos.RecognitionRequest(receipt))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String raw = recognized.getResponse().getContentAsString();
+        JsonNode data = json.readTree(raw).path("data");
+        assertEquals("林知远", data.path("name").asText());
+        assertEquals("110101199504160111", data.path("idCard").asText());
+        assertFalse(raw.contains(receipt));
+        assertFalse(raw.contains(objectKeyFromReceipt(receipt)));
+        assertFalse(raw.contains("objectKey"));
+        assertEquals(1, fakeModel.callCount);
+        assertEquals(4, fakeModel.lastImageDataUrls.size());
+        for (String url : fakeModel.lastImageDataUrls) {
+            assertTrue(url.startsWith(JPEG_DATA_PREFIX));
+        }
+        assertEquals(Duration.ofSeconds(180), fakeModel.lastTimeout);
+        assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
+        assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
     }
 
     @Test
@@ -1649,7 +2088,11 @@ public class EmployeeContractHttpTest {
         byte[] content = pdf(1);
         String pendingReceipt = uploadPending(token, content, "pending.pdf");
         String legacyReceipt = upload(admin.id(), token, content, "legacy.pdf");
+        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
+        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        long auditsBefore = jdbc.queryForObject("select count(*) from business_audit_log", Long.class);
 
+        // 已有员工凭据不能用于待入职识别。
         mvc.perform(post("/api/employee-contract-recognitions")
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -1657,16 +2100,67 @@ public class EmployeeContractHttpTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
 
-        long usersBefore = jdbc.queryForObject("select count(*) from app_user", Long.class);
-        long contractsBefore = jdbc.queryForObject("select count(*) from employee_contract", Long.class);
+        // 待入职凭据不能用于已有员工识别或创建合同。
+        mvc.perform(post("/api/users/%d/employee-contract-recognitions".formatted(admin.id()))
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                new EmployeeContractDtos.RecognitionRequest(pendingReceipt))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
         mvc.perform(post("/api/users/%d/employee-contracts".formatted(admin.id()))
                         .header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(onboardingContract(pendingReceipt))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+
+        // 过期、跨操作者、篡改和对象摘要不符的待入职凭据全部拒绝。
+        EmployeeContractAttachments expiredSigner = new EmployeeContractAttachments(storage,
+                ossProperties, Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC),
+                SIGNING_KEY, Duration.ofHours(1));
+        String expiredPending = expiredSigner.uploadPending(admin.id(),
+                new MockMultipartFile("file", "expired-pending.pdf", "application/pdf", content))
+                .token();
+        long foreignActor = admin.id() + 1;
+        EmployeeContractAttachments foreignSigner = new EmployeeContractAttachments(storage,
+                ossProperties, Clock.fixed(Instant.now(), ZoneOffset.UTC),
+                SIGNING_KEY, Duration.ofHours(1));
+        String foreignPending = foreignSigner.uploadPending(foreignActor,
+                new MockMultipartFile("file", "foreign-pending.pdf", "application/pdf", content))
+                .token();
+        String tamperedPending;
+        {
+            String[] parts = pendingReceipt.split("\\.", 2);
+            tamperedPending = parts[0] + "."
+                    + (parts[1].startsWith("A") ? "B" : "A") + parts[1].substring(1);
+        }
+        for (String invalidPending : List.of("", "forged", expiredPending, foreignPending,
+                tamperedPending)) {
+            mvc.perform(post("/api/employee-contract-recognitions")
+                            .header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(
+                                    new EmployeeContractDtos.RecognitionRequest(invalidPending))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+        }
+        String mismatchPending = uploadPending(token, content, "mismatch-pending.pdf");
+        String mismatchKey = objectKeyFromReceipt(mismatchPending);
+        ((EmployeeContractTestOss.MemoryOssStorage) storage).put(mismatchKey,
+                "tampered".getBytes(StandardCharsets.UTF_8), 8, "application/pdf");
+        mvc.perform(post("/api/employee-contract-recognitions")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(
+                                new EmployeeContractDtos.RecognitionRequest(mismatchPending))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.uploadReceipt").exists());
+        assertEquals(0, fakeModel.callCount);
         assertEquals(usersBefore, jdbc.queryForObject("select count(*) from app_user", Long.class));
         assertEquals(contractsBefore, jdbc.queryForObject("select count(*) from employee_contract", Long.class));
+        assertEquals(auditsBefore, jdbc.queryForObject("select count(*) from business_audit_log", Long.class));
 
         var employee = users.create(Role.EMPLOYEE);
         assertEquals(403, postUser(users.authorization(employee),

@@ -2,6 +2,12 @@
 #
 # 所有连接参数均可通过环境变量覆盖，默认值面向本机开发。
 
+pandora:
+  push:
+    emas:
+      # 审核期间使用厂商平台登记的测试设备，在线推送仍由 EMAS 路由。
+      test-message: ${EMAS_PUSH_TEST_MESSAGE:true}
+
 spring:
   datasource:
     # 注意 characterEncoding 取【Java 字符集名】UTF-8，不是 MySQL 的 utf8mb4。

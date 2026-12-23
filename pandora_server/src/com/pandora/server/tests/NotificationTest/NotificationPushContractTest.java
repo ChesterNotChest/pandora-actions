@@ -66,6 +66,7 @@ public class NotificationPushContractTest {
         assertEquals("任务标题", request.getPushTask().getNotification().getTitle());
         assertEquals("任务正文", request.getPushTask().getNotification().getBody());
         assertEquals("work_updates", request.getPushTask().getNotification().getAndroid().getChannelId());
+        assertEquals(Boolean.FALSE, request.getPushTask().getNotification().getAndroid().getTestMessage());
         assertEquals("com.pandora.actions.push.PushPopupActivity",
                 request.getPushTask().getNotification().getAndroid().getVendorChannelActivity());
         assertEquals("{\"payload\":\"7:101\",\"notificationId\":\"101\",\"ownerUserId\":\"7\"}",
@@ -90,6 +91,41 @@ public class NotificationPushContractTest {
                             && event.getFormattedMessage().contains("recipientUserId=7")
                             && event.getFormattedMessage().contains("requestId=request-123")
                             && event.getFormattedMessage().contains("errorCode=HTTP_429")));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("厂商测试通知保留账号目标并记录受理编号")
+    void vendorTestNotificationKeepsAccountAndLogsAcceptance() throws Exception {
+        com.aliyun.push20160801.Client client = mock(com.aliyun.push20160801.Client.class);
+        PushV2Response response = ok();
+        response.setBody(new PushV2ResponseBody().setRequestId("req-11").setMessageId("msg-22"));
+        when(client.pushV2(org.mockito.ArgumentMatchers.any())).thenReturn(response);
+        Logger logger = (Logger) LoggerFactory.getLogger(EmasNotificationPushAdapter.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            new EmasNotificationPushAdapter(client, 123456L, true)
+                    .push(NotificationPushMessage.of(104L, 7L, "通知标题", "通知正文"));
+            ArgumentCaptor<PushV2Request> captor = ArgumentCaptor.forClass(PushV2Request.class);
+            verify(client).pushV2(captor.capture());
+            var task = captor.getValue().getPushTask();
+            assertEquals("ACCOUNT", task.getTarget().getType());
+            assertEquals("7", task.getTarget().getValue());
+            assertEquals("ANDROID", task.getTarget().getPlatform());
+            var android = task.getNotification().getAndroid();
+            assertEquals(Boolean.TRUE, android.getTestMessage());
+            assertEquals("work_updates", android.getChannelId());
+            assertEquals(NotificationPushMessage.VENDOR_CHANNEL_ACTIVITY, android.getVendorChannelActivity());
+            assertTrue(appender.list.stream().anyMatch(event ->
+                    event.getLevel() == Level.INFO && event.getFormattedMessage().contains(
+                            "notificationId=104 requestId=req-11 messageId=msg-22 testMessage=true")));
+            assertFalse(appender.list.stream().map(ILoggingEvent::getFormattedMessage)
+                    .anyMatch(line -> line.contains("通知标题") || line.contains("通知正文")));
         } finally {
             logger.detachAppender(appender);
             appender.stop();

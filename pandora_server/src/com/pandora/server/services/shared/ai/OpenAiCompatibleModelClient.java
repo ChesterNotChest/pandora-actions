@@ -127,8 +127,23 @@ public class OpenAiCompatibleModelClient {
      */
     public String completeJson(String systemPrompt, String userPrompt, String schemaName,
                                String schemaJson, Duration timeout) {
-        return send(systemPrompt, userPrompt,
-                buildJsonRequestBody(systemPrompt, userPrompt, schemaName, schemaJson),
+        return send(buildJsonRequestBody(systemPrompt, userPrompt, schemaName, schemaJson),
+                timeout, "generate", "none", false);
+    }
+
+    /** 同一请求中按顺序提交全部图片和文字提示。 */
+    public String completeJsonWithImages(String systemPrompt, String userPrompt,
+                                         List<String> imageDataUrls, String schemaName,
+                                         String schemaJson, Duration timeout) {
+        if (imageDataUrls.isEmpty()) {
+            throw ApiErrors.upstreamFailed("缺少待识别的图片");
+        }
+        List<Map<String, Object>> content = new ArrayList<>(imageDataUrls.size() + 1);
+        for (String url : imageDataUrls) {
+            content.add(Map.of("type", "image_url", "image_url", Map.of("url", url)));
+        }
+        content.add(Map.of("type", "text", "text", userPrompt));
+        return send(jsonRequestBody(systemPrompt, content, schemaName, schemaJson),
                 timeout, "generate", "none", false);
     }
 
@@ -138,15 +153,19 @@ public class OpenAiCompatibleModelClient {
     public String completeSingleTool(String systemPrompt, String userPrompt,
                                      String toolName, String toolDescription, String toolSchemaJson,
                                      Duration timeout) {
-        return send(systemPrompt, userPrompt,
-                buildSingleToolRequestBody(systemPrompt, userPrompt, toolName, toolDescription,
+        return send(buildSingleToolRequestBody(systemPrompt, userPrompt, toolName, toolDescription,
                         toolSchemaJson),
                 timeout, "revision", toolName, true);
     }
 
     public Map<String, Object> buildJsonRequestBody(String systemPrompt, String userPrompt,
                                                     String schemaName, String schemaJson) {
-        Map<String, Object> body = baseRequestBody(systemPrompt, userPrompt);
+        return jsonRequestBody(systemPrompt, userPrompt, schemaName, schemaJson);
+    }
+
+    private Map<String, Object> jsonRequestBody(String systemPrompt, Object userContent,
+                                                String schemaName, String schemaJson) {
+        Map<String, Object> body = baseRequestBody(systemPrompt, userContent);
         switch (responseFormat) {
             case JSON_OBJECT -> body.put("response_format", Map.of("type", "json_object"));
             case JSON_SCHEMA -> body.put("response_format", Map.of(
@@ -178,37 +197,42 @@ public class OpenAiCompatibleModelClient {
         return body;
     }
 
-    private Map<String, Object> baseRequestBody(String systemPrompt, String userPrompt) {
+    private Map<String, Object> baseRequestBody(String systemPrompt, Object userContent) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt),
-                Map.of("role", "user", "content", userPrompt)));
+                Map.of("role", "user", "content", userContent)));
         body.put("max_tokens", maxTokens);
         body.put("stream", false);
         return body;
     }
 
-    private String send(String systemPrompt, String userPrompt, Map<String, Object> body,
+    private String send(Map<String, Object> body,
                         Duration timeout, String mode, String tool, boolean toolResponse) {
         long started = System.nanoTime();
         if (!configured()) {
             trace(mode, tool, started, -1, "FAILED", "NOT_CONFIGURED", null);
             throw ApiErrors.upstreamFailed("分析服务未配置，无法生成报告");
         }
-        Duration effective = effectiveTimeout(timeout);
-        if (effective == null) {
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) {
             trace(mode, tool, started, -1, "FAILED", "BUDGET_EXHAUSTED", null);
             return failBudget();
         }
 
-        String encoded = MAPPER.writeValueAsString(body);
+        // 多页图片序列化也占用请求预算，直接输出 UTF-8 字节。
+        byte[] encoded = MAPPER.writeValueAsBytes(body);
+        Duration effective = effectiveTimeout(timeout.minusNanos(System.nanoTime() - started));
+        if (effective == null) {
+            trace(mode, tool, started, -1, "FAILED", "BUDGET_EXHAUSTED", null);
+            return failBudget();
+        }
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(endpoint()))
                 .timeout(effective)
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + apiKey)
-                .POST(HttpRequest.BodyPublishers.ofString(encoded, StandardCharsets.UTF_8))
+                .POST(HttpRequest.BodyPublishers.ofByteArray(encoded))
                 .build();
 
         HttpResponse<String> response;

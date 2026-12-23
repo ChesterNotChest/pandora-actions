@@ -37,7 +37,7 @@ pandora_actions
 # ── 仓库级脚本：容器不需要 ──
 scripts
 
-# ── 服务端：只要 target/*.jar 与 Jenkins 组装的 OCR 运行包，其余都是中间产物 ──
+# ── 服务端：只要 target/*.jar，其余都是中间产物 ──
 pandora_server/src
 pandora_server/scripts
 pandora_server/target/classes
@@ -47,5 +47,4 @@ pandora_server/target/generated-test-sources
 pandora_server/target/maven-status
 pandora_server/target/surefire-reports
 pandora_server/target/*.jar.original
-# 运行包与权重不入 Git；仅允许既有 CD 上传到构建上下文的固定运行包进入镜像构建。
-!pandora_server/target/wechat-ocr-runtime.tar.gz
+pandora_server/target/*.tar.gz*

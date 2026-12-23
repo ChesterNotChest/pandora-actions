@@ -9,6 +9,7 @@ import bisect
 import re
 import struct
 import unittest
+from xml.etree import ElementTree
 from pathlib import Path
 
 
@@ -169,16 +170,21 @@ class SelfContainedBuildTest(unittest.TestCase):
                     self.assertNotIn(token, source)
 
     def test_android_manifest_keeps_image_picker_permissions_minimal(self):
-        manifest = (
-            ACTION / "android/app/src/main/AndroidManifest.xml"
-        ).read_text(encoding="utf-8")
-        for permission in (
-            "READ_MEDIA_IMAGES",
-            "READ_EXTERNAL_STORAGE",
-            "WRITE_EXTERNAL_STORAGE",
-        ):
-            with self.subTest(permission=permission):
-                self.assertNotIn(permission, manifest)
+        manifest = ElementTree.parse(ACTION / "android/app/src/main/AndroidManifest.xml")
+        name = "{http://schemas.android.com/apk/res/android}name"
+        node = "{http://schemas.android.com/tools}node"
+        storage = {"android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"}
+        removed = set()
+        for entry in manifest.getroot():
+            if not entry.tag.startswith("uses-permission"):
+                continue
+            permission = entry.get(name)
+            self.assertNotEqual("android.permission.READ_MEDIA_IMAGES", permission)
+            if permission in storage:
+                self.assertEqual("uses-permission", entry.tag)
+                self.assertEqual("remove", entry.get(node), permission)
+                removed.add(permission)
+        self.assertEqual(storage, removed, "必须在合并清单时移除 UTDID 引入的存储权限")
 
     def test_font_covers_assigned_cjk_and_keeps_the_weight_axis(self):
         data = FONT.read_bytes()

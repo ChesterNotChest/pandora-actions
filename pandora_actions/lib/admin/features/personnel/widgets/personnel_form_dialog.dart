@@ -12,6 +12,7 @@ import '../employee_contract_controller.dart';
 import '../employee_contract_models.dart';
 import '../personnel_form_controller.dart';
 import '../personnel_models.dart';
+import '../personnel_validation.dart';
 import 'employee_contract_attachment_preview.dart';
 
 /// 打开人员表单（新增 / 变更资料）。
@@ -319,6 +320,9 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
         final PersonnelFormController controller = widget.controller;
         final Personnel? editing = controller.editing;
         final bool submitting = controller.isSubmitting;
+        final bool hasExistingIdCard =
+            editing != null &&
+            PersonnelValidation.normalizeIdCard(editing.idCard).isNotEmpty;
 
         final Widget dialog = AlertDialog(
           title: Text(controller.mode.title, style: text.section),
@@ -336,14 +340,14 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                         style: text.dense,
                       ),
                     ),
-                  Text('密码由系统生成，资料编辑不能设置密码。', style: text.dense),
+                  Text('密码由系统生成。', style: text.dense),
                   const SizedBox(height: AppSpace.sm),
                   if (editing == null) ...<Widget>[
                     PaperTextField(
                       key: const Key('personnel-form-username'),
                       label: '登录名',
                       controller: _username,
-                      helperText: '新增人员时必填；登录名是唯一身份，建立后不可改写',
+                      helperText: '必填，创建后不可改',
                       errorText: controller.fieldError(PersonnelField.username),
                       onChanged: controller.updateUsername,
                       textInputAction: TextInputAction.next,
@@ -355,7 +359,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       key: const Key('personnel-form-name'),
                       label: '姓名',
                       controller: _name,
-                      helperText: '必填；汉字/字母组合，可含内部空格、·、连字符或撇号，最多 32 个字符',
+                      helperText: '必填，汉字或间隔号·，最多 32 字',
                       errorText: controller.fieldError(PersonnelField.name),
                       onChanged: controller.updateName,
                       textInputAction: TextInputAction.next,
@@ -373,7 +377,11 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       key: const Key('personnel-form-idcard'),
                       label: '身份证号',
                       controller: _idCard,
-                      helperText: '新建必填；编辑原无证件可留空；18 位有效身份证号，末位可为 X；生日由证件号推导',
+                      helperText: editing == null
+                          ? '必填，18 位，末位可为 X'
+                          : hasExistingIdCard
+                          ? '已登记，不可清空，18 位，末位可为 X'
+                          : '可留空，填写时须为 18 位，末位可为 X',
                       errorText: controller.fieldError(PersonnelField.idCard),
                       onChanged: controller.updateIdCard,
                       textInputAction: TextInputAction.next,
@@ -392,7 +400,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     value: controller.derivedBirthday == null
                         ? '未推导'
                         : AppDate.dayShort(controller.derivedBirthday!),
-                    hint: '只从有效身份证号推导，不能单独录入或修改',
+                    hint: '由身份证号自动生成',
                   ),
                   const SizedBox(height: AppSpace.formRow),
                   PaperTextField(
@@ -400,8 +408,8 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     label: '邮箱',
                     controller: _email,
                     helperText: editing == null
-                        ? '可留空；格式如 name@example.com'
-                        : '可留空，保存后清除；格式如 name@example.com',
+                        ? '可选，如 name@example.com'
+                        : '留空保存后清除',
                     errorText: controller.fieldError(PersonnelField.email),
                     onChanged: controller.updateEmail,
                     keyboardType: TextInputType.emailAddress,
@@ -432,8 +440,8 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                     label: '电话号码',
                     controller: _phone,
                     helperText: editing == null
-                        ? '可留空；填写 11 位中国大陆手机号'
-                        : '可留空，保存后清除；填写 11 位中国大陆手机号',
+                        ? '可选，11 位中国大陆手机号'
+                        : '可选，留空保存后清除，11 位中国大陆手机号',
                     errorText: controller.fieldError(PersonnelField.phone),
                     onChanged: controller.updatePhone,
                     keyboardType: TextInputType.phone,
@@ -539,7 +547,7 @@ class _PersonnelFormDialogState extends State<_PersonnelFormDialog> {
                       key: const Key('personnel-form-contract-salary'),
                       label: '月薪（人民币元）',
                       controller: _contractSalary,
-                      helperText: '必填；大于 0，最多 16 位整数和 2 位小数',
+                      helperText: '必填，正数，最多 2 位小数',
                       errorText: controller.contractFieldError(
                         EmployeeContractField.salary,
                       ),

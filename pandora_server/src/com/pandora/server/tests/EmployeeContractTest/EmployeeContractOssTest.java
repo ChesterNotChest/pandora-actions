@@ -202,7 +202,12 @@ public class EmployeeContractOssTest {
     void pendingReceiptBindsActorScopeAndExpiry() throws Exception {
         var receipt = attachments.uploadPending(7L,
                 new MockMultipartFile("file", "first.pdf", "application/pdf", pdf()));
-        assertTrue(receipt.objectKey().startsWith("test-prefix/employee-contracts/pending/7/"));
+        String expectedPrefix = "test-prefix/employee-contracts/pending/7/";
+        assertTrue(receipt.objectKey().startsWith(expectedPrefix));
+        String pendingFile = receipt.objectKey().substring(expectedPrefix.length());
+        assertTrue(pendingFile.endsWith(".pdf"));
+        String pendingUuid = pendingFile.substring(0, pendingFile.length() - 4);
+        assertEquals(pendingUuid, java.util.UUID.fromString(pendingUuid).toString());
         var uploaded = attachments.verifyPending(receipt.token(), 7L);
         assertEquals(receipt.objectKey(), uploaded.objectKey());
         assertEquals(receipt.size(), uploaded.size());
