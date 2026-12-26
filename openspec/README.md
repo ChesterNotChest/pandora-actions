@@ -1,10 +1,10 @@
 # OpenSpec 规格目录
 
-当前主规格共 79 份，分为 25 份后端业务规格、31 份前端页面规格、20 份公共标准和 3 份流程规格。命名规则见 [procedure--spec-naming](specs/procedure--spec-naming/spec.md)。后端 backend-- 按业务表或独立业务能力划分，standard-- 定义跨模块技术约束；前端按页面和共享交互能力划分。
+本目录收录 79 份主规格，含 25 份后端业务规格、31 份前端规格、20 份公共标准和 3 份流程规格。分类规则见[规格命名规范](specs/procedure--spec-naming/spec.md)。
 
-登录、密码、会话及失败防护统一归 [用户模块](specs/backend--user/spec.md)；职位权限与管理端登录规则归 [权限模块](specs/backend--role-permission/spec.md)；日志保存与报告失败的衔接由 [日志模块](specs/backend--journal/spec.md) 定义，[报告模块](specs/backend--ai-report/spec.md) 引用。Web 托管、缓存与版本更新约束见 [管理端 Web 托管](specs/standard--backend-admin-web-hosting/spec.md)，前端首屏预算见 [客户端入口](specs/frontend--client-entrypoints/spec.md)。员工端字形视觉约束见 [前端视觉标准](specs/standard--frontend-visual-style/spec.md)，具体员工端和管理端交互由相应页面主规格定义。
+[用户模块](specs/backend--user/spec.md)定义认证和会话，[权限模块](specs/backend--role-permission/spec.md)定义资源授权与管理端准入。[日志模块](specs/backend--journal/spec.md)负责保存原文，[报告模块](specs/backend--ai-report/spec.md)负责后台生成。管理端的资源分发和首屏预算分别见 [Web 托管](specs/standard--backend-admin-web-hosting/spec.md)与[客户端入口](specs/frontend--client-entrypoints/spec.md)。
 
-已完成实现、在主规格同步后归档的 changes 与未实施归档记录均保留原始提案、任务和审查材料。归档状态、核验依据及未决范围见 [change 归档索引](changes/README.md)；主规格与其 test-plan 侧车反映当前确认的行为和测试定位，不更改历史 change 中的任务勾选状态。历史规则以对应 change 原文作为历史记录，当前合同以本目录主规格为准。
+主规格记录现行要求。同目录的测试计划列明测试位置及覆盖范围。各批变更的原始清单、归档结论与未完成事项见[变更索引](changes/README.md)。
 
 | 规格 | 用途 |
 |---|---|
@@ -13,17 +13,17 @@
 | [backend--comment](specs/backend--comment/spec.md) | 定义任务与个人日志共用的评论实体及其外部合同，包括目标类型、正文、作者、分页、发表及所有评论不可删除的规则。评论的可见范围继承目标资源，独立于原文、任务状态与报告生成，不扩展目标的业务权限。 |
 | [backend--customer](specs/backend--customer/spec.md) | 定义客户基础资料及企业或个人类型，个人客户接口由创始人全量维护，其他人员按显式关联浏览。管理员仅在客户导入预览和提交时获得专用准入；所有受限字段由服务端在返回前裁剪，不借用组织树或任务审核资格扩大授权。 |
 | [backend--customer-import](specs/backend--customer-import/spec.md) | 定义管理端 Web 的管理员客户 Excel 导入的只读预览、同名客户判新、整行创建/更新/跳过和原子提交；只处理客户一行字段，不引入会员、绑定、订单、批次或导入任务。 |
-| [backend--customer-liaison](specs/backend--customer-liaison/spec.md) | 客户对接记录以最小事实保存客户、书写人、对接时间和正文，支持具有客户查看权的人员新增，并通过分页接口供客户详情按时间回看；不引入修改、删除、附件或通知字段。书写人姓名只是读取时对当前用户事实的投影，不是对接记录的作者姓名快照列。 |
+| [backend--customer-liaison](specs/backend--customer-liaison/spec.md) | 保存客户对接记录。普通人员的记录由创始人审核，列表按当前客户授权、作者及审核状态筛选。 |
 | [backend--customer-task](specs/backend--customer-task/spec.md) | 客户任务关系独立于任务内容审核保存，仅为已有任务和客户提供明确连接；绑定与解绑必须同时具备任务维护资格和本人的客户授权，查看也必须满足各资源当前权限的交集。 |
 | [backend--customer-user](specs/backend--customer-user/spec.md) | 客户用户关系是普通人员查看客户的唯一自身关联来源，原联系方式、地址、备注、会员权益四组及新增活动参与次数、未中奖次数两项布尔权限决定字段可见范围；授权维护归创始人，按客户受控读取名单并显示真实人员姓名。 |
 | [backend--daily-item](specs/backend--daily-item/spec.md) | 定义员工私有每日事项的最小数据模型与仅本人可用的范围读取、创建、部分更新和逻辑删除接口，明确归属、时间、排序、错误与审计边界，使私人计划不进入任务审核和公司可见范围。 |
 | [backend--department](specs/backend--department/spec.md) | 定义部门这一张实体表的标识、名称、可空负责人槽，以及部门创建、负责人任命和逻辑删除的行为。部门成员归属由用户表的单值 `department_id` 表达，负责人任命派生对应职位。部门访问规则引用职位—权限实体配置，以当前有效负责人作为部门修改的关联事实。部门包含团队；部门老总仅能在本人负责部门范围内维护组织关系，范围内查看与增改由权限矩阵决定。部门逻辑删除递归清理组织与人员归属，并使其任务派生为归档。团队与成员的具体操作分别见 backend--team 与 backend--user-team。 |
-| [backend--employee-contract](specs/backend--employee-contract/spec.md) | 劳动合同独立保存员工的签约事实和私有 OSS 附件，只向管理员提供受控维护读取；统一以业务自然日派生状态及到期提醒，通过事务锁保证同一员工有效合同期间不重叠并保留停用历史。 |
+| [backend--employee-contract](specs/backend--employee-contract/spec.md) | 管理员维护劳动合同、人民币月薪和私有 PDF 附件。合同页图由模型提取六字段候选。按业务日期计算合同状态与管理员到期提醒。 |
 | [backend--goal](specs/backend--goal/spec.md) | 定义目标这一张实体表的业务字段及读取、编辑、归档合同。目标状态只有「进行中」与「已归档」两态；管理端编辑的公司十大动向使用本表内容，选取与顺序保存在独立主页配置中，不写回目标记录。目标模块负责存储、权限和配置有效性，员工主页按有效配置读取。 |
 | [backend--holiday-calendar](specs/backend--holiday-calendar/spec.md) | 提供面向后端各业务模块的全国节假日与调休日期公共查询，隔离第三方来源并明确未知、可信覆盖、降级及数据新鲜度。 |
-| [backend--journal](specs/backend--journal/spec.md) | 定义逐天日志这一张实体表的身份、原文和创建人，以人和日期确定唯一记录。日志模块负责近三天改写、历史读取、日期区间查询及向报告模块提供已保存原文，日志的页面表现由页面规格负责。 |
-| [backend--notification](specs/backend--notification/spec.md) | 定义应用内任务审核及任务/日志相关查看型通知的持久事件、按当前权限生成的收件关系、个人独立已读和多人共享处理结果；让历史通知持续可追溯，同时不让既有收件资格替代目标任务当前的查看或审核权限。 |
-| [backend--role-permission](specs/backend--role-permission/spec.md) | 定义职位—权限实体关系这一张配置表的记录形式、权限实体三段语义及权威矩阵，作为各业务表判定访问的共同配置来源。职位的取值由用户表规格维护，资源表和页面通过引用本规格使用权限。管理端登录不再按职位设置门槛，但登录开放不改变本规格的资源权限矩阵与放行结果。 |
+| [backend--journal](specs/backend--journal/spec.md) | 日志按作者与业务日期唯一。当日可新建，前两天缺失时可补写。首次创建起 24 小时内可编辑，保存后异步生成报告。 |
+| [backend--notification](specs/backend--notification/spec.md) | 维护任务审核、交接、评论与客户对接等事件和收件关系。按请求去重目标权限检查，再按事件筛选。新事件提交后触发 EMAS 推送。 |
+| [backend--role-permission](specs/backend--role-permission/spec.md) | 维护职位、资源和操作对应的权限准则，按当前组织关系与业务事实判定访问范围。仅在职管理员可登录 Web 管理端。同一请求内批量判定复用单项规则。 |
 | [backend--tag](specs/backend--tag/spec.md) | 定义任务与个人日志共用的标签实体、颜色值与公司级管理合同。标签定义仅由创始人维护，引用随定义修改而更新，删除解除标记但不删除业务目标，与任务状态、日志正文及报告数据保持独立。 |
 | [backend--tag-target](specs/backend--tag-target/spec.md) | 定义标签到任务或个人日志的多对多标记关系，涵盖目标类型、编辑资格、重复操作与所选顺序。该顺序决定任务的标签颜色，必须在保存、刷新、跨设备和并发操作后保持可解释且一致的行为。 |
 | [backend--task](specs/backend--task/spec.md) | 任务表的字段、固定所属部门、保留创建人、当前负责人及五状态合同：创建时负责人默认为创建人，此后合法顺延只改负责人并追加不可变版本。维护由当前负责人执行，审核人按当前负责人和有效组织上级动态确定，具备操作资格的实际操作者恰好是审核人时自审通过。逻辑删除等同进入已完成，已完成是终点且禁止编辑、重新打开或顺延；部门逻辑删除派生任务归档，普通与管理员归档只读查询分离。保留起止时间约束，任务查询先过滤后按已确认口径排序，任务优先级概念与字段已废除；进度以状态表达，完成率按当前自然月统计。 |
@@ -39,7 +39,7 @@
 | [frontend--admin-home](specs/frontend--admin-home/spec.md) | 兼容原管理端首页书签。独立首页和日志绿墙展示已退役，登录后默认进入目标管理。四项实时计数移至客户导入工作区。 |
 | [frontend--admin-operation-audit](specs/frontend--admin-operation-audit/spec.md) | 定义 Web 管理端“系统日志”页面：技术上是成功与失败业务写操作的操作审计，作为统一展示端而非事件来源限制。页面只读、仅管理员可用，按服务端安全字段呈现结果、动作、目标与结构化详情，支持结果筛选、紧凑筛选、分页、失败原因、脱敏复制及安全快照前后差异；不提供原始请求或响应、编辑、删除、清空和导出。本能力仅存在于 Web 管理端，APP 不新增审计页面或入口，员工端日志补写与员工日历保持独立。 |
 | [frontend--admin-organization](specs/frontend--admin-organization/spec.md) | 管理端组织架构页按部门、下属团队、团队负责人及成员呈现树形关系。组织维护同时受横向组织范围与纵向职位权限约束：管理员与创始人保留全局范围，部门老总限本人负责部门，团队长限本人负责团队；组织关系维护及任命不扩大资料、任务、日志或审核权限。 |
-| [frontend--admin-personnel](specs/frontend--admin-personnel/spec.md) | 管理端人员管理页面保留列表与人员生命周期入口，用户资料与权限来自 backend--user；不再展示、录入或编辑职称，不建立职业序列或晋升通道结构。人员归属维护与继续分配遵循组织范围、职位权限及合法组织层级。密码重置是独立授权动作，资料编辑不指定他人新密码，初始与重置密码一次性交付。已确认的电话号码属于用户数据，姓名、电话、身份证号、邮箱与生日的字段边界已确认；其他新增信息仍待确定。 |
+| [frontend--admin-personnel](specs/frontend--admin-personnel/spec.md) | 管理员办理入职、离职、复职、资料和组织归属维护，管理劳动合同。新员工和已有员工的合同表单支持页图识别、人工核对和月薪校验。 |
 | [frontend--admin-reference-appearance](specs/frontend--admin-reference-appearance/spec.md) | 统一管理端各页面的视觉层级、导航、布局和响应式行为，使其符合已审核的效果图，并保留真实数据、权限和业务交互。 |
 | [frontend--admin-shell](specs/frontend--admin-shell/spec.md) | 管理端跨页面共用的左侧导航与右侧工作区，导航按业务闭环组织，并提供目标管理页入口；侧栏底部身份区域提供明确的登出入口。公司十大任务手选配置已撤销，Web 也不再提供任务管理入口或页面。管理端仅允许当前在职管理员准入；资源权限仍由职位权限矩阵判定。原布局、导航分组与业务权限规则保持不变。 本规格的视觉呈现 SHALL 采用 `standard--frontend-visual-style` 定义的色彩角色、文字层级、尺寸档位、图标系列及组件状态；本规格负责页面内容、业务动作与页面布局，公共视觉定义由该标准集中维护。 |
 | [frontend--admin-task-history](specs/frontend--admin-task-history/spec.md) | 为 Web 管理员提供独立的任务历史工作区，以任务列表、版本时间线及版本详情三列查阅任务变化，并通过显式确认恢复到旧版本；系统日志继续显示原有操作与新增恢复审计，不承担完整版本存储。 |
@@ -48,7 +48,7 @@
 | [frontend--field-ai](specs/frontend--field-ai/spec.md) | 员工端 AI 分析页面保留任务与日志客观数据，分别展示个人画像、近期建议和职业规划建议；任务统计只使用本人有效关联且可查看的任务，并可在任务统计区域切换统计月份，日志与报告保持各自原日期；各板块默认以对应原文的完整首个要点作摘要，板块与板块内要点均可独立展开或收起，条目展开时以换行全文完整可读、折叠时保留单行横向拖动，全部内容不截断用户文本，并按报告归属日期注明报告日期，如实区分生成中、无内容与生成失败；仅在服务端判定可重试时对本人当日失败生成提供重试。报告内容变化时不继承旧条目展开状态。三个板块与摘要直接取自后端固定的三个报告字段，页面不新增字段、不编造分析内容。 |
 | [frontend--field-background-notifications](specs/frontend--field-background-notifications/spec.md) | 定义员工端 Android 使用阿里云 EMAS 系统推送完成登录后的设备注册、账号绑定、系统通知展示与点击进入既有详情；不改变通知页界面，不保留 WorkManager、本地通知或轮询，接受 provider 延迟与 best-effort 丢失，不承诺实时，也不使用前台服务或推流。 |
 | [frontend--field-calendar](specs/frontend--field-calendar/spec.md) | 员工端视图页面以任务为内容，提供月、周、日三级子视图：月格按任务行显示前三个、更多以下方 `+n` 提示，支持年月确认选择与按需出现的「回到本月」；月点日期、任务行或 `+n` 提示进入该日期所在周，周与日点任务项进入完整详情，逐级返回不互相矛盾。周从周一开始，以七列日期泳道、顶部固定两行全天区与纵向 24 小时时间轴按真实业务时刻呈现任务；完整整日片段进入全天区并按连续可见日跨列，隐藏日断条并由每日 `+N` 承接，首末不足整日片段留在下方泳道；同日重叠按真实边界分段聚合、跨天按日切段，初始滚动取本周裁剪后最早可见泳道片段；日历任务文字静态换行或省略，不自动滚动。 |
-| [frontend--field-customer-detail](specs/frontend--field-customer-detail/spec.md) | APP 客户详情以服务端字段投影呈现基础资料、会员和授权范围，创始人在同一详情原位维护，其他人员仅查看资料与授权；具有客户查看权的人员可在对接记录列表新增记录；任务来源返回保持原任务及列表上下文。 |
+| [frontend--field-customer-detail](specs/frontend--field-customer-detail/spec.md) | 员工查看获授权的客户字段及对接记录。创始人维护客户资料、审核对接记录，可多选人员、统一配置六项权限和收回时刻，按逐人结果重试。 |
 | [frontend--field-customer-list](specs/frontend--field-customer-list/spec.md) | APP 客户列表从我的页进入，承载服务端授权后的客户摘要与创始人的新建、资料维护入口，保持既有五个底部栏目以及分页和失败反馈方式。 |
 | [frontend--field-daily-plans](specs/frontend--field-daily-plans/spec.md) | 员工端首页的私有每日事项月历：按业务日期展示、创建、编辑、删除，并允许把事项拖到其他日期而保留原时刻；数据只属于当前账号，与共享审核任务完全隔离。 |
 | [frontend--field-holiday-calendar](specs/frontend--field-holiday-calendar/spec.md) | 为员工端四处月历提供统一的放假和补班标记及周末日期表现，使用户在查看任务、日志、每日事项和人员详情时获得一致的日期信息。 |
@@ -88,9 +88,7 @@
 | [standard--self-contained-build](specs/standard--self-contained-build/spec.md) | 产物必须在无外网的内网里可用：构建产物与普通请求处理不依赖外网，渲染引擎与中文字体随产物一同分发，且这些构建参数由持续集成守住。服务端允许按部署期配置调用外部大模型生成 AI 报告，以及后台更新节假日快照；两者遵循各自能力规格的失败处理要求。 |
 | [standard--test-coverage](specs/standard--test-coverage/spec.md) | 定义 Java 与 Flutter 回归测试执行后的代码覆盖率记录、有效范围及基线使用方式，帮助团队发现缺少测试的代码；指标独立于测试断言和业务场景正确性，避免把报告数字当成验收完成。 |
 
-## 任务进度与归档入口（2026-10-21）
+## 归档入口
 
-当前需求以 `specs/` 主规格为准；change 中的 proposal、delta、任务清单及验证文件记录当时过程，不能覆盖后续主规格。归档表示记录收口，不表示新一轮运行验收、独立质量审查或市场准入已通过。
-
-- [活动任务与归档索引](changes/README.md)：当前活动记录、历史验收限制及分批归档入口。
-- [全部历史归档](changes/archive/)：历史正文与证据不删除、不追改；本次归档各带 `archive-review.md` 记录同步与替代依据。
+- [本批与历史变更记录](changes/README.md)
+- [各日期归档目录](changes/archive/)

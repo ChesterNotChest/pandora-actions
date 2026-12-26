@@ -1,6 +1,6 @@
 # 任务进度索引
 
-整理日期：2026-11-23。现行合同以 [主规格索引](../README.md) 为准。清单勾选只代表原实施范围的完成记录，不能替代当前版本运行检查或独立质量审查。
+截至 2026-12-26，本批六项变更均已归档。现行需求见[主规格索引](../README.md)，新增变更可用 `openspec list` 查看。
 
 ## 2026-12-26 归档
 
@@ -15,9 +15,12 @@
 | [refactor-resource-uuid-identifiers](archive/2026-12-26-refactor-resource-uuid-identifiers/archive-review.md) | 形式归档，原任务为 0/21。检查到用户、任务、客户和请求关联仍采用数值标识，UUID 改造未实施；不改当前主规格或业务数据。 |
 | [sync-codearts-current-specs](archive/2026-12-26-sync-codearts-current-specs/archive-review.md) | 按部分完成归档，原任务为 0/8，change 设置 skip_specs: true。保留既有局部同步成果与历史核查材料，远端全量复验和历史规划基线仍未完成；本项没有主规格增量。 |
 
-## 历史归档
+## 2026-11-25 与 2026-11-22 归档
 
+- [员工端任务部门与负责人调整（分工 E）](archive/2026-11-25-align-task-department-e-field/)保留原任务清单，四份相关规格已同步。
+- [管理端任务部门与负责人调整（分工 D）](archive/2026-11-22-align-task-department-d-admin/)保留设计与评审记录。
 
+## 2026-11-23 归档
 
 | 归档 | 范围与确认 |
 |---|---|

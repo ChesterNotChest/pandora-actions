@@ -5,7 +5,7 @@
 
 ## 已完成并保留的成果
 
-change 设置 skip_specs: true。现存同步记录与审查材料保留 PR #154 的部分 CodeArts 关联修订、会员模块退役和回读记录。manifest、source-index、语义核对材料与清单生成脚本按原样归档。12 月 18 日清单的统计范围为当时 23 个模块、347 个工作项、78 份规格、970 条需求，作为历史快照保存。
+change 设置 skip_specs: true。现存同步记录与审查材料保留 PR #154 的部分 CodeArts 关联修订、会员模块退役和回读记录。[现行清单](../../../codearts/manifest.json)保留在 CodeArts 目录。[来源索引](source-index.json)、[语义核对记录](semantic-review.md)与索引生成脚本按原样归档。12 月 18 日清单的统计范围为当时 23 个模块、347 个工作项、78 份规格、970 条需求，作为历史快照保存。
 
 ## 未完成范围与主规格影响
 
