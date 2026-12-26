@@ -89,12 +89,14 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityManager;
+import java.sql.Statement;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -137,6 +139,7 @@ public class TaskHistoryMysqlTest {
     @Autowired TaskPermission permission;
     MockMvc http;
     final Set<Long> taskIds=new HashSet<>(), userIds=new HashSet<>(), tagIds=new HashSet<>();
+    final Set<Integer> departmentIds = new HashSet<>(), teamIds = new HashSet<>();
     UserFact admin, founder;
     String adminToken, founderToken;
     static LocalDateTime at(int hour) { return LocalDateTime.of(2026,11,6,hour,17); }
@@ -197,6 +200,8 @@ public class TaskHistoryMysqlTest {
             jdbc.update("delete from tag_target where tag_id=?",id);
             jdbc.update("delete from tag where tag_id=?",id);
         }
+        for (int id : teamIds) jdbc.update("delete from team where team_id=?", id);
+        for (int id : departmentIds) jdbc.update("delete from department where dept_id=?", id);
         for(long id:userIds) {
             jdbc.update("delete from business_audit_log where actor_user_id=?",id);
             jdbc.update("delete from app_user where user_id=?",id);
@@ -228,9 +233,7 @@ public class TaskHistoryMysqlTest {
         assertEquals(1, farPage.total());
         assertTrue(farPage.last());
 
-        int archivedDept=90000+Math.floorMod(UUID.randomUUID().hashCode(),10000);
-        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
-                archivedDept,"大页归档部",null,"ENABLED");
+        int archivedDept = insertDepartment("大页归档部", null);
         long archived=tasks.create(admin.id(),users.inDepartment(admin.id(), TaskFixture.createRequest(
                 "大页归档",at(8),at(10),null,archivedDept))).task().id();
         taskIds.add(archived);
@@ -693,9 +696,7 @@ public class TaskHistoryMysqlTest {
         assertCurrentReviewer(preserved, fixture.founder.id());
 
         // 跨部门：原任务部门负责人接管，不跟当前人员的新部门负责人。
-        int otherDepartment = fixture.departmentId + 777;
-        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,null,'ENABLED')",
-                otherDepartment, "跨部门顺延-" + UUID.randomUUID());
+        int otherDepartment = insertDepartment("跨部门顺延-" + UUID.randomUUID(), null);
         jdbc.update("update app_user set status='ENABLED', department_id=?, team_id=null where user_id=?",
                 otherDepartment, fixture.employee.id());
         long crossDepartment = seedSuccessionTask(fixture, TaskStatus.IN_PROGRESS,
@@ -832,22 +833,38 @@ public class TaskHistoryMysqlTest {
         }
     }
 
+    private int insertDepartment(String name, Long leaderId) {
+        int id = insertWithGeneratedId(
+                "insert into department(dept_name,leader_id,status) values (?,?,'ENABLED')", name, leaderId);
+        departmentIds.add(id);
+        return id;
+    }
+
+    private int insertWithGeneratedId(String sql, Object... args) {
+        var keys = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
+            return statement;
+        }, keys);
+        return Math.toIntExact(keys.getKey().longValue());
+    }
+
     private SuccessionFixture successionFixture(boolean withLeader) {
-        int departmentId = java.util.concurrent.ThreadLocalRandom.current().nextInt(20_000, 90_000);
-        int teamId = departmentId + 1;
         var head = user(Role.DEPARTMENT_HEAD);
         var employee = user(Role.EMPLOYEE);
         var founder = this.founder;
+        int departmentId = insertDepartment("顺延部", withLeader ? head.id() : null);
+        int teamId = insertWithGeneratedId(
+                "insert into team(team_name,dept_id,leader_id,status) values (?,?,null,'ENABLED')",
+                "顺延组", departmentId);
+        teamIds.add(teamId);
         jdbc.update("update app_user set department_id=?, team_id=null, position_name='部门老总' where user_id=?",
                 departmentId, head.id());
         jdbc.update("update app_user set department_id=?, team_id=?, position_name='员工' where user_id=?",
                 departmentId, teamId, employee.id());
         jdbc.update("update app_user set department_id=null, team_id=null, position_name='创始人' where user_id=?",
                 founder.id());
-        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
-                departmentId, "顺延部", withLeader ? head.id() : null, "ENABLED");
-        jdbc.update("insert into team(team_id,team_name,dept_id,leader_id,status) values (?,?,?,?,?)",
-                teamId, "顺延组", departmentId, null, "ENABLED");
         return new SuccessionFixture(head, employee, founder, departmentId, teamId);
     }
 
@@ -944,9 +961,7 @@ public class TaskHistoryMysqlTest {
                         oldest, closedView.currentToken(), false, false)));
         assertEquals("STATE_CONFLICT", closed.code());
 
-        int archivedDept = fixture.departmentId + 500;
-        jdbc.update("insert into department(dept_id,dept_name,leader_id,status) values (?,?,?,?)",
-                archivedDept, "归档部", fixture.head.id(), "ENABLED");
+        int archivedDept = insertDepartment("归档部", fixture.head.id());
         long archivedId = tasks.create(admin.id(), users.inDepartment(admin.id(), TaskFixture.createRequest(
                 "归档历史", at(8), at(10), null, archivedDept))).task().id();
         taskIds.add(archivedId);
