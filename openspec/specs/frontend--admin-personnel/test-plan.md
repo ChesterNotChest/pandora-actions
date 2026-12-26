@@ -999,7 +999,7 @@ Spec: [spec.md](spec.md)
   - [X] pandora_actions/test/admin/personnel/employee_contract_controller_test.dart::全空识别显示无可识别字段提示并允许重试或手填
   - [X] pandora_actions/test/admin/personnel/employee_contract_controller_test.dart::识别失败或缺失仍可人工补齐后提交
   - [X] pandora_actions/test/admin/personnel/employee_contract_pane_test.dart::识别失败或无可识别字段显示提示与重新识别入口且保留附件状态
-- Assertion scope: 识别抛 OCR/模型失败、超时、畸形响应时，断言 `attachmentPhase` 仍为上传成功、receipt 与选中 PDF、当前合同表单值不变，失败原因与重新识别入口可见；合法响应六字段全 `null` 时断言显示“未识别到可识别字段”提示并提供同凭据重试与人工手填入口、不预填、不显示失败原因；重试使用保留的同一 receipt 再次调用识别且不再次调用上传；管理员补齐必填日期/月薪后 `canSubmit` 成立并可创建合同，失败/全空本身不阻断提交；权限撤销/凭据过期沿用既有清空/重传流程；部分 `null` 不属于本场景失败集合，已在上方成功场景断言为成功仅预填非 `null`。
+- Assertion scope: 识别返回模型/上游失败、超时、畸形响应或非 `AppFailure` 异常时，断言 `attachmentPhase` 仍为上传成功、receipt 与选中 PDF、当前合同表单值不变，失败原因与重新识别入口可见；合法响应六字段全 `null` 时断言显示“未识别到可识别字段”提示并提供同凭据重试与人工手填入口、不预填、不显示失败原因；重试使用保留的同一 receipt 再次调用识别且不再次调用上传；管理员补齐必填日期/月薪后 `canSubmit` 成立并可创建合同，失败/全空本身不阻断提交；权限撤销/凭据过期沿用既有清空/重传流程；部分 `null` 不属于本场景失败集合，已在上方成功场景断言为成功仅预填非 `null`。
 
 #### Scenario: 三个身份字段分别显示差异警告且不阻断提交
 

@@ -358,25 +358,106 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractReminderBatchTest.java::failedDigestChannelDoesNotBlockRemainingTargets
 - Assertion scope: 输入为一个渠道返回FAILED或抛出发送异常；断言记录失败并继续另一渠道和后续目标，保持认证结果及合同事实。
 
+### Requirement: 管理员上传凭据合同的模型图片字段识别
+
+#### Scenario: 成功识别六字段与空值
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionReturnsSixFieldsAndNulls
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionUsesConfiguredModelAndResponseFormatModes
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTest.java::firstGenerationHasNoTools
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTest.java::revisionBodyHasSingleForcedTool
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTest.java::missingConfigurationListsOnlyNames
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTraceTest.java::upstreamFailureLogsOnlySafeMetadata
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTraceTest.java::successfulToolCallLogsUsageWithoutArguments
+  - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::识别请求发送 receipt 并解析六字段空值
+- Assertion scope: `recognitionReturnsSixFieldsAndNulls` 用 FakeModelClient 断言六字段候选：合法字段保留并 trim、缺失/空白/单字段类型或日期/非法 `salary` 置 `null`、日期 `yyyy-MM-dd`、`salary` 规范两位小数，一次模型调用、两页 JPEG data URL、系统提示包含六键，不写人员/合同/审计且保留上传对象；`recognitionUsesConfiguredModelAndResponseFormatModes` 用本地 HTTP 替身断言请求 `model` 等于配置的 `AI_MODEL`、`json_object`/`json_schema`（`employee_contract_recognition`）/`none` 三种 `response_format`、无 `tools`、末块为文字提示、仅一次请求并响应全部页图与提示；报告侧既有用例断言普通生成不提供工具且保留 JSON 模式、修订仅强制一个 `revise_report` 工具、缺配置只列名称、失败/成功日志只记录白名单元数据；前端适配器用例断言仅发送 receipt 并解析六字段与空值。
+- Coverage note: 六字段/空值与请求结构分别由 FakeModelClient 与本地 HTTP 替身覆盖，未验证真实模型对中文页图的语义识别（不调用外部模型）；重复键/整体非对象失败由失败场景用例覆盖。
+
+#### Scenario: 模型按序读取中文 PDF 页图
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::modelReadsChinesePdfPageImagesInOrder
+  - [X] scripts/ci/tests/test_deployment_contract.py::test_runtime_image_contains_only_the_application_jar
+  - [X] scripts/ci/tests/test_deployment_contract.py::test_wechat_ocr_runtime_and_jna_are_absent_from_image_and_ci
+  - [X] scripts/ci/tests/test_deployment_contract.py::test_single_application_container_and_no_frontend_server
+  - [X] scripts/ci/tests/test_deployment_contract.py::test_resource_limits_swap_and_healthcheck
+  - [X] scripts/ci/tests/test_deployment_staging.py::test_successful_upload_replaces_old_target_jar
+- Assertion scope: `modelReadsChinesePdfPageImagesInOrder` 使用含 A4 竖版彩色页、A4 空白页、A4 横版彩色页与 2400×1200 长边页的 PDF，经本地 HTTP 替身捕获唯一一次 `/chat/completions` 请求：user `content` 为 4 个 `image_url` data URL 加末尾文字提示，按页序解码 JPEG，断言 A4 页约 1240×1754/1754×1240（约 150 DPI）、空白页白色、长边页等比缩放至约 2000px，无 `file` 块或 http(s) 外链，`callCount==1`，返回六字段候选且系统提示含六键；部署契约用例静态断言 Dockerfile 使用 Java 21 JRE noble 基础镜像且只复制 server jar、保留 fontconfig/DejaVu/wget，不含 `libglib2.0`/`LD_LIBRARY_PATH`/`/opt/wechat`/`wechat-ocr-runtime`，`.dockerignore` 无运行包例外，pom 无 JNA，`deploy/prepare-wechat-ocr-runtime.sh` 不存在，Jenkinsfile/`deploy/deploy-dev.sh` 无 OCR 运行包/微信/`wxocr`/`ocr_model`/`LD_LIBRARY_PATH` 逻辑，单应用容器计数保持，健康检查与资源限制保持；staging 用例断言当前部署片段仍可成功替换旧 jar。
+- Coverage note: 页图测试未直接断言逐页资源释放/内存峰值与“无业务页数上限”（实现为逐页 `flush`、PDF try-with-resources 且无页数限制，经代码审查确认），也未验证真实模型对中文合同页面的语义识别；部署契约仅做仓库静态断言，未构建镜像或核对外部 Jenkins `pandora-actions-dev` 内联流水线；Dockerfile 的 `USER pandora` 为静态核对，未列为测试断言。
+
+#### Scenario: 凭据、权限与角色隔离
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionEndpointRequiresAdminAndValidReceipt
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingReceiptCrossScopeRejected
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingReceiptScopeAndRoleMatrix
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingAndUserReceiptsAreNotInterchangeable
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::readVerifiedChecksObjectSizeAndDigest
+- Assertion scope: 两入口对员工/创始人/部门负责人/团队长等非管理员返回 403 且响应不含 `idCard`/`uploadReceipt`/`objectKey`；已有员工识别对无效/过期/目标不符/操作者不符/对象篡改凭据返回 400 且含 `error.fields.uploadReceipt`，待入职识别对空/伪造/过期/跨操作者/篡改/对象大小或摘要不符凭据返回 400 `VALIDATION_FAILED` 与 `uploadReceipt`，已有与待入职凭据双向跨入口/创建均拒绝；拒绝路径模型调用次数为 0 且无人员/合同/审计写入；仅管理员本人本范围有效凭据可识别，响应不含凭据/对象 Key。
+- Coverage note: 已有员工入口的部分拒绝分支只断言 HTTP 400 与 `error.fields.uploadReceipt`，未逐项断言 `error.code=VALIDATION_FAILED`；待入职非法凭据列表断言了该业务码。
+
+#### Scenario: 模型或整体不可解析失败不造数据
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionUpstreamFailureKeepsReceipt
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionModelFailureReturnsUpstreamError
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionModelHttpFailureMapsToUpstreamFailed
+  - [X] pandora_server/src/com/pandora/server/tests/AIReportTest/ExternalModelClientTraceTest.java::upstreamFailureLogsOnlySafeMetadata
+- Assertion scope: `recognitionUpstreamFailureKeepsReceipt` 断言模型失败返回 502 `AI_UPSTREAM_FAILED`、同一凭据重试成功、无人员/合同/审计写入；`recognitionModelFailureReturnsUpstreamError` 断言模型失败与未配置均返回 502 `AI_UPSTREAM_FAILED`、响应不含候选字段、重试成功；`recognitionModelHttpFailureMapsToUpstreamFailed` 用本地 HTTP 替身覆盖 500、非 JSON、空内容、`finish_reason=length`、非对象与重复键，均映射 `AI_UPSTREAM_FAILED` 且仅一次请求不重试、错误信息不含上游正文；报告侧共享层用例断言失败日志仅安全元数据。
+- Coverage note: 未单独对失败响应做完整候选键集合断言（现有断言检查 `idCard` 不存在及错误码），失败不写数据由数据库计数与对象存在断言覆盖。
+
+#### Scenario: 外部网络不占事务且不泄露内容
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionExternalCallsHoldNoTransactionOrLock
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionLogsExcludeSensitiveContent
+- Assertion scope: `recognitionExternalCallsHoldNoTransactionOrLock` 在识别等待模型回调时断言当前无实际事务，并让同员工并发合同创建成功提交；`recognitionLogsExcludeSensitiveContent` 捕获识别/共享模型日志与失败错误响应，断言不含身份证号、姓名、手机号、薪资、模型原文、凭据、对象 Key、系统/用户提示词、页图 data URL 或 JPEG 前缀。
+- Coverage note: 日志用例未单独构造含敏感 PDF 正文的夹具（当前 PDF 为空页，但页图 data URL 与提示词已作为敏感串断言）；实现仅记录白名单元数据经代码审查确认。
+
+### Requirement: 合同识别统一截止时间与请求超时一致
+
+#### Scenario: 剩余预算不足停止后续识别
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionDeadlineStopsBeforeNextPageOrModel
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::recognitionModelRequestTimeoutUsesRemainingDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingRecognitionSendsPageImagesAndUsesUnifiedDeadline
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::readVerifiedChecksObjectSizeAndDigest
+  - [X] pandora_server/src/com/pandora/server/tests/shared/oss/OssStorageTest.java::readDeadlineCoversFullBodyAndClosesSlowStream
+- Assertion scope: `recognitionDeadlineStopsBeforeNextPageOrModel` 以步进时钟使两页 PDF 在第二页前耗尽 deadline，断言 `AI_UPSTREAM_FAILED` 且模型 0 次调用，并断言已过期 deadline 立即失败；对服务注入 60/180/300 秒配置，断言已有员工与待入职两入口在 `readVerified` 与 `recognize` 收到同一绝对 deadline 且分别为 60/180/180 秒；`recognitionModelRequestTimeoutUsesRemainingDeadline` 以阻塞本地 HTTP 服务器断言模型实际超时取配置读取超时与剩余预算较小值（配置 30/预算 1 秒与配置 1/预算 30 秒均在 5 秒内失败、仅一次请求且含 2 页图）；`pendingRecognitionSendsPageImagesAndUsesUnifiedDeadline` 断言待入职入口 4 页图一次请求且 timeout=180 秒；`EmployeeContractOssTest::readVerifiedChecksObjectSizeAndDigest` 断言 deadline 过期、大小/摘要不符与 OSS 超时映射，`OssStorageTest::readDeadlineCoversFullBodyAndClosesSlowStream` 断言慢流在 deadline 内中止并关闭、预算已耗尽时失败。
+- Coverage note: 截止时间用例未直接计数“未渲染的后续页”或构造大量页/图片验证不截断，仅断言步进时钟下失败与模型 0 次调用（逐页检查 deadline、无页数上限/截断经代码审查确认）；`pendingRecognitionSendsPageImagesAndUsesUnifiedDeadline` 未直接捕获 `readVerified` 的 deadline，该断言由 `recognitionDeadlineStopsBeforeNextPageOrModel` 的两入口 Mockito 捕获覆盖。
+
+#### Scenario: 浏览器调用显式使用统一超时
+
+- Test/check:
+  - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::识别调用显式传递requestTimeout预算
+  - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职识别调用显式传递requestTimeout预算
+  - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::合同识别仅发送上传凭据并保留本地日期与空字段
+- Assertion scope: `recognizeContract` 与 `recognizeOnboardingContract` 均显式传 `requestTimeout=Duration(seconds:180)`（`lastRequestTimeout==180s`），普通列表请求保持默认（`lastRequestTimeout==null`）；适配器同时断言识别请求仅发送 `uploadReceipt`、保留本地日期与 `null` 字段并携带认证头。
+
 ### Requirement: 新员工无 userId 的待入职上传与识别凭据
 
 #### Scenario: 新员工上传与识别无需 userId
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingUploadAndRecognitionWithoutUserId
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingRecognitionSendsPageImagesAndUsesUnifiedDeadline
   - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingReceiptBindsActorScopeAndExpiry
   - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职上传走 multipart 单 file
   - [X] pandora_actions/test/api_admin/personnel/backend_employee_contract_repository_test.dart::待入职识别发送凭据并解析六字段空值
-- Assertion scope: 管理员向 `POST /api/employee-contract-uploads` 上传合法单个 PDF，断言返回既有 `UploadReceipt` 字段且响应不含对象 Key、数据库无用户/合同/草稿行；使用该凭据请求 `POST /api/employee-contract-recognitions` 断言返回六字段候选（缺失/单字段无效为 `null`，空白页跳过），不写任何表、不要求 `userId`；待入职识别入口在 OSS 读取前创建绝对 deadline，通过可推进时钟/fake 存储断言 OSS 读取或适配器 `tryLock(remaining)` 锁等待耗尽剩余预算时返回 `AI_UPSTREAM_FAILED`、不发起后续 OCR/模型调用且不创建 engine；替身 OCR/模型被正确调用且不调用外部模型 API，真实 native/runtime 中文 PDF 由基础变更既有测试类扩展覆盖；前端适配器断言待入职上传走 multipart 单 `file`、识别发送 receipt 并解析六字段及空值。
+- Assertion scope: 管理员向 `POST /api/employee-contract-uploads` 上传合法单个 PDF，断言返回既有 `uploadReceipt`/文件名/大小/到期时刻且响应不含对象 Key、数据库无用户/合同/草稿/审计新增；待入职 Key 形态为 `pending/{actorId}/{uuid}.pdf` 且 `actorId` 为上传管理员、UUID 为合法结构，凭据绑定操作者、待入职范围与时效；使用该凭据请求 `POST /api/employee-contract-recognitions` 断言返回六字段候选（HTTP 用例显式断言部分字段，缺失/无效为 `null`），一次提交全部 4 页 JPEG data URL 且模型超时预算为 180 秒，不要求也不创建 `userId`、不写草稿或合同记录；前端适配器断言待入职上传走 multipart 单 `file`、识别发送 receipt 并解析六字段及空值。
+- Coverage note: `pendingUploadAndRecognitionWithoutUserId` 对六字段仅显式断言 name/salary 等部分字段，完整空值解析由 `pendingRecognitionSendsPageImagesAndUsesUnifiedDeadline`、已有员工识别用例与前端适配器覆盖；`readVerified` 前创建同一 deadline 的两入口捕获由截止时间场景的 `recognitionDeadlineStopsBeforeNextPageOrModel` 覆盖。
 
 #### Scenario: 凭据作用域、角色与单文件约束
 
 - Test/check:
   - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingReceiptScopeAndRoleMatrix
   - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingUploadSingleFileAndPdfLimits
+  - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractHttpTest.java::pendingReceiptCrossScopeRejected
   - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingAndUserReceiptsAreNotInterchangeable
   - [X] pandora_server/src/com/pandora/server/tests/EmployeeContractTest/EmployeeContractOssTest.java::pendingReceiptBindsActorScopeAndExpiry
-- Assertion scope: 非管理员访问上传/识别/创建断言拒绝且无凭据或 OCR/模型调用；已有员工 v1 凭据调用待入职端点、待入职 v2 凭据调用已有员工创建/识别均被拒绝，断言无数据写入、无 OCR/模型调用；过期/篡改/跨操作者/对象大小或摘要不符凭据被拒绝；上传缺少 `file`/字段名错误/重复文件部分返回 400 `VALIDATION_FAILED` `error.fields.file` 且不写 OSS/凭据/审计，伪 PDF/超过 20 MiB 按既有规则拒绝。
+- Assertion scope: 非管理员访问上传、两端识别与创建均被拒绝且不调用模型/不写数据；已有员工 v1 凭据与待入职 v2 凭据双向跨入口/创建均被拒绝，断言返回 `VALIDATION_FAILED` 且 `error.fields.uploadReceipt` 存在；过期、篡改、跨操作者、对象大小或摘要不符凭据被拒绝；上传缺少 `file`/字段名错误/重复文件部分/空文件/伪 PDF/超过 20 MiB 返回 400 `VALIDATION_FAILED` `error.fields.file` 且不写 OSS/凭据/审计；仅管理员本人有效待入职凭据用于待入职流程。
 
 ### Requirement: 待入职首份合同引用与待入职附件清理保护
 

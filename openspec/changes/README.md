@@ -2,11 +2,22 @@
 
 整理日期：2026-11-23。现行合同以 [主规格索引](../README.md) 为准。清单勾选只代表原实施范围的完成记录，不能替代当前版本运行检查或独立质量审查。
 
-## 当前活动记录
+## 2026-12-26 归档
 
-分工 D `align-task-department-d-admin` 已归档至 `archive/2026-11-22-align-task-department-d-admin`；E `align-task-department-e-field` 已归档至 `archive/2026-11-25-align-task-department-e-field`，四份规格已同步主规格，原任务未勾选记录保留；当前活动 change 见 `openspec list`。
+本批已将六项剩余 changes 移入日期归档。实现类归档先核对现有代码与测试源码、再同步核实行为到主规格；未实施或未完成的追踪项保留原案，不扩写主规格。原 tasks.md 勾选进度保持原样。下表中的测试覆盖范围来自测试源码核对；本次未执行产品测试。
 
-## 2026-11-23 归档
+| change | 处理与核验 |
+|---|---|
+| [add-contract-recognition-and-salary](archive/2026-12-26-add-contract-recognition-and-salary/archive-review.md) | 合同字段识别实现与请求链路有代码、测试定位；将 PDFBox 逐页图片直传阿里云模型的已实现合同同步到员工合同及管理人员规格。任务清单仍为 0/6；真实模型识别和 Jenkins 内联流水线均未在本轮实跑。 |
+| [bulk-assign-customer-permissions](archive/2026-12-26-bulk-assign-customer-permissions/archive-review.md) | 原任务 14/14。APP 客户授权的多选、统一配置、逐人提交、部分结果重试和到期保护逐条核对实现与对应测试定位，已同步客户详情主规格和映射。保留会员、对接记录及现存单人授权规则。 |
+| [optimize-backend-connection-occupancy](archive/2026-12-26-optimize-backend-connection-occupancy/archive-review.md) | 原任务 21/21。任务相关用户锁、组织门闩边界及登录认证事务拆分按代码与测试源码核对，已同步 backend--task 和 backend--user。测试映射注明尚缺的直接并发与连接池测试情景。 |
+| [optimize-notification-batch-permissions](archive/2026-12-26-optimize-notification-batch-permissions/archive-review.md) | 原任务 22/22。通知收件人筛查和资源批次权限检查按实现与已有断言核对，已同步 backend--notification、backend--role-permission。通知事件、用户可见范围与待办语义保持现有合同；测试映射标出未被专门断言的数据库读取细节。 |
+| [refactor-resource-uuid-identifiers](archive/2026-12-26-refactor-resource-uuid-identifiers/archive-review.md) | 形式归档，原任务为 0/21。检查到用户、任务、客户和请求关联仍采用数值标识，UUID 改造未实施；不改当前主规格或业务数据。 |
+| [sync-codearts-current-specs](archive/2026-12-26-sync-codearts-current-specs/archive-review.md) | 按部分完成归档，原任务为 0/8，change 设置 skip_specs: true。保留既有局部同步成果与历史核查材料，远端全量复验和历史规划基线仍未完成；本项没有主规格增量。 |
+
+## 历史归档
+
+
 
 | 归档 | 范围与确认 |
 |---|---|

@@ -2,9 +2,9 @@
 
 项目：[爱与正义的火箭队（工作项列表）](https://devcloud.cn-north-4.huaweicloud.com/projectman/scrum/63a38a7675b34b5a8dfec42659837fe6/workitem/list)，项目 ID `63a38a7675b34b5a8dfec42659837fe6`。
 
-## 本轮增量同步
+## 增量同步归档
 
-当前进行中的同步及已验证条目见 [同步记录](../changes/sync-codearts-current-specs/sync-log.md)。下文的 12 模块、217 工作项和覆盖数字均为历史批次快照，不代表当前规模或现行规格已经全部同步；新增操作审计模块及各工作项以 `manifest.json` 和实际回读为准。
+增量同步已按部分完成[归档](../changes/archive/2026-12-26-sync-codearts-current-specs/archive-review.md)，已验证条目见[同步记录](../changes/archive/2026-12-26-sync-codearts-current-specs/sync-log.md)。下文的 12 模块、217 工作项和覆盖数字为历史批次快照。当前清单见 `manifest.json`，远端状态以实际回读为准。
 
 ## 历史本地规格来源
 

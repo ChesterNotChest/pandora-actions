@@ -116,4 +116,4 @@ python -B openspec/codearts/scripts/manifest_store.py build --source-revision <4
 
 核对全部主规格的要求覆盖、模块归属、父子类型、远端模块分类和重复项；回读每个录入对象核对描述与来源。SPEC 使用真实详情链接，并核对 CodeArts 的反向规格引用。模块清单、需求链接、未决事项和验收结果见 [`inventory.md`](inventory.md) 与缓存报告。
 
-2026-12-01 起按模块增量同步：`manifest.json` 的 `source_revision` 仍是历史同步批次的默认反链基线，不代表所有工作项当前反链均指向同一提交。已完成部分及其固定提交见 [同步记录](../changes/sync-codearts-current-specs/sync-log.md)；其余旧关联不自动代表现行需求已同步。
+2026-12-01 启动的增量同步批次已按部分完成归档。[同步记录](../changes/archive/2026-12-26-sync-codearts-current-specs/sync-log.md)保留各批次已核实条目与固定提交。`manifest.json` 中的 `source_revision` 为历史默认反链基线，远端全量重验和规划基线缺口见[归档记录](../changes/archive/2026-12-26-sync-codearts-current-specs/archive-review.md)。

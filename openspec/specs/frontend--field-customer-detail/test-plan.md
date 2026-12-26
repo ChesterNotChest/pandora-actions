@@ -114,7 +114,11 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::picker 分钟向上取整：恰整分钟取该分钟，带秒/毫秒进到下一分钟
   - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::picker 分钟下界跨小时与跨日
-- Assertion scope: 最早分别为10:23、10:24，仅早于下界的时分不可选，同日更晚仍可选；合法过去时刻提示立即收回；提交精确值不早于created_at
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::统一配置多人共用六项开关与同一收回时刻
+  - [X] pandora_actions/test/api_field/customer_api_repository_test.dart::新增走创建 POST 且请求体带收回时间三态
+  - [X] pandora_actions/test/api_field/customer_api_repository_test.dart::编辑走 PUT：缺键保持、显式 null 清空、非空 UTC 设置
+- Assertion scope: 前两项断言 earliestRevokeMinute 恰整分钟取该分钟、带秒/毫秒及跨小时/跨日进到下一分钟；批量配置测试断言选择器下界为当前分钟向上取整、提交时间秒/毫秒归零且不早于下界；API 测试断言创建/编辑提交非空收回时间按 UTC、清空为显式 null。
+- Coverage note: 单人编辑 UI 的下界置灰、合法过去时刻“保存后立即收回”提示及提交精确值不早于 created_at 当前无直接测试断言；批量下界由上述组件测试覆盖。
 
 #### Scenario: 已有收回时刻完整编辑与取消
 
@@ -126,15 +130,20 @@ Spec: [spec.md](spec.md)
 
 - Test/check:
   - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::清空收回时间发送显式 null 且长期有效
-- Assertion scope: 发送显式revokeAt=null，列表显示长期有效；已收回或到期关系不能被旧编辑清空恢复，404后提示重新添加并刷新
+- Assertion scope: 单人编辑清空收回时间发送显式 revokeAt=null，保存后列表显示长期有效。
+- Coverage note: 已收回或到期关系不能清空恢复、404 提示重新添加并刷新由“创建、更新与冲突分流”映射的失效编辑测试覆盖；本行仅断言清空与长期有效展示。
 
 #### Scenario: 创建、更新与冲突分流
 
 - Test/check:
-  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::新增授权默认四项关闭，单独授权会员权益并可收回
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::六项授权与真实姓名
   - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::编辑有效行走更新：未动收回时间缺键保持
   - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::404/409 关闭失效编辑并刷新提示，400 保留草稿
-- Assertion scope: 新增走POST、已有行走PUT；409提示已有授权并刷新，404提示授权已收回请重新添加并关闭失效编辑，400显示收回时间错误并保留草稿
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交无关系先创建且409转更新显式覆盖
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量部分失败明示成功与失败并仅重试剩余
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量零成功400可改配置后重试
+- Assertion scope: 批量入口仅选一人时六项默认关闭并 POST，名单显示长期有效、真实姓名与未知人员；单人编辑已有行走 PUT 且未触碰收回时间缺键保持，404/409 关闭失效编辑并提示刷新，400 显示“收回时间无效”并保留草稿；批量逐人先 POST，409 转 PUT 显式覆盖整组六项开关与收回时刻（含 revokeAt=null）并保留原创建时刻，PUT 404 记失败不自动重建，400 显示“收回时间无效”；尚无成功人员时可改草稿，首次产生成功结果后本批配置固定，仅重试未成功人员。
+- Coverage note: 既有单人“新增授权”弹窗入口已由多选批量入口（含仅选一人）替代，当前无独立单人新增入口可触发“单人新增 409 提示已有授权”；单人编辑三态与 404/409/400 仍由既有测试覆盖。
 
 #### Scenario: 人工与定时收回后名单消失
 
@@ -154,9 +163,10 @@ Spec: [spec.md](spec.md)
 #### Scenario: 六项授权与姓名
 
 - Test/check:
-  - [x] `pandora_actions/test/field/customers/customer_user_access_test.dart::六项授权与真实姓名`
-- Assertion scope: 现有授权弹窗共六项且默认关闭，保留原四组、只增加两个统计开关；名单真实姓名，停用用户保留姓名，缺失引用“未知人员”；收回选择器和有效名单保持。
-- Coverage note: 计划测试沿用现有授权；移除会员关系维护。
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::六项授权与真实姓名
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::名单显示真实姓名与未知人员
+- Assertion scope: 统一配置弹窗六项开关默认关闭，保留联系方式、地址、备注、会员权益与活动参与次数、未中奖次数两个统计开关；选中一人确认后保存，名单显示长期有效与真实姓名，缺失引用显示“未知人员”且不伪造“员工{id}”。
+- Coverage note: 停用用户保留真实姓名由后端投影约束及既有后端用例覆盖，本前端映射未单独断言；人员选择入口已改由多选批量弹窗承担。
 
 #### Scenario: 两个统计开关独立且不显示隐藏占位
 
@@ -164,6 +174,114 @@ Spec: [spec.md](spec.md)
   - [x] `pandora_actions/test/field/customers/customer_user_access_test.dart::两个统计开关独立且默认关闭`
   - [x] `pandora_actions/test/field/customers/customer_detail_page_test.dart::两个统计分别按授权显隐`
 - Assertion scope: 原授权弹窗仅补两个统计开关；四种组合各只显示对应字段，隐藏项无标题/数值/占位，切换不改变其它开关，会员权益仍共同控制到期日与已返金额。
+
+### Requirement: 移动端多选授权人员与统一配置
+
+#### Scenario: 选择初始为空并支持多选移除
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::多选选择器初始为空显示本次选择且叉除生效
+  - [X] pandora_actions/test/shared/people_lookup_page_test.dart::人员路径为纯文字链接并保留选择与焦点语义
+- Assertion scope: 已有有效授权人员不被预选或标记；选择页初始“已选 0 人”且无标签，选择两名人员后叉除一人标签与勾选同步仅剩一人；确认后弹窗仅包含剩余一人；取消不改名单且不写库，确认空选择不打开配置弹窗；共享选择器路径测试断言选择模式下逐级进入/返回保留已选标签。
+- Coverage note: 新组件测试未直接覆盖跨部门/搜索选择后的多选保留；共享选择器测试仅覆盖选择模式跨层级导航与已选标签，未覆盖与本弹窗联动的搜索/跨部门多选。
+
+#### Scenario: 选择期间切换客户或账号
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::选择返回校验详情代次并丢弃旧结果
+- Assertion scope: 打开选择器后切换客户使 customerId/generation 变化，返回确认丢弃选择、不打开配置弹窗、不调用写接口且不加载新客户名单。
+- Coverage note: 测试仅直接覆盖切换客户导致代次/客户变化；实现另在选择器返回、打开弹窗、弹窗写入前后与刷新前校验 generation/customerId/canManage，但同客户换账号、失权及刷新前竞态未单列测试。
+
+#### Scenario: 统一六项开关与同一收回时刻
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::统一配置多人共用六项开关与同一收回时刻
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::编辑有效行走更新：未动收回时间缺键保持
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::清空收回时间发送显式 null 且长期有效
+  - [X] pandora_actions/test/api_field/customer_api_repository_test.dart::新增走创建 POST 且请求体带收回时间三态
+  - [X] pandora_actions/test/api_field/customer_api_repository_test.dart::编辑走 PUT：缺键保持、显式 null 清空、非空 UTC 设置
+- Assertion scope: 多人弹窗只有一组六项开关（初始全 false）与一个收回时刻（初始长期有效），点击遮罩不关闭；时刻选择器下界为当前分钟向上取整，确认后两名员工提交相同整组开关与同一非空 UTC 时刻（秒/毫秒归零且不早于下界）；既有单人编辑保持未触碰收回时间缺键保持、清空显式 null；API 契约测试断言创建/编辑请求体显式 null 与 UTC 写法。
+- Coverage note: 批量弹窗内点击“长期有效”清除图标清空已选时刻的交互未单独断言；组件测试覆盖初始长期有效与选择非空时刻，显式 null 请求体由 API 测试覆盖。批量弹窗编辑态系统返回等同取消未单独断言；提交中系统返回阻断见“部分失败明确结果且仅重试剩余”映射。
+
+### Requirement: 批量弹窗内调整授权名单
+
+#### Scenario: 叉除标签不收回旧授权并同步提交名单
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量弹窗叉除标签不收回旧授权且同步提交名单
+- Assertion scope: 批量弹窗移除已有有效授权员工标签后标题人数与标签同步减少，不调用收回接口且原授权关系、权限和收回时间保留；保存只提交剩余人员，不提交被移除人员。
+
+#### Scenario: 继续选人回显本批当前选择并保留配置
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量弹窗继续选人回显当前选择并保留配置
+- Assertion scope: 弹窗内继续选人进入共享选择器时顶部仅回显本批已选一人、不出现历史授权人员标签；增选确认后标题人数与标签同步为两人，原会员权益开关与收回时刻保持，保存只提交当前两人并沿用相同配置。
+- Coverage note: 测试通过已选标签与保存请求间接验证本批 LookupPerson 保留；未单独断言 username/position 等元数据字段。
+
+#### Scenario: 继续选人取消无变化
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量弹窗继续选人取消无变化
+- Assertion scope: 弹窗内修改联系方式开关后进入选择器增选并取消返回，标题人数、标签名单与已填开关保持进入前状态，保存只提交原名单且带原开关值。
+- Coverage note: 收回时刻在取消后的保持未在该测试单独断言；实现取消路径直接返回不修改草稿。
+
+#### Scenario: 移除全部禁用保存且可继续加人
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量弹窗移除全部禁用保存且可继续加人
+- Assertion scope: 移除全部标签后标题为 0 人且保存按钮禁用，继续选人入口可用；重新选择一人确认后标题为 1 人、保存恢复可用且只提交该人员。
+
+#### Scenario: 零成功可改名单后保存
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量零成功可改名单后保存
+- Assertion scope: 两人均返回 400（零成功）后移除一人并继续选人增选另一人，标题人数与标签同步为调整后的两人；保存只提交调整后的名单，不提交被移除人员。
+- Coverage note: 测试未直接断言调整名单后“失败：…”结果文案消失；实现替换名单时清空失败结果并回到可编辑状态。
+
+### Requirement: 逐人员创建更新与部分结果重试
+
+#### Scenario: 无关系先创建且 409 转更新覆盖原组
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交无关系先创建且409转更新显式覆盖
+- Assertion scope: 甲无关系仅调用一次 POST 成功；乙 POST 返回 409 后调用 PUT，显式提交整组六项开关与 revokeAt=null，覆盖乙原组并清空原收回时间，原创建时刻与姓名保留；全程只调用既有创建/更新接口。
+- Coverage note: 409 与 PUT 整组覆盖/显式 null/保留原创建时刻的后端语义由既有后端 CustomerUserService 约束与后端用例覆盖，本计划未新增后端映射。
+
+#### Scenario: 部分失败明确结果且仅重试剩余
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量部分失败明示成功与失败并仅重试剩余
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::系统返回关闭部分成功结果并刷新授权名单
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::提交中途系统返回不退出且完成后保留结果刷新
+- Assertion scope: 三人员提交中出现成功、400 失败与 PUT 404 失败时，界面列出成功人员、失败人员及原因（400 为“收回时间无效”，PUT 404 为“授权状态已变化，重试将重新创建”），成功者不回滚、开关锁定，重试只提交未成功人员且沿用首次成功时的配置；部分结果态系统返回与关闭一致并触发名单刷新；提交中系统返回被忽略，完成后保留结果，再返回才关闭刷新。
+- Coverage note: 部分失败重试用例首次成功时收回时刻为长期有效，未单独断言非空收回时刻跨重试固定；结果态“关闭”按钮未单独点击断言（系统返回路径已覆盖同一返回成功标记与刷新）；部分成功后标签/继续选人按钮禁用未直接断言。
+
+#### Scenario: 零成功时 400 可改配置后重试
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量零成功400可改配置后重试
+- Assertion scope: 全选人员均失败（含 400“收回时间无效”）时弹窗保持开关与收回时刻可编辑；修改联系方式与收回时刻后重试只提交未成功人员，提交使用修改后的开关与同一新非空时刻，成功关闭弹窗。
+- Coverage note: 成功后列表刷新未在该测试单独断言页数变化；代码关闭时返回成功标记触发刷新。
+
+#### Scenario: 失权、切换与迟到结果隔离
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交失权中止与切换隔离迟到结果
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量POST收到401立即停止并清理
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量409转PUT收到401立即停止并清理
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量失权提示包含此前失败人员及原因
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::本人失权时沿 handleFailure 清草稿并标记 accessLost
+- Assertion scope: 第一人成功后第二人返回 403 或 401（POST 路径）或 409 转 PUT 收到 401 时立即停止后续请求，已成功结果保留、此前失败人员及原因和未提交人员一次性显示于 SnackBar，随后沿 handleFailure 标记 accessLost 并关闭弹窗；请求在途切换客户后旧结果不更新新客户名单、不重开弹窗；既有单人失权清草稿断言保持。
+- Coverage note: 测试直接覆盖 403(POST)、401(POST/409→PUT)、此前失败随失权反馈及切换客户隔离；未单列同客户换账号、退出或失权发生于选择器/刷新阶段；代码在写入前后校验 generation/customerId/canManage。
+
+#### Scenario: 批量提交前或写入间收回时刻过期
+
+- Test/check:
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交收回时刻过期时零成功可重选后重试
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交中途收回时刻过期停止写入并保留成功结果
+  - [X] pandora_actions/test/field/customers/customer_user_access_test.dart::批量提交409转PUT前收回时刻过期停止更新
+- Assertion scope: 保存前、每名员工下一请求前与 409 转 PUT 前重新校验收回时刻；零成功过期时不发送请求、提示“收回时刻已过期，请重新选择”并保持草稿可重选，重选后重试只提交剩余人员；首人成功后中途过期停止后续写入，提示“本批收回时刻已过期，请关闭后重新发起”，保留成功结果且不提供重试；409 转 PUT 前过期不发送 PUT。
+- Coverage note: 测试覆盖保存前、循环下一人前与 409→PUT 前三个校验点；已有成功同时发生 409→PUT 前过期的组合未单独构造（现有两测试分别覆盖零成功 409 过期与有成功循环中途过期）。
 
 ### Requirement: 会员日期与已返金额按 bool 可见
 

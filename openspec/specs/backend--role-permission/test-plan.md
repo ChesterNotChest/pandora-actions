@@ -517,6 +517,37 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditLogApiTest.java::audtHasNoWriteResource
   - [X] pandora_server/src/com/pandora/server/tests/AdminAuditLogTest/AuditLogApiTest.java::noMutationEndpointIsExposed
 - Assertion scope: `audt` 只有 `view` 资源、未配置 `edit`（缺省拦截），接口层不存在任何增改或删除审计的变更端点。
+
+### Requirement: 同一请求批量权限判定复用单项规则且每资源一次
+
+#### Scenario: 批量与单项权限对照一致
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::batchResourcePermissionsMatchSingleRuleResultsAcrossRolesAndFacts
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskPermissionTest.java::personAndDepartmentAnchorUnion
+  - [X] pandora_server/src/com/pandora/server/tests/CustomerTest/CustomerPermissionMysqlTest.java::founderSeesAllAndRelatedUserIsReadOnly
+- Assertion scope: `batchResourcePermissionsMatchSingleRuleResultsAcrossRolesAndFacts` 对创始人、团队长、任务负责人、有效关联人与无关员工，逐项对照 `TaskPermission.canView`/`viewBatch`、`TargetAccess.canView`/`viewBatch`（任务与日志）、`JournalAccess.can`/`viewBatch`、`CustomerOperations.canView`/`canViewBatch`，并覆盖部门归档、日志停用、任务负责人 `app_user.status='DISABLED'`、客户授权撤销及 `managementCriterion` 复用下的 `canManage` 单项/预取准则一致。既有测试 `personAndDepartmentAnchorUnion` 验证人员/部门组织锚点并集单项结果，`founderSeesAllAndRelatedUserIsReadOnly` 验证创始人全量/关联人员只读与写操作拒绝。
+- Coverage note: 批次对照覆盖创始人、团队长、员工及关联/非关联视角，未单列管理员与部门老总角色；对象级客户对照调用 `CustomerOperations.canView`/`canViewBatch`，未在本方法直接对照 `TargetAccess` 的 `CUSTOMER_LIAISON` 单项/批量返回值（由通知对接场景间接覆盖）。
+
+#### Scenario: 同请求同资源只判定一次
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::unreadPermissionQueryCountScalesWithDistinctResourcesAndChunksNotDuplicates
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::readBatchTaskViewScopeResolvesActorOnce
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationDeliveryRulesTest.java::departedOrBlindRecipientsAreDenied
+- Assertion scope: `sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates` 断言同一任务两条事件下任务、有效关联、`role_permission` 各一次批量 SQL；`unreadPermissionQueryCountScalesWithDistinctResourcesAndChunksNotDuplicates` 以重复同资源通知对照基线断言查询总数与任务/有效关联/准则次数不增，500/501 分块仅使任务与有效关联集合查询按块增加，并断言多对接记录列表及空列表的 `from role_permission` 总数均为 3；`readBatchTaskViewScopeResolvesActorOnce` 断言同一 `ReadBatch` 重复取 `taskViewScope()` 只调用一次 `viewScopeWithCriterion` 且不走逐次 `viewCriterion`/`viewScope`；`departedOrBlindRecipientsAreDenied` 作为单项路径不在职/无查看权拒绝回归。
+- Coverage note: 去重以 Hibernate SQL 次数和批次缓存调用断言，未直接统计每次 `TargetAccess.canView` 或 `CustomerOperations.canManage` 方法调用次数；`from role_permission` 仅断言总数 3，未按准则实体名分别核对。组织快照 `JdbcTemplate` 查询与 `@Primary TestUsers` 的用户事实读取不在 SQL 检查器计数内。
+
+#### Scenario: 权限配置变化后下一请求生效
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::nextRequestPicksUpPermissionConfigurationAndAuthorizationChanges
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::customerLiaisonRequestEligibilityReadFromCurrentFacts
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates
+- Assertion scope: `nextRequestPicksUpPermissionConfigurationAndAuthorizationChanges` 在请求间将 `role_permission` 任务查看准则改为 `stp:view:task` 后断言列表排除与详情 403、恢复后重新可见；停用/恢复任务所属部门断言列表与详情同步变化；撤销/恢复客户授权断言对接结果通知的列表与详情同步变化。`customerLiaisonRequestEligibilityReadFromCurrentFacts` 断言创始人角色降级后对接请求从列表排除；`sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates` 断言 `role_permission` 改为 `stp` 后下一请求未读/列表归零、详情 403，恢复配置后未读重新计入。
+- Coverage note: 覆盖 `role_permission` 配置、部门状态归档/恢复与客户授权撤销/恢复的下一请求生效；未直接覆盖人员调岗、组织关系变化或 `app_user` 在职/离职/复职状态变更；通知读取路径的用户事实移除/恢复见 `backend--notification` 对应场景，其使用 `@Primary TestUsers` 内存事实。
+
 ## 缺口汇总
 1. `mng:view:user` 的实体字符串未被断言：矩阵用例只比对 criterion 枚举与三列取值，未验证记录两端名称的拼接形式。
 2. 替身矩阵仅比对 `task`/`team` 两列：`FakePermissionCriteria`/`MatrixRolePermissions` 手抄的 `user`、`jrnl`、`dept`、`airp`、`goal`、`audt` 六列与 `V2__role_permissions.sql`、`V33__audit_permission.sql` 漂移无断言。

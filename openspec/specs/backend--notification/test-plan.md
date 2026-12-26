@@ -791,3 +791,53 @@ Spec: [spec.md](spec.md)
   - [X] `pandora_server/src/com/pandora/server/tests/NotificationTest/CustomerLiaisonReviewNotificationTest.java::targetCustomerUnauthorizedExcluded`
 - Assertion scope: 失权后列表/total/未读排除该条，详情/标读按同一权限拒绝，不返回目标内容/处理详情/本人读态。
 - Coverage note: 测试已创建；需覆盖历史收件关系仍在但当前客户查看权失效的情况。
+
+### Requirement: 通知读取按请求去重资源权限并保持同源资格
+
+#### Scenario: 不同事件指向同一资源只判权限一次
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::sameResourceMultipleEventsReuseBatchPermissionButKeepEventFilters
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::unreadPermissionQueryCountScalesWithDistinctResourcesAndChunksNotDuplicates
+- Assertion scope: 对同一任务构造分配、评论、结果与请求等事件并在未读数、列表与详情读取：`sameResourceMultipleEventsReuseBatchPermissionButKeepEventFilters` 断言成员可见集合、目标可用与详情可访问，负责人因本次评论作者被排除且仅见结果，审核人可见请求但不在结果候选；`sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates` 断言同一任务两条事件下未读计数及任务、有效关联、`role_permission` 各一条批量 SQL；`unreadPermissionQueryCountScalesWithDistinctResourcesAndChunksNotDuplicates` 对照基线断言新增同资源重复通知按条增加未读而查询总数与任务/关联/准则查询数不增加。
+- Coverage note: 可见结果按预期集合断言，未在运行时逐条调用单项 `NotificationDeliveryRules.deliverable` 做对照；SQL 计数只覆盖 `SqlCaptureStatementInspector` 捕获的 Hibernate SQL，不含组织快照 `JdbcTemplate` 查询与 `@Primary TestUsers` 内存用户事实。
+
+#### Scenario: 多资源多用户与组织离职撤销
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::multiResourceBatchMatchesSingleRulesAcrossOrganizationDepartureAndRevocation
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::batchResourcePermissionsMatchSingleRuleResultsAcrossRolesAndFacts
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation
+- Assertion scope: `multiResourceBatchMatchesSingleRulesAcrossOrganizationDepartureAndRevocation` 在同一请求混合任务、日志评论与客户对接资源，断言用户事实缺失后未读与列表归零、详情拒绝而收件关系与既有读态保留，事实恢复后重新计入；部门归档后仅归档任务退出列表/未读/详情，恢复后回归；客户授权撤销/恢复切换对接结果通知的列表、未读与详情且保留关系行。`filtersIntersectBeforePagingAndPendingUsesCurrentRights` 断言角色降级后列表与未读归零；`journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation` 断言用户事实移除/恢复、日志停用、评论不可用下的拒绝与关系/读态保留；`batchResourcePermissionsMatchSingleRuleResultsAcrossRolesAndFacts` 在资源批量判定层对照不同角色、部门归档、日志停用、任务负责人离职与客户授权撤销的单项/批量结果。
+- Coverage note: 通知读取路径未直接构造真实调岗、`app_user` 离职/复职序列；用户事实移除/恢复使用 `@Primary TestUsers` 内存事实（`JournalMasking` 同），`batchResourcePermissionsMatchSingleRuleResultsAcrossRolesAndFacts` 仅在资源批量判定层验证 `app_user.status='DISABLED'` 的任务单项/批量一致。多资源测试在撤销等节点断言关系行保留，但未在每个恢复节点都断言关系数量不增不减。
+
+#### Scenario: 归档与历史无权不因批量化回退
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationArchiveVisibilityMysqlTest.java::archivedUnreadRelationExcludedFromInbox
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationJournalMaskingMysqlTest.java::journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::personalUnreadAndDeletionPersistWithoutChangingOtherRecipients
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::batchReadPathsKeepArchiveHistoryCommentAndDeletedRelationExclusions
+- Assertion scope: `archivedUnreadRelationExcludedFromInbox` 断言部门归档后 all/unread/pending total、未读、详情与标读全部拒绝或归零，收件关系、未读时间与事件行保留；`journalAndCommentUnavailabilityDeniesReadingButKeepsPersonalRelation` 断言用户事实缺失时详情与标读拒绝且关系行保留、恢复后详情/未读/标读与读态保持，日志停用与评论不可用时详情拒绝且分别保留既有读态或关系行；`personalUnreadAndDeletionPersistWithoutChangingOtherRecipients` 断言个人删除幂等、删除后列表/详情/标读/设未读拒绝、其他收件人不受影响与无关系者删除成功；`batchReadPathsKeepArchiveHistoryCommentAndDeletedRelationExclusions` 在同一请求混合归档任务请求、不可用评论与个人删除通知及可读请求/关联/评论，断言仅可读项进入列表与未读，排除项详情拒绝且关系/删除标记保留。
+- Coverage note: 覆盖服务层与 HTTP 拒绝以及关系/读态保留；未单独断言拒绝路径不返回脱敏或占位响应体字段，因为测试以异常/403 为断言对象。
+
+#### Scenario: 列表计数分页与未读同源
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::filtersIntersectBeforePagingAndPendingUsesCurrentRights
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::equalTimePagingUsesIdTieBreakerAndGetNeverReads
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::batchUnreadPageAndDetailStayConsistentWithRepeatedResourceEvents
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::pageSharesCandidateReviewerAndRenderFactsWithOneSnapshot
+- Assertion scope: `filtersIntersectBeforePagingAndPendingUsesCurrentRights` 断言 filter/category 交集、pending 过滤、total/last、角色降级后列表/未读归零与非法筛选 400；`equalTimePagingUsesIdTieBreakerAndGetNeverReads` 断言同时间按 id 倒序、分页 total/last、GET 不写读态、标读更新未读数；`batchUnreadPageAndDetailStayConsistentWithRepeatedResourceEvents` 对同一任务四条通知断言两页 total/last/并集、UNREAD/COMMENT/UPDATE/REVIEW/PENDING 计数、未读计数与逐条详情资格一致；`pageSharesCandidateReviewerAndRenderFactsWithOneSnapshot` 断言页前审核人解析与页内渲染共享一次任务/有效关联批量查询及一次组织快照，列表 `role_permission` 查询总数为 3。
+- Coverage note: `batchUnreadPageAndDetailStayConsistentWithRepeatedResourceEvents` 未在该方法内做资源权限 SQL 去重计数；查询去重由本需求其他场景与 `pageSharesCandidateReviewerAndRenderFactsWithOneSnapshot` 覆盖。
+
+#### Scenario: 查询次数随不同资源与分块变化而不随重复通知膨胀
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::unreadPermissionQueryCountScalesWithDistinctResourcesAndChunksNotDuplicates
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates
+  - [X] pandora_server/src/com/pandora/server/tests/NotificationTest/NotificationApiMysqlTest.java::pageSharesCandidateReviewerAndRenderFactsWithOneSnapshot
+- Assertion scope: `unreadPermissionQueryCountScalesWithDistinctResourcesAndChunksNotDuplicates` 以两条任务结果通知为基线，断言保持 distinct 任务数与事件结构增加同资源重复通知时未读按条增加而查询总数、任务/有效关联/`role_permission` 次数不变；真实数据库插入 500 与 501 条任务断言任务与有效关联批量查询由 1 次变 2 次而准则仍为 1 次；三条不同对接记录的列表请求及空列表请求均断言 `from role_permission` 总数为 3。`sameResourcePermissionEvaluatedOncePerRequestAndNextRequestReevaluates` 断言同一任务两条事件对应任务/有效关联/准则各一次；`pageSharesCandidateReviewerAndRenderFactsWithOneSnapshot` 断言页内任务与有效关联批量查询各一次、组织快照一次且 `findPerson` 一次。
+- Coverage note: SQL 计数只针对检查器捕获的 Hibernate SQL，不含经 `JdbcTemplate` 发出的组织快照三查询，也不含 `@Primary TestUsers` 内存替身下未执行的生产 `UserFactsAdapter.findFreshAll`/用户当前读 SQL；测试按片段汇总 `from role_permission` 总数为 3，未逐条按准则实体名拆分断言；生产批量用户事实读取无专门测试定位。

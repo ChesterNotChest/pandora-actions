@@ -1967,3 +1967,35 @@ Spec: [spec.md](spec.md)
 - Test/check:
   - [x] pandora_server/src/com/pandora/server/tests/CustomerTaskTest/TaskCreateCustomerTransactionMysqlTest.java::客户写入不改变审核与通知
 - Assertion scope: 拟建断言创建后的任务状态、负责人、审核轮次和通知数量与不带客户的合法创建一致；客户关系本身不追加审核、验收或客户通知。
+
+### Requirement: 任务写按相关用户与部门锁并发并保持组织交接顺延一致
+
+#### Scenario: 不同部门任务写并行不再争用全局门闩
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskArchiveWriteSerializationMysqlTest.java::differentDepartmentsWriteConcurrentlyWithoutGlobalGuard
+- Assertion scope: 真实 MySQL 中两个不同部门、不同负责人的任务编辑：第一个写事务暂停在取得本部门共享锁之后，第二个写事务不等待前者并提交；释放后第一个也提交，两个任务均按编辑写入完整名称/详情并保持负责人、状态、部门与版本数。验证普通写不依赖全局组织写门闩。
+- Coverage note: 用例未直接查询 `organization_write_guard` 等待或断言 Hikari 获取超时/池上限，只通过首个写事务持锁期间另一个部门写完成提交验证无全局门闩阻塞。
+
+#### Scenario: 同部门不同任务并行且同一任务串行
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveSerializesTaskWrites
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskArchiveWriteSerializationMysqlTest.java::staleResponsibleLockCoverageReturnsConflictWithoutWriting
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskMutationAtomicityMysqlTest.java::contentEditAfterConcurrentApprovalReadsCurrentState
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResubmitConcurrencyMysqlTest.java::concurrentResubmitHasExactlyOneWinner
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskWritePreparationTest.java::locksAllCandidatesInOrderAfterGuardAndBeforeDepartment
+- Assertion scope: 锁准备单元测试验证附加用户、当前负责人、部门负责人按 id 升序去重取得用户锁，且该协调器不调用部门锁与全局门闩、不无条件加入创始人；真实 MySQL 用例验证同部门共享锁可同时取得且两任务编辑均提交，并发审核与内容编辑按任务行锁串行后按锁内当前状态重判（编辑看到已批准状态并保留内容）；并发重提在等待任务行后恰一个 200、另一个 409 `STATE_CONFLICT`，落库内容等于成功者；等待任务行期间负责人被另一事务改写时，未覆盖新负责人的事务返回 `STATE_CONFLICT`，不写任务、关联、版本或通知。
+- Coverage note: 同部门两任务编辑使用同一负责人，业务写仍会因共享用户行锁串行，未直接断言不同负责人同部门任务写并行完成的时序；未单独构造编辑与交接申请/审核同一任务的并发用例（交接与完成/归档并发见下一场景）。`locksAllCandidatesInOrderAfterGuardAndBeforeDepartment` 仍保留旧方法名，但断言已按无门闩/无创始人新规则核对；任务行后覆盖复核对由 `staleResponsibleLockCoverageReturnsConflictWithoutWriting` 覆盖，不由该单元测试直接断言。
+
+#### Scenario: 组织变更归档交接与顺延仍与任务写串行
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskArchiveWriteSerializationMysqlTest.java::departmentArchiveSerializesTaskWrites
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskArchiveWriteSerializationMysqlTest.java::organizationChangeSerializesWithTaskWriteThroughUserAndDepartmentLocks
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::完成或归档与接受并发
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::修正与接任人离职并发不遗留无效负责人
+  - [X] pandora_server/src/com/pandora/server/tests/TaskTest/TaskResponsibilityHandoverMysqlTest.java::自动修正后旧交接不能覆盖
+  - [X] pandora_server/src/com/pandora/server/tests/UserDepartmentTest/OrganizationPersonnelContractTest.java::organizationAuthorizationLocksBeforeChanges
+- Assertion scope: 真实 MySQL 验证部门归档与任务编辑按部门锁串行，归档后编辑被拒且不复活写，归档任务不触发顺延，共享部门锁下两编辑均提交并保留标签/关联/审计；清空部门负责人与任务审核并发时，组织命令先持有组织门闩与用户锁并等待任务部门排他锁，审核等待组织命令持有的旧部门负责人用户锁，释放后组织命令提交清空负责人、审核按锁后当前事实返回 `FORBIDDEN` 且任务不变；交接接受与完成/归档并发按锁内顺序决定，旧交接在自动顺延后失效不可覆盖新负责人，顺延只追加一条版本且不遗留无效负责人；组织命令契约测试断言 `guard.lock()` → 用户锁 → 部门锁 → 团队锁 → 保存/flush/clear → 修正的调用顺序。
+- Coverage note: 本场景直接覆盖部门归档、清空部门负责人、交接与顺延；团队停用、人员调岗/离职入口与任务写的并发未另设独立用例，分别沿用既有组织锁/人事变动拦截与任务交接/顺延回归。组织变更用例未单独统计连接池占用或连接获取超时。

@@ -4,7 +4,7 @@
 
 ## 历史批次结论
 
-以下规模和覆盖为 43ab430c 同步批次快照；当前增量同步状态见 [同步记录](../../changes/sync-codearts-current-specs/sync-log.md)，不能据此认定新增规格已覆盖。
+以下规模和覆盖为 `43ab430c` 同步批次快照。后续增量同步的已验证条目见[同步记录](../../changes/archive/2026-12-26-sync-codearts-current-specs/sync-log.md)，剩余范围见[归档记录](../../changes/archive/2026-12-26-sync-codearts-current-specs/archive-review.md)。
 
 - **49 份主规格的 319 条 Requirement 全部被至少一个 Story 的 `sources` 覆盖**（`manifest.json` 逐条保存来源引用，`verify.py --require-remote --strict` 复核：业务表后端 11 份各自 100% 覆盖且归属唯一）。
 - 12 个模块各 1 个 Epic；Feature 与 Story 按能力与可验收行为划分，共 **59 Feature / 146 Story**。父子层级、tracker 类型、分类模块与远端一致；项目级实时列表 ID 集合 217/217 完全一致。

@@ -2152,4 +2152,45 @@ Spec: [spec.md](spec.md)
   - [X] pandora_server/src/com/pandora/server/tests/UserTest/UserServiceTest.java::updateAndRestoreIgnoreFirstContractRequirement
 - Assertion scope: 分别调用 `PUT /api/users/{userId}` 更新既有人员资料与 `POST /api/users/{userId}/restore` 复职，断言请求体无需 `contract`、权限/字段校验/响应形状与既有行为一致，不创建合同、不写 `EMPLOYEE_CONTRACT_CREATE` 审计，也不因缺少合同返回 `VALIDATION_FAILED`；既有 UserService 构造/更新/复职回归用例同步新构造器端口后保持断言。
 
+### Requirement: 登录口令哈希计算不占用数据库事务连接
+
+#### Scenario: 登录校验在事务外且会话写入为短事务
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::loginStoresOnlyDigest
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::adminSessionHasNoRefreshCredential
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::fieldLoginAndSessionValidation
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::nonAdminsCannotLoginToWeb
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthSessionRefreshMysqlTest.java::loginHashRunsOutsideDatabaseTransaction
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthSessionRefreshMysqlTest.java::loginRevalidatesCurrentHashActiveAndAdminPositionInWriteTransaction
+- Assertion scope: 既有用例验证员工登录令牌明文不落库、会话仅存摘要且可解析、员工端有刷新凭据、管理端无刷新凭据、HTTP 员工登录响应/me 身份、管理端授予准入且非管理员被拒；真实 MySQL 用例验证账号读取位于只读事务且 BCrypt/升级散列执行时无活跃事务（正常登录不计算升级散列、旧散列路径在事务外编码），短写事务内完成行锁、当前事实复核、条件散列更新（仅旧散列路径）与会话签发，且当前散列变化、账号停用或管理员职位被降级时拒绝签发且不写会话/不更新散列/不记录成功。
+- Coverage note: `loginHashRunsOutsideDatabaseTransaction` 通过探针读取事务状态验证事务边界，未直接统计数据库连接占用；`loginRevalidatesCurrentHashActiveAndAdminPositionInWriteTransaction` 覆盖当前散列变化、停用和管理员降职拒绝，正常/升级成功路径由 `loginHashRunsOutsideDatabaseTransaction` 与既有登录用例覆盖。
+
+#### Scenario: 登录失败统一结果频控与事务外等价比对
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::credentialFailuresAreIndistinguishable
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::invalidOrDisabledCredentialsNeverReadPosition
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::accountThresholdBlocksCorrectCredentials
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::failedLoginThresholdAppliesToAdministratorsAndEmployees
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::sourceThresholdBlocksAcrossAccounts
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::adminLoginFailuresAreIndistinguishable
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthControllerTest.java::loginFailuresLogoutAndDisabledSessions
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthSessionRefreshMysqlTest.java::failedLoginComparesUnknownAndOpensNoWriteTransaction
+- Assertion scope: 既有用例验证不存在账号、错误口令与停用账号的员工端/管理端响应统一为 401 `UNAUTHENTICATED`，失败不读取职位，账号与来源维度频控在达到阈值后拒绝正确凭据且不改写账号状态/口令，管理端失败响应不携带 `adminAdmission`，退出后访问凭据失效、停用账号现有会话被拒；真实 MySQL 用例验证未知账号执行一次事务外等价比对且无写事实/无会话，错误口令与停用账号执行一次事务外比对且不开启写事实/签发，触发频控（429）先于账号查询与凭据/等价比对，所有失败路径成功计数与会话数不变且不记录成功。
+- Coverage note: 既有测试覆盖统一响应、频控与失败不写会话；`failedLoginComparesUnknownAndOpensNoWriteTransaction` 直接覆盖未知账号一次等价比对、失败无写事务/无会话和 429 短路。未在该用例内逐项断言频控计数增量或指标精确值，频控行为由既有阈值用例覆盖。
+
+#### Scenario: 并发登录与升级散列不覆盖并发改密结果
+
+- Test/check:
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::loginUpgradesLegacyHash
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::disabledUserSessionIsRejected
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthSessionRefreshMysqlTest.java::refreshUsesDatabaseRefreshIndexAndRevokesFamily
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthServiceTest.java::upgradeHashDoesNotOverwriteConcurrentPasswordReset
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthSessionRefreshMysqlTest.java::loginRevalidatesCurrentHashActiveAndAdminPositionInWriteTransaction
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthSessionRefreshMysqlTest.java::concurrentLoginRevalidatesCurrentFactsForNormalAndUpgradePaths
+  - [X] pandora_server/src/com/pandora/server/tests/UserTest/AuthSessionRefreshMysqlTest.java::concurrentLoginsDoNotHoldPoolConnectionsDuringBcrypt
+- Assertion scope: 既有用例验证旧散列登录后升级为新散列可由原口令匹配、停用账号旧会话被拒、刷新轮换访问凭据且只存摘要、撤销后整族不可刷新；内存与真实 MySQL 用例验证普通与旧散列登录在口令比对后遇到并发改密时返回 401、保留新散列且不签发会话（旧散列路径仍在事务外计算升级散列，但短写事务复核拒绝后不条件下更新），强制会话签发失败时条件散列更新与会话写入整体回滚；管理员降职/账号停用/散列变化在短写事务复核时拒绝且不记录成功；并发登录数超过 Hikari 连接池上限时所有请求同时进入 BCrypt 阶段并全部成功签发可解析会话，证明 BCrypt 阶段不占满连接池。
+- Coverage note: 连接池用例通过令并发数大于池上限并等待全部线程进入 `passwordMatches` 来证明 BCrypt 期间不占连接，未直接读取 JMX active/pending 或断言连接获取超时；并发改密/停用/降职通过真实 MySQL 探针在 `passwordMatches` 后注入其他连接更新模拟，不是并行 HTTP 登录与改密请求；`concurrentLoginRevalidatesCurrentFactsForNormalAndUpgradePaths` 同时覆盖正常/升级路径的并发改密拒绝与会话签发失败回滚，未单独对“条件 UPDATE 返回 0 行”构造竞态（由当前散列复核和条件更新语义共同承接）。
+
 ## backend--employee-contract
